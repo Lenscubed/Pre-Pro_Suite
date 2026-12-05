@@ -10,9 +10,37 @@
   import ScriptView from "$lib/components/ScriptView.svelte";
   import Welcome from "$lib/components/Welcome.svelte";
   import type { ProjectSummary } from "$lib/types";
+  import { api } from "$lib/api";
+  import { isEditing, listenForRemoteChanges, remote } from "$lib/remote.svelte";
+  import { onMount, untrack } from "svelte";
 
   let summary = $state<ProjectSummary | null>(null);
   let nav = $state<Nav | null>(null);
+  let waiting = false;
+
+  onMount(() => {
+    listenForRemoteChanges();
+    // A refresh held back while someone typed runs once they leave the field.
+    const onblur = () => setTimeout(() => waiting && refresh(), 0);
+    document.addEventListener("focusout", onblur);
+    return () => document.removeEventListener("focusout", onblur);
+  });
+
+  $effect(() => {
+    if (remote.tick) untrack(refresh);
+  });
+
+  async function refresh() {
+    if (!summary) return;
+    if (isEditing()) {
+      waiting = true;
+      return;
+    }
+    waiting = false;
+    summary = await api.summary();
+    // Screens reload their data; the script editor merges changes itself.
+    remote.settled++;
+  }
   const palette = $derived(summary?.categories.map((c) => c.category) ?? []);
 </script>
 

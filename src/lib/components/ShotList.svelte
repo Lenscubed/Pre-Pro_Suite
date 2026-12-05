@@ -1,6 +1,7 @@
 <script lang="ts">
   // The shot list: the shots you plan for each scene. You type every shot;
   // the app only numbers them (1A, 1B…) and keeps them with their scene.
+  import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import { STRIP_KINDS, stripKind } from "$lib/strips";
   import type { SceneShots, Shot, ShotPatch } from "$lib/types";
@@ -23,6 +24,7 @@
   }
 
   $effect(() => {
+    void remote.settled; // reload after changes from another computer
     void run(api.shotList());
   });
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   // A department list: every accepted element of one category with the
   // scenes it appears in. Updates itself as tags are accepted in the script.
+  import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import type { CategoryStyle, DepartmentItem } from "$lib/types";
   import Mark from "./Mark.svelte";
@@ -18,6 +19,7 @@
 
   $effect(() => {
     if (!selected) return;
+    void remote.settled; // reload after changes from another computer
     api
       .department(selected)
       .then((d) => (items = d))

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Cast, crew and locations: the contact details and real places that call
   // sheets need. Characters and sets come from the script; people fill in the rest.
+  import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import type { CastMember, CrewMember, CrewPatch, Location } from "$lib/types";
   import Cell from "./Cell.svelte";
@@ -28,6 +29,7 @@
   }
 
   $effect(() => {
+    void remote.settled; // reload after changes from another computer
     void load(api.castList(), (v) => (cast = v));
     void load(api.crew(), (v) => (crew = v));
     void load(api.locations(), (v) => (locations = v));

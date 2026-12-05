@@ -16,20 +16,27 @@ use prepro_core::{
 use prepro_pdf::Paper;
 use tauri::State;
 
-/// The open project, if any. One project per window for now.
+mod sync;
+
+/// The open project, if any, and how it syncs. One project per window for now.
+///
+/// Lock order: `folder` before `ws`, always, so the sync loop and commands
+/// never deadlock.
 #[derive(Default)]
-struct AppState(Mutex<Option<Workspace>>);
+pub(crate) struct AppState {
+    pub(crate) ws: Mutex<Option<Workspace>>,
+    pub(crate) folder: Mutex<sync::FolderState>,
+}
 
 type CmdResult<T> = Result<T, String>;
+
+const UNAVAILABLE: &str = "the app state is unavailable";
 
 fn with_ws<T>(
     state: &State<AppState>,
     f: impl FnOnce(&mut Workspace) -> prepro_core::Result<T>,
 ) -> CmdResult<T> {
-    let mut guard = state
-        .0
-        .lock()
-        .map_err(|_| "the app state is unavailable".to_string())?;
+    let mut guard = state.ws.lock().map_err(|_| UNAVAILABLE.to_string())?;
     let ws = guard.as_mut().ok_or("no project is open")?;
     f(ws).map_err(|e| e.to_string())
 }
@@ -37,6 +44,19 @@ fn with_ws<T>(
 #[tauri::command]
 fn default_palette() -> Vec<CategoryStyle> {
     prepro_core::default_palette()
+}
+
+/// Makes `ws` the open project, stopping any sync of the previous one and
+/// resuming this one's.
+fn set_open(state: &State<AppState>, ws: Option<Workspace>) -> CmdResult<()> {
+    let mut folder = state.folder.lock().map_err(|_| UNAVAILABLE)?;
+    let mut guard = state.ws.lock().map_err(|_| UNAVAILABLE)?;
+    folder.stop();
+    *guard = ws;
+    if let Some(ws) = guard.as_mut() {
+        folder.resume(ws);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -47,22 +67,20 @@ fn create_project(
 ) -> CmdResult<ProjectSummary> {
     let ws = Workspace::create(&path, &title).map_err(|e| e.to_string())?;
     let summary = ws.summary().map_err(|e| e.to_string())?;
-    *state.0.lock().map_err(|_| "the app state is unavailable")? = Some(ws);
+    set_open(&state, Some(ws))?;
     Ok(summary)
 }
 
 #[tauri::command]
 fn open_project(state: State<AppState>, path: String) -> CmdResult<ProjectSummary> {
     let ws = Workspace::open(&path).map_err(|e| e.to_string())?;
-    let summary = ws.summary().map_err(|e| e.to_string())?;
-    *state.0.lock().map_err(|_| "the app state is unavailable")? = Some(ws);
-    Ok(summary)
+    set_open(&state, Some(ws))?;
+    with_ws(&state, |ws| ws.summary())
 }
 
 #[tauri::command]
 fn close_project(state: State<AppState>) -> CmdResult<()> {
-    *state.0.lock().map_err(|_| "the app state is unavailable")? = None;
-    Ok(())
+    set_open(&state, None)
 }
 
 #[tauri::command]
@@ -511,6 +529,10 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
+        .setup(|app| {
+            sync::start_loop(app.handle().clone());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             default_palette,
             create_project,
@@ -567,6 +589,11 @@ pub fn run() {
             remove_equipment,
             equipment_from_breakdown,
             export_equipment_pdf,
+            sync::sync_status,
+            sync::share_to_folder,
+            sync::stop_folder_sync,
+            sync::find_shared_projects,
+            sync::join_shared_project,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,11 +1,14 @@
 <script lang="ts">
   import { api, errorText, inDesktopApp } from "$lib/api";
-  import type { ProjectSummary } from "$lib/types";
+  import type { ProjectSummary, SharedProject } from "$lib/types";
   import { DEFAULT_PALETTE } from "$lib/mock";
 
   let { onopen }: { onopen: (s: ProjectSummary) => void } = $props();
 
-  let mode = $state<"choose" | "new">("choose");
+  let mode = $state<"choose" | "new" | "join">("choose");
+  let sharedFolder = $state("");
+  let found = $state<SharedProject[]>([]);
+  let joining = $state<SharedProject | null>(null);
   let title = $state("");
   let parent = $state("");
   let error = $state("");
@@ -40,6 +43,35 @@
     }
   }
 
+  async function chooseShared() {
+    error = "";
+    const p = await pickFolder();
+    if (!p) return;
+    sharedFolder = p;
+    try {
+      found = await api.findSharedProjects(p);
+      joining = found.length === 1 ? found[0] : null;
+    } catch (err) {
+      error = errorText(err);
+    }
+  }
+
+  async function join(e: Event) {
+    e.preventDefault();
+    if (!joining) return;
+    error = "";
+    busy = true;
+    try {
+      const { join: joinPath } = await import("@tauri-apps/api/path");
+      const path = await joinPath(parent, joining.title.replace(/[\\/:*?"<>|]+/g, "-").trim() || "Production");
+      onopen(await api.joinSharedProject(joining.path, path));
+    } catch (err) {
+      error = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
   async function openExisting() {
     error = "";
     try {
@@ -67,7 +99,45 @@
       <button class="btn" onclick={openExisting} disabled={!inDesktopApp} title={inDesktopApp ? "" : "Opening folders needs the desktop app"}>
         Open production…
       </button>
+      <button class="btn" onclick={() => (mode = "join")} disabled={!inDesktopApp} title={inDesktopApp ? "Join a production someone shared through Syncthing, Dropbox, Drive…" : "Needs the desktop app"}>
+        Open a shared project…
+      </button>
     </div>
+  {:else if mode === "join"}
+    <form class="card new" onsubmit={join}>
+      <h2>Open a shared project</h2>
+      <p class="muted small">
+        Pick the folder your crew shares through Syncthing, Dropbox, Google Drive or similar. A copy of the production is
+        made on this computer and kept in step with everyone else's.
+      </p>
+      <div class="where">
+        <span>Shared folder</span>
+        <button type="button" class="btn" onclick={chooseShared}>{sharedFolder || "Choose the shared folder…"}</button>
+      </div>
+      {#if sharedFolder && !found.length}
+        <p class="small">No shared production in that folder yet. If someone just shared it, wait for the sync app to finish copying.</p>
+      {/if}
+      {#if found.length}
+        <fieldset class="found">
+          <legend>Production</legend>
+          {#each found as p (p.project_id)}
+            <label class="pick">
+              <input type="radio" name="shared" checked={joining?.project_id === p.project_id} onchange={() => (joining = p)} />
+              {p.title} <span class="muted small">· {p.computers} {p.computers === 1 ? "computer" : "computers"}</span>
+            </label>
+          {/each}
+        </fieldset>
+      {/if}
+      <div class="where">
+        <span>Keep this computer's copy in</span>
+        <button type="button" class="btn" onclick={chooseParent}>{parent || "Choose a folder…"}</button>
+      </div>
+      <p class="muted small">Pick a normal folder on this computer, not the shared one.</p>
+      <div class="actions">
+        <button type="button" class="btn ghost" onclick={() => (mode = "choose")}>Back</button>
+        <button class="btn primary" disabled={busy || !joining || !parent}>Open shared project</button>
+      </div>
+    </form>
   {:else}
     <form class="card new" onsubmit={create}>
       <h2>Start a new production</h2>
@@ -111,4 +181,7 @@
   label, .where { display: grid; gap: 0.3rem; font-weight: 600; }
   .where .btn { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .error { color: var(--danger); font-weight: 600; }
+  .found { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.8rem; display: grid; gap: 0.3rem; }
+  .found legend { font-weight: 600; padding: 0 0.3rem; }
+  .pick { display: flex; gap: 0.5rem; align-items: center; font-weight: 500; }
 </style>

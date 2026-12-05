@@ -259,3 +259,31 @@ export interface EquipmentItem {
 }
 
 export type EquipmentPatch = Partial<Omit<EquipmentItem, "id" | "element">>;
+
+/** Mirrors prepro_core::FolderStatus. */
+export interface FolderStatus {
+  folder: string;
+  /** Other computers that have written to the shared project. */
+  others: number;
+  last_sync: string | null;
+  problem: string | null;
+}
+
+/** What the sync settings panel shows. */
+export interface SyncStatus {
+  folder: FolderStatus | null;
+}
+
+/** Mirrors prepro_core::SharedProject: a project found in a shared folder. */
+export interface SharedProject {
+  title: string;
+  project_id: string;
+  path: string;
+  computers: number;
+}
+
+/** Sent when changes from another computer arrive. */
+export interface RemoteChange {
+  docs: string[];
+  manifest: boolean;
+}

@@ -2,6 +2,8 @@
   // A breakdown sheet: one page per scene listing everything it needs, in the
   // industry layout with a colored box per category. Built entirely from the
   // tags people accepted in the script; nothing here is typed twice.
+  import { untrack } from "svelte";
+  import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import type { CategoryStyle, DocumentMeta, Scene } from "$lib/types";
   import Mark from "./Mark.svelte";
@@ -20,11 +22,14 @@
   let showSuggested = $state(false);
 
   $effect(() => {
+    void remote.settled; // reload after changes from another computer
+    // Stay on the scene being looked at when reloading.
+    const keep = untrack(() => scenes[index]?.sid) ?? sid;
     api
       .scenes(doc.id)
       .then((s) => {
         scenes = s;
-        const i = s.findIndex((x) => x.sid === sid);
+        const i = s.findIndex((x) => x.sid === keep);
         index = i >= 0 ? i : 0;
       })
       .catch((e) => (error = errorText(e)));

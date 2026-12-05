@@ -1,6 +1,7 @@
 <script lang="ts">
   // Equipment lists: the gear each department needs, with quantities, vendors
   // and rental dates. Start from the breakdown or type rows by hand.
+  import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import type { CategoryStyle, EquipmentItem, EquipmentPatch } from "$lib/types";
   import Cell from "./Cell.svelte";
@@ -31,6 +32,7 @@
   }
 
   $effect(() => {
+    void remote.settled; // reload after changes from another computer
     void run(api.equipment());
   });
 

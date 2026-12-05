@@ -6,6 +6,8 @@ import * as Y from "yjs";
 import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
 import type {
+  SharedProject,
+  SyncStatus,
   Board,
   EquipmentItem,
   EquipmentPatch,
@@ -546,6 +548,24 @@ export const mock = {
   },
   export_equipment_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
+  },
+  // Sync needs real folders and other computers, so the browser preview only
+  // shows the settings; it never pretends to sync.
+  sync_status(): SyncStatus {
+    need();
+    return { folder: null };
+  },
+  share_to_folder(): SyncStatus {
+    throw new Error("sharing needs the desktop app");
+  },
+  stop_folder_sync(): SyncStatus {
+    return { folder: null };
+  },
+  find_shared_projects(): SharedProject[] {
+    throw new Error("opening a shared project needs the desktop app");
+  },
+  join_shared_project(): ProjectSummary {
+    throw new Error("opening a shared project needs the desktop app");
   },
   export_call_sheet_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");

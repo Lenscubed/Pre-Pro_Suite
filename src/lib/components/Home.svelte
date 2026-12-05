@@ -13,7 +13,8 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import { PAPERWORK, nextSteps } from "$lib/paperwork";
   import { prefs } from "$lib/prefs.svelte";
@@ -22,10 +23,22 @@
   import NextSteps from "./NextSteps.svelte";
   import PaperworkCard from "./PaperworkCard.svelte";
   import Palette from "./Palette.svelte";
+  import Sharing from "./Sharing.svelte";
 
   let { summary, onclose, onnav }: { summary: ProjectSummary; onclose: () => void; onnav: (n: Nav) => void } = $props();
 
   let importing = $state(false);
+  let sharing = $state(false);
+  let syncing = $state(false);
+
+  async function checkSync() {
+    try {
+      syncing = !!(await api.syncStatus()).folder;
+    } catch {
+      syncing = false;
+    }
+  }
+  onMount(checkSync);
   let fileInput = $state<HTMLInputElement>();
 
   async function importFile(e: Event) {
@@ -49,6 +62,9 @@
   let shootDays = $state(0);
   // Counts may have changed while another screen was open.
   onMount(refresh);
+  $effect(() => {
+    if (remote.settled) untrack(refresh);
+  });
   const s = $derived(current ?? summary);
   let error = $state("");
 
@@ -84,9 +100,16 @@
       <button class="btn" onclick={() => prefs.toggleTheme()} aria-label="Switch theme">
         {prefs.theme === "dark" ? "☀ Light" : "☾ Dark"}
       </button>
+      <button class="btn" onclick={() => (sharing = true)} title="Share this production with your crew">
+        {syncing ? "● Shared" : "Work together"}
+      </button>
       <button class="btn ghost" onclick={close}>Close</button>
     </div>
   </header>
+
+  {#if sharing}
+    <Sharing onclose={() => { sharing = false; checkSync(); }} />
+  {/if}
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 

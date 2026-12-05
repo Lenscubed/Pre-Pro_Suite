@@ -29,6 +29,8 @@ import type {
   Paper,
   ProjectSummary,
   Scene,
+  SharedProject,
+  SyncStatus,
 } from "./types";
 
 export const inDesktopApp = isTauri();
@@ -105,7 +107,21 @@ export const api = {
     call<void>("export_breakdown_pdf", { id, path, includeSuggested, paper }),
   exportDepartmentPdf: (category: string, path: string, paper: Paper) =>
     call<void>("export_department_pdf", { category, path, paper }),
+  syncStatus: () => call<SyncStatus>("sync_status"),
+  shareToFolder: (folder: string) => call<SyncStatus>("share_to_folder", { folder }),
+  stopFolderSync: () => call<SyncStatus>("stop_folder_sync"),
+  findSharedProjects: (folder: string) => call<SharedProject[]>("find_shared_projects", { folder }),
+  joinSharedProject: (shared: string, path: string) =>
+    call<ProjectSummary>("join_shared_project", { shared, path }),
 };
+
+/** Asks for a folder. Only works in the desktop app. */
+export async function pickFolder(): Promise<string | null> {
+  if (!inDesktopApp) return null;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ directory: true, multiple: false });
+  return typeof picked === "string" ? picked : null;
+}
 
 /**
  * Asks where to save, then writes the PDF there. Returns the path, or null if

@@ -2,6 +2,7 @@
   // Call sheets: one per shoot day. Scenes, cast, locations and what each
   // department needs are filled in from the rest of the project; people type
   // the call times, weather and notes.
+  import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import { formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
   import type { BoardDay, CallSheet, CallTimes } from "$lib/types";
@@ -29,16 +30,18 @@
   }
 
   $effect(() => {
+    void remote.settled; // reload after changes from another computer
     api
       .board()
       .then((b) => {
         days = b.days;
-        if (!dayId && b.days.length) dayId = b.days[0].id;
+        if ((!dayId || !b.days.some((d) => d.id === dayId)) && b.days.length) dayId = b.days[0].id;
       })
       .catch((e) => (error = errorText(e)));
   });
 
   $effect(() => {
+    void remote.settled;
     if (dayId) void run(api.callSheet(dayId));
   });
 

@@ -26,6 +26,8 @@ pub struct Workspace {
     pub(crate) scripts: HashMap<Uuid, Doc>,
     /// The shooting schedule; created with the first shoot day.
     pub(crate) stripboard: Option<(Uuid, Stripboard)>,
+    /// Local changes waiting to be sent to other computers.
+    pub(crate) outbox: crate::sync::Outbox,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,29 +72,33 @@ impl Workspace {
         Self::load(Project::open(root)?)
     }
 
+    /// Makes a local copy of a project shared from another computer. It
+    /// starts empty and fills in as changes arrive.
+    pub fn create_from_manifest(
+        root: impl AsRef<Path>,
+        manifest: &crate::project::Manifest,
+    ) -> Result<Self> {
+        Self::load(Project::create_from_manifest(root, manifest)?)
+    }
+
     fn load(project: Project) -> Result<Self> {
         let catalog = Catalog::new(project.load_doc(project.catalog_id())?);
         let index = Index::open(&project.index_path())?;
+        let outbox = crate::sync::Outbox::default();
+        outbox.watch(project.catalog_id(), catalog.doc());
         let mut ws = Self {
             project,
             catalog,
             index,
             scripts: HashMap::new(),
             stripboard: None,
+            outbox,
         };
-        let board = ws
-            .project
-            .manifest()
-            .documents
-            .iter()
-            .find(|d| d.kind == DocumentKind::Stripboard)
-            .map(|d| d.id);
-        if let Some(id) = board {
-            ws.stripboard = Some((id, Stripboard::new(ws.project.load_doc(id)?)));
-        }
+        ws.adopt_canonical_stripboard()?;
         let ids: Vec<Uuid> = ws.script_ids();
         for id in ids {
             let doc = ws.project.load_doc(id)?;
+            ws.outbox.watch(id, &doc);
             ws.scripts.insert(id, doc);
         }
         ws.reindex()?;
@@ -107,6 +113,10 @@ impl Workspace {
             .filter(|d| d.kind == DocumentKind::Script)
             .map(|d| d.id)
             .collect()
+    }
+
+    pub(crate) fn reindex_pub(&mut self) -> Result<()> {
+        self.reindex()
     }
 
     fn reindex(&mut self) -> Result<()> {
@@ -229,6 +239,8 @@ impl Workspace {
         let meta = self.project.add_document(DocumentKind::Script, title)?;
         let doc = script::new_doc();
         script::write(&doc, &parsed);
+        self.outbox.watch(meta.id, &doc);
+        self.outbox.announce(meta.id, &doc);
         self.scripts.insert(meta.id, doc);
         let suggestions = self.suggest_in(meta.id)?;
         self.save_script(meta.id)?;

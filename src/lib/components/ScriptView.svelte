@@ -2,6 +2,7 @@
   // The screenplay editor with breakdown review. The writer's text is only
   // ever changed by the writer; the app adds and removes tag marks on it.
   import { onDestroy, onMount, untrack } from "svelte";
+  import { remote } from "$lib/remote.svelte";
   import * as Y from "yjs";
   import { EditorState, TextSelection } from "prosemirror-state";
   import { EditorView } from "prosemirror-view";
@@ -88,6 +89,21 @@
   async function refreshScenes() {
     scenes = await api.scenes(meta.id);
   }
+
+  // Changes to this script from another computer: merge them into the open
+  // editor. Yjs keeps everyone's edits and the cursor stays put.
+  $effect(() => {
+    if (!remote.tick) return;
+    untrack(async () => {
+      if (!remote.docs.includes(meta.id)) return;
+      try {
+        Y.applyUpdate(ydoc, fromBase64(await api.docState(meta.id)), "core");
+        await refreshScenes();
+      } catch (e) {
+        error = errorText(e);
+      }
+    });
+  });
 
   onMount(async () => {
     try {
