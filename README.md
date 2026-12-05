@@ -43,7 +43,7 @@ Checks, all run in CI:
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 pnpm check && pnpm test
-pnpm licenses         # fails if any dependency could block commercial productions
+pnpm check-licenses         # fails if any dependency could block commercial productions
 ```
 
 ## Layout
@@ -69,4 +69,4 @@ Copy the folder to back up or move the whole production.
 
 ## Licensing rule for contributions
 
-Every dependency, model, font and training file must allow use on commercial productions with no paid key or watermark: MIT, Apache 2.0, BSD, ISC, zlib, MPL 2.0 or SIL OFL and similar. `pnpm licenses` enforces this for code. Models are trained only on data the project has rights to; users' scripts are never used for training.
+Every dependency, model, font and training file must allow use on commercial productions with no paid key or watermark: MIT, Apache 2.0, BSD, ISC, zlib, MPL 2.0 or SIL OFL and similar. `pnpm check-licenses` enforces this for code. Models are trained only on data the project has rights to; users' scripts are never used for training.
