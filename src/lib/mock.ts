@@ -6,7 +6,27 @@ import * as Y from "yjs";
 import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
 import type {
+  Board,
+  EquipmentItem,
+  EquipmentPatch,
+  SceneShots,
+  ShotPatch,
+  CallSheet,
+  CallTimes,
+  CastCall,
+  CastCallPatch,
+  CastMember,
+  CastPatch,
+  CrewMember,
+  CrewPatch,
+  DayNeeds,
+  Location,
+  LocationPatch,
+  BoardDay,
+  BoardStrip,
   CategoryStyle,
+  DayPatch,
+  SceneStrip,
   DepartmentItem,
   DocumentKind,
   DocumentMeta,
@@ -26,6 +46,17 @@ interface MockProject {
   documents: DocumentMeta[];
   elements: Element[];
   docs: Map<string, Y.Doc>;
+  /** Shoot days; strips are "s:<sid>" or "b:<text>" like the core's stripboard. */
+  days: Array<{ id: string; date: string; notes: string; strips: string[] }>;
+  /** Records keyed like the core: cast by element id, locations by SET, crew by id, calls by day id. */
+  cast: Record<string, Record<string, string>>;
+  locations: Record<string, Record<string, string>>;
+  crew: Record<string, Record<string, string>>;
+  calls: Record<string, Record<string, string>>;
+  /** Shots by id (fields incl. sid) and their order per scene, like the core. */
+  shots: Record<string, Record<string, string>>;
+  shotOrder: Record<string, string[]>;
+  equipment: Record<string, Record<string, string>>;
 }
 
 let project: MockProject | null = null;
@@ -59,6 +90,190 @@ function summary(): ProjectSummary {
   };
 }
 
+function allStrips(): SceneStrip[] {
+  const p = need();
+  return p.documents
+    .filter((d) => d.kind === "script")
+    .flatMap((d) =>
+      script.scenes(doc(d.id)).map((s) => {
+        const seen = new Set<string>();
+        const cast = [
+          ...s.tags.filter((t) => t.category === "cast" && t.status === "accepted").map((t) => t.name),
+          ...s.speaking,
+        ].filter((n) => !seen.has(n.toUpperCase()) && seen.add(n.toUpperCase()));
+        return { sid: s.sid, script: d.id, number: s.number, heading: s.heading, int_ext: s.int_ext, set: s.set, time: s.time, eighths: s.eighths, cast };
+      }),
+    );
+}
+
+function board(): Board {
+  const all = allStrips();
+  const scheduled = new Set<string>();
+  const days: BoardDay[] = need().days.map((d) => {
+    const strips: BoardStrip[] = d.strips.map((raw) => {
+      if (raw.startsWith("b:")) return { kind: "banner", text: raw.slice(2) };
+      const sid = raw.slice(2);
+      scheduled.add(sid);
+      const scene = all.find((s) => s.sid === sid);
+      return scene ? { kind: "scene", scene } : { kind: "missing", sid };
+    });
+    const eighths = strips.reduce((n, s) => n + (s.kind === "scene" ? s.scene.eighths : 0), 0);
+    return { id: d.id, date: d.date, notes: d.notes, strips, eighths };
+  });
+  return { days, unscheduled: all.filter((s) => !scheduled.has(s.sid)) };
+}
+
+function writeRecord(store: Record<string, Record<string, string>>, key: string, patch: object) {
+  const r = (store[key] ??= {});
+  for (const [k, v] of Object.entries(patch)) if (typeof v === "string") r[k] = v.trim();
+}
+
+function scriptDocs(): Y.Doc[] {
+  return need().documents.filter((d) => d.kind === "script").map((d) => doc(d.id));
+}
+
+function writeShot(id: string, patch: ShotPatch, sid?: string) {
+  const { done, ...text } = patch;
+  writeRecord(need().shots, id, { ...text, ...(sid ? { sid } : {}), ...(done === undefined ? {} : { done: done ? "yes" : "" }) });
+}
+
+function shotList(): SceneShots[] {
+  const p = need();
+  return allStrips().map((scene) => {
+    const order = p.shotOrder[scene.sid] ?? [];
+    const mine = Object.entries(p.shots)
+      .filter(([, f]) => f.sid === scene.sid)
+      .sort(([a], [b]) => (order.indexOf(a) + 1 || 1e9) - (order.indexOf(b) + 1 || 1e9) || a.localeCompare(b));
+    return {
+      scene,
+      shots: mine.map(([id, f], i) => ({
+        id, sid: scene.sid, number: `${scene.number}${letters(i)}`, size: f.size ?? "", angle: f.angle ?? "", movement: f.movement ?? "",
+        lens: f.lens ?? "", description: f.description ?? "", notes: f.notes ?? "", done: f.done === "yes",
+      })),
+    };
+  });
+}
+
+function letters(n: number): string {
+  let s = "";
+  for (n += 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
+function equipmentList(): EquipmentItem[] {
+  return Object.entries(need().equipment)
+    .map(([id, f]) => ({
+      id, department: f.department ?? "", name: f.name ?? "", quantity: f.quantity ?? "", vendor: f.vendor ?? "", pickup: f.pickup ?? "",
+      return_date: f.return_date ?? "", cost: f.cost ?? "", notes: f.notes ?? "", element: f.element || null,
+    }))
+    .sort((a, b) => a.department.toLowerCase().localeCompare(b.department.toLowerCase()) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+}
+
+function castList(): CastMember[] {
+  const p = need();
+  const out: CastMember[] = script.department(scriptDocs(), p.elements, "cast").map((d) => {
+    const r = p.cast[d.element.id] ?? {};
+    const fixed = Number(r.number) > 0 ? Number(r.number) : 0;
+    return { element: d.element, number: fixed, number_fixed: fixed > 0, actor: r.actor ?? "", phone: r.phone ?? "", email: r.email ?? "", scenes: d.scenes, eighths: d.eighths };
+  });
+  const taken = new Set(out.filter((c) => c.number_fixed).map((c) => c.number));
+  let next = 1;
+  for (const c of out
+    .filter((c) => !c.number_fixed)
+    .sort((a, b) => b.eighths - a.eighths || b.scenes.length - a.scenes.length || a.element.name.localeCompare(b.element.name))) {
+    while (taken.has(next)) next++;
+    c.number = next;
+    taken.add(next);
+  }
+  return out.sort((a, b) => a.number - b.number);
+}
+
+function locationList(): Location[] {
+  const p = need();
+  const order: string[] = [];
+  const scenesBySet: Record<string, string[]> = {};
+  for (const d of scriptDocs())
+    for (const s of script.scenes(d)) {
+      const key = s.set.trim().toUpperCase();
+      if (!key) continue;
+      if (!scenesBySet[key]) order.push(key);
+      (scenesBySet[key] ??= []).push(s.number);
+    }
+  return order.map((set) => {
+    const r = p.locations[set] ?? {};
+    return { set, scenes: scenesBySet[set], address: r.address ?? "", contact: r.contact ?? "", phone: r.phone ?? "", parking: r.parking ?? "", hospital: r.hospital ?? "", notes: r.notes ?? "" };
+  });
+}
+
+function crewList(): CrewMember[] {
+  return Object.entries(need().crew)
+    .map(([id, r]) => ({ id, name: r.name ?? "", role: r.role ?? "", department: r.department ?? "", phone: r.phone ?? "", email: r.email ?? "" }))
+    .sort((a, b) => a.department.localeCompare(b.department) || a.role.localeCompare(b.role) || a.name.localeCompare(b.name));
+}
+
+function callSheet(dayId: string): CallSheet {
+  const b = board();
+  const index = b.days.findIndex((d) => d.id === dayId);
+  if (index < 0) throw new Error(`no shoot day with id ${dayId}`);
+  const d = b.days[index];
+  const f = need().calls[dayId] ?? {};
+  const get = (k: string) => f[k] ?? "";
+  const scenes = d.strips.flatMap((s) => (s.kind === "scene" ? [s.scene] : []));
+  const sets = [...new Set(scenes.map((s) => s.set.trim().toUpperCase()))];
+  const allLocations = locationList();
+  const members = castList();
+  const cast: CastCall[] = [];
+  for (const s of scenes)
+    for (const name of s.cast) {
+      const m = members.find((x) => x.element.name.toLowerCase() === name.toLowerCase());
+      const character = m?.element.name ?? name;
+      const existing = cast.find((c) => c.character.toLowerCase() === character.toLowerCase());
+      if (existing) {
+        if (!existing.scenes.includes(s.number)) existing.scenes.push(s.number);
+        continue;
+      }
+      const key = `cast:${m?.element.id ?? character.toUpperCase()}`;
+      cast.push({
+        element: m?.element.id ?? null, number: m?.number ?? null, character, actor: m?.actor ?? "", phone: m?.phone ?? "",
+        scenes: [s.number], pickup: get(`${key}:pickup`), makeup: get(`${key}:makeup`), on_set: get(`${key}:on_set`),
+      });
+    }
+  cast.sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9) || a.character.localeCompare(b.character));
+  const sids = new Set(scenes.map((s) => s.sid));
+  const dayScenes = scriptDocs().flatMap((x) => script.scenes(x)).filter((s) => sids.has(s.sid));
+  const needs: DayNeeds[] = need()
+    .palette.filter((c) => c.id !== "cast")
+    .map((c) => {
+      const seen = new Set<string>();
+      const items = dayScenes
+        .flatMap((s) => s.tags)
+        .filter((t) => t.category === c.id && t.status === "accepted")
+        .map((t) => t.name)
+        .filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
+      return { category: c.id, label: c.label, color: c.color, items };
+    })
+    .filter((n) => n.items.length);
+  return {
+    day: d.id, day_number: index + 1, day_count: b.days.length, date: d.date, production: need().title,
+    times: { crew_call: get("crew_call"), shoot_call: get("shoot_call"), lunch: get("lunch"), wrap: get("wrap"), weather: get("weather"), sunrise: get("sunrise"), sunset: get("sunset"), notes: get("notes") },
+    scenes, banners: d.strips.flatMap((s) => (s.kind === "banner" ? [s.text] : [])), eighths: d.eighths,
+    locations: sets.flatMap((k) => allLocations.filter((l) => l.set === k)),
+    cast, crew: crewList().map((member) => ({ member, call: get(`crew:${member.id}`) })), needs,
+  };
+}
+
+function day(id: string) {
+  const d = need().days.find((x) => x.id === id);
+  if (!d) throw new Error(`no shoot day with id ${id}`);
+  return d;
+}
+
+function checkDate(date: string): string {
+  const d = date.trim();
+  if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error(`"${d}" is not a date (use YYYY-MM-DD)`);
+  return d;
+}
+
 function cleanName(name: string): string {
   const n = name.trim();
   if (!n) throw new Error("an element needs a name");
@@ -81,6 +296,14 @@ export const mock = {
       documents: [{ id: uuid(), kind: "catalog", title: "Catalog", created_at: new Date().toISOString() }],
       elements: [],
       docs: new Map(),
+      days: [],
+      cast: {},
+      locations: {},
+      crew: {},
+      calls: {},
+      shots: {},
+      shotOrder: {},
+      equipment: {},
     };
     return summary();
   },
@@ -160,6 +383,174 @@ export const mock = {
     throw new Error("saving a PDF needs the desktop app");
   },
   export_department_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
+  board: (): Board => board(),
+  add_shoot_day({ date }: { date: string }): Board {
+    checkDate(date);
+    need().days.push({ id: uuid(), date: date.trim(), notes: "", strips: [] });
+    return board();
+  },
+  update_shoot_day({ id, patch }: { id: string; patch: DayPatch }): Board {
+    const d = day(id);
+    if (patch.date != null) d.date = checkDate(patch.date);
+    if (patch.notes != null) d.notes = patch.notes.trim();
+    return board();
+  },
+  remove_shoot_day({ id }: { id: string }): Board {
+    const p = need();
+    day(id);
+    p.days = p.days.filter((d) => d.id !== id);
+    return board();
+  },
+  move_shoot_day({ id, to }: { id: string; to: number }): Board {
+    const p = need();
+    const d = day(id);
+    p.days = p.days.filter((x) => x !== d);
+    p.days.splice(Math.min(to, p.days.length), 0, d);
+    return board();
+  },
+  move_strip({ sid, day: dayId, index }: { sid: string; day: string | null; index: number }): Board {
+    const target = dayId ? day(dayId) : null;
+    if (target && !allStrips().some((s) => s.sid === sid)) throw new Error("that scene isn't in any script");
+    const key = `s:${sid}`;
+    for (const d of need().days) {
+      for (let i = d.strips.length - 1; i >= 0; i--) {
+        if (d.strips[i] !== key) continue;
+        if (d === target && i < index) index--;
+        d.strips.splice(i, 1);
+      }
+    }
+    target?.strips.splice(Math.min(index, target.strips.length), 0, key);
+    return board();
+  },
+  add_banner({ day: dayId, index, text }: { day: string; index: number; text: string }): Board {
+    if (!text.trim()) throw new Error("a banner needs some text");
+    const d = day(dayId);
+    d.strips.splice(Math.min(index, d.strips.length), 0, `b:${text.trim()}`);
+    return board();
+  },
+  remove_banner({ day: dayId, index }: { day: string; index: number }): Board {
+    const d = day(dayId);
+    if (!d.strips[index]?.startsWith("b:")) throw new Error("there is no banner there");
+    d.strips.splice(index, 1);
+    return board();
+  },
+  cast_list: (): CastMember[] => castList(),
+  update_cast({ element, patch }: { element: string; patch: CastPatch }): CastMember[] {
+    if (!need().elements.some((e) => e.id === element && e.category === "cast")) throw new Error(`no element with id ${element}`);
+    const n = patch.number?.trim();
+    if (n && !(Number.isInteger(Number(n)) && Number(n) > 0)) throw new Error(`"${n}" is not a cast number (use 1, 2, 3…)`);
+    writeRecord(need().cast, element, patch);
+    return castList();
+  },
+  locations: (): Location[] => locationList(),
+  update_location({ set, patch }: { set: string; patch: LocationPatch }): Location[] {
+    const key = set.trim().toUpperCase();
+    if (!key) throw new Error("a location needs a set name");
+    writeRecord(need().locations, key, patch);
+    return locationList();
+  },
+  crew: (): CrewMember[] => crewList(),
+  add_crew({ patch }: { patch: CrewPatch }): CrewMember[] {
+    if (!patch.name?.trim()) throw new Error("a crew member needs a name");
+    writeRecord(need().crew, uuid(), patch);
+    return crewList();
+  },
+  update_crew({ id, patch }: { id: string; patch: CrewPatch }): CrewMember[] {
+    if (!need().crew[id]) throw new Error(`no crew member with id ${id}`);
+    if (patch.name !== undefined && !patch.name.trim()) throw new Error("a crew member needs a name");
+    writeRecord(need().crew, id, patch);
+    return crewList();
+  },
+  remove_crew({ id }: { id: string }): CrewMember[] {
+    delete need().crew[id];
+    return crewList();
+  },
+  call_sheet: ({ day: d }: { day: string }): CallSheet => callSheet(d),
+  update_call_times({ day: d, patch }: { day: string; patch: Partial<CallTimes> }): CallSheet {
+    day(d);
+    writeRecord(need().calls, d, patch);
+    return callSheet(d);
+  },
+  update_cast_call({ day: d, element, character, patch }: { day: string; element: string | null; character: string; patch: CastCallPatch }): CallSheet {
+    day(d);
+    const key = `cast:${element ?? character.trim().toUpperCase()}`;
+    writeRecord(need().calls, d, Object.fromEntries(Object.entries(patch).map(([k, v]) => [`${key}:${k}`, v])));
+    return callSheet(d);
+  },
+  update_crew_call({ day: d, crew, call }: { day: string; crew: string; call: string }): CallSheet {
+    day(d);
+    writeRecord(need().calls, d, { [`crew:${crew}`]: call });
+    return callSheet(d);
+  },
+  shot_list: (): SceneShots[] => shotList(),
+  add_shot({ sid, patch }: { sid: string; patch: ShotPatch }): SceneShots[] {
+    if (!allStrips().some((s) => s.sid === sid)) throw new Error("that scene isn't in any script");
+    const id = uuid();
+    writeShot(id, { ...patch }, sid);
+    (need().shotOrder[sid] ??= []).push(id);
+    return shotList();
+  },
+  update_shot({ id, patch }: { id: string; patch: ShotPatch }): SceneShots[] {
+    if (!need().shots[id]) throw new Error(`no shot with id ${id}`);
+    writeShot(id, patch);
+    return shotList();
+  },
+  remove_shot({ id }: { id: string }): SceneShots[] {
+    const p = need();
+    const s = p.shots[id];
+    if (!s) throw new Error(`no shot with id ${id}`);
+    delete p.shots[id];
+    p.shotOrder[s.sid] = (p.shotOrder[s.sid] ?? []).filter((x) => x !== id);
+    return shotList();
+  },
+  move_shot({ id, to }: { id: string; to: number }): SceneShots[] {
+    const p = need();
+    const s = p.shots[id];
+    if (!s) throw new Error(`no shot with id ${id}`);
+    const ids = (shotList().find((x) => x.scene.sid === s.sid)?.shots ?? []).map((x) => x.id).filter((x) => x !== id);
+    ids.splice(Math.min(to, ids.length), 0, id);
+    p.shotOrder[s.sid] = ids;
+    return shotList();
+  },
+  export_shot_list_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
+  equipment: (): EquipmentItem[] => equipmentList(),
+  add_equipment({ patch }: { patch: EquipmentPatch }): EquipmentItem[] {
+    if (!patch.name?.trim()) throw new Error("an equipment row needs a name");
+    checkDate(patch.pickup ?? "");
+    checkDate(patch.return_date ?? "");
+    writeRecord(need().equipment, uuid(), patch);
+    return equipmentList();
+  },
+  update_equipment({ id, patch }: { id: string; patch: EquipmentPatch }): EquipmentItem[] {
+    if (!need().equipment[id]) throw new Error(`no equipment row with id ${id}`);
+    if (patch.name !== undefined && !patch.name.trim()) throw new Error("an equipment row needs a name");
+    checkDate(patch.pickup ?? "");
+    checkDate(patch.return_date ?? "");
+    writeRecord(need().equipment, id, patch);
+    return equipmentList();
+  },
+  remove_equipment({ id }: { id: string }): EquipmentItem[] {
+    delete need().equipment[id];
+    return equipmentList();
+  },
+  equipment_from_breakdown({ category, department }: { category: string; department: string }): { items: EquipmentItem[]; added: number } {
+    checkCategory(category);
+    const linked = new Set(equipmentList().map((e) => e.element));
+    const add = need().elements.filter((e) => e.category === category && !linked.has(e.id));
+    for (const e of add) writeRecord(need().equipment, uuid(), { department, name: e.name, quantity: "1", notes: e.notes || undefined, element: e.id });
+    return { items: equipmentList(), added: add.length };
+  },
+  export_equipment_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
+  export_call_sheet_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
+  export_schedule_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
   },
   set_palette({ palette }: { palette: CategoryStyle[] }): ProjectSummary {

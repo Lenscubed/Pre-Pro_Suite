@@ -7,7 +7,10 @@
 
 use std::sync::LazyLock;
 
-use prepro_core::{CategoryStyle, DepartmentItem, Scene, TagStatus};
+use prepro_core::{
+    Board, BoardStrip, CallSheet, CategoryStyle, DepartmentItem, EquipmentItem, Scene, SceneShots,
+    SceneStrip, TagStatus,
+};
 use serde::Serialize;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
 use typst::foundations::{Bytes, Datetime, Duration};
@@ -121,6 +124,154 @@ pub fn department_list(
         "items": rows,
     });
     render(include_str!("../templates/department.typ"), &data)
+}
+
+/// Strip color by the industry convention: white for interior day, yellow
+/// for exterior day, blue for interior night, green for exterior night.
+pub fn strip_color(int_ext: Option<&str>, time: Option<&str>) -> &'static str {
+    let ext = int_ext.is_some_and(|s| s.trim().to_uppercase().starts_with("EXT"));
+    let t = time.unwrap_or("").to_uppercase();
+    let night = ["NIGHT", "EVENING", "DUSK"].iter().any(|w| t.contains(w));
+    match (ext, night) {
+        (false, false) => "#ffffff",
+        (true, false) => "#fff3a3",
+        (false, true) => "#b9d4ff",
+        (true, true) => "#bfe8c4",
+    }
+}
+
+/// The shooting schedule: every day with its strips, then unscheduled scenes.
+pub fn schedule(production: &str, board: &Board, paper: Paper) -> Result<Vec<u8>> {
+    let row = |s: &SceneStrip| {
+        serde_json::json!({
+            "kind": "scene",
+            "number": s.number,
+            "int_ext": s.int_ext.as_deref().unwrap_or(""),
+            "set": s.set,
+            "time": s.time.as_deref().unwrap_or(""),
+            "pages": pages(s.eighths),
+            "cast": s.cast.join(", "),
+            "color": strip_color(s.int_ext.as_deref(), s.time.as_deref()),
+        })
+    };
+    let days: Vec<_> = board
+        .days
+        .iter()
+        .map(|d| {
+            let strips: Vec<_> = d
+                .strips
+                .iter()
+                .map(|s| match s {
+                    BoardStrip::Scene { scene } => row(scene),
+                    BoardStrip::Missing { .. } => serde_json::json!({ "kind": "banner", "text": "Scene removed from the script" }),
+                    BoardStrip::Banner { text } => serde_json::json!({ "kind": "banner", "text": text }),
+                })
+                .collect();
+            serde_json::json!({
+                "date": d.date,
+                "notes": d.notes,
+                "pages": pages(d.eighths),
+                "strips": strips,
+            })
+        })
+        .collect();
+    let data = serde_json::json!({
+        "production": production,
+        "paper": paper,
+        "days": days,
+        "unscheduled": board.unscheduled.iter().map(row).collect::<Vec<_>>(),
+    });
+    render(include_str!("../templates/schedule.typ"), &data)
+}
+
+/// One day's call sheet.
+pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
+    let scenes: Vec<_> = sheet
+        .scenes
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "number": s.number,
+                "int_ext": s.int_ext.as_deref().unwrap_or(""),
+                "set": s.set,
+                "time": s.time.as_deref().unwrap_or(""),
+                "pages": pages(s.eighths),
+                "cast": s.cast.join(", "),
+                "color": strip_color(s.int_ext.as_deref(), s.time.as_deref()),
+            })
+        })
+        .collect();
+    let data = serde_json::json!({
+        "production": sheet.production,
+        "paper": paper,
+        "day_number": sheet.day_number,
+        "day_count": sheet.day_count,
+        "date": sheet.date,
+        "times": sheet.times,
+        "pages": pages(sheet.eighths),
+        "scenes": scenes,
+        "banners": sheet.banners,
+        "locations": sheet.locations,
+        "cast": sheet.cast.iter().map(|c| serde_json::json!({
+            "number": c.number.map(|n| n.to_string()).unwrap_or_default(),
+            "character": c.character,
+            "actor": c.actor,
+            "phone": c.phone,
+            "scenes": c.scenes.join(", "),
+            "pickup": c.pickup,
+            "makeup": c.makeup,
+            "on_set": c.on_set,
+        })).collect::<Vec<_>>(),
+        "crew": sheet.crew.iter().map(|c| serde_json::json!({
+            "name": c.member.name,
+            "role": c.member.role,
+            "department": c.member.department,
+            "phone": c.member.phone,
+            "call": if c.call.is_empty() { sheet.times.crew_call.clone() } else { c.call.clone() },
+        })).collect::<Vec<_>>(),
+        "needs": sheet.needs,
+    });
+    render(include_str!("../templates/callsheet.typ"), &data)
+}
+
+/// The shot list: each scene that has shots, with its shots in order.
+pub fn shot_list(production: &str, list: &[SceneShots], paper: Paper) -> Result<Vec<u8>> {
+    let scenes: Vec<_> = list
+        .iter()
+        .filter(|s| !s.shots.is_empty())
+        .map(|s| {
+            serde_json::json!({
+                "heading": s.scene.heading,
+                "number": s.scene.number,
+                "color": strip_color(s.scene.int_ext.as_deref(), s.scene.time.as_deref()),
+                "shots": s.shots,
+            })
+        })
+        .collect();
+    let data = serde_json::json!({ "production": production, "paper": paper, "scenes": scenes });
+    render(include_str!("../templates/shotlist.typ"), &data)
+}
+
+/// The equipment list, grouped by department.
+pub fn equipment(production: &str, items: &[EquipmentItem], paper: Paper) -> Result<Vec<u8>> {
+    let mut groups: Vec<(String, Vec<&EquipmentItem>)> = Vec::new();
+    for i in items {
+        let dept = if i.department.trim().is_empty() {
+            "Other".to_owned()
+        } else {
+            i.department.clone()
+        };
+        match groups.iter_mut().find(|(d, _)| *d == dept) {
+            Some((_, v)) => v.push(i),
+            None => groups.push((dept, vec![i])),
+        }
+    }
+    let data = serde_json::json!({
+        "production": production,
+        "paper": paper,
+        "groups": groups.iter().map(|(d, v)| serde_json::json!({ "department": d, "items": v })).collect::<Vec<_>>(),
+    });
+    render(include_str!("../templates/equipment.typ"), &data)
 }
 
 /// Page length the way crews write it: "1 3/8", "4/8", "2".
@@ -243,12 +394,8 @@ mod tests {
             tags: vec![
                 tag("cast", "MARA", TagStatus::Accepted),
                 tag("props", "OLD REVOLVER", TagStatus::Accepted),
-                // Markup-looking text must come out as plain text.
-                tag(
-                    "props",
-                    "#set page(width: 1pt) *bold* $x$",
-                    TagStatus::Accepted,
-                ),
+                tag("wardrobe", "red coat", TagStatus::Accepted),
+                tag("sound_music", "KNOCK", TagStatus::Accepted),
                 tag("props", "CHIPPED TEAPOT", TagStatus::Suggested),
             ],
             speaking: vec!["HALE".into(), "MARA".into()],
@@ -259,6 +406,202 @@ mod tests {
         if let Ok(dir) = std::env::var("PREPRO_PDF_OUT") {
             std::fs::write(std::path::Path::new(&dir).join(name), pdf).unwrap();
         }
+    }
+
+    #[test]
+    fn renders_schedule() {
+        use prepro_core::{BoardDay, Uuid};
+        let strip = SceneStrip {
+            sid: "a".into(),
+            script: Uuid::new_v4(),
+            number: "1".into(),
+            heading: "INT. KITCHEN - NIGHT".into(),
+            int_ext: Some("INT.".into()),
+            set: "KITCHEN".into(),
+            time: Some("NIGHT".into()),
+            eighths: 11,
+            cast: vec!["MARA".into(), "HALE".into()],
+        };
+        let board = Board {
+            days: vec![BoardDay {
+                id: Uuid::new_v4(),
+                date: "2027-01-04".into(),
+                notes: "Bring rain gear".into(),
+                strips: vec![
+                    BoardStrip::Scene {
+                        scene: strip.clone(),
+                    },
+                    BoardStrip::Banner {
+                        text: "Company move".into(),
+                    },
+                    BoardStrip::Missing { sid: "x".into() },
+                ],
+                eighths: 11,
+            }],
+            unscheduled: vec![SceneStrip {
+                number: "2".into(),
+                int_ext: Some("EXT.".into()),
+                time: Some("DAY".into()),
+                ..strip
+            }],
+        };
+        let pdf = schedule("The Long Night", &board, Paper::UsLetter).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("schedule.pdf", &pdf);
+        let empty = Board {
+            days: vec![],
+            unscheduled: vec![],
+        };
+        assert!(
+            schedule("X", &empty, Paper::A4)
+                .unwrap()
+                .starts_with(b"%PDF")
+        );
+        assert_eq!(strip_color(Some("EXT."), Some("NIGHT")), "#bfe8c4");
+        assert_eq!(strip_color(Some("INT."), None), "#ffffff");
+    }
+
+    #[test]
+    fn renders_call_sheet() {
+        use prepro_core::{
+            CallTimes, CastCall, CrewCall, CrewMember, DayNeeds, Location, SceneStrip, Uuid,
+        };
+        let strip = SceneStrip {
+            sid: "a".into(),
+            script: Uuid::new_v4(),
+            number: "1".into(),
+            heading: "INT. KITCHEN - NIGHT".into(),
+            int_ext: Some("INT.".into()),
+            set: "KITCHEN".into(),
+            time: Some("NIGHT".into()),
+            eighths: 11,
+            cast: vec!["MARA".into(), "HALE".into()],
+        };
+        let sheet = CallSheet {
+            day: Uuid::new_v4(),
+            day_number: 1,
+            day_count: 3,
+            date: "2027-01-04".into(),
+            production: "The Long Night".into(),
+            times: CallTimes {
+                crew_call: "7:00 AM".into(),
+                shoot_call: "8:30 AM".into(),
+                lunch: "1:00 PM".into(),
+                wrap: "7:00 PM".into(),
+                weather: "Rain, 48°F".into(),
+                sunrise: "7:18 AM".into(),
+                sunset: "4:52 PM".into(),
+                notes: "Closed set for scene 1.".into(),
+            },
+            scenes: vec![strip],
+            banners: vec!["Company move".into()],
+            eighths: 11,
+            locations: vec![Location {
+                set: "KITCHEN".into(),
+                scenes: vec!["1".into()],
+                address: "12 Elm St".into(),
+                contact: "Pat".into(),
+                phone: "555-0100".into(),
+                parking: "Street, north side".into(),
+                hospital: "St. Mary's, 3 mi".into(),
+                notes: String::new(),
+            }],
+            cast: vec![CastCall {
+                element: None,
+                number: Some(1),
+                character: "MARA".into(),
+                actor: "Sam Lee".into(),
+                phone: "555-0101".into(),
+                scenes: vec!["1".into()],
+                pickup: String::new(),
+                makeup: "6:30 AM".into(),
+                on_set: "8:00 AM".into(),
+            }],
+            crew: vec![CrewCall {
+                member: CrewMember {
+                    id: Uuid::new_v4(),
+                    name: "Ana Ruiz".into(),
+                    role: "Director of photography".into(),
+                    department: "Camera".into(),
+                    phone: "555-0102".into(),
+                    email: String::new(),
+                },
+                call: String::new(),
+            }],
+            needs: vec![DayNeeds {
+                category: "props".into(),
+                label: "Props".into(),
+                color: "#8e4ec6".into(),
+                items: vec!["OLD REVOLVER".into(), "red coat".into()],
+            }],
+        };
+        let pdf = call_sheet(&sheet, Paper::UsLetter).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("callsheet.pdf", &pdf);
+    }
+
+    #[test]
+    fn renders_shot_list_and_equipment() {
+        use prepro_core::{Shot, Uuid};
+        let scene = SceneStrip {
+            sid: "a".into(),
+            script: Uuid::new_v4(),
+            number: "1".into(),
+            heading: "INT. KITCHEN - NIGHT".into(),
+            int_ext: Some("INT.".into()),
+            set: "KITCHEN".into(),
+            time: Some("NIGHT".into()),
+            eighths: 11,
+            cast: vec![],
+        };
+        let shot = |n: &str, d: &str| Shot {
+            id: Uuid::new_v4(),
+            sid: "a".into(),
+            number: n.into(),
+            size: "Wide".into(),
+            angle: "Eye level".into(),
+            movement: "Static".into(),
+            lens: "24mm".into(),
+            description: d.into(),
+            notes: String::new(),
+            done: n == "1A",
+        };
+        let list = [SceneShots {
+            scene,
+            shots: vec![shot("1A", "Mara at the sink"), shot("1B", "Her hands")],
+        }];
+        let pdf = shot_list("The Long Night", &list, Paper::UsLetter).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("shotlist.pdf", &pdf);
+        assert!(shot_list("X", &[], Paper::A4).unwrap().starts_with(b"%PDF"));
+
+        let item = EquipmentItem {
+            id: Uuid::new_v4(),
+            department: "Camera".into(),
+            name: "Tripod".into(),
+            quantity: "2".into(),
+            vendor: "Rental house".into(),
+            pickup: "2027-01-02".into(),
+            return_date: "2027-01-08".into(),
+            cost: "$40".into(),
+            notes: String::new(),
+            element: None,
+        };
+        let pdf = equipment(
+            "The Long Night",
+            &[
+                item.clone(),
+                EquipmentItem {
+                    department: String::new(),
+                    name: "Gaffer tape".into(),
+                    ..item
+                },
+            ],
+            Paper::UsLetter,
+        )
+        .unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("equipment.pdf", &pdf);
     }
 
     #[test]
@@ -301,6 +644,27 @@ mod tests {
         assert!(with.starts_with(b"%PDF"));
         let none = breakdown_sheets("X", "Y", &[], &default_palette(), false, Paper::A4).unwrap();
         assert!(none.starts_with(b"%PDF"));
+    }
+
+    #[test]
+    fn typed_text_is_never_markup() {
+        // Text that looks like Typst code must print as plain text, not run.
+        let mut s = scene();
+        s.tags.push(tag(
+            "props",
+            "#set page(width: 1pt) *bold* $x$ #panic()",
+            TagStatus::Accepted,
+        ));
+        let pdf = breakdown_sheets(
+            "#panic()",
+            "*x*",
+            &[s],
+            &default_palette(),
+            false,
+            Paper::A4,
+        )
+        .unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
     }
 
     #[test]

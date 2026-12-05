@@ -4,7 +4,12 @@
   export type Nav =
     | { kind: "script"; doc: DocumentMeta }
     | { kind: "breakdown"; doc: DocumentMeta; sid?: string | null }
-    | { kind: "department"; category?: string };
+    | { kind: "department"; category?: string }
+    | { kind: "stripboard" }
+    | { kind: "people"; tab?: "cast" | "crew" | "locations" }
+    | { kind: "call_sheets" }
+    | { kind: "shot_list" }
+    | { kind: "equipment" };
 </script>
 
 <script lang="ts">
@@ -41,6 +46,7 @@
   }
 
   let current = $state<ProjectSummary | null>(null);
+  let shootDays = $state(0);
   // Counts may have changed while another screen was open.
   onMount(refresh);
   const s = $derived(current ?? summary);
@@ -49,6 +55,7 @@
   async function refresh() {
     try {
       current = await api.summary();
+      shootDays = (await api.board()).days.length;
     } catch (e) {
       error = errorText(e);
     }
@@ -104,6 +111,16 @@
           {:else}
             <PaperworkCard {card}><span class="small muted">Import a script first.</span></PaperworkCard>
           {/if}
+        {:else if card.key === "shot_list"}
+          <PaperworkCard {card} onopen={() => onnav({ kind: "shot_list" })} />
+        {:else if card.key === "equipment"}
+          <PaperworkCard {card} onopen={() => onnav({ kind: "equipment" })} />
+        {:else if card.key === "call_sheets"}
+          <PaperworkCard {card} onopen={() => onnav({ kind: "call_sheets" })} />
+        {:else if card.key === "people"}
+          <PaperworkCard {card} onopen={() => onnav({ kind: "people" })} />
+        {:else if card.key === "stripboard"}
+          <PaperworkCard {card} onopen={() => onnav({ kind: "stripboard" })} />
         {:else if card.key === "departments"}
           <PaperworkCard {card} onopen={() => onnav({ kind: "department" })} />
         {:else}
@@ -112,7 +129,7 @@
       {/each}
     </section>
     <aside>
-      <NextSteps steps={nextSteps(s.element_total, scripts.length)} />
+      <NextSteps steps={nextSteps(s.element_total, scripts.length, shootDays)} />
       <Palette categories={s.categories} />
     </aside>
   </div>

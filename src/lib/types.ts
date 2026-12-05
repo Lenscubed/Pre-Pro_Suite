@@ -86,3 +86,176 @@ export interface DepartmentItem {
 
 /** Paper size for PDFs (prepro_pdf::Paper). */
 export type Paper = "us-letter" | "a4";
+
+/** A scene as a stripboard strip (prepro_core::SceneStrip). */
+export interface SceneStrip {
+  sid: string;
+  script: string;
+  number: string;
+  heading: string;
+  int_ext: string | null;
+  set: string;
+  time: string | null;
+  eighths: number;
+  cast: string[];
+}
+
+export type BoardStrip =
+  | { kind: "scene"; scene: SceneStrip }
+  | { kind: "missing"; sid: string }
+  | { kind: "banner"; text: string };
+
+export interface BoardDay {
+  id: string;
+  /** YYYY-MM-DD, or "" while not set. */
+  date: string;
+  notes: string;
+  strips: BoardStrip[];
+  eighths: number;
+}
+
+export interface Board {
+  days: BoardDay[];
+  unscheduled: SceneStrip[];
+}
+
+export interface DayPatch {
+  date?: string | null;
+  notes?: string | null;
+}
+
+export interface CastMember {
+  element: Element;
+  /** Cast ID number for call sheets. */
+  number: number;
+  /** True when a person typed the number. */
+  number_fixed: boolean;
+  actor: string;
+  phone: string;
+  email: string;
+  scenes: string[];
+  eighths: number;
+}
+
+export interface CastPatch {
+  /** "" clears a typed number. */
+  number?: string;
+  actor?: string;
+  phone?: string;
+  email?: string;
+}
+
+export interface Location {
+  set: string;
+  scenes: string[];
+  address: string;
+  contact: string;
+  phone: string;
+  parking: string;
+  hospital: string;
+  notes: string;
+}
+
+export type LocationPatch = Partial<Omit<Location, "set" | "scenes">>;
+
+export interface CrewMember {
+  id: string;
+  name: string;
+  role: string;
+  department: string;
+  phone: string;
+  email: string;
+}
+
+export type CrewPatch = Partial<Omit<CrewMember, "id">>;
+
+export interface CallTimes {
+  crew_call: string;
+  shoot_call: string;
+  lunch: string;
+  wrap: string;
+  weather: string;
+  sunrise: string;
+  sunset: string;
+  notes: string;
+}
+
+export interface CastCall {
+  element: string | null;
+  number: number | null;
+  character: string;
+  actor: string;
+  phone: string;
+  scenes: string[];
+  pickup: string;
+  makeup: string;
+  on_set: string;
+}
+
+export type CastCallPatch = Partial<Pick<CastCall, "pickup" | "makeup" | "on_set">>;
+
+export interface CrewCall {
+  member: CrewMember;
+  /** "" means the general crew call. */
+  call: string;
+}
+
+export interface DayNeeds {
+  category: string;
+  label: string;
+  color: string;
+  items: string[];
+}
+
+export interface CallSheet {
+  day: string;
+  day_number: number;
+  day_count: number;
+  date: string;
+  production: string;
+  times: CallTimes;
+  scenes: SceneStrip[];
+  banners: string[];
+  eighths: number;
+  locations: Location[];
+  cast: CastCall[];
+  crew: CrewCall[];
+  needs: DayNeeds[];
+}
+
+export interface Shot {
+  id: string;
+  sid: string;
+  /** Scene number plus a letter: 12A, 12B… */
+  number: string;
+  size: string;
+  angle: string;
+  movement: string;
+  lens: string;
+  description: string;
+  notes: string;
+  done: boolean;
+}
+
+export type ShotPatch = Partial<Omit<Shot, "id" | "sid" | "number">>;
+
+export interface SceneShots {
+  scene: SceneStrip;
+  shots: Shot[];
+}
+
+export interface EquipmentItem {
+  id: string;
+  department: string;
+  name: string;
+  quantity: string;
+  vendor: string;
+  /** YYYY-MM-DD or "". */
+  pickup: string;
+  return_date: string;
+  cost: string;
+  notes: string;
+  element: string | null;
+}
+
+export type EquipmentPatch = Partial<Omit<EquipmentItem, "id" | "element">>;

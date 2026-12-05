@@ -1,0 +1,150 @@
+<script lang="ts">
+  // Equipment lists: the gear each department needs, with quantities, vendors
+  // and rental dates. Start from the breakdown or type rows by hand.
+  import { api, errorText } from "$lib/api";
+  import type { CategoryStyle, EquipmentItem, EquipmentPatch } from "$lib/types";
+  import Cell from "./Cell.svelte";
+  import PdfButton from "./PdfButton.svelte";
+
+  let { palette, onback }: { palette: CategoryStyle[]; onback: () => void } = $props();
+
+  let items = $state<EquipmentItem[]>([]);
+  let error = $state("");
+  let notice = $state("");
+  let draft = $state<EquipmentPatch>({ department: "", name: "", quantity: "1" });
+  let fromCategory = $state("props");
+
+  const DEPARTMENTS = ["Camera", "Grip and electric", "Sound", "Art", "Wardrobe", "Makeup and hair", "Special effects", "Transport", "Production"];
+  /** Which department usually supplies each breakdown category. */
+  const SUPPLIER: Record<string, string> = {
+    props: "Art", wardrobe: "Wardrobe", makeup_hair: "Makeup and hair", special_effects: "Special effects",
+    vehicles_animals: "Transport", special_equipment: "Grip and electric", sound_music: "Sound", stunts: "Production",
+  };
+
+  async function run(p: Promise<EquipmentItem[]>) {
+    try {
+      items = await p;
+      error = "";
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  $effect(() => {
+    void run(api.equipment());
+  });
+
+  const groups = $derived.by(() => {
+    const out: Array<{ department: string; items: EquipmentItem[] }> = [];
+    for (const i of items) {
+      const d = i.department.trim() || "Other";
+      let g = out.find((x) => x.department === d);
+      if (!g) out.push((g = { department: d, items: [] }));
+      g.items.push(i);
+    }
+    return out;
+  });
+  const categories = $derived(palette.filter((c) => c.id !== "cast" && c.id !== "production_notes"));
+
+  async function add(e: SubmitEvent) {
+    e.preventDefault();
+    await run(api.addEquipment(draft));
+    if (!error) draft = { department: draft.department, name: "", quantity: "1" };
+  }
+
+  async function fill() {
+    try {
+      const dept = SUPPLIER[fromCategory] ?? "Production";
+      const r = await api.equipmentFromBreakdown(fromCategory, dept);
+      items = r.items;
+      const label = palette.find((c) => c.id === fromCategory)?.label.toLowerCase() ?? fromCategory;
+      notice = r.added ? `Added ${r.added} ${label} under ${dept}.` : `Every accepted ${label} item is already on the list.`;
+      error = "";
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  function save(i: EquipmentItem, patch: EquipmentPatch) {
+    void run(api.updateEquipment(i.id, patch));
+  }
+</script>
+
+<div class="view">
+  <header class="bar">
+    <button class="btn ghost" onclick={onback}>← Home</button>
+    <h2>Equipment</h2>
+    <PdfButton name="Equipment list" title="Save the equipment list as a PDF" write={(path, paper) => api.exportEquipmentPdf(path, paper)} />
+  </header>
+  <p class="intro">Everything each department needs to bring or rent. Pickup and return are rental dates.</p>
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+  <div class="card tools">
+    <form class="add" onsubmit={add}>
+      <input class="field" bind:value={draft.department} placeholder="Department" aria-label="New item's department" list="departments" />
+      <input class="field" bind:value={draft.name} placeholder="Item, e.g. Boom pole" aria-label="New item's name" />
+      <input class="field qty" bind:value={draft.quantity} placeholder="Qty" aria-label="New item's quantity" />
+      <button class="btn primary" type="submit" disabled={!draft.name?.trim()}>Add</button>
+    </form>
+    <div class="fill">
+      <span class="small muted">Or start from your breakdown:</span>
+      <select class="field" bind:value={fromCategory} aria-label="Breakdown category to add">
+        {#each categories as c}<option value={c.id}>{c.label}</option>{/each}
+      </select>
+      <button class="btn" onclick={fill} title="Adds a row for every accepted element of this category that isn't on the list yet">Add from breakdown</button>
+      {#if notice}<span class="small ok" role="status">{notice}</span>{/if}
+    </div>
+    <datalist id="departments">{#each DEPARTMENTS as d}<option value={d}></option>{/each}</datalist>
+  </div>
+
+  {#if items.length === 0}
+    <div class="card empty"><p class="muted">No equipment yet. Add items above, or pull in props, wardrobe and more from the breakdown.</p></div>
+  {/if}
+
+  {#each groups as g (g.department)}
+    <section class="card group">
+      <h3>{g.department} <span class="muted small">{g.items.length}</span></h3>
+      <table>
+        <thead><tr><th>Item</th><th>Qty</th><th>Vendor</th><th>Pickup</th><th>Return</th><th>Cost</th><th>Notes</th><th></th></tr></thead>
+        <tbody>
+          {#each g.items as i (i.id)}
+            <tr>
+              <td class="strong"><Cell value={i.name} label="Item name" onsave={(v) => save(i, { name: v })} />{#if i.element}<span class="from" title="Added from the script breakdown">from script</span>{/if}</td>
+              <td><Cell value={i.quantity} label="Quantity of {i.name}" width="3.5rem" onsave={(v) => save(i, { quantity: v })} /></td>
+              <td><Cell value={i.vendor} placeholder="Where from" label="Vendor of {i.name}" onsave={(v) => save(i, { vendor: v })} /></td>
+              <td><Cell type="date" value={i.pickup} label="Pickup date of {i.name}" onsave={(v) => save(i, { pickup: v })} /></td>
+              <td><Cell type="date" value={i.return_date} label="Return date of {i.name}" onsave={(v) => save(i, { return_date: v })} /></td>
+              <td><Cell value={i.cost} placeholder="Cost" label="Cost of {i.name}" width="5rem" onsave={(v) => save(i, { cost: v })} /></td>
+              <td><Cell value={i.notes} placeholder="Notes" label="Notes for {i.name}" onsave={(v) => save(i, { notes: v })} /></td>
+              <td><button class="btn ghost small" aria-label="Remove {i.name}" onclick={() => run(api.removeEquipment(i.id))}>✕</button></td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </section>
+  {/each}
+</div>
+
+<style>
+  .view { min-height: 100vh; padding-bottom: 3rem; }
+  .bar { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .bar h2 { flex: 1; font-size: 1.05rem; }
+  .intro { max-width: 76rem; margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; }
+  .error { color: var(--danger); max-width: 76rem; margin: 0.5rem auto; padding: 0 1.2rem; }
+  .tools, .empty, .group { max-width: 76rem; margin: 1rem auto 0; padding: 0.9rem; }
+  .tools { display: grid; gap: 0.7rem; }
+  .add { display: grid; grid-template-columns: 1fr 2fr 5rem auto; gap: 0.5rem; }
+  .fill { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .fill select { width: auto; }
+  .ok { color: var(--good); font-weight: 600; }
+  .group { overflow-x: auto; }
+  h3 { font-size: 0.98rem; margin-bottom: 0.4rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th { text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.35rem; border-bottom: 2px solid var(--border); }
+  td { padding: 0.1rem 0.15rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .strong { font-weight: 700; }
+  .from { font-size: 0.68rem; font-weight: 600; color: var(--ink-3); margin-left: 0.4rem; white-space: nowrap; }
+  td.strong { display: flex; align-items: center; }
+  .small { font-size: 0.8rem; }
+  .btn.small { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
+</style>

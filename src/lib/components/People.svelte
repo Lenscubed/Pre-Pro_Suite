@@ -1,0 +1,157 @@
+<script lang="ts">
+  // Cast, crew and locations: the contact details and real places that call
+  // sheets need. Characters and sets come from the script; people fill in the rest.
+  import { api, errorText } from "$lib/api";
+  import type { CastMember, CrewMember, CrewPatch, Location } from "$lib/types";
+  import Cell from "./Cell.svelte";
+
+  let { tab = "cast", onback }: { tab?: "cast" | "crew" | "locations"; onback: () => void } = $props();
+
+  let current = $state<"cast" | "crew" | "locations">("cast");
+  let cast = $state<CastMember[]>([]);
+  let crew = $state<CrewMember[]>([]);
+  let locations = $state<Location[]>([]);
+  let error = $state("");
+  let draft = $state<CrewPatch>({ name: "", role: "", department: "" });
+
+  $effect(() => {
+    current = tab;
+  });
+
+  async function load<T>(p: Promise<T>, set: (v: T) => void) {
+    try {
+      set(await p);
+      error = "";
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  $effect(() => {
+    void load(api.castList(), (v) => (cast = v));
+    void load(api.crew(), (v) => (crew = v));
+    void load(api.locations(), (v) => (locations = v));
+  });
+
+  async function addCrew(e: SubmitEvent) {
+    e.preventDefault();
+    await load(api.addCrew(draft), (v) => (crew = v));
+    if (!error) draft = { name: "", role: "", department: draft.department };
+  }
+
+  const tabs = [
+    { id: "cast", label: "Cast", explain: "Characters from your script and the actors playing them. The cast number is how call sheets refer to each character; the biggest part is 1." },
+    { id: "crew", label: "Crew", explain: "Everyone working behind the camera. Their department and role show on every call sheet." },
+    { id: "locations", label: "Locations", explain: "Each set from your script and the real place you'll film it. Call sheets list the address, parking and nearest hospital." },
+  ] as const;
+</script>
+
+<div class="view">
+  <header class="bar">
+    <button class="btn ghost" onclick={onback}>← Home</button>
+    <h2>Cast, crew and locations</h2>
+  </header>
+  <nav class="tabs" aria-label="Lists">
+    {#each tabs as t}
+      <button class:on={current === t.id} onclick={() => (current = t.id)}>{t.label}</button>
+    {/each}
+  </nav>
+  <p class="intro">{tabs.find((t) => t.id === current)?.explain}</p>
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+  <article class="card sheet">
+    {#if current === "cast"}
+      {#if cast.length === 0}
+        <p class="muted">No cast yet. Accept cast tags in your script (character names), and they appear here.</p>
+      {:else}
+        <table>
+          <thead><tr><th class="n">#</th><th>Character</th><th>Actor</th><th>Phone</th><th>Email</th><th>Scenes</th></tr></thead>
+          <tbody>
+            {#each cast as c (c.element.id)}
+              <tr>
+                <td class="n">
+                  <Cell value={c.number_fixed ? String(c.number) : ""} placeholder={String(c.number)} label="Cast number for {c.element.name}" width="3rem"
+                    onsave={(v) => load(api.updateCast(c.element.id, { number: v }), (x) => (cast = x))} />
+                </td>
+                <td class="strong">{c.element.name}</td>
+                <td><Cell value={c.actor} placeholder="Actor's name" label="Actor for {c.element.name}" onsave={(v) => load(api.updateCast(c.element.id, { actor: v }), (x) => (cast = x))} /></td>
+                <td><Cell value={c.phone} placeholder="Phone" label="Phone for {c.element.name}" onsave={(v) => load(api.updateCast(c.element.id, { phone: v }), (x) => (cast = x))} /></td>
+                <td><Cell value={c.email} placeholder="Email" label="Email for {c.element.name}" onsave={(v) => load(api.updateCast(c.element.id, { email: v }), (x) => (cast = x))} /></td>
+                <td class="muted">{c.scenes.join(", ") || "—"}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+    {:else if current === "crew"}
+      <form class="add" onsubmit={addCrew}>
+        <input class="field" bind:value={draft.name} placeholder="Name" aria-label="New crew member's name" />
+        <input class="field" bind:value={draft.role} placeholder="Role, e.g. Sound mixer" aria-label="New crew member's role" />
+        <input class="field" bind:value={draft.department} placeholder="Department, e.g. Sound" aria-label="New crew member's department" list="departments" />
+        <datalist id="departments">
+          {#each ["Production", "Direction", "Camera", "Grip and electric", "Sound", "Art", "Wardrobe", "Makeup and hair", "Locations", "Catering"] as d}<option value={d}></option>{/each}
+        </datalist>
+        <button class="btn primary" type="submit" disabled={!draft.name?.trim()}>Add</button>
+      </form>
+      {#if crew.length === 0}
+        <p class="muted">No crew yet. Add people above.</p>
+      {:else}
+        <table>
+          <thead><tr><th>Name</th><th>Role</th><th>Department</th><th>Phone</th><th>Email</th><th></th></tr></thead>
+          <tbody>
+            {#each crew as c (c.id)}
+              <tr>
+                <td class="strong"><Cell value={c.name} label="Name" onsave={(v) => load(api.updateCrew(c.id, { name: v }), (x) => (crew = x))} /></td>
+                <td><Cell value={c.role} placeholder="Role" label="Role of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { role: v }), (x) => (crew = x))} /></td>
+                <td><Cell value={c.department} placeholder="Department" label="Department of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { department: v }), (x) => (crew = x))} /></td>
+                <td><Cell value={c.phone} placeholder="Phone" label="Phone of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { phone: v }), (x) => (crew = x))} /></td>
+                <td><Cell value={c.email} placeholder="Email" label="Email of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { email: v }), (x) => (crew = x))} /></td>
+                <td><button class="btn ghost small" aria-label="Remove {c.name}" onclick={() => load(api.removeCrew(c.id), (x) => (crew = x))}>✕</button></td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+    {:else}
+      {#if locations.length === 0}
+        <p class="muted">No sets yet. Import a script; each set in its scene headings appears here.</p>
+      {:else}
+        <table>
+          <thead><tr><th>Set</th><th>Address</th><th>Contact</th><th>Phone</th><th>Parking</th><th>Nearest hospital</th><th>Scenes</th></tr></thead>
+          <tbody>
+            {#each locations as l (l.set)}
+              <tr>
+                <td class="strong">{l.set}</td>
+                <td><Cell value={l.address} placeholder="Where you'll film" label="Address of {l.set}" onsave={(v) => load(api.updateLocation(l.set, { address: v }), (x) => (locations = x))} /></td>
+                <td><Cell value={l.contact} placeholder="Who to ask" label="Contact for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { contact: v }), (x) => (locations = x))} /></td>
+                <td><Cell value={l.phone} placeholder="Phone" label="Phone for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { phone: v }), (x) => (locations = x))} /></td>
+                <td><Cell value={l.parking} placeholder="Parking" label="Parking at {l.set}" onsave={(v) => load(api.updateLocation(l.set, { parking: v }), (x) => (locations = x))} /></td>
+                <td><Cell value={l.hospital} placeholder="Name and address" label="Nearest hospital to {l.set}" onsave={(v) => load(api.updateLocation(l.set, { hospital: v }), (x) => (locations = x))} /></td>
+                <td class="muted">{l.scenes.join(", ")}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+    {/if}
+  </article>
+</div>
+
+<style>
+  .view { min-height: 100vh; }
+  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .bar h2 { flex: 1; font-size: 1.05rem; }
+  .tabs { display: flex; gap: 0.35rem; max-width: 72rem; margin: 1rem auto 0; padding: 0 1.2rem; }
+  .tabs button { border: 1.5px solid var(--border); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 0.3rem 0.9rem; font-weight: 600; cursor: pointer; }
+  .tabs button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .intro { max-width: 72rem; margin: 0.7rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; }
+  .error { color: var(--danger); max-width: 72rem; margin: 0.5rem auto; padding: 0 1.2rem; }
+  .sheet { max-width: 72rem; margin: 1rem auto 3rem; padding: 1.2rem; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.4rem; border-bottom: 2px solid var(--border); }
+  td { padding: 0.15rem 0.2rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .strong { font-weight: 700; padding-left: 0.4rem; }
+  .n { width: 3.5rem; }
+  .add { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 0.5rem; margin-bottom: 1rem; }
+  .btn.small { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
+</style>

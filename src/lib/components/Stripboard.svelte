@@ -1,0 +1,264 @@
+<script lang="ts">
+  // The stripboard: the shooting schedule built by dragging scene strips onto
+  // shoot days. Strips come from the script; days, order and banners are typed
+  // by people. Every drag has a keyboard/mouse alternative ("Move to…").
+  import { api, errorText } from "$lib/api";
+  import { formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
+  import type { Board, BoardDay, SceneStrip } from "$lib/types";
+  import PdfButton from "./PdfButton.svelte";
+
+  let { onback }: { onback: () => void } = $props();
+
+  let board = $state<Board>({ days: [], unscheduled: [] });
+  let error = $state("");
+  let dragging = $state<string | null>(null);
+  /** Where a dragged strip would land: day id ("" = not scheduled) and index. */
+  let drop = $state<{ day: string; index: number } | null>(null);
+  let bannerFor = $state<string | null>(null);
+  let bannerText = $state("");
+
+  async function run(p: Promise<Board>) {
+    try {
+      board = await p;
+      error = "";
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  $effect(() => {
+    void run(api.board());
+  });
+
+  const scheduledEighths = $derived(board.days.reduce((n, d) => n + d.eighths, 0));
+  const totalEighths = $derived(scheduledEighths + board.unscheduled.reduce((n, s) => n + s.eighths, 0));
+
+  function moveTo(sid: string, day: string) {
+    const target = board.days.find((d) => d.id === day);
+    void run(api.moveStrip(sid, day || null, target ? target.strips.length : 0));
+  }
+
+  // --- Drag and drop ---------------------------------------------------------
+  function dragStart(e: DragEvent, sid: string) {
+    dragging = sid;
+    e.dataTransfer?.setData("text/plain", sid);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+  }
+
+  function dragOverRow(e: DragEvent, day: string, index: number) {
+    if (!dragging) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    drop = { day, index: e.clientY > r.top + r.height / 2 ? index + 1 : index };
+  }
+
+  function dragOverList(e: DragEvent, day: string, length: number) {
+    if (!dragging) return;
+    e.preventDefault();
+    if (!drop || drop.day !== day) drop = { day, index: length };
+  }
+
+  function dropHere(e: DragEvent) {
+    e.preventDefault();
+    const sid = dragging ?? e.dataTransfer?.getData("text/plain");
+    if (sid && drop) void run(api.moveStrip(sid, drop.day || null, drop.index));
+    dragEnd();
+  }
+
+  function dragEnd() {
+    dragging = null;
+    drop = null;
+  }
+
+  // --- Days -----------------------------------------------------------------
+  function setDate(d: BoardDay, date: string) {
+    void run(api.updateShootDay(d.id, { date }));
+  }
+
+  function setNotes(d: BoardDay, notes: string) {
+    if (notes.trim() !== d.notes) void run(api.updateShootDay(d.id, { notes }));
+  }
+
+  function removeDay(d: BoardDay, n: number) {
+    const count = d.strips.filter((s) => s.kind === "scene").length;
+    if (count && !confirm(`Remove Day ${n}? Its ${count} scene${count === 1 ? "" : "s"} go back to "Not scheduled yet".`)) return;
+    void run(api.removeShootDay(d.id));
+  }
+
+  async function addBanner(d: BoardDay) {
+    if (!bannerText.trim()) return;
+    await run(api.addBanner(d.id, d.strips.length, bannerText));
+    bannerText = "";
+    bannerFor = null;
+  }
+</script>
+
+{#snippet strip(s: SceneStrip, day: string, index: number)}
+  {@const k = STRIP_KINDS[stripKind(s.int_ext, s.time)]}
+  <li
+    class="strip"
+    class:dragging={dragging === s.sid}
+    class:gap-before={drop?.day === day && drop.index === index && dragging !== s.sid}
+    style:--strip={k.color}
+    title="{k.label}. Drag to schedule."
+    draggable="true"
+    ondragstart={(e) => dragStart(e, s.sid)}
+    ondragend={dragEnd}
+    ondragover={(e) => dragOverRow(e, day, index)}
+    ondrop={dropHere}
+  >
+    <span class="num">{s.number}</span>
+    <span class="ie">{s.int_ext ?? ""}</span>
+    <span class="set">{s.set}{#if s.time}<span class="time">&nbsp;·&nbsp;{s.time}</span>{/if}</span>
+    <span class="cast" title={s.cast.join(", ")}>{s.cast.join(", ")}</span>
+    <span class="pages">{formatPages(s.eighths)}</span>
+    <span class="move" title="Move to…">
+      ⋯
+      <select
+        aria-label="Move scene {s.number} to"
+        value={day}
+        onchange={(e) => moveTo(s.sid, (e.currentTarget as HTMLSelectElement).value)}
+      >
+        <option value="">Not scheduled</option>
+        {#each board.days as d, n (d.id)}<option value={d.id}>Day {n + 1}{shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}</option>{/each}
+      </select>
+    </span>
+  </li>
+{/snippet}
+
+<div class="view">
+  <header class="bar">
+    <button class="btn ghost" onclick={onback}>← Home</button>
+    <h2>Stripboard</h2>
+    <span class="small muted">{formatPages(scheduledEighths)} of {formatPages(totalEighths)} pages scheduled</span>
+    <button class="btn" onclick={() => run(api.addShootDay())}>+ Shoot day</button>
+    <PdfButton name="Shooting schedule" title="Save the schedule as a PDF, one line per scene" write={(path, paper) => api.exportSchedulePdf(path, paper)} />
+  </header>
+
+  <p class="intro">
+    A <b>stripboard</b> is the shooting schedule. Each strip is one scene, colored by where and when it
+    happens. Drag strips onto <b>shoot days</b> (the days you film), in the order you'll film them.
+    <span class="legend">
+      {#each Object.values(STRIP_KINDS) as k}<span class="chip" style:--strip={k.color}>{k.label}</span>{/each}
+    </span>
+  </p>
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+  <div class="columns">
+    <section class="card pool" aria-label="Not scheduled yet">
+      <h3>Not scheduled yet <span class="muted small">{board.unscheduled.length}</span></h3>
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <ul class="strips" class:target={drop?.day === ""} ondragover={(e) => dragOverList(e, "", board.unscheduled.length)} ondrop={dropHere}>
+        {#each board.unscheduled as s, i (s.sid)}{@render strip(s, "", i)}{/each}
+        {#if board.unscheduled.length === 0}
+          <li class="empty muted small">{board.days.length ? "Every scene is on a day." : "Import a script to get strips."}</li>
+        {/if}
+      </ul>
+    </section>
+
+    <section class="days" aria-label="Shoot days">
+      {#each board.days as d, n (d.id)}
+        <article class="card day">
+          <header>
+            <h3>Day {n + 1}</h3>
+            <input class="field date" type="date" value={d.date} aria-label="Date of day {n + 1}" onchange={(e) => setDate(d, (e.currentTarget as HTMLInputElement).value)} />
+            <span class="small muted">{formatPages(d.eighths)} pages</span>
+            <span class="spacer"></span>
+            <button class="btn ghost small" disabled={n === 0} onclick={() => run(api.moveShootDay(d.id, n - 1))} aria-label="Move day {n + 1} earlier">↑</button>
+            <button class="btn ghost small" disabled={n === board.days.length - 1} onclick={() => run(api.moveShootDay(d.id, n + 1))} aria-label="Move day {n + 1} later">↓</button>
+            <button class="btn ghost small" onclick={() => removeDay(d, n + 1)} aria-label="Remove day {n + 1}">✕</button>
+          </header>
+          <input class="field notes" placeholder="Notes for this day (optional)" value={d.notes} aria-label="Notes for day {n + 1}" onchange={(e) => setNotes(d, (e.currentTarget as HTMLInputElement).value)} />
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <ul class="strips" class:target={drop?.day === d.id} ondragover={(e) => dragOverList(e, d.id, d.strips.length)} ondrop={dropHere}>
+            {#each d.strips as s, i (s.kind === "scene" ? s.scene.sid : `${s.kind}-${i}`)}
+              {#if s.kind === "scene"}
+                {@render strip(s.scene, d.id, i)}
+              {:else}
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                <li class="banner" class:missing={s.kind === "missing"} class:gap-before={drop?.day === d.id && drop.index === i} ondragover={(e) => dragOverRow(e, d.id, i)} ondrop={dropHere}>
+                  {#if s.kind === "banner"}
+                    <span>{s.text}</span>
+                    <button class="btn ghost small" onclick={() => run(api.removeBanner(d.id, i))} aria-label="Remove banner {s.text}">✕</button>
+                  {:else}
+                    <span>A scene here was deleted from the script.</span>
+                    <button class="btn ghost small" onclick={() => run(api.moveStrip(s.sid, null, 0))}>Clear</button>
+                  {/if}
+                </li>
+              {/if}
+            {/each}
+            <li class="drop-end" class:gap-before={drop?.day === d.id && drop.index >= d.strips.length && d.strips.length > 0}>
+              {#if d.strips.length === 0}<span class="muted small">Drag scenes here, or use “Move to” on a strip.</span>{/if}
+            </li>
+          </ul>
+          {#if bannerFor === d.id}
+            <form class="banner-form" onsubmit={(e) => { e.preventDefault(); void addBanner(d); }}>
+              <input class="field" bind:value={bannerText} placeholder="e.g. Company move, Lunch" aria-label="Banner text" />
+              <button class="btn small" type="submit">Add</button>
+              <button class="btn ghost small" type="button" onclick={() => (bannerFor = null)}>Cancel</button>
+            </form>
+          {:else}
+            <button class="btn ghost small add-banner" onclick={() => { bannerFor = d.id; bannerText = ""; }} title="A banner is a line on the schedule that isn't a scene, like a company move (the whole crew changing location) or lunch">+ Banner</button>
+          {/if}
+        </article>
+      {:else}
+        <div class="card empty-days">
+          <p><b>No shoot days yet.</b> Add your first day, then drag scenes onto it.</p>
+          <button class="btn primary" onclick={() => run(api.addShootDay())}>+ Add shoot day</button>
+        </div>
+      {/each}
+    </section>
+  </div>
+</div>
+
+<style>
+  .view { min-height: 100vh; }
+  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+  .bar h2 { flex: 1; font-size: 1.05rem; }
+  .intro { max-width: 80rem; margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; line-height: 1.6; }
+  .legend { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; margin-left: 0.4rem; }
+  .chip { background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 6px; padding: 0 0.45rem; font-size: 0.78rem; font-weight: 600; }
+  .error { color: var(--danger); max-width: 80rem; margin: 0.5rem auto; padding: 0 1.2rem; }
+  .columns { max-width: 80rem; margin: 1rem auto 3rem; padding: 0 1.2rem; display: grid; grid-template-columns: minmax(18rem, 2fr) 3fr; gap: 1rem; align-items: start; }
+  .pool { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; padding: 0.9rem; }
+  .days { display: grid; gap: 1rem; }
+  .day { padding: 0.9rem; display: grid; gap: 0.5rem; }
+  .day header { display: flex; align-items: center; gap: 0.5rem; }
+  .day h3, .pool h3 { font-size: 1rem; }
+  .pool h3 { margin-bottom: 0.5rem; }
+  .spacer { flex: 1; }
+  .date { width: auto; padding-block: 0.25rem; }
+  .notes { width: 100%; font-size: 0.85rem; }
+  .small { font-size: 0.8rem; }
+  .btn.small { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
+  .strips { list-style: none; margin: 0; padding: 0.25rem; display: grid; gap: 3px; border-radius: var(--radius-sm); min-height: 2.6rem; }
+  .strips.target { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .strip {
+    display: grid; grid-template-columns: 2.6rem 3.2rem 1fr minmax(0, 0.8fr) 2.8rem 1.6rem; align-items: center; gap: 0.4rem;
+    background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.18); border-radius: 5px;
+    padding: 0.35rem 0.45rem; font-size: 0.82rem; cursor: grab; position: relative;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  .strip:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+  .strip.dragging { opacity: 0.4; }
+  .gap-before { box-shadow: 0 -3px 0 0 var(--accent); }
+  .num { font-weight: 800; }
+  .ie { font-weight: 600; font-size: 0.75rem; }
+  .set { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .time { font-weight: 400; }
+  .cast { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; }
+  .pages { text-align: right; font-variant-numeric: tabular-nums; }
+  .move { position: relative; display: grid; place-items: center; width: 1.6rem; height: 1.4rem; border-radius: 4px; font-weight: 800; opacity: 0.55; }
+  .move:hover, .move:focus-within { opacity: 1; background: rgb(0 0 0 / 0.08); }
+  .move:focus-within { box-shadow: var(--focus); }
+  .move select { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+  .banner { display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: var(--surface-2); border: 1px dashed var(--border); border-radius: 5px; padding: 0.3rem; font-weight: 700; font-size: 0.8rem; }
+  .banner.missing { color: var(--danger); border-color: var(--danger); font-weight: 600; }
+  .drop-end { min-height: 0.6rem; display: grid; place-items: center; }
+  .empty { padding: 0.6rem; }
+  .banner-form { display: flex; gap: 0.4rem; }
+  .add-banner { justify-self: start; }
+  .empty-days { padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }
+  @media (max-width: 900px) { .columns { grid-template-columns: 1fr; } .pool { position: static; max-height: none; } }
+</style>

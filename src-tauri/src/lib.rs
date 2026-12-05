@@ -8,8 +8,10 @@ use base64::engine::general_purpose::STANDARD as B64;
 use prepro_core::Uuid;
 use prepro_core::catalog::ElementPatch;
 use prepro_core::{
-    CategoryStyle, DepartmentItem, DocumentKind, DocumentMeta, Element, ImportResult,
-    ProjectSummary, Scene, Workspace,
+    Board, CallSheet, CallTimesPatch, CastCallPatch, CastMember, CastPatch, CategoryStyle,
+    CrewMember, CrewPatch, DayPatch, DepartmentItem, DocumentKind, DocumentMeta, Element,
+    EquipmentItem, EquipmentPatch, ImportResult, Location, LocationPatch, ProjectSummary, Scene,
+    SceneShots, ShotPatch, Workspace,
 };
 use prepro_pdf::Paper;
 use tauri::State;
@@ -235,6 +237,267 @@ fn export_department_pdf(
     write_pdf(&path, &pdf)
 }
 
+#[tauri::command]
+fn board(state: State<AppState>) -> CmdResult<Board> {
+    with_ws(&state, |ws| Ok(ws.board()))
+}
+
+#[tauri::command]
+fn add_shoot_day(state: State<AppState>, date: String) -> CmdResult<Board> {
+    with_ws(&state, |ws| ws.add_shoot_day(&date))
+}
+
+#[tauri::command]
+fn update_shoot_day(state: State<AppState>, id: String, patch: DayPatch) -> CmdResult<Board> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.update_shoot_day(id, &patch))
+}
+
+#[tauri::command]
+fn remove_shoot_day(state: State<AppState>, id: String) -> CmdResult<Board> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_shoot_day(id))
+}
+
+#[tauri::command]
+fn move_shoot_day(state: State<AppState>, id: String, to: u32) -> CmdResult<Board> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.move_shoot_day(id, to))
+}
+
+/// Puts a scene on a day at `index`, or takes it off the board when `day` is null.
+#[tauri::command]
+fn move_strip(
+    state: State<AppState>,
+    sid: String,
+    day: Option<String>,
+    index: u32,
+) -> CmdResult<Board> {
+    let day = day.as_deref().map(parse_id).transpose()?;
+    with_ws(&state, |ws| ws.move_strip(&sid, day, index))
+}
+
+#[tauri::command]
+fn add_banner(state: State<AppState>, day: String, index: u32, text: String) -> CmdResult<Board> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.add_banner(day, index, &text))
+}
+
+#[tauri::command]
+fn remove_banner(state: State<AppState>, day: String, index: u32) -> CmdResult<Board> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.remove_banner(day, index))
+}
+
+/// Saves the shooting schedule (one line per scene, grouped by day) as a PDF.
+#[tauri::command]
+fn export_schedule_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
+    let (production, board) = with_ws(&state, |ws| {
+        Ok((ws.project().manifest().title.clone(), ws.board()))
+    })?;
+    let pdf = prepro_pdf::schedule(&production, &board, paper).map_err(|e| e.to_string())?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
+fn cast_list(state: State<AppState>) -> CmdResult<Vec<CastMember>> {
+    with_ws(&state, |ws| ws.cast_list())
+}
+
+#[tauri::command]
+fn update_cast(
+    state: State<AppState>,
+    element: String,
+    patch: CastPatch,
+) -> CmdResult<Vec<CastMember>> {
+    let element = parse_id(&element)?;
+    with_ws(&state, |ws| ws.update_cast(element, &patch))
+}
+
+#[tauri::command]
+fn locations(state: State<AppState>) -> CmdResult<Vec<Location>> {
+    with_ws(&state, |ws| Ok(ws.locations()))
+}
+
+#[tauri::command]
+fn update_location(
+    state: State<AppState>,
+    set: String,
+    patch: LocationPatch,
+) -> CmdResult<Vec<Location>> {
+    with_ws(&state, |ws| ws.update_location(&set, &patch))
+}
+
+#[tauri::command]
+fn crew(state: State<AppState>) -> CmdResult<Vec<CrewMember>> {
+    with_ws(&state, |ws| Ok(ws.crew()))
+}
+
+#[tauri::command]
+fn add_crew(state: State<AppState>, patch: CrewPatch) -> CmdResult<Vec<CrewMember>> {
+    with_ws(&state, |ws| ws.add_crew(&patch))
+}
+
+#[tauri::command]
+fn update_crew(state: State<AppState>, id: String, patch: CrewPatch) -> CmdResult<Vec<CrewMember>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.update_crew(id, &patch))
+}
+
+#[tauri::command]
+fn remove_crew(state: State<AppState>, id: String) -> CmdResult<Vec<CrewMember>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_crew(id))
+}
+
+#[tauri::command]
+fn call_sheet(state: State<AppState>, day: String) -> CmdResult<CallSheet> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.call_sheet(day))
+}
+
+#[tauri::command]
+fn update_call_times(
+    state: State<AppState>,
+    day: String,
+    patch: CallTimesPatch,
+) -> CmdResult<CallSheet> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.update_call_times(day, &patch))
+}
+
+#[tauri::command]
+fn update_cast_call(
+    state: State<AppState>,
+    day: String,
+    element: Option<String>,
+    character: String,
+    patch: CastCallPatch,
+) -> CmdResult<CallSheet> {
+    let day = parse_id(&day)?;
+    let element = element.as_deref().map(parse_id).transpose()?;
+    with_ws(&state, |ws| {
+        ws.update_cast_call(day, element, &character, &patch)
+    })
+}
+
+#[tauri::command]
+fn update_crew_call(
+    state: State<AppState>,
+    day: String,
+    crew: String,
+    call: String,
+) -> CmdResult<CallSheet> {
+    let day = parse_id(&day)?;
+    let crew = parse_id(&crew)?;
+    with_ws(&state, |ws| ws.update_crew_call(day, crew, &call))
+}
+
+/// Saves one day's call sheet as a PDF.
+#[tauri::command]
+fn export_call_sheet_pdf(
+    state: State<AppState>,
+    day: String,
+    path: String,
+    paper: Paper,
+) -> CmdResult<()> {
+    let day = parse_id(&day)?;
+    let sheet = with_ws(&state, |ws| ws.call_sheet(day))?;
+    let pdf = prepro_pdf::call_sheet(&sheet, paper).map_err(|e| e.to_string())?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
+fn shot_list(state: State<AppState>) -> CmdResult<Vec<SceneShots>> {
+    with_ws(&state, |ws| Ok(ws.shot_list()))
+}
+
+#[tauri::command]
+fn add_shot(state: State<AppState>, sid: String, patch: ShotPatch) -> CmdResult<Vec<SceneShots>> {
+    with_ws(&state, |ws| ws.add_shot(&sid, &patch))
+}
+
+#[tauri::command]
+fn update_shot(state: State<AppState>, id: String, patch: ShotPatch) -> CmdResult<Vec<SceneShots>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.update_shot(id, &patch))
+}
+
+#[tauri::command]
+fn remove_shot(state: State<AppState>, id: String) -> CmdResult<Vec<SceneShots>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_shot(id))
+}
+
+#[tauri::command]
+fn move_shot(state: State<AppState>, id: String, to: u32) -> CmdResult<Vec<SceneShots>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.move_shot(id, to))
+}
+
+#[tauri::command]
+fn export_shot_list_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
+    let (production, list) = with_ws(&state, |ws| {
+        Ok((ws.project().manifest().title.clone(), ws.shot_list()))
+    })?;
+    let pdf = prepro_pdf::shot_list(&production, &list, paper).map_err(|e| e.to_string())?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
+fn equipment(state: State<AppState>) -> CmdResult<Vec<EquipmentItem>> {
+    with_ws(&state, |ws| Ok(ws.equipment()))
+}
+
+#[tauri::command]
+fn add_equipment(state: State<AppState>, patch: EquipmentPatch) -> CmdResult<Vec<EquipmentItem>> {
+    with_ws(&state, |ws| ws.add_equipment(&patch))
+}
+
+#[tauri::command]
+fn update_equipment(
+    state: State<AppState>,
+    id: String,
+    patch: EquipmentPatch,
+) -> CmdResult<Vec<EquipmentItem>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.update_equipment(id, &patch))
+}
+
+#[tauri::command]
+fn remove_equipment(state: State<AppState>, id: String) -> CmdResult<Vec<EquipmentItem>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_equipment(id))
+}
+
+/// Adds a row for each element of a breakdown category not on the list yet.
+#[tauri::command]
+fn equipment_from_breakdown(
+    state: State<AppState>,
+    category: String,
+    department: String,
+) -> CmdResult<EquipmentImport> {
+    with_ws(&state, |ws| {
+        ws.equipment_from_breakdown(&category, &department)
+    })
+    .map(|(items, added)| EquipmentImport { items, added })
+}
+
+#[derive(serde::Serialize)]
+struct EquipmentImport {
+    items: Vec<EquipmentItem>,
+    added: usize,
+}
+
+#[tauri::command]
+fn export_equipment_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
+    let (production, list) = with_ws(&state, |ws| {
+        Ok((ws.project().manifest().title.clone(), ws.equipment()))
+    })?;
+    let pdf = prepro_pdf::equipment(&production, &list, paper).map_err(|e| e.to_string())?;
+    write_pdf(&path, &pdf)
+}
+
 fn write_pdf(path: &str, pdf: &[u8]) -> CmdResult<()> {
     std::fs::write(path, pdf).map_err(|e| format!("couldn't save the PDF to {path}: {e}"))
 }
@@ -270,6 +533,40 @@ pub fn run() {
             department,
             export_breakdown_pdf,
             export_department_pdf,
+            board,
+            add_shoot_day,
+            update_shoot_day,
+            remove_shoot_day,
+            move_shoot_day,
+            move_strip,
+            add_banner,
+            remove_banner,
+            export_schedule_pdf,
+            cast_list,
+            update_cast,
+            locations,
+            update_location,
+            crew,
+            add_crew,
+            update_crew,
+            remove_crew,
+            call_sheet,
+            update_call_times,
+            update_cast_call,
+            update_crew_call,
+            export_call_sheet_pdf,
+            shot_list,
+            add_shot,
+            update_shot,
+            remove_shot,
+            move_shot,
+            export_shot_list_pdf,
+            equipment,
+            add_equipment,
+            update_equipment,
+            remove_equipment,
+            equipment_from_breakdown,
+            export_equipment_pdf,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
