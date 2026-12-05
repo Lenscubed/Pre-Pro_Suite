@@ -215,6 +215,18 @@ fn list_scenes(state: State<AppState>, id: String) -> CmdResult<Vec<Scene>> {
 }
 
 #[tauri::command]
+fn script_revisions(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_core::Revision>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.revisions(id))
+}
+
+#[tauri::command]
+fn start_revision(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_core::Revision>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.start_revision(id))
+}
+
+#[tauri::command]
 fn department(state: State<AppState>, category: String) -> CmdResult<Vec<DepartmentItem>> {
     with_ws(&state, |ws| ws.department(&category))
 }
@@ -618,6 +630,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             default_palette,
             set_pro_tools,
+            script_revisions,
+            start_revision,
             day_out_of_days,
             set_dood_mark,
             export_dood_pdf,

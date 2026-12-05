@@ -25,6 +25,7 @@ pub mod index;
 pub mod lexicon;
 pub mod people;
 pub mod project;
+pub mod revisions;
 pub mod script;
 pub mod shots;
 pub mod stripboard;
@@ -50,6 +51,7 @@ pub use people::{CastMember, CastPatch, CrewMember, CrewPatch, Location, Locatio
 pub use project::{
     DocumentKind, DocumentMeta, Manifest, ProFeature, ProTools, Project, pro_features,
 };
+pub use revisions::Revision;
 pub use script::{Scene, SceneTag, TagStatus};
 pub use shots::{SceneShots, Shot, ShotPatch};
 pub use stripboard::{DayPatch, ShootDay, Strip};

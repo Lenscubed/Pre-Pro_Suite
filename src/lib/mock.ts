@@ -8,6 +8,7 @@ import * as script from "./mockScript";
 import { PRO_FEATURES } from "./pro";
 import { doodCodes, WORK_CODES } from "./dood";
 import type {
+  Revision,
   DayOutOfDays,
   DoodMark,
   ProTools,
@@ -469,6 +470,8 @@ export const mock = {
   list_scenes({ id }: { id: string }): Scene[] {
     return script.scenes(doc(id));
   },
+  script_revisions: ({ id }: { id: string }): Revision[] => script.revisions(doc(id)),
+  start_revision: ({ id }: { id: string }): Revision[] => script.startRevision(doc(id)),
   department({ category }: { category: string }): DepartmentItem[] {
     const p = need();
     return script.department([...p.docs.values()], p.elements, category);

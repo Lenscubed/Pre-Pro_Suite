@@ -461,6 +461,7 @@ mod tests {
                 tag("props", "CHIPPED TEAPOT", TagStatus::Suggested),
             ],
             speaking: vec!["HALE".into(), "MARA".into()],
+            revised: Vec::new(),
         }
     }
 

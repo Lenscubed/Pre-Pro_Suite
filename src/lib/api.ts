@@ -4,6 +4,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { mock } from "./mock";
 import type {
+  Revision,
   DayOutOfDays,
   DoodMark,
   ProTools,
@@ -80,6 +81,8 @@ export const api = {
   applyUpdate: (id: string, update: string) => call<void>("apply_update", { id, update }),
   suggestTags: (id: string) => call<{ update: string; count: number }>("suggest_tags", { id }),
   scenes: (id: string) => call<Scene[]>("list_scenes", { id }),
+  revisions: (id: string) => call<Revision[]>("script_revisions", { id }),
+  startRevision: (id: string) => call<Revision[]>("start_revision", { id }),
   department: (category: string) => call<DepartmentItem[]>("department", { category }),
   board: () => call<Board>("board"),
   addShootDay: (date = "") => call<Board>("add_shoot_day", { date }),

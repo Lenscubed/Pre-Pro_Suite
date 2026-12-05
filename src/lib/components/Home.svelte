@@ -28,7 +28,13 @@
   import Sharing from "./Sharing.svelte";
   import ProToolsPanel from "./ProToolsPanel.svelte";
 
-  let { summary, onclose, onnav }: { summary: ProjectSummary; onclose: () => void; onnav: (n: Nav) => void } = $props();
+  let { summary, onclose, onnav, onsummary }: {
+    summary: ProjectSummary;
+    onclose: () => void;
+    onnav: (n: Nav) => void;
+    /** The project's settings changed here (pro tools), for other screens. */
+    onsummary?: (s: ProjectSummary) => void;
+  } = $props();
 
   let importing = $state(false);
   let sharing = $state(false);
@@ -116,7 +122,7 @@
   </header>
 
   {#if proOpen}
-    <ProToolsPanel summary={s} onchange={(n) => (current = n)} onclose={() => (proOpen = false)} />
+    <ProToolsPanel summary={s} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (proOpen = false)} />
   {/if}
 
   {#if sharing}

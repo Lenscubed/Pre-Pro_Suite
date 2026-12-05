@@ -85,6 +85,16 @@ export interface Scene {
   eighths: number;
   tags: SceneTag[];
   speaking: string[];
+  /** Script revisions that changed this scene, oldest first. */
+  revised: string[];
+}
+
+/** Mirrors prepro_core::Revision: one round of script changes, by paper color. */
+export interface Revision {
+  id: string;
+  name: string;
+  color: string;
+  started: string;
 }
 
 export interface ImportResult {

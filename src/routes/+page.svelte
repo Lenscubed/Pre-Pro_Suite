@@ -12,6 +12,7 @@
   import Welcome from "$lib/components/Welcome.svelte";
   import type { ProjectSummary } from "$lib/types";
   import { api } from "$lib/api";
+  import { proOn } from "$lib/pro";
   import { isEditing, listenForRemoteChanges, remote } from "$lib/remote.svelte";
   import { onMount, untrack } from "svelte";
   import Comments from "$lib/components/Comments.svelte";
@@ -74,7 +75,7 @@
   <Welcome onopen={(s) => (summary = s)} />
 {:else if nav?.kind === "script"}
   {@const doc = nav.doc}
-  <ScriptView {doc} {palette} readOnly={summary.read_only.includes("script")} onback={() => (nav = null)} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid })} />
+  <ScriptView {doc} {palette} readOnly={summary.read_only.includes("script")} revisionsOn={proOn(summary.pro, "revisions")} onback={() => (nav = null)} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid })} />
 {:else if nav?.kind === "breakdown"}
   {@const doc = nav.doc}
   <BreakdownSheet {doc} {palette} sid={nav.sid ?? null} onback={() => (nav = { kind: "script", doc })} />
@@ -93,5 +94,5 @@
 {:else if nav?.kind === "department"}
   <DepartmentList {palette} category={nav.category} onback={() => (nav = null)} />
 {:else}
-  <Home {summary} onclose={() => { summary = null; thread.open = null; }} onnav={(n) => (nav = n)} />
+  <Home {summary} onsummary={(s) => (summary = s)} onclose={() => { summary = null; thread.open = null; }} onnav={(n) => (nav = n)} />
 {/if}

@@ -356,6 +356,14 @@ impl Workspace {
             .collect())
     }
 
+    pub(crate) fn script_doc(&self, id: Uuid) -> Result<&Doc> {
+        self.script(id)
+    }
+
+    pub(crate) fn save_script_pub(&mut self, id: Uuid) -> Result<()> {
+        self.save_script(id)
+    }
+
     fn save_script(&mut self, id: Uuid) -> Result<()> {
         self.script(id)?;
         let result = self.commit(id, DocumentKind::Script);

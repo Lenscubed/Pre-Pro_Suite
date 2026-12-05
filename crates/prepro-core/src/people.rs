@@ -489,6 +489,7 @@ mod tests {
             eighths: 1,
             tags: vec![],
             speaking: vec![],
+            revised: Vec::new(),
         };
         let scenes = [
             scene("1", "Kitchen"),
