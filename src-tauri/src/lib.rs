@@ -8,8 +8,9 @@ use base64::engine::general_purpose::STANDARD as B64;
 use prepro_core::Uuid;
 use prepro_core::catalog::ElementPatch;
 use prepro_core::{
-    Board, CategoryStyle, DayPatch, DepartmentItem, DocumentKind, DocumentMeta, Element,
-    ImportResult, ProjectSummary, Scene, Workspace,
+    Board, CallSheet, CallTimesPatch, CastCallPatch, CastMember, CastPatch, CategoryStyle,
+    CrewMember, CrewPatch, DayPatch, DepartmentItem, DocumentKind, DocumentMeta, Element,
+    ImportResult, Location, LocationPatch, ProjectSummary, Scene, Workspace,
 };
 use prepro_pdf::Paper;
 use tauri::State;
@@ -297,6 +298,114 @@ fn export_schedule_pdf(state: State<AppState>, path: String, paper: Paper) -> Cm
     write_pdf(&path, &pdf)
 }
 
+#[tauri::command]
+fn cast_list(state: State<AppState>) -> CmdResult<Vec<CastMember>> {
+    with_ws(&state, |ws| ws.cast_list())
+}
+
+#[tauri::command]
+fn update_cast(
+    state: State<AppState>,
+    element: String,
+    patch: CastPatch,
+) -> CmdResult<Vec<CastMember>> {
+    let element = parse_id(&element)?;
+    with_ws(&state, |ws| ws.update_cast(element, &patch))
+}
+
+#[tauri::command]
+fn locations(state: State<AppState>) -> CmdResult<Vec<Location>> {
+    with_ws(&state, |ws| Ok(ws.locations()))
+}
+
+#[tauri::command]
+fn update_location(
+    state: State<AppState>,
+    set: String,
+    patch: LocationPatch,
+) -> CmdResult<Vec<Location>> {
+    with_ws(&state, |ws| ws.update_location(&set, &patch))
+}
+
+#[tauri::command]
+fn crew(state: State<AppState>) -> CmdResult<Vec<CrewMember>> {
+    with_ws(&state, |ws| Ok(ws.crew()))
+}
+
+#[tauri::command]
+fn add_crew(state: State<AppState>, patch: CrewPatch) -> CmdResult<Vec<CrewMember>> {
+    with_ws(&state, |ws| ws.add_crew(&patch))
+}
+
+#[tauri::command]
+fn update_crew(state: State<AppState>, id: String, patch: CrewPatch) -> CmdResult<Vec<CrewMember>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.update_crew(id, &patch))
+}
+
+#[tauri::command]
+fn remove_crew(state: State<AppState>, id: String) -> CmdResult<Vec<CrewMember>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_crew(id))
+}
+
+#[tauri::command]
+fn call_sheet(state: State<AppState>, day: String) -> CmdResult<CallSheet> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.call_sheet(day))
+}
+
+#[tauri::command]
+fn update_call_times(
+    state: State<AppState>,
+    day: String,
+    patch: CallTimesPatch,
+) -> CmdResult<CallSheet> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.update_call_times(day, &patch))
+}
+
+#[tauri::command]
+fn update_cast_call(
+    state: State<AppState>,
+    day: String,
+    element: Option<String>,
+    character: String,
+    patch: CastCallPatch,
+) -> CmdResult<CallSheet> {
+    let day = parse_id(&day)?;
+    let element = element.as_deref().map(parse_id).transpose()?;
+    with_ws(&state, |ws| {
+        ws.update_cast_call(day, element, &character, &patch)
+    })
+}
+
+#[tauri::command]
+fn update_crew_call(
+    state: State<AppState>,
+    day: String,
+    crew: String,
+    call: String,
+) -> CmdResult<CallSheet> {
+    let day = parse_id(&day)?;
+    let crew = parse_id(&crew)?;
+    with_ws(&state, |ws| ws.update_crew_call(day, crew, &call))
+}
+
+/// Saves one day's call sheet as a PDF.
+#[tauri::command]
+fn export_call_sheet_pdf(
+    state: State<AppState>,
+    day: String,
+    path: String,
+    paper: Paper,
+) -> CmdResult<()> {
+    let day = parse_id(&day)?;
+    let sheet = with_ws(&state, |ws| ws.call_sheet(day))?;
+    let pdf = prepro_pdf::call_sheet(&sheet, paper).map_err(|e| e.to_string())?;
+    write_pdf(&path, &pdf)
+}
+
 fn write_pdf(path: &str, pdf: &[u8]) -> CmdResult<()> {
     std::fs::write(path, pdf).map_err(|e| format!("couldn't save the PDF to {path}: {e}"))
 }
@@ -341,6 +450,19 @@ pub fn run() {
             add_banner,
             remove_banner,
             export_schedule_pdf,
+            cast_list,
+            update_cast,
+            locations,
+            update_location,
+            crew,
+            add_crew,
+            update_crew,
+            remove_crew,
+            call_sheet,
+            update_call_times,
+            update_cast_call,
+            update_crew_call,
+            export_call_sheet_pdf,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

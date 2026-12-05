@@ -123,3 +123,102 @@ export interface DayPatch {
   date?: string | null;
   notes?: string | null;
 }
+
+export interface CastMember {
+  element: Element;
+  /** Cast ID number for call sheets. */
+  number: number;
+  /** True when a person typed the number. */
+  number_fixed: boolean;
+  actor: string;
+  phone: string;
+  email: string;
+  scenes: string[];
+  eighths: number;
+}
+
+export interface CastPatch {
+  /** "" clears a typed number. */
+  number?: string;
+  actor?: string;
+  phone?: string;
+  email?: string;
+}
+
+export interface Location {
+  set: string;
+  scenes: string[];
+  address: string;
+  contact: string;
+  phone: string;
+  parking: string;
+  hospital: string;
+  notes: string;
+}
+
+export type LocationPatch = Partial<Omit<Location, "set" | "scenes">>;
+
+export interface CrewMember {
+  id: string;
+  name: string;
+  role: string;
+  department: string;
+  phone: string;
+  email: string;
+}
+
+export type CrewPatch = Partial<Omit<CrewMember, "id">>;
+
+export interface CallTimes {
+  crew_call: string;
+  shoot_call: string;
+  lunch: string;
+  wrap: string;
+  weather: string;
+  sunrise: string;
+  sunset: string;
+  notes: string;
+}
+
+export interface CastCall {
+  element: string | null;
+  number: number | null;
+  character: string;
+  actor: string;
+  phone: string;
+  scenes: string[];
+  pickup: string;
+  makeup: string;
+  on_set: string;
+}
+
+export type CastCallPatch = Partial<Pick<CastCall, "pickup" | "makeup" | "on_set">>;
+
+export interface CrewCall {
+  member: CrewMember;
+  /** "" means the general crew call. */
+  call: string;
+}
+
+export interface DayNeeds {
+  category: string;
+  label: string;
+  color: string;
+  items: string[];
+}
+
+export interface CallSheet {
+  day: string;
+  day_number: number;
+  day_count: number;
+  date: string;
+  production: string;
+  times: CallTimes;
+  scenes: SceneStrip[];
+  banners: string[];
+  eighths: number;
+  locations: Location[];
+  cast: CastCall[];
+  crew: CrewCall[];
+  needs: DayNeeds[];
+}

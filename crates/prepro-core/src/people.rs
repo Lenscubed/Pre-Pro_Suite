@@ -338,6 +338,66 @@ pub fn remove_crew(doc: &Doc, id: Uuid) -> bool {
         .is_some()
 }
 
+impl crate::workspace::Workspace {
+    fn all_scenes(&self) -> Vec<Scene> {
+        self.script_ids()
+            .into_iter()
+            .filter_map(|id| self.scripts.get(&id))
+            .flat_map(crate::script::scenes)
+            .collect()
+    }
+
+    pub fn cast_list(&self) -> Result<Vec<CastMember>> {
+        Ok(cast_list(
+            self.catalog.doc(),
+            &self.catalog.elements(),
+            &self.index.element_usage()?,
+        ))
+    }
+
+    pub fn update_cast(&mut self, element: Uuid, patch: &CastPatch) -> Result<Vec<CastMember>> {
+        match self.catalog.get(element) {
+            Some(e) if e.category == "cast" => {}
+            _ => return Err(Error::UnknownElement(element.to_string())),
+        }
+        update_cast(self.catalog.doc(), element, patch)?;
+        self.persist_catalog()?;
+        self.cast_list()
+    }
+
+    pub fn locations(&self) -> Vec<Location> {
+        locations(self.catalog.doc(), &self.all_scenes())
+    }
+
+    pub fn update_location(&mut self, set: &str, patch: &LocationPatch) -> Result<Vec<Location>> {
+        update_location(self.catalog.doc(), set, patch)?;
+        self.persist_catalog()?;
+        Ok(self.locations())
+    }
+
+    pub fn crew(&self) -> Vec<CrewMember> {
+        crew(self.catalog.doc())
+    }
+
+    pub fn add_crew(&mut self, patch: &CrewPatch) -> Result<Vec<CrewMember>> {
+        add_crew(self.catalog.doc(), patch)?;
+        self.persist_catalog()?;
+        Ok(self.crew())
+    }
+
+    pub fn update_crew(&mut self, id: Uuid, patch: &CrewPatch) -> Result<Vec<CrewMember>> {
+        update_crew(self.catalog.doc(), id, patch)?;
+        self.persist_catalog()?;
+        Ok(self.crew())
+    }
+
+    pub fn remove_crew(&mut self, id: Uuid) -> Result<Vec<CrewMember>> {
+        remove_crew(self.catalog.doc(), id);
+        self.persist_catalog()?;
+        Ok(self.crew())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -486,65 +546,5 @@ mod tests {
         assert!(remove_crew(&doc, id));
         assert!(crew(&doc).is_empty());
         assert!(update_crew(&doc, id, &CrewPatch::default()).is_err());
-    }
-}
-
-impl crate::workspace::Workspace {
-    fn all_scenes(&self) -> Vec<Scene> {
-        self.script_ids()
-            .into_iter()
-            .filter_map(|id| self.scripts.get(&id))
-            .flat_map(crate::script::scenes)
-            .collect()
-    }
-
-    pub fn cast_list(&self) -> Result<Vec<CastMember>> {
-        Ok(cast_list(
-            self.catalog.doc(),
-            &self.catalog.elements(),
-            &self.index.element_usage()?,
-        ))
-    }
-
-    pub fn update_cast(&mut self, element: Uuid, patch: &CastPatch) -> Result<Vec<CastMember>> {
-        match self.catalog.get(element) {
-            Some(e) if e.category == "cast" => {}
-            _ => return Err(Error::UnknownElement(element.to_string())),
-        }
-        update_cast(self.catalog.doc(), element, patch)?;
-        self.persist_catalog()?;
-        self.cast_list()
-    }
-
-    pub fn locations(&self) -> Vec<Location> {
-        locations(self.catalog.doc(), &self.all_scenes())
-    }
-
-    pub fn update_location(&mut self, set: &str, patch: &LocationPatch) -> Result<Vec<Location>> {
-        update_location(self.catalog.doc(), set, patch)?;
-        self.persist_catalog()?;
-        Ok(self.locations())
-    }
-
-    pub fn crew(&self) -> Vec<CrewMember> {
-        crew(self.catalog.doc())
-    }
-
-    pub fn add_crew(&mut self, patch: &CrewPatch) -> Result<Vec<CrewMember>> {
-        add_crew(self.catalog.doc(), patch)?;
-        self.persist_catalog()?;
-        Ok(self.crew())
-    }
-
-    pub fn update_crew(&mut self, id: Uuid, patch: &CrewPatch) -> Result<Vec<CrewMember>> {
-        update_crew(self.catalog.doc(), id, patch)?;
-        self.persist_catalog()?;
-        Ok(self.crew())
-    }
-
-    pub fn remove_crew(&mut self, id: Uuid) -> Result<Vec<CrewMember>> {
-        remove_crew(self.catalog.doc(), id);
-        self.persist_catalog()?;
-        Ok(self.crew())
     }
 }

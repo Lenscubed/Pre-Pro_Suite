@@ -7,6 +7,17 @@ import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
 import type {
   Board,
+  CallSheet,
+  CallTimes,
+  CastCall,
+  CastCallPatch,
+  CastMember,
+  CastPatch,
+  CrewMember,
+  CrewPatch,
+  DayNeeds,
+  Location,
+  LocationPatch,
   BoardDay,
   BoardStrip,
   CategoryStyle,
@@ -33,6 +44,11 @@ interface MockProject {
   docs: Map<string, Y.Doc>;
   /** Shoot days; strips are "s:<sid>" or "b:<text>" like the core's stripboard. */
   days: Array<{ id: string; date: string; notes: string; strips: string[] }>;
+  /** Records keyed like the core: cast by element id, locations by SET, crew by id, calls by day id. */
+  cast: Record<string, Record<string, string>>;
+  locations: Record<string, Record<string, string>>;
+  crew: Record<string, Record<string, string>>;
+  calls: Record<string, Record<string, string>>;
 }
 
 let project: MockProject | null = null;
@@ -99,6 +115,108 @@ function board(): Board {
   return { days, unscheduled: all.filter((s) => !scheduled.has(s.sid)) };
 }
 
+function writeRecord(store: Record<string, Record<string, string>>, key: string, patch: object) {
+  const r = (store[key] ??= {});
+  for (const [k, v] of Object.entries(patch)) if (typeof v === "string") r[k] = v.trim();
+}
+
+function scriptDocs(): Y.Doc[] {
+  return need().documents.filter((d) => d.kind === "script").map((d) => doc(d.id));
+}
+
+function castList(): CastMember[] {
+  const p = need();
+  const out: CastMember[] = script.department(scriptDocs(), p.elements, "cast").map((d) => {
+    const r = p.cast[d.element.id] ?? {};
+    const fixed = Number(r.number) > 0 ? Number(r.number) : 0;
+    return { element: d.element, number: fixed, number_fixed: fixed > 0, actor: r.actor ?? "", phone: r.phone ?? "", email: r.email ?? "", scenes: d.scenes, eighths: d.eighths };
+  });
+  const taken = new Set(out.filter((c) => c.number_fixed).map((c) => c.number));
+  let next = 1;
+  for (const c of out
+    .filter((c) => !c.number_fixed)
+    .sort((a, b) => b.eighths - a.eighths || b.scenes.length - a.scenes.length || a.element.name.localeCompare(b.element.name))) {
+    while (taken.has(next)) next++;
+    c.number = next;
+    taken.add(next);
+  }
+  return out.sort((a, b) => a.number - b.number);
+}
+
+function locationList(): Location[] {
+  const p = need();
+  const order: string[] = [];
+  const scenesBySet: Record<string, string[]> = {};
+  for (const d of scriptDocs())
+    for (const s of script.scenes(d)) {
+      const key = s.set.trim().toUpperCase();
+      if (!key) continue;
+      if (!scenesBySet[key]) order.push(key);
+      (scenesBySet[key] ??= []).push(s.number);
+    }
+  return order.map((set) => {
+    const r = p.locations[set] ?? {};
+    return { set, scenes: scenesBySet[set], address: r.address ?? "", contact: r.contact ?? "", phone: r.phone ?? "", parking: r.parking ?? "", hospital: r.hospital ?? "", notes: r.notes ?? "" };
+  });
+}
+
+function crewList(): CrewMember[] {
+  return Object.entries(need().crew)
+    .map(([id, r]) => ({ id, name: r.name ?? "", role: r.role ?? "", department: r.department ?? "", phone: r.phone ?? "", email: r.email ?? "" }))
+    .sort((a, b) => a.department.localeCompare(b.department) || a.role.localeCompare(b.role) || a.name.localeCompare(b.name));
+}
+
+function callSheet(dayId: string): CallSheet {
+  const b = board();
+  const index = b.days.findIndex((d) => d.id === dayId);
+  if (index < 0) throw new Error(`no shoot day with id ${dayId}`);
+  const d = b.days[index];
+  const f = need().calls[dayId] ?? {};
+  const get = (k: string) => f[k] ?? "";
+  const scenes = d.strips.flatMap((s) => (s.kind === "scene" ? [s.scene] : []));
+  const sets = [...new Set(scenes.map((s) => s.set.trim().toUpperCase()))];
+  const allLocations = locationList();
+  const members = castList();
+  const cast: CastCall[] = [];
+  for (const s of scenes)
+    for (const name of s.cast) {
+      const m = members.find((x) => x.element.name.toLowerCase() === name.toLowerCase());
+      const character = m?.element.name ?? name;
+      const existing = cast.find((c) => c.character.toLowerCase() === character.toLowerCase());
+      if (existing) {
+        if (!existing.scenes.includes(s.number)) existing.scenes.push(s.number);
+        continue;
+      }
+      const key = `cast:${m?.element.id ?? character.toUpperCase()}`;
+      cast.push({
+        element: m?.element.id ?? null, number: m?.number ?? null, character, actor: m?.actor ?? "", phone: m?.phone ?? "",
+        scenes: [s.number], pickup: get(`${key}:pickup`), makeup: get(`${key}:makeup`), on_set: get(`${key}:on_set`),
+      });
+    }
+  cast.sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9) || a.character.localeCompare(b.character));
+  const sids = new Set(scenes.map((s) => s.sid));
+  const dayScenes = scriptDocs().flatMap((x) => script.scenes(x)).filter((s) => sids.has(s.sid));
+  const needs: DayNeeds[] = need()
+    .palette.filter((c) => c.id !== "cast")
+    .map((c) => {
+      const seen = new Set<string>();
+      const items = dayScenes
+        .flatMap((s) => s.tags)
+        .filter((t) => t.category === c.id && t.status === "accepted")
+        .map((t) => t.name)
+        .filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
+      return { category: c.id, label: c.label, color: c.color, items };
+    })
+    .filter((n) => n.items.length);
+  return {
+    day: d.id, day_number: index + 1, day_count: b.days.length, date: d.date, production: need().title,
+    times: { crew_call: get("crew_call"), shoot_call: get("shoot_call"), lunch: get("lunch"), wrap: get("wrap"), weather: get("weather"), sunrise: get("sunrise"), sunset: get("sunset"), notes: get("notes") },
+    scenes, banners: d.strips.flatMap((s) => (s.kind === "banner" ? [s.text] : [])), eighths: d.eighths,
+    locations: sets.flatMap((k) => allLocations.filter((l) => l.set === k)),
+    cast, crew: crewList().map((member) => ({ member, call: get(`crew:${member.id}`) })), needs,
+  };
+}
+
 function day(id: string) {
   const d = need().days.find((x) => x.id === id);
   if (!d) throw new Error(`no shoot day with id ${id}`);
@@ -134,6 +252,10 @@ export const mock = {
       elements: [],
       docs: new Map(),
       days: [],
+      cast: {},
+      locations: {},
+      crew: {},
+      calls: {},
     };
     return summary();
   },
@@ -265,6 +387,57 @@ export const mock = {
     if (!d.strips[index]?.startsWith("b:")) throw new Error("there is no banner there");
     d.strips.splice(index, 1);
     return board();
+  },
+  cast_list: (): CastMember[] => castList(),
+  update_cast({ element, patch }: { element: string; patch: CastPatch }): CastMember[] {
+    if (!need().elements.some((e) => e.id === element && e.category === "cast")) throw new Error(`no element with id ${element}`);
+    const n = patch.number?.trim();
+    if (n && !(Number.isInteger(Number(n)) && Number(n) > 0)) throw new Error(`"${n}" is not a cast number (use 1, 2, 3…)`);
+    writeRecord(need().cast, element, patch);
+    return castList();
+  },
+  locations: (): Location[] => locationList(),
+  update_location({ set, patch }: { set: string; patch: LocationPatch }): Location[] {
+    const key = set.trim().toUpperCase();
+    if (!key) throw new Error("a location needs a set name");
+    writeRecord(need().locations, key, patch);
+    return locationList();
+  },
+  crew: (): CrewMember[] => crewList(),
+  add_crew({ patch }: { patch: CrewPatch }): CrewMember[] {
+    if (!patch.name?.trim()) throw new Error("a crew member needs a name");
+    writeRecord(need().crew, uuid(), patch);
+    return crewList();
+  },
+  update_crew({ id, patch }: { id: string; patch: CrewPatch }): CrewMember[] {
+    if (!need().crew[id]) throw new Error(`no crew member with id ${id}`);
+    if (patch.name !== undefined && !patch.name.trim()) throw new Error("a crew member needs a name");
+    writeRecord(need().crew, id, patch);
+    return crewList();
+  },
+  remove_crew({ id }: { id: string }): CrewMember[] {
+    delete need().crew[id];
+    return crewList();
+  },
+  call_sheet: ({ day: d }: { day: string }): CallSheet => callSheet(d),
+  update_call_times({ day: d, patch }: { day: string; patch: Partial<CallTimes> }): CallSheet {
+    day(d);
+    writeRecord(need().calls, d, patch);
+    return callSheet(d);
+  },
+  update_cast_call({ day: d, element, character, patch }: { day: string; element: string | null; character: string; patch: CastCallPatch }): CallSheet {
+    day(d);
+    const key = `cast:${element ?? character.trim().toUpperCase()}`;
+    writeRecord(need().calls, d, Object.fromEntries(Object.entries(patch).map(([k, v]) => [`${key}:${k}`, v])));
+    return callSheet(d);
+  },
+  update_crew_call({ day: d, crew, call }: { day: string; crew: string; call: string }): CallSheet {
+    day(d);
+    writeRecord(need().calls, d, { [`crew:${crew}`]: call });
+    return callSheet(d);
+  },
+  export_call_sheet_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
   },
   export_schedule_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");

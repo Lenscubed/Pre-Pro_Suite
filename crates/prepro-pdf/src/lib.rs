@@ -7,7 +7,9 @@
 
 use std::sync::LazyLock;
 
-use prepro_core::{Board, BoardStrip, CategoryStyle, DepartmentItem, Scene, SceneStrip, TagStatus};
+use prepro_core::{
+    Board, BoardStrip, CallSheet, CategoryStyle, DepartmentItem, Scene, SceneStrip, TagStatus,
+};
 use serde::Serialize;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
 use typst::foundations::{Bytes, Datetime, Duration};
@@ -179,6 +181,56 @@ pub fn schedule(production: &str, board: &Board, paper: Paper) -> Result<Vec<u8>
         "unscheduled": board.unscheduled.iter().map(row).collect::<Vec<_>>(),
     });
     render(include_str!("../templates/schedule.typ"), &data)
+}
+
+/// One day's call sheet.
+pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
+    let scenes: Vec<_> = sheet
+        .scenes
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "number": s.number,
+                "int_ext": s.int_ext.as_deref().unwrap_or(""),
+                "set": s.set,
+                "time": s.time.as_deref().unwrap_or(""),
+                "pages": pages(s.eighths),
+                "cast": s.cast.join(", "),
+                "color": strip_color(s.int_ext.as_deref(), s.time.as_deref()),
+            })
+        })
+        .collect();
+    let data = serde_json::json!({
+        "production": sheet.production,
+        "paper": paper,
+        "day_number": sheet.day_number,
+        "day_count": sheet.day_count,
+        "date": sheet.date,
+        "times": sheet.times,
+        "pages": pages(sheet.eighths),
+        "scenes": scenes,
+        "banners": sheet.banners,
+        "locations": sheet.locations,
+        "cast": sheet.cast.iter().map(|c| serde_json::json!({
+            "number": c.number.map(|n| n.to_string()).unwrap_or_default(),
+            "character": c.character,
+            "actor": c.actor,
+            "phone": c.phone,
+            "scenes": c.scenes.join(", "),
+            "pickup": c.pickup,
+            "makeup": c.makeup,
+            "on_set": c.on_set,
+        })).collect::<Vec<_>>(),
+        "crew": sheet.crew.iter().map(|c| serde_json::json!({
+            "name": c.member.name,
+            "role": c.member.role,
+            "department": c.member.department,
+            "phone": c.member.phone,
+            "call": if c.call.is_empty() { sheet.times.crew_call.clone() } else { c.call.clone() },
+        })).collect::<Vec<_>>(),
+        "needs": sheet.needs,
+    });
+    render(include_str!("../templates/callsheet.typ"), &data)
 }
 
 /// Page length the way crews write it: "1 3/8", "4/8", "2".
@@ -366,6 +418,85 @@ mod tests {
         );
         assert_eq!(strip_color(Some("EXT."), Some("NIGHT")), "#bfe8c4");
         assert_eq!(strip_color(Some("INT."), None), "#ffffff");
+    }
+
+    #[test]
+    fn renders_call_sheet() {
+        use prepro_core::{
+            CallTimes, CastCall, CrewCall, CrewMember, DayNeeds, Location, SceneStrip, Uuid,
+        };
+        let strip = SceneStrip {
+            sid: "a".into(),
+            script: Uuid::new_v4(),
+            number: "1".into(),
+            heading: "INT. KITCHEN - NIGHT".into(),
+            int_ext: Some("INT.".into()),
+            set: "KITCHEN".into(),
+            time: Some("NIGHT".into()),
+            eighths: 11,
+            cast: vec!["MARA".into(), "HALE".into()],
+        };
+        let sheet = CallSheet {
+            day: Uuid::new_v4(),
+            day_number: 1,
+            day_count: 3,
+            date: "2027-01-04".into(),
+            production: "The Long Night".into(),
+            times: CallTimes {
+                crew_call: "7:00 AM".into(),
+                shoot_call: "8:30 AM".into(),
+                lunch: "1:00 PM".into(),
+                wrap: "7:00 PM".into(),
+                weather: "Rain, 48°F".into(),
+                sunrise: "7:18 AM".into(),
+                sunset: "4:52 PM".into(),
+                notes: "Closed set for scene 1.".into(),
+            },
+            scenes: vec![strip],
+            banners: vec!["Company move".into()],
+            eighths: 11,
+            locations: vec![Location {
+                set: "KITCHEN".into(),
+                scenes: vec!["1".into()],
+                address: "12 Elm St".into(),
+                contact: "Pat".into(),
+                phone: "555-0100".into(),
+                parking: "Street, north side".into(),
+                hospital: "St. Mary's, 3 mi".into(),
+                notes: String::new(),
+            }],
+            cast: vec![CastCall {
+                element: None,
+                number: Some(1),
+                character: "MARA".into(),
+                actor: "Sam Lee".into(),
+                phone: "555-0101".into(),
+                scenes: vec!["1".into()],
+                pickup: String::new(),
+                makeup: "6:30 AM".into(),
+                on_set: "8:00 AM".into(),
+            }],
+            crew: vec![CrewCall {
+                member: CrewMember {
+                    id: Uuid::new_v4(),
+                    name: "Ana Ruiz".into(),
+                    role: "Director of photography".into(),
+                    department: "Camera".into(),
+                    phone: "555-0102".into(),
+                    email: String::new(),
+                },
+                call: String::new(),
+            }],
+            needs: vec![DayNeeds {
+                category: "props".into(),
+                label: "Props".into(),
+                color: "#8e4ec6".into(),
+                items: vec!["OLD REVOLVER".into(), "red coat".into()],
+            }],
+        };
+        let pdf = call_sheet(&sheet, Paper::UsLetter).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("callsheet.pdf", &pdf);
     }
 
     #[test]

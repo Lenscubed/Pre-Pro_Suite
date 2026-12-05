@@ -5,7 +5,9 @@
     | { kind: "script"; doc: DocumentMeta }
     | { kind: "breakdown"; doc: DocumentMeta; sid?: string | null }
     | { kind: "department"; category?: string }
-    | { kind: "stripboard" };
+    | { kind: "stripboard" }
+    | { kind: "people"; tab?: "cast" | "crew" | "locations" }
+    | { kind: "call_sheets" };
 </script>
 
 <script lang="ts">
@@ -107,6 +109,10 @@
           {:else}
             <PaperworkCard {card}><span class="small muted">Import a script first.</span></PaperworkCard>
           {/if}
+        {:else if card.key === "call_sheets"}
+          <PaperworkCard {card} onopen={() => onnav({ kind: "call_sheets" })} />
+        {:else if card.key === "people"}
+          <PaperworkCard {card} onopen={() => onnav({ kind: "people" })} />
         {:else if card.key === "stripboard"}
           <PaperworkCard {card} onopen={() => onnav({ kind: "stripboard" })} />
         {:else if card.key === "departments"}

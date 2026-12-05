@@ -18,7 +18,8 @@ export const PAPERWORK: PaperworkCard[] = [
   { key: "stripboard", title: "Stripboard", explains: "Drag colored scene strips into shoot days to build the shooting schedule.", accent: "#f76b15", phase: 2, ready: true },
   { key: "shot_list", title: "Shot list", explains: "Every planned shot per scene: size, angle, movement and lens.", accent: "#12a594", phase: 2 },
   { key: "equipment", title: "Equipment", explains: "Gear each department needs, with quantities, vendors and rental dates.", accent: "#3e63dd", phase: 2 },
-  { key: "call_sheets", title: "Call sheets", explains: "Tells everyone where to be and when, for one shoot day.", accent: "#46a758", phase: 2 },
+  { key: "call_sheets", title: "Call sheets", explains: "Tells everyone where to be and when, for one shoot day.", accent: "#46a758", phase: 2, ready: true },
+  { key: "people", title: "Cast, crew and locations", explains: "Actors, crew contacts and the real places you film, for call sheets.", accent: "#ffc53d", phase: 2, ready: true },
   { key: "storyboards", title: "Storyboards", explains: "Drawings or photos for each shot, linked to the shot list.", accent: "#e93d82", phase: 4 },
 ];
 
@@ -55,6 +56,13 @@ export function nextSteps(elementTotal: number, scripts: number, shootDays = 0):
         ? `${shootDays} shoot day${shootDays === 1 ? "" : "s"} planned. Keep dragging scenes onto days on the Stripboard.`
         : "Open the Stripboard, add shoot days and drag scenes onto them.",
       done: shootDays > 0,
+    },
+    {
+      title: "Send call sheets",
+      detail: shootDays
+        ? "Add call times on Call sheets, then save each day as a PDF to send."
+        : "Each shoot day gets a call sheet once it's on the Stripboard.",
+      done: false,
     },
   ];
 }

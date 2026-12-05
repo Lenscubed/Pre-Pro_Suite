@@ -5,6 +5,15 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { mock } from "./mock";
 import type {
   Board,
+  CallSheet,
+  CallTimes,
+  CastCallPatch,
+  CastMember,
+  CastPatch,
+  CrewMember,
+  CrewPatch,
+  Location,
+  LocationPatch,
   CategoryStyle,
   DayPatch,
   DepartmentItem,
@@ -61,6 +70,20 @@ export const api = {
   addBanner: (day: string, index: number, text: string) => call<Board>("add_banner", { day, index, text }),
   removeBanner: (day: string, index: number) => call<Board>("remove_banner", { day, index }),
   exportSchedulePdf: (path: string, paper: Paper) => call<void>("export_schedule_pdf", { path, paper }),
+  castList: () => call<CastMember[]>("cast_list"),
+  updateCast: (element: string, patch: CastPatch) => call<CastMember[]>("update_cast", { element, patch }),
+  locations: () => call<Location[]>("locations"),
+  updateLocation: (set: string, patch: LocationPatch) => call<Location[]>("update_location", { set, patch }),
+  crew: () => call<CrewMember[]>("crew"),
+  addCrew: (patch: CrewPatch) => call<CrewMember[]>("add_crew", { patch }),
+  updateCrew: (id: string, patch: CrewPatch) => call<CrewMember[]>("update_crew", { id, patch }),
+  removeCrew: (id: string) => call<CrewMember[]>("remove_crew", { id }),
+  callSheet: (day: string) => call<CallSheet>("call_sheet", { day }),
+  updateCallTimes: (day: string, patch: Partial<CallTimes>) => call<CallSheet>("update_call_times", { day, patch }),
+  updateCastCall: (day: string, element: string | null, character: string, patch: CastCallPatch) =>
+    call<CallSheet>("update_cast_call", { day, element, character, patch }),
+  updateCrewCall: (day: string, crew: string, callTime: string) => call<CallSheet>("update_crew_call", { day, crew, call: callTime }),
+  exportCallSheetPdf: (day: string, path: string, paper: Paper) => call<void>("export_call_sheet_pdf", { day, path, paper }),
   exportBreakdownPdf: (id: string, path: string, includeSuggested: boolean, paper: Paper) =>
     call<void>("export_breakdown_pdf", { id, path, includeSuggested, paper }),
   exportDepartmentPdf: (category: string, path: string, paper: Paper) =>

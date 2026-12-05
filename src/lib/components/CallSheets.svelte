@@ -1,0 +1,228 @@
+<script lang="ts">
+  // Call sheets: one per shoot day. Scenes, cast, locations and what each
+  // department needs are filled in from the rest of the project; people type
+  // the call times, weather and notes.
+  import { api, errorText } from "$lib/api";
+  import { formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
+  import type { BoardDay, CallSheet, CallTimes } from "$lib/types";
+  import Cell from "./Cell.svelte";
+  import PdfButton from "./PdfButton.svelte";
+
+  let { onback, onpeople, onstripboard }: {
+    onback: () => void;
+    onpeople: (tab: "cast" | "crew" | "locations") => void;
+    onstripboard: () => void;
+  } = $props();
+
+  let days = $state<BoardDay[]>([]);
+  let dayId = $state("");
+  let sheet = $state<CallSheet | null>(null);
+  let error = $state("");
+
+  async function run(p: Promise<CallSheet>) {
+    try {
+      sheet = await p;
+      error = "";
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  $effect(() => {
+    api
+      .board()
+      .then((b) => {
+        days = b.days;
+        if (!dayId && b.days.length) dayId = b.days[0].id;
+      })
+      .catch((e) => (error = errorText(e)));
+  });
+
+  $effect(() => {
+    if (dayId) void run(api.callSheet(dayId));
+  });
+
+  const timeFields: Array<{ key: keyof CallTimes; label: string; hint: string; placeholder: string }> = [
+    { key: "crew_call", label: "Crew call", hint: "When the crew starts work (the general call).", placeholder: "e.g. 7:00 AM" },
+    { key: "shoot_call", label: "Shooting call", hint: "When the camera should be ready to roll.", placeholder: "e.g. 8:30 AM" },
+    { key: "lunch", label: "Lunch", hint: "When the meal break starts.", placeholder: "e.g. 1:00 PM" },
+    { key: "wrap", label: "Est. wrap", hint: "When you expect to finish.", placeholder: "e.g. 7:00 PM" },
+    { key: "weather", label: "Weather", hint: "Forecast for the day; check the morning before.", placeholder: "e.g. Rain, 48°F" },
+    { key: "sunrise", label: "Sunrise", hint: "Matters for exterior scenes.", placeholder: "e.g. 7:18 AM" },
+    { key: "sunset", label: "Sunset", hint: "Matters for exterior scenes.", placeholder: "e.g. 4:52 PM" },
+  ];
+
+  function setTime(key: keyof CallTimes, v: string) {
+    if (sheet) void run(api.updateCallTimes(sheet.day, { [key]: v }));
+  }
+</script>
+
+<div class="view">
+  <header class="bar">
+    <button class="btn ghost" onclick={onback}>← Home</button>
+    <h2>Call sheets</h2>
+    {#if days.length}
+      <select class="field day-pick" bind:value={dayId} aria-label="Shoot day">
+        {#each days as d, n (d.id)}<option value={d.id}>Day {n + 1}{shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}</option>{/each}
+      </select>
+    {/if}
+    {#if sheet}
+      <PdfButton name={`Call sheet - Day ${sheet.day_number}`} title="Save this day's call sheet as a PDF to send to cast and crew"
+        write={(path, paper) => api.exportCallSheetPdf(sheet!.day, path, paper)} />
+    {/if}
+  </header>
+  <p class="intro">A <b>call sheet</b> tells everyone where to be and when, for one shoot day. Most of it fills in from your stripboard, script and contacts; you add the times.</p>
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+  {#if !days.length}
+    <div class="card empty">
+      <p><b>No shoot days yet.</b> Plan your days on the stripboard first; each day gets its own call sheet.</p>
+      <button class="btn primary" onclick={onstripboard}>Open the stripboard</button>
+    </div>
+  {:else if sheet}
+    <article class="card sheet">
+      <header class="top">
+        <div>
+          <p class="eyebrow">{sheet.production}</p>
+          <h1>Day {sheet.day_number} <span class="muted">of {sheet.day_count}</span></h1>
+        </div>
+        <p class="date">{shortDate(sheet.date) ?? "Date not set"} · {formatPages(sheet.eighths)} pages</p>
+      </header>
+
+      <div class="times">
+        {#each timeFields as f}
+          <label class="time" class:main={f.key === "crew_call"} title={f.hint}>
+            <span>{f.label}</span>
+            <Cell value={sheet.times[f.key]} placeholder={f.placeholder} label={f.label} onsave={(v) => setTime(f.key, v)} />
+          </label>
+        {/each}
+      </div>
+      <label class="notes">
+        <span>Notes</span>
+        <Cell value={sheet.times.notes} placeholder="Anything everyone should know: closed set, bring rain gear…" label="Notes" onsave={(v) => setTime("notes", v)} />
+      </label>
+
+      <section>
+        <h3>Locations <button class="link" onclick={() => onpeople("locations")}>Edit addresses</button></h3>
+        {#if sheet.locations.length === 0}
+          <p class="muted">No scenes on this day yet. <button class="link" onclick={onstripboard}>Add some on the stripboard.</button></p>
+        {:else}
+          <table>
+            <thead><tr><th>Set</th><th>Address</th><th>Parking</th><th>Nearest hospital</th></tr></thead>
+            <tbody>
+              {#each sheet.locations as l (l.set)}
+                <tr>
+                  <td class="strong">{l.set}</td>
+                  <td>{l.address || "—"}{#if l.contact}<div class="muted small">{l.contact} {l.phone}</div>{/if}</td>
+                  <td>{l.parking || "—"}</td>
+                  <td class:missing={!l.hospital}>{l.hospital || "Add the nearest hospital"}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+      </section>
+
+      <section>
+        <h3>Scenes</h3>
+        <ul class="scenes">
+          {#each sheet.scenes as s (s.sid)}
+            <li style:--strip={STRIP_KINDS[stripKind(s.int_ext, s.time)].color}>
+              <b>{s.number}</b><span>{s.int_ext}</span><span class="strong">{s.set}{s.time ? ` · ${s.time}` : ""}</span><span class="small">{s.cast.join(", ")}</span><span>{formatPages(s.eighths)}</span>
+            </li>
+          {/each}
+        </ul>
+        {#if sheet.banners.length}<p class="small muted">Also: {sheet.banners.join(" · ")}</p>{/if}
+      </section>
+
+      <section>
+        <h3>Cast <button class="link" onclick={() => onpeople("cast")}>Edit actors</button></h3>
+        {#if sheet.cast.length === 0}
+          <p class="muted">No characters in today's scenes.</p>
+        {:else}
+          <table>
+            <thead><tr><th>#</th><th>Character</th><th>Actor</th><th>Scenes</th><th title="When they're picked up or should arrive">Pickup</th><th title="When they go into makeup and wardrobe">Makeup</th><th title="When they're needed on set">On set</th></tr></thead>
+            <tbody>
+              {#each sheet.cast as c (c.element ?? c.character)}
+                <tr>
+                  <td class="strong">{c.number ?? ""}</td>
+                  <td class="strong">{c.character}</td>
+                  <td>{c.actor || "—"}</td>
+                  <td>{c.scenes.join(", ")}</td>
+                  {#each ["pickup", "makeup", "on_set"] as const as k}
+                    <td><Cell value={c[k]} placeholder="—" label="{k.replace('_', ' ')} for {c.character}" width="6rem"
+                      onsave={(v) => run(api.updateCastCall(sheet!.day, c.element, c.character, { [k]: v }))} /></td>
+                  {/each}
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+      </section>
+
+      {#if sheet.needs.length}
+        <section>
+          <h3>What departments need today</h3>
+          <div class="needs">
+            {#each sheet.needs as n (n.category)}
+              <div class="need" style:--c={n.color}><span class="label">{n.label}</span>{n.items.join(", ")}</div>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      <section>
+        <h3>Crew <button class="link" onclick={() => onpeople("crew")}>Edit crew</button></h3>
+        {#if sheet.crew.length === 0}
+          <p class="muted">No crew yet. <button class="link" onclick={() => onpeople("crew")}>Add your crew.</button></p>
+        {:else}
+          <table>
+            <thead><tr><th>Department</th><th>Role</th><th>Name</th><th>Phone</th><th>Call</th></tr></thead>
+            <tbody>
+              {#each sheet.crew as c (c.member.id)}
+                <tr>
+                  <td>{c.member.department}</td><td>{c.member.role}</td><td class="strong">{c.member.name}</td><td>{c.member.phone || "—"}</td>
+                  <td><Cell value={c.call} placeholder={sheet.times.crew_call ? `Crew call (${sheet.times.crew_call})` : "Crew call"} label="Call time for {c.member.name}" width="6rem"
+                    onsave={(v) => run(api.updateCrewCall(sheet!.day, c.member.id, v))} /></td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+      </section>
+    </article>
+  {/if}
+</div>
+
+<style>
+  .view { min-height: 100vh; }
+  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+  .bar h2 { flex: 1; font-size: 1.05rem; }
+  .day-pick { width: auto; }
+  .intro { max-width: 64rem; margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; }
+  .error { color: var(--danger); max-width: 64rem; margin: 0.5rem auto; padding: 0 1.2rem; }
+  .empty { max-width: 64rem; margin: 1rem auto; padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }
+  .sheet { max-width: 64rem; margin: 1rem auto 3rem; padding: 1.5rem; display: grid; gap: 1.2rem; }
+  .top { display: flex; justify-content: space-between; align-items: end; border-bottom: 3px solid var(--ink); padding-bottom: 0.5rem; }
+  .eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+  h1 { font-size: 1.8rem; }
+  .date { font-weight: 600; }
+  .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.4rem; }
+  .time, .notes { display: grid; gap: 0.1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.4rem 0.4rem 0.2rem; }
+  .time span, .notes span { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding-left: 0.4rem; }
+  .time.main { border-color: var(--accent); }
+  .time.main :global(input) { font-size: 1.3rem; font-weight: 800; }
+  h3 { font-size: 0.95rem; display: flex; gap: 0.8rem; align-items: baseline; margin-bottom: 0.4rem; }
+  .link { border: 0; background: none; color: var(--accent); font-weight: 600; cursor: pointer; padding: 0; font-size: 0.82rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th { text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.35rem; border-bottom: 2px solid var(--border); }
+  td { padding: 0.3rem 0.35rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .strong { font-weight: 700; }
+  .small { font-size: 0.78rem; }
+  .missing { color: var(--danger); font-size: 0.82rem; }
+  .scenes { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+  .scenes li { display: grid; grid-template-columns: 2.5rem 3rem 1fr 1fr 3rem; gap: 0.4rem; align-items: center; background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 5px; padding: 0.35rem 0.5rem; font-size: 0.85rem; }
+  .needs { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.5rem; }
+  .need { border-left: 4px solid var(--c); padding: 0.2rem 0.6rem; font-size: 0.88rem; }
+  .need .label { display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+</style>
