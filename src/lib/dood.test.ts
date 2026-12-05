@@ -13,3 +13,17 @@ describe("day out of days codes", () => {
     expect(doodCodes(w("-w-w--"), [null, null, null, null, null, "hold"])).toEqual(["", "SW", "H", "WF", "", "H"]);
   });
 });
+
+import { formatMoney, parseMoney, rowTotal } from "./money";
+
+describe("equipment money", () => {
+  it("matches the core", () => {
+    expect(parseMoney("$1,200.5")).toBe(120050);
+    expect(parseMoney("free")).toBeNull();
+    expect(formatMoney(123456789)).toBe("1,234,567.89");
+    expect(rowTotal("45", "day", "2", "", 3)).toBe(27000);
+    expect(rowTotal("100", "week", "", "", 8)).toBe(20000);
+    expect(rowTotal("100", "flat", "3", "", null)).toBe(30000);
+    expect(rowTotal("", "day", "1", "$80", null)).toBe(8000);
+  });
+});

@@ -5,9 +5,15 @@
   import { api, errorText } from "$lib/api";
   import type { CategoryStyle, EquipmentItem, EquipmentPatch } from "$lib/types";
   import Cell from "./Cell.svelte";
+  import { formatMoney } from "$lib/money";
   import PdfButton from "./PdfButton.svelte";
 
-  let { palette, onback }: { palette: CategoryStyle[]; onback: () => void } = $props();
+  let { palette, onback, costs = false }: {
+    palette: CategoryStyle[];
+    onback: () => void;
+    /** The "Equipment costs" pro tool is on: rates, days and totals. */
+    costs?: boolean;
+  } = $props();
 
   let items = $state<EquipmentItem[]>([]);
   let error = $state("");
@@ -46,6 +52,7 @@
     }
     return out;
   });
+  const sum = (list: EquipmentItem[]) => list.reduce((t, i) => t + (i.total_cents ?? 0), 0);
   const categories = $derived(palette.filter((c) => c.id !== "cast" && c.id !== "production_notes"));
 
   async function add(e: SubmitEvent) {
@@ -78,7 +85,11 @@
     <h2>Equipment</h2>
     <PdfButton name="Equipment list" title="Save the equipment list as a PDF" write={(path, paper) => api.exportEquipmentPdf(path, paper)} />
   </header>
-  <p class="intro">Everything each department needs to bring or rent. Pickup and return are rental dates.</p>
+  <p class="intro">
+    Everything each department needs to bring or rent. Pickup and return are rental dates.
+    {#if costs}Totals use the rate times the quantity and the days it's needed: pickup to return, or every shoot day if those are empty.{/if}
+  </p>
+  {#if costs && items.length}<p class="grand"><span>Equipment total</span> <strong>{formatMoney(sum(items))}</strong></p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   <div class="card tools">
@@ -105,9 +116,9 @@
 
   {#each groups as g (g.department)}
     <section class="card group">
-      <h3>{g.department} <span class="muted small">{g.items.length}</span></h3>
+      <h3>{g.department} <span class="muted small">{g.items.length}</span>{#if costs}<span class="dept-total">{formatMoney(sum(g.items))}</span>{/if}</h3>
       <table>
-        <thead><tr><th>Item</th><th>Qty</th><th>Vendor</th><th>Pickup</th><th>Return</th><th>Cost</th><th>Notes</th><th></th></tr></thead>
+        <thead><tr><th>Item</th><th>Qty</th><th>Vendor</th><th>Pickup</th><th>Return</th>{#if costs}<th>Rate</th><th>Days</th><th class="num">Total</th>{:else}<th>Cost</th>{/if}<th>Notes</th><th></th></tr></thead>
         <tbody>
           {#each g.items as i (i.id)}
             <tr>
@@ -116,7 +127,18 @@
               <td><Cell value={i.vendor} placeholder="Where from" label="Vendor of {i.name}" onsave={(v) => save(i, { vendor: v })} /></td>
               <td><Cell type="date" value={i.pickup} label="Pickup date of {i.name}" onsave={(v) => save(i, { pickup: v })} /></td>
               <td><Cell type="date" value={i.return_date} label="Return date of {i.name}" onsave={(v) => save(i, { return_date: v })} /></td>
-              <td><Cell value={i.cost} placeholder="Cost" label="Cost of {i.name}" width="5rem" onsave={(v) => save(i, { cost: v })} /></td>
+              {#if costs}
+                <td class="rate">
+                  <Cell value={i.rate} placeholder="Rate" label="Rate for {i.name}" width="4.5rem" onsave={(v) => save(i, { rate: v })} />
+                  <select class="per" value={i.rate_per} aria-label="What the rate for {i.name} is per" onchange={(e) => save(i, { rate_per: e.currentTarget.value as EquipmentItem["rate_per"] })}>
+                    <option value="day">/ day</option><option value="week">/ week</option><option value="flat">flat</option>
+                  </select>
+                </td>
+                <td class="muted" title={i.pickup && i.return_date ? "Pickup to return" : "Every shoot day"}>{i.days ?? "–"}</td>
+                <td class="num strong-num" title={i.rate ? "" : "No rate: uses the cost you typed"}>{i.total_cents === null ? "" : formatMoney(i.total_cents)}</td>
+              {:else}
+                <td><Cell value={i.cost} placeholder="Cost" label="Cost of {i.name}" width="5rem" onsave={(v) => save(i, { cost: v })} /></td>
+              {/if}
               <td><Cell value={i.notes} placeholder="Notes" label="Notes for {i.name}" onsave={(v) => save(i, { notes: v })} /></td>
               <td><button class="btn ghost small" aria-label="Remove {i.name}" onclick={() => run(api.removeEquipment(i.id))}>✕</button></td>
             </tr>
@@ -149,4 +171,10 @@
   td.strong { display: flex; align-items: center; }
   .small { font-size: 0.8rem; }
   .btn.small { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
+  .dept-total { float: right; font-weight: 700; }
+  .grand { max-width: 76rem; margin: 0.6rem auto 0; padding: 0 1.2rem; display: flex; justify-content: flex-end; gap: 0.6rem; font-size: 1rem; }
+  td.rate { display: flex; align-items: center; gap: 0.2rem; }
+  .per { border: 0; background: transparent; font: inherit; font-size: 0.8rem; color: var(--ink-2); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .strong-num { font-weight: 700; padding-right: 0.5rem; }
 </style>

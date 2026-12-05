@@ -598,10 +598,16 @@ struct EquipmentImport {
 
 #[tauri::command]
 fn export_equipment_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
-    let (production, list) = with_ws(&state, |ws| {
-        Ok((ws.project().manifest().title.clone(), ws.equipment()))
+    let (production, list, costs) = with_ws(&state, |ws| {
+        Ok((
+            ws.project().manifest().title.clone(),
+            ws.equipment(),
+            ws.pro_on("costs"),
+        ))
     })?;
-    let pdf = marked(&state, || prepro_pdf::equipment(&production, &list, paper))?;
+    let pdf = marked(&state, || {
+        prepro_pdf::equipment(&production, &list, costs, paper)
+    })?;
     write_pdf(&path, &pdf)
 }
 

@@ -87,7 +87,7 @@
 {:else if nav?.kind === "shot_list"}
   <ShotList onback={() => (nav = null)} />
 {:else if nav?.kind === "equipment"}
-  <Equipment {palette} onback={() => (nav = null)} />
+  <Equipment {palette} costs={proOn(summary.pro, "costs")} onback={() => (nav = null)} />
 {:else if nav?.kind === "people"}
   <People tab={nav.tab ?? "cast"} onback={() => (nav = null)} />
 {:else if nav?.kind === "call_sheets"}

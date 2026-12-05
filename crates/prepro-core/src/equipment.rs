@@ -31,6 +31,54 @@ pub struct EquipmentItem {
     pub notes: String,
     /// The catalog element this row came from, if any.
     pub element: Option<Uuid>,
+    /// Equipment costs (pro tool): the rental rate as typed, such as "45"
+    /// or "$45.00", and what it's per: "day", "week" or "flat".
+    pub rate: String,
+    pub rate_per: String,
+    /// Days it's needed: pickup to return, or the whole shoot when those
+    /// aren't set. `None` when there's nothing to count from.
+    pub days: Option<u32>,
+    /// Rate × quantity × days (or weeks), in cents. Without a rate, the
+    /// cost column if it's a number. `None` when neither gives a number.
+    pub total_cents: Option<i64>,
+}
+
+/// Reads money as people type it: "45", "$45.50", "1,200", "€ 30".
+pub fn parse_money(s: &str) -> Option<i64> {
+    let cleaned: String = s
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '.')
+        .collect();
+    if cleaned.is_empty() {
+        return None;
+    }
+    let (whole, frac) = cleaned.split_once('.').unwrap_or((&cleaned, ""));
+    let whole: i64 = if whole.is_empty() {
+        0
+    } else {
+        whole.parse().ok()?
+    };
+    let frac = format!("{:0<2}", &frac[..frac.len().min(2)]);
+    Some(whole * 100 + frac.parse::<i64>().ok()?)
+}
+
+/// Total cost for one row, in cents.
+fn row_total(rate: &str, per: &str, quantity: &str, cost: &str, days: Option<u32>) -> Option<i64> {
+    let Some(rate) = parse_money(rate) else {
+        return parse_money(cost);
+    };
+    let qty = quantity
+        .trim()
+        .parse::<i64>()
+        .ok()
+        .filter(|q| *q > 0)
+        .unwrap_or(1);
+    let units = match per {
+        "flat" => 1,
+        "week" => i64::from(days?.div_ceil(7)),
+        _ => i64::from(days?),
+    };
+    Some(rate * qty * units)
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -43,6 +91,10 @@ pub struct EquipmentPatch {
     pub return_date: Option<String>,
     pub cost: Option<String>,
     pub notes: Option<String>,
+    #[serde(default)]
+    pub rate: Option<String>,
+    #[serde(default)]
+    pub rate_per: Option<String>,
 }
 
 fn check_date(d: &Option<String>) -> Result<()> {
@@ -78,9 +130,29 @@ impl Workspace {
                     cost: get(&f, "cost"),
                     notes: get(&f, "notes"),
                     element: Uuid::parse_str(&get(&f, "element")).ok(),
+                    rate: get(&f, "rate"),
+                    rate_per: match get(&f, "rate_per").as_str() {
+                        "week" => "week".into(),
+                        "flat" => "flat".into(),
+                        _ => "day".into(),
+                    },
+                    days: None,
+                    total_cents: None,
                 })
             })
             .collect();
+        let shoot_days = self.board().days.len() as u32;
+        for e in &mut out {
+            let rental = match (
+                chrono::NaiveDate::parse_from_str(&e.pickup, "%Y-%m-%d"),
+                chrono::NaiveDate::parse_from_str(&e.return_date, "%Y-%m-%d"),
+            ) {
+                (Ok(a), Ok(b)) if b >= a => Some((b - a).num_days() as u32 + 1),
+                _ => None,
+            };
+            e.days = rental.or((shoot_days > 0).then_some(shoot_days));
+            e.total_cents = row_total(&e.rate, &e.rate_per, &e.quantity, &e.cost, e.days);
+        }
         out.sort_by_key(|e| (e.department.to_lowercase(), e.name.to_lowercase(), e.id));
         out
     }
@@ -93,6 +165,13 @@ impl Workspace {
     ) -> Result<()> {
         check_date(&p.pickup)?;
         check_date(&p.return_date)?;
+        if let Some(per) = p.rate_per.as_deref()
+            && !matches!(per, "day" | "week" | "flat")
+        {
+            return Err(Error::Invalid(format!(
+                "a rate is per day, week or flat, not \"{per}\""
+            )));
+        }
         let doc = self.catalog.doc();
         let map = doc.get_or_insert_map(EQUIPMENT);
         let element = element.map(|e| e.to_string());
@@ -109,6 +188,8 @@ impl Workspace {
                 ("return_date", &p.return_date),
                 ("cost", &p.cost),
                 ("notes", &p.notes),
+                ("rate", &p.rate),
+                ("rate_per", &p.rate_per),
                 ("element", &element),
             ],
         );
@@ -177,6 +258,49 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn money_and_totals() {
+        assert_eq!(parse_money("45"), Some(4500));
+        assert_eq!(parse_money("$1,200.5"), Some(120050));
+        assert_eq!(parse_money("€ 30.999"), Some(3099));
+        assert_eq!(parse_money("free"), None);
+        assert_eq!(row_total("45", "day", "2", "", Some(3)), Some(27000));
+        assert_eq!(row_total("100", "week", "", "", Some(8)), Some(20000));
+        assert_eq!(row_total("100", "flat", "3", "", None), Some(30000));
+        assert_eq!(row_total("100", "day", "1", "", None), None);
+        assert_eq!(row_total("", "day", "1", "$80", None), Some(8000));
+    }
+
+    #[test]
+    fn rental_days_come_from_dates_or_the_shoot() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("p"), "T").unwrap();
+        let list = ws
+            .add_equipment(&EquipmentPatch {
+                name: Some("Dolly".into()),
+                rate: Some("50".into()),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!((list[0].days, list[0].total_cents), (None, None));
+        ws.add_shoot_day("2027-01-04").unwrap();
+        ws.add_shoot_day("2027-01-05").unwrap();
+        let list = ws.equipment();
+        assert_eq!((list[0].days, list[0].total_cents), (Some(2), Some(10000)));
+        let p = EquipmentPatch {
+            pickup: Some("2027-01-03".into()),
+            return_date: Some("2027-01-06".into()),
+            ..Default::default()
+        };
+        let list = ws.update_equipment(list[0].id, &p).unwrap();
+        assert_eq!((list[0].days, list[0].total_cents), (Some(4), Some(20000)));
+        let bad = EquipmentPatch {
+            rate_per: Some("hour".into()),
+            ..Default::default()
+        };
+        assert!(ws.update_equipment(list[0].id, &bad).is_err());
+    }
 
     #[test]
     fn rows_and_breakdown_import() {

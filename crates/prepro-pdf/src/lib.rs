@@ -253,7 +253,12 @@ pub fn shot_list(production: &str, list: &[SceneShots], paper: Paper) -> Result<
 }
 
 /// The equipment list, grouped by department.
-pub fn equipment(production: &str, items: &[EquipmentItem], paper: Paper) -> Result<Vec<u8>> {
+pub fn equipment(
+    production: &str,
+    items: &[EquipmentItem],
+    costs: bool,
+    paper: Paper,
+) -> Result<Vec<u8>> {
     let mut groups: Vec<(String, Vec<&EquipmentItem>)> = Vec::new();
     for i in items {
         let dept = if i.department.trim().is_empty() {
@@ -266,12 +271,49 @@ pub fn equipment(production: &str, items: &[EquipmentItem], paper: Paper) -> Res
             None => groups.push((dept, vec![i])),
         }
     }
+    let row = |i: &EquipmentItem| {
+        let rate = if i.rate.trim().is_empty() {
+            String::new()
+        } else if i.rate_per == "flat" {
+            format!("{} flat", i.rate.trim())
+        } else {
+            format!("{} / {}", i.rate.trim(), i.rate_per)
+        };
+        serde_json::json!({
+            "name": i.name, "quantity": i.quantity, "vendor": i.vendor, "pickup": i.pickup,
+            "return_date": i.return_date, "cost": i.cost, "notes": i.notes, "rate": rate,
+            "days": i.days.map(|d| d.to_string()).unwrap_or_default(),
+            "total": i.total_cents.map(money).unwrap_or_default(),
+        })
+    };
+    let total = |v: &[&EquipmentItem]| money(v.iter().filter_map(|i| i.total_cents).sum());
     let data = serde_json::json!({
         "production": production,
         "paper": paper,
-        "groups": groups.iter().map(|(d, v)| serde_json::json!({ "department": d, "items": v })).collect::<Vec<_>>(),
+        "costs": costs,
+        "total": total(&items.iter().collect::<Vec<_>>()),
+        "groups": groups.iter().map(|(d, v)| serde_json::json!({
+            "department": d,
+            "items": v.iter().map(|i| row(i)).collect::<Vec<_>>(),
+            "total": total(v),
+        })).collect::<Vec<_>>(),
     });
     render(include_str!("../templates/equipment.typ"), &data)
+}
+
+/// Cents as "1,234.56".
+pub fn money(cents: i64) -> String {
+    let sign = if cents < 0 { "-" } else { "" };
+    let c = cents.abs();
+    let whole = (c / 100).to_string();
+    let mut grouped = String::new();
+    for (i, ch) in whole.chars().enumerate() {
+        if i > 0 && (whole.len() - i).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(ch);
+    }
+    format!("{sign}{grouped}.{:02}", c % 100)
 }
 
 /// Day out of days, with days split into blocks that fit across a page.
@@ -683,6 +725,10 @@ mod tests {
             cost: "$40".into(),
             notes: String::new(),
             element: None,
+            rate: "$25".into(),
+            rate_per: "day".into(),
+            days: Some(7),
+            total_cents: Some(35000),
         };
         let pdf = equipment(
             "The Long Night",
@@ -691,14 +737,19 @@ mod tests {
                 EquipmentItem {
                     department: String::new(),
                     name: "Gaffer tape".into(),
-                    ..item
+                    ..item.clone()
                 },
             ],
+            false,
             Paper::UsLetter,
         )
         .unwrap();
         assert!(pdf.starts_with(b"%PDF"));
         out("equipment.pdf", &pdf);
+        let pdf = equipment("The Long Night", &[item], true, Paper::UsLetter).unwrap();
+        out("equipment-costs.pdf", &pdf);
+        assert_eq!(money(123456789), "1,234,567.89");
+        assert_eq!(money(5), "0.05");
     }
 
     #[test]

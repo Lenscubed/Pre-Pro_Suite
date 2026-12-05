@@ -7,6 +7,7 @@ import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
 import { PRO_FEATURES } from "./pro";
 import { doodCodes, WORK_CODES } from "./dood";
+import { rowTotal } from "./money";
 import type {
   Revision,
   DayOutOfDays,
@@ -182,11 +183,20 @@ function letters(n: number): string {
 }
 
 function equipmentList(): EquipmentItem[] {
+  const shootDays = board().days.length;
   return Object.entries(need().equipment)
-    .map(([id, f]) => ({
-      id, department: f.department ?? "", name: f.name ?? "", quantity: f.quantity ?? "", vendor: f.vendor ?? "", pickup: f.pickup ?? "",
-      return_date: f.return_date ?? "", cost: f.cost ?? "", notes: f.notes ?? "", element: f.element || null,
-    }))
+    .map(([id, f]) => {
+      const per = (f.rate_per === "week" || f.rate_per === "flat" ? f.rate_per : "day") as EquipmentItem["rate_per"];
+      const a = Date.parse(f.pickup ?? "");
+      const b = Date.parse(f.return_date ?? "");
+      const rental = Number.isFinite(a) && Number.isFinite(b) && b >= a ? Math.round((b - a) / 86400000) + 1 : null;
+      const days = rental ?? (shootDays > 0 ? shootDays : null);
+      return {
+        id, department: f.department ?? "", name: f.name ?? "", quantity: f.quantity ?? "", vendor: f.vendor ?? "", pickup: f.pickup ?? "",
+        return_date: f.return_date ?? "", cost: f.cost ?? "", notes: f.notes ?? "", element: f.element || null,
+        rate: f.rate ?? "", rate_per: per, days, total_cents: rowTotal(f.rate ?? "", per, f.quantity ?? "", f.cost ?? "", days),
+      };
+    })
     .sort((a, b) => a.department.toLowerCase().localeCompare(b.department.toLowerCase()) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 }
 
@@ -637,6 +647,7 @@ export const mock = {
     if (patch.name !== undefined && !patch.name.trim()) throw new Error("an equipment row needs a name");
     checkDate(patch.pickup ?? "");
     checkDate(patch.return_date ?? "");
+    if (patch.rate_per !== undefined && !["day", "week", "flat"].includes(patch.rate_per)) throw new Error(`a rate is per day, week or flat, not "${patch.rate_per}"`);
     writeRecord(need().equipment, id, patch);
     return equipmentList();
   },

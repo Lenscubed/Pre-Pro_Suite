@@ -281,9 +281,16 @@ export interface EquipmentItem {
   cost: string;
   notes: string;
   element: string | null;
+  /** Equipment costs (pro tool): the rate as typed and what it's per. */
+  rate: string;
+  rate_per: "day" | "week" | "flat";
+  /** Days needed: pickup to return, or the whole shoot. */
+  days: number | null;
+  /** Rate x quantity x days (or weeks) in cents; without a rate, the cost if it's a number. */
+  total_cents: number | null;
 }
 
-export type EquipmentPatch = Partial<Omit<EquipmentItem, "id" | "element">>;
+export type EquipmentPatch = Partial<Omit<EquipmentItem, "id" | "element" | "days" | "total_cents">>;
 
 /** Mirrors prepro_core::FolderStatus. */
 export interface FolderStatus {
