@@ -369,7 +369,13 @@ fn remove_banner(state: State<AppState>, day: String, index: u32) -> CmdResult<B
 #[tauri::command]
 fn export_schedule_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
     let (production, board) = with_ws(&state, |ws| {
-        Ok((ws.project().manifest().title.clone(), ws.board()))
+        let mut title = ws.project().manifest().title.clone();
+        // With several schedule versions, say which one is printed.
+        let versions = ws.schedule_versions();
+        if ws.pro_on("schedule_versions") && !versions.versions.is_empty() {
+            title = format!("{title} ({})", versions.current);
+        }
+        Ok((title, ws.board()))
     })?;
     let pdf = marked(&state, || prepro_pdf::schedule(&production, &board, paper))?;
     write_pdf(&path, &pdf)
@@ -422,6 +428,53 @@ fn set_rest_rules(
 #[tauri::command]
 fn schedule_warnings(state: State<AppState>) -> CmdResult<Vec<prepro_core::ScheduleWarning>> {
     with_ws(&state, |ws| ws.schedule_warnings())
+}
+
+#[tauri::command]
+fn schedule_versions(state: State<AppState>) -> CmdResult<prepro_core::ScheduleVersions> {
+    with_ws(&state, |ws| Ok(ws.schedule_versions()))
+}
+
+#[tauri::command]
+fn save_schedule_version(
+    state: State<AppState>,
+    name: String,
+) -> CmdResult<prepro_core::ScheduleVersions> {
+    with_ws(&state, |ws| ws.save_schedule_version(&name))
+}
+
+#[tauri::command]
+fn switch_schedule_version(state: State<AppState>, id: String) -> CmdResult<Board> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.switch_schedule_version(id))
+}
+
+#[tauri::command]
+fn rename_schedule_version(
+    state: State<AppState>,
+    id: Option<String>,
+    name: String,
+) -> CmdResult<prepro_core::ScheduleVersions> {
+    let id = id.as_deref().map(parse_id).transpose()?;
+    with_ws(&state, |ws| ws.rename_schedule_version(id, &name))
+}
+
+#[tauri::command]
+fn delete_schedule_version(
+    state: State<AppState>,
+    id: String,
+) -> CmdResult<prepro_core::ScheduleVersions> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.delete_schedule_version(id))
+}
+
+#[tauri::command]
+fn compare_schedule_version(
+    state: State<AppState>,
+    id: String,
+) -> CmdResult<prepro_core::ScheduleCompare> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.compare_schedule_version(id))
 }
 
 #[tauri::command]
@@ -684,6 +737,12 @@ pub fn run() {
             rest_rules,
             set_rest_rules,
             schedule_warnings,
+            schedule_versions,
+            save_schedule_version,
+            switch_schedule_version,
+            rename_schedule_version,
+            delete_schedule_version,
+            compare_schedule_version,
             set_pdf_watermark,
             script_revisions,
             start_revision,

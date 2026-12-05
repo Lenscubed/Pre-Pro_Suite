@@ -27,6 +27,7 @@ pub mod people;
 pub mod project;
 pub mod rest;
 pub mod revisions;
+pub mod schedule_versions;
 pub mod script;
 pub mod shots;
 pub mod stripboard;
@@ -54,6 +55,7 @@ pub use project::{
 };
 pub use rest::{RestRules, ScheduleWarning};
 pub use revisions::Revision;
+pub use schedule_versions::{SceneChange, ScheduleCompare, ScheduleVersion, ScheduleVersions};
 pub use script::{Scene, SceneTag, TagStatus};
 pub use shots::{SceneShots, Shot, ShotPatch};
 pub use stripboard::{DayPatch, ShootDay, Strip};

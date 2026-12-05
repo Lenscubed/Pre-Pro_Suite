@@ -13,6 +13,8 @@ import type {
   Revision,
   RestRules,
   ScheduleWarning,
+  ScheduleVersions,
+  ScheduleCompare,
   DayOutOfDays,
   DoodMark,
   ProTools,
@@ -74,6 +76,9 @@ interface MockProject {
   /** Day out of days marks, keyed "<day>|<cast element id or name:NAME>" like the core. */
   dood: Record<string, DoodMark>;
   rules: RestRules;
+  /** Schedule versions by id and the live schedule's name, like the core's stripboard maps. */
+  versions: Record<string, { name: string; saved: string; days: MockProject["days"] }>;
+  scheduleName: string;
   /** Shots by id (fields incl. sid) and their order per scene, like the core. */
   shots: Record<string, Record<string, string>>;
   shotOrder: Record<string, string[]>;
@@ -83,6 +88,12 @@ interface MockProject {
 }
 
 let project: MockProject | null = null;
+
+function cleanVersionName(name: string): string {
+  const n = name.trim();
+  if (!n) throw new Error("give the version a name");
+  return [...n].slice(0, 80).join("");
+}
 
 function need(): MockProject {
   if (!project) throw new Error("no project is open");
@@ -411,6 +422,8 @@ export const mock = {
       calls: {},
       dood: {},
       rules: { ...DEFAULT_RULES },
+      versions: {},
+      scheduleName: "",
       shots: {},
       shotOrder: {},
       equipment: {},
@@ -557,6 +570,65 @@ export const mock = {
       if (!(v > 0 && v <= 24)) throw new Error(`${what} must be between 0 and 24 hours`);
     need().rules = { ...rules };
     return { ...rules };
+  },
+  schedule_versions(): ScheduleVersions {
+    const p = need();
+    return {
+      current: p.scheduleName.trim() || "Main schedule",
+      versions: Object.entries(p.versions)
+        .map(([id, v]) => ({ id, name: v.name, saved: v.saved, days: v.days.length, scenes: v.days.flatMap((d) => d.strips).filter((s) => s.startsWith("s:")).length }))
+        .sort((a, b) => b.saved.localeCompare(a.saved) || a.id.localeCompare(b.id)),
+    };
+  },
+  save_schedule_version({ name }: { name: string }): ScheduleVersions {
+    const n = cleanVersionName(name);
+    need().versions[uuid()] = { name: n, saved: new Date().toISOString(), days: structuredClone(need().days) };
+    return mock.schedule_versions();
+  },
+  switch_schedule_version({ id }: { id: string }): Board {
+    const p = need();
+    const other = p.versions[id];
+    if (!other) throw new Error(`no schedule version with id ${id}`);
+    const current = p.scheduleName.trim() || "Main schedule";
+    p.versions[id] = { name: current, saved: new Date().toISOString(), days: p.days };
+    p.days = structuredClone(other.days);
+    p.scheduleName = other.name;
+    return board();
+  },
+  rename_schedule_version({ id, name }: { id: string | null; name: string }): ScheduleVersions {
+    const n = cleanVersionName(name);
+    if (id === null) need().scheduleName = n;
+    else if (need().versions[id]) need().versions[id].name = n;
+    else throw new Error(`no schedule version with id ${id}`);
+    return mock.schedule_versions();
+  },
+  delete_schedule_version({ id }: { id: string }): ScheduleVersions {
+    if (!need().versions[id]) throw new Error(`no schedule version with id ${id}`);
+    delete need().versions[id];
+    return mock.schedule_versions();
+  },
+  compare_schedule_version({ id }: { id: string }): ScheduleCompare {
+    const p = need();
+    const other = p.versions[id];
+    if (!other) throw new Error(`no schedule version with id ${id}`);
+    const dayOf = (days: MockProject["days"]) => {
+      const m = new Map<string, number>();
+      days.forEach((d, i) => d.strips.forEach((s) => s.startsWith("s:") && !m.has(s.slice(2)) && m.set(s.slice(2), i + 1)));
+      return m;
+    };
+    const lastDate = (days: MockProject["days"]) => days.map((d) => d.date).filter(Boolean).sort().at(-1) ?? "";
+    const [here, there] = [dayOf(p.days), dayOf(other.days)];
+    return {
+      current: p.scheduleName.trim() || "Main schedule",
+      other: other.name,
+      current_days: p.days.length,
+      other_days: other.days.length,
+      current_end: lastDate(p.days),
+      other_end: lastDate(other.days),
+      changes: allStrips()
+        .filter((s) => (here.get(s.sid) ?? null) !== (there.get(s.sid) ?? null))
+        .map((s) => ({ sid: s.sid, number: s.number, heading: s.heading, current_day: here.get(s.sid) ?? null, other_day: there.get(s.sid) ?? null })),
+    };
   },
   schedule_warnings(): ScheduleWarning[] {
     const minors = new Set(castList().filter((c) => c.minor).map((c) => c.element.id));

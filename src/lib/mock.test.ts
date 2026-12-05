@@ -44,4 +44,28 @@ describe("browser mock mirrors the core's rules", () => {
     mock.remove_comment({ id: list[0].id });
     expect(mock.comments({ target: "scene:abc" })).toHaveLength(0);
   });
+
+  it("keeps schedule versions and swaps them", () => {
+    mock.close_project();
+    mock.create_project({ path: "/tmp/V", title: "V" });
+    mock.import_script({ source: "EXT. PARK - DAY\n\nSun.\n\nINT. GYM - DAY\n\nShelter.\n", fileName: "s.fountain" });
+    mock.add_shoot_day({ date: "2027-01-04" });
+    mock.add_shoot_day({ date: "2027-01-05" });
+    let b = mock.board();
+    const [s1, s2] = b.unscheduled.map((s) => s.sid);
+    mock.move_strip({ sid: s1, day: b.days[0].id, index: 0 });
+    mock.move_strip({ sid: s2, day: b.days[1].id, index: 0 });
+    expect(() => mock.save_schedule_version({ name: " " })).toThrow();
+    const rain = mock.save_schedule_version({ name: "Rain plan" }).versions[0];
+    expect([rain.days, rain.scenes]).toEqual([2, 2]);
+    mock.move_strip({ sid: s2, day: b.days[0].id, index: 0 });
+    const c = mock.compare_schedule_version({ id: rain.id });
+    expect(c.changes.map((x) => [x.current_day, x.other_day])).toEqual([[1, 2]]);
+    b = mock.switch_schedule_version({ id: rain.id });
+    expect(b.days[1].strips).toHaveLength(1);
+    const v = mock.schedule_versions();
+    expect([v.current, v.versions[0].name, v.versions[0].id]).toEqual(["Rain plan", "Main schedule", rain.id]);
+    mock.delete_schedule_version({ id: rain.id });
+    expect(mock.schedule_versions().versions).toHaveLength(0);
+  });
 });

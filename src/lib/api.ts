@@ -6,6 +6,8 @@ import { mock } from "./mock";
 import type {
   RestRules,
   ScheduleWarning,
+  ScheduleVersions,
+  ScheduleCompare,
   Revision,
   DayOutOfDays,
   DoodMark,
@@ -78,6 +80,12 @@ export const api = {
   restRules: () => call<RestRules>("rest_rules"),
   setRestRules: (rules: RestRules) => call<RestRules>("set_rest_rules", { rules }),
   scheduleWarnings: () => call<ScheduleWarning[]>("schedule_warnings"),
+  scheduleVersions: () => call<ScheduleVersions>("schedule_versions"),
+  saveScheduleVersion: (name: string) => call<ScheduleVersions>("save_schedule_version", { name }),
+  switchScheduleVersion: (id: string) => call<Board>("switch_schedule_version", { id }),
+  renameScheduleVersion: (id: string | null, name: string) => call<ScheduleVersions>("rename_schedule_version", { id, name }),
+  deleteScheduleVersion: (id: string) => call<ScheduleVersions>("delete_schedule_version", { id }),
+  compareScheduleVersion: (id: string) => call<ScheduleCompare>("compare_schedule_version", { id }),
   dayOutOfDays: () => call<DayOutOfDays>("day_out_of_days"),
   setDoodMark: (day: string, element: string | null, character: string, mark: DoodMark | null) =>
     call<DayOutOfDays>("set_dood_mark", { day, element, character, mark }),

@@ -4,6 +4,7 @@
   // by people. Every drag has a keyboard/mouse alternative ("Move to…").
   import { remote } from "$lib/remote.svelte";
   import RestWarnings from "./RestWarnings.svelte";
+  import ScheduleVersions from "./ScheduleVersions.svelte";
   import { api, errorText } from "$lib/api";
   import { formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
   import type { Board, BoardDay, SceneStrip } from "$lib/types";
@@ -137,6 +138,7 @@
     <span class="small muted">{formatPages(scheduledEighths)} of {formatPages(totalEighths)} pages scheduled</span>
     <button class="btn" onclick={() => run(api.addShootDay())}>+ Shoot day</button>
     <PdfButton name="Shooting schedule" title="Save the schedule as a PDF, one line per scene" write={(path, paper) => api.exportSchedulePdf(path, paper)} />
+    <ScheduleVersions version={board} onboard={(b) => (board = b)} />
   </header>
 
   <p class="intro">

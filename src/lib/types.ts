@@ -445,3 +445,38 @@ export interface ScheduleWarning {
   who: string;
   text: string;
 }
+
+export interface ScheduleVersion {
+  id: string;
+  name: string;
+  /** When it was saved, RFC 3339. */
+  saved: string;
+  days: number;
+  scenes: number;
+}
+
+export interface ScheduleVersions {
+  /** The name of the live schedule. */
+  current: string;
+  /** Saved versions, newest first. */
+  versions: ScheduleVersion[];
+}
+
+export interface SceneChange {
+  sid: string;
+  number: string;
+  heading: string;
+  /** Day number in the live schedule; null when not scheduled. */
+  current_day: number | null;
+  other_day: number | null;
+}
+
+export interface ScheduleCompare {
+  current: string;
+  other: string;
+  current_days: number;
+  other_days: number;
+  current_end: string;
+  other_end: string;
+  changes: SceneChange[];
+}
