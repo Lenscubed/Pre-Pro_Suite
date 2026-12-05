@@ -4,6 +4,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { mock } from "./mock";
 import type {
+  DayOutOfDays,
+  DoodMark,
   ProTools,
   Board,
   EquipmentItem,
@@ -68,6 +70,10 @@ export const api = {
   addDocument: (kind: DocumentKind, title: string) => call<DocumentMeta>("add_document", { kind, title }),
   setPalette: (palette: CategoryStyle[]) => call<ProjectSummary>("set_palette", { palette }),
   setProTools: (pro: ProTools) => call<ProjectSummary>("set_pro_tools", { pro }),
+  dayOutOfDays: () => call<DayOutOfDays>("day_out_of_days"),
+  setDoodMark: (day: string, element: string | null, character: string, mark: DoodMark | null) =>
+    call<DayOutOfDays>("set_dood_mark", { day, element, character, mark }),
+  exportDoodPdf: (path: string, paper: Paper) => call<void>("export_dood_pdf", { path, paper }),
   resolveElement: (category: string, name: string) => call<Element>("resolve_element", { category, name }),
   importScript: (source: string, fileName: string) => call<ImportResult>("import_script", { source, fileName }),
   docState: (id: string) => call<string>("doc_state", { id }),

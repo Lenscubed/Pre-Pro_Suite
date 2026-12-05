@@ -8,8 +8,8 @@
 use std::sync::LazyLock;
 
 use prepro_core::{
-    Board, BoardStrip, CallSheet, CategoryStyle, DepartmentItem, EquipmentItem, Scene, SceneShots,
-    SceneStrip, TagStatus,
+    Board, BoardStrip, CallSheet, CategoryStyle, DayOutOfDays, DepartmentItem, EquipmentItem,
+    Scene, SceneShots, SceneStrip, TagStatus,
 };
 use serde::Serialize;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
@@ -272,6 +272,68 @@ pub fn equipment(production: &str, items: &[EquipmentItem], paper: Paper) -> Res
         "groups": groups.iter().map(|(d, v)| serde_json::json!({ "department": d, "items": v })).collect::<Vec<_>>(),
     });
     render(include_str!("../templates/equipment.typ"), &data)
+}
+
+/// Day out of days, with days split into blocks that fit across a page.
+pub fn day_out_of_days(production: &str, dood: &DayOutOfDays, paper: Paper) -> Result<Vec<u8>> {
+    const PER_BLOCK: usize = 14;
+    let days: Vec<_> = dood
+        .days
+        .iter()
+        .enumerate()
+        .map(|(i, d)| {
+            serde_json::json!({
+                "number": i + 1,
+                "date": short_date(&d.date),
+            })
+        })
+        .collect();
+    let blocks: Vec<_> = days
+        .chunks(PER_BLOCK)
+        .enumerate()
+        .map(|(i, c)| serde_json::json!({ "start": i * PER_BLOCK, "days": c }))
+        .collect();
+    let rows: Vec<_> = dood
+        .rows
+        .iter()
+        .map(|r| {
+            serde_json::json!({
+                "number": r.number.map(|n| n.to_string()).unwrap_or_default(),
+                "character": r.character,
+                "actor": r.actor,
+                "cells": r.cells,
+                "work": r.work,
+                "hold": r.hold,
+                "travel": r.travel,
+                "total": r.total,
+                "start": short_date(&r.start),
+                "finish": short_date(&r.finish),
+            })
+        })
+        .collect();
+    let data = serde_json::json!({
+        "production": production,
+        "paper": paper,
+        "blocks": blocks,
+        "rows": rows,
+    });
+    render(include_str!("../templates/dood.typ"), &data)
+}
+
+/// "2027-01-04" as "Jan 4"; anything else as it is.
+fn short_date(date: &str) -> String {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let mut parts = date.split('-');
+    match (
+        parts.next(),
+        parts.next().and_then(|m| m.parse::<usize>().ok()),
+        parts.next().and_then(|d| d.parse::<u32>().ok()),
+    ) {
+        (Some(_), Some(m @ 1..=12), Some(d)) => format!("{} {d}", MONTHS[m - 1]),
+        _ => date.to_owned(),
+    }
 }
 
 /// Page length the way crews write it: "1 3/8", "4/8", "2".
@@ -644,6 +706,51 @@ mod tests {
         assert!(with.starts_with(b"%PDF"));
         let none = breakdown_sheets("X", "Y", &[], &default_palette(), false, Paper::A4).unwrap();
         assert!(none.starts_with(b"%PDF"));
+    }
+
+    #[test]
+    fn renders_day_out_of_days() {
+        let days: Vec<_> = (0..20)
+            .map(|i| prepro_core::DoodDay {
+                id: Uuid::new_v4(),
+                date: format!("2027-01-{:02}", i + 1),
+            })
+            .collect();
+        let mut cells = vec![String::new(); 20];
+        cells[0] = "SW".into();
+        cells[1] = "H".into();
+        cells[19] = "WF".into();
+        let dood = DayOutOfDays {
+            days,
+            rows: vec![prepro_core::DoodRow {
+                element: None,
+                number: Some(1),
+                character: "MARA #panic()".into(),
+                actor: "Ana Ruiz".into(),
+                cells,
+                work: 2,
+                hold: 1,
+                travel: 0,
+                total: 3,
+                start: "2027-01-01".into(),
+                finish: "2027-01-20".into(),
+            }],
+        };
+        let pdf = day_out_of_days("Night Bus", &dood, Paper::A4).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("dood.pdf", &pdf);
+        assert_eq!(short_date("2027-01-04"), "Jan 4");
+        assert_eq!(short_date(""), "");
+        // An empty chart still prints.
+        let empty = DayOutOfDays {
+            days: vec![],
+            rows: vec![],
+        };
+        assert!(
+            day_out_of_days("X", &empty, Paper::UsLetter)
+                .unwrap()
+                .starts_with(b"%PDF")
+        );
     }
 
     #[test]

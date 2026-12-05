@@ -9,7 +9,8 @@
     | { kind: "people"; tab?: "cast" | "crew" | "locations" }
     | { kind: "call_sheets" }
     | { kind: "shot_list" }
-    | { kind: "equipment" };
+    | { kind: "equipment" }
+    | { kind: "day_out_of_days" };
 </script>
 
 <script lang="ts">
@@ -17,6 +18,7 @@
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import { PAPERWORK, nextSteps } from "$lib/paperwork";
+  import { proOn } from "$lib/pro";
   import { prefs } from "$lib/prefs.svelte";
   import type { ProjectSummary } from "$lib/types";
   import Catalog from "./Catalog.svelte";
@@ -130,7 +132,7 @@
 
   <div class="layout">
     <section class="papers" aria-label="Paperwork">
-      {#each PAPERWORK as card (card.key)}
+      {#each PAPERWORK.filter((c) => !c.pro || proOn(s.pro, c.pro)) as card (card.key)}
         {#if card.key === "script"}
           <PaperworkCard {card} place="script">
             <div class="script-actions">
@@ -159,6 +161,8 @@
           <PaperworkCard {card} place="people" onopen={() => onnav({ kind: "people" })} />
         {:else if card.key === "stripboard"}
           <PaperworkCard {card} place="stripboard" onopen={() => onnav({ kind: "stripboard" })} />
+        {:else if card.key === "day_out_of_days"}
+          <PaperworkCard {card} place="day_out_of_days" onopen={() => onnav({ kind: "day_out_of_days" })} />
         {:else if card.key === "departments"}
           <PaperworkCard {card} place="department" onopen={() => onnav({ kind: "department" })} />
         {:else}

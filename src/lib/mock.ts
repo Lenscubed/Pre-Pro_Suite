@@ -6,7 +6,10 @@ import * as Y from "yjs";
 import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
 import { PRO_FEATURES } from "./pro";
+import { doodCodes, WORK_CODES } from "./dood";
 import type {
+  DayOutOfDays,
+  DoodMark,
   ProTools,
   Comment,
   InviteInfo,
@@ -63,6 +66,8 @@ interface MockProject {
   locations: Record<string, Record<string, string>>;
   crew: Record<string, Record<string, string>>;
   calls: Record<string, Record<string, string>>;
+  /** Day out of days marks, keyed "<day>|<cast element id or name:NAME>" like the core. */
+  dood: Record<string, DoodMark>;
   /** Shots by id (fields incl. sid) and their order per scene, like the core. */
   shots: Record<string, Record<string, string>>;
   shotOrder: Record<string, string[]>;
@@ -256,6 +261,48 @@ function crewList(): CrewMember[] {
     .sort((a, b) => a.department.localeCompare(b.department) || a.role.localeCompare(b.role) || a.name.localeCompare(b.name));
 }
 
+function dayOutOfDays(): DayOutOfDays {
+  const b = board();
+  const members = castList();
+  const n = b.days.length;
+  type Acc = { element: string | null; number: number | null; character: string; actor: string; work: boolean[] };
+  const rows: Acc[] = [];
+  b.days.forEach((d, i) => {
+    for (const s of d.strips) {
+      if (s.kind !== "scene") continue;
+      for (const name of s.scene.cast) {
+        const m = members.find((x) => x.element.name.toLowerCase() === name.toLowerCase());
+        const character = m?.element.name ?? name;
+        let r = rows.find((x) => x.character.toLowerCase() === character.toLowerCase());
+        if (!r) rows.push((r = { element: m?.element.id ?? null, number: m?.number || null, character, actor: m?.actor ?? "", work: Array(n).fill(false) }));
+        r.work[i] = true;
+      }
+    }
+  });
+  for (const m of members)
+    if (!rows.some((r) => r.character.toLowerCase() === m.element.name.toLowerCase()))
+      rows.push({ element: m.element.id, number: m.number || null, character: m.element.name, actor: m.actor, work: Array(n).fill(false) });
+  rows.sort((a, c) => (a.number ?? 1e9) - (c.number ?? 1e9) || (a.character < c.character ? -1 : a.character > c.character ? 1 : 0));
+  const days = b.days.map((d) => ({ id: d.id, date: d.date }));
+  const marks = need().dood;
+  return {
+    days,
+    rows: rows.map((r) => {
+      const key = r.element ?? `name:${r.character.trim().toUpperCase()}`;
+      const cells = doodCodes(r.work, days.map((d) => marks[`${d.id}|${key}`] ?? null));
+      const count = (f: (c: string) => boolean) => cells.filter(f).length;
+      const work = count((c) => WORK_CODES.includes(c));
+      const hold = count((c) => c === "H");
+      const travel = count((c) => c === "T");
+      const used = cells.flatMap((c, i) => (WORK_CODES.includes(c) || c === "T" ? [i] : []));
+      return {
+        element: r.element, number: r.number, character: r.character, actor: r.actor, cells, work, hold, travel,
+        total: work + hold + travel, start: used.length ? days[used[0]].date : "", finish: used.length ? days[used[used.length - 1]].date : "",
+      };
+    }),
+  };
+}
+
 function callSheet(dayId: string): CallSheet {
   const b = board();
   const index = b.days.findIndex((d) => d.id === dayId);
@@ -347,6 +394,7 @@ export const mock = {
       locations: {},
       crew: {},
       calls: {},
+      dood: {},
       shots: {},
       shotOrder: {},
       equipment: {},
@@ -484,6 +532,15 @@ export const mock = {
     return board();
   },
   cast_list: (): CastMember[] => castList(),
+  day_out_of_days: dayOutOfDays,
+  set_dood_mark({ day, element, character, mark }: { day: string; element: string | null; character: string; mark: DoodMark | null }): DayOutOfDays {
+    if (!board().days.some((d) => d.id === day)) throw new Error(`no shoot day with id ${day}`);
+    if (!element && !character.trim()) throw new Error("say whose day this is");
+    const key = `${day}|${element ?? `name:${character.trim().toUpperCase()}`}`;
+    if (mark) need().dood[key] = mark;
+    else delete need().dood[key];
+    return dayOutOfDays();
+  },
   update_cast({ element, patch }: { element: string; patch: CastPatch }): CastMember[] {
     if (!need().elements.some((e) => e.id === element && e.category === "cast")) throw new Error(`no element with id ${element}`);
     const n = patch.number?.trim();
@@ -683,6 +740,9 @@ export const mock = {
     throw new Error("email alerts need the desktop app");
   },
   export_call_sheet_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
+  export_dood_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
   },
   export_schedule_pdf(): void {

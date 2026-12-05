@@ -158,7 +158,10 @@ impl Workspace {
         Ok(&self.stripboard.as_ref().expect("just created").1)
     }
 
-    fn change_board(&mut self, f: impl FnOnce(&Stripboard) -> Result<()>) -> Result<Board> {
+    pub(crate) fn change_board(
+        &mut self,
+        f: impl FnOnce(&Stripboard) -> Result<()>,
+    ) -> Result<Board> {
         f(self.stripboard_mut()?)?;
         let (id, _) = self.stripboard.as_ref().expect("created above");
         self.commit(*id, DocumentKind::Stripboard)?;

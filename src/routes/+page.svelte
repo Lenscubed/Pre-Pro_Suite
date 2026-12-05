@@ -2,6 +2,7 @@
   import BreakdownSheet from "$lib/components/BreakdownSheet.svelte";
   import DepartmentList from "$lib/components/DepartmentList.svelte";
   import Home, { type Nav } from "$lib/components/Home.svelte";
+  import DayOutOfDays from "$lib/components/DayOutOfDays.svelte";
   import Equipment from "$lib/components/Equipment.svelte";
   import ShotList from "$lib/components/ShotList.svelte";
   import CallSheets from "$lib/components/CallSheets.svelte";
@@ -87,6 +88,8 @@
   <CallSheets onback={() => (nav = null)} onpeople={(tab) => (nav = { kind: "people", tab })} onstripboard={() => (nav = { kind: "stripboard" })} />
 {:else if nav?.kind === "stripboard"}
   <Stripboard onback={() => (nav = null)} />
+{:else if nav?.kind === "day_out_of_days"}
+  <DayOutOfDays readOnly={summary.read_only.includes("stripboard")} onback={() => (nav = null)} onstripboard={() => (nav = { kind: "stripboard" })} />
 {:else if nav?.kind === "department"}
   <DepartmentList {palette} category={nav.category} onback={() => (nav = null)} />
 {:else}

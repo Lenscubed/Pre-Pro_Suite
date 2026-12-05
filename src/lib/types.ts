@@ -386,3 +386,27 @@ export interface Comment {
   resolved: boolean;
   mentions: string[];
 }
+
+/** Mirrors prepro_core::DoodMark: a mark set on a day someone doesn't work. */
+export type DoodMark = "travel" | "hold" | "drop";
+
+/** Mirrors prepro_core::DayOutOfDays. */
+export interface DayOutOfDays {
+  days: Array<{ id: string; date: string }>;
+  rows: DoodRow[];
+}
+
+export interface DoodRow {
+  element: string | null;
+  number: number | null;
+  character: string;
+  actor: string;
+  /** One code per day: SW, W, WF, SWF, PW, PWF, H, T, D or "". */
+  cells: string[];
+  work: number;
+  hold: number;
+  travel: number;
+  total: number;
+  start: string;
+  finish: string;
+}

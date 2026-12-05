@@ -339,6 +339,35 @@ fn export_schedule_pdf(state: State<AppState>, path: String, paper: Paper) -> Cm
 }
 
 #[tauri::command]
+fn day_out_of_days(state: State<AppState>) -> CmdResult<prepro_core::DayOutOfDays> {
+    with_ws(&state, |ws| ws.day_out_of_days())
+}
+
+#[tauri::command]
+fn set_dood_mark(
+    state: State<AppState>,
+    day: String,
+    element: Option<String>,
+    character: String,
+    mark: Option<prepro_core::DoodMark>,
+) -> CmdResult<prepro_core::DayOutOfDays> {
+    let day = parse_id(&day)?;
+    let element = element.as_deref().map(parse_id).transpose()?;
+    with_ws(&state, |ws| {
+        ws.set_dood_mark(day, element, &character, mark)
+    })
+}
+
+#[tauri::command]
+fn export_dood_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
+    let (production, dood) = with_ws(&state, |ws| {
+        Ok((ws.project().manifest().title.clone(), ws.day_out_of_days()?))
+    })?;
+    let pdf = prepro_pdf::day_out_of_days(&production, &dood, paper).map_err(|e| e.to_string())?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
 fn cast_list(state: State<AppState>) -> CmdResult<Vec<CastMember>> {
     with_ws(&state, |ws| ws.cast_list())
 }
@@ -589,6 +618,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             default_palette,
             set_pro_tools,
+            day_out_of_days,
+            set_dood_mark,
+            export_dood_pdf,
             create_project,
             open_project,
             close_project,
