@@ -1,0 +1,223 @@
+//! A word list of common things a department supplies ("revolver" → props,
+//! "raincoat" → wardrobe), derived from WordNet 3.0 by
+//! `scripts/build-lexicon.py`. It lets suggestions find lowercase mentions.
+//! It only labels words the writer wrote.
+
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+static LEXICON: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
+    include_str!("lexicon.tsv")
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| l.split_once('\t'))
+        .collect()
+});
+
+/// Words that introduce a noun phrase: "the", "her", "two" and so on.
+const DETERMINERS: &[&str] = &[
+    "a", "an", "the", "his", "her", "their", "my", "your", "its", "our", "this", "that", "these",
+    "those", "some", "another", "two", "three", "four", "five", "six", "several", "every", "each",
+];
+
+/// Words that end a noun phrase before its head: "a stack of letters" is not
+/// one thing, and "a man in a suit" is two.
+const BREAKS: &[&str] = &[
+    "of", "with", "and", "or", "but", "in", "on", "at", "to", "into", "onto", "from", "by", "for",
+    "as", "is", "are", "was", "were", "that", "which", "who", "than", "then",
+];
+
+/// Most words a modifier may span before the thing itself: "a battered old leather suitcase".
+const MAX_MODIFIERS: usize = 3;
+
+/// A noun phrase whose head is in the word list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mention {
+    /// Byte offset and length in the text, from the first word after the determiner.
+    pub start: usize,
+    pub len: usize,
+    /// The phrase as written ("old revolver").
+    pub name: String,
+    pub category: &'static str,
+}
+
+/// The category of a word or phrase, trying simple plural forms too.
+pub fn lookup(phrase: &str) -> Option<&'static str> {
+    let p = phrase.to_lowercase();
+    if let Some(c) = LEXICON.get(p.as_str()) {
+        return Some(c);
+    }
+    let singular = [
+        p.strip_suffix("ies").map(|s| format!("{s}y")),
+        p.strip_suffix("ves").map(|s| format!("{s}f")),
+        p.strip_suffix("ves").map(|s| format!("{s}fe")),
+        p.strip_suffix("es").map(str::to_owned),
+        p.strip_suffix('s').map(str::to_owned),
+    ];
+    singular
+        .into_iter()
+        .flatten()
+        .find_map(|s| LEXICON.get(s.as_str()).copied())
+}
+
+/// Words with their byte offsets. Apostrophes and hyphens stay inside words.
+fn words(text: &str) -> Vec<(usize, &str)> {
+    let mut out = Vec::new();
+    let mut start = None;
+    for (i, c) in text.char_indices() {
+        let part = c.is_alphanumeric() || c == '\'' || c == '’' || c == '-';
+        match (part, start) {
+            (true, None) => start = Some(i),
+            (false, Some(s)) => {
+                out.push((s, &text[s..i]));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(s) = start {
+        out.push((s, &text[s..]));
+    }
+    out
+}
+
+fn is_determiner(w: &str) -> bool {
+    let lower = w.to_lowercase();
+    DETERMINERS.contains(&lower.as_str())
+        // "Mara's" works like "her".
+        || lower.ends_with("'s") || lower.ends_with("’s")
+}
+
+/// Finds lowercase noun phrases like "the old revolver" in action text.
+/// Words in capitals are left to the ALL-CAPS rule.
+pub fn mentions(text: &str) -> Vec<Mention> {
+    let ws = words(text);
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < ws.len() {
+        if !is_determiner(ws[i].1) {
+            i += 1;
+            continue;
+        }
+        let first = i + 1;
+        let mut found: Option<(usize, usize, &'static str)> = None; // (first, last, category)
+        'heads: for head in first..(first + MAX_MODIFIERS + 1).min(ws.len()) {
+            // A phrase stops at punctuation other than spaces.
+            let gap = &text[ws[head - 1].0 + ws[head - 1].1.len()..ws[head].0];
+            if head > first && gap.trim() != "" {
+                break;
+            }
+            let w = ws[head].1;
+            if w.chars().any(char::is_uppercase) || is_determiner(w) || BREAKS.contains(&w) {
+                break;
+            }
+            // Longest phrase starting here, up to three words.
+            for n in (1..=3).rev() {
+                let last = head + n - 1;
+                if last >= ws.len() {
+                    continue;
+                }
+                let joined_gap_ok =
+                    (head..last).all(|k| text[ws[k].0 + ws[k].1.len()..ws[k + 1].0] == *" ");
+                if !joined_gap_ok {
+                    continue;
+                }
+                let phrase = &text[ws[head].0..ws[last].0 + ws[last].1.len()];
+                if let Some(c) = lookup(phrase) {
+                    found = Some((first, last, c));
+                    // "the leather jacket": keep going while the next word is
+                    // itself a thing, as written. "a suit watches" stops: a
+                    // plural-looking word after a singular is usually a verb.
+                    let next = ws.get(last + 1).map(|w| w.1);
+                    let extends = next.is_some_and(|nx| {
+                        text[ws[last].0 + ws[last].1.len()..ws[last + 1].0] == *" "
+                            && LEXICON.contains_key(nx)
+                    });
+                    if !extends {
+                        break 'heads;
+                    }
+                    break;
+                }
+            }
+        }
+        if let Some((f, l, category)) = found {
+            let start = ws[f].0;
+            let end = ws[l].0 + ws[l].1.len();
+            out.push(Mention {
+                start,
+                len: end - start,
+                name: text[start..end].to_owned(),
+                category,
+            });
+            i = l + 1;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn found(text: &str) -> Vec<(String, &'static str)> {
+        mentions(text)
+            .into_iter()
+            .map(|m| (m.name, m.category))
+            .collect()
+    }
+
+    #[test]
+    fn looks_up_words_and_plurals() {
+        assert_eq!(lookup("revolver"), Some("props"));
+        assert_eq!(lookup("Coat"), Some("wardrobe"));
+        assert_eq!(lookup("dogs"), Some("vehicles_animals"));
+        assert_eq!(lookup("knives"), Some("props"));
+        assert_eq!(lookup("rain"), Some("special_effects"));
+        assert_eq!(lookup("door"), None);
+        assert_eq!(lookup("window"), None);
+    }
+
+    #[test]
+    fn finds_noun_phrases() {
+        assert_eq!(
+            found("She slides the old revolver into a drawer and pulls on her red coat."),
+            vec![
+                ("old revolver".to_owned(), "props"),
+                ("red coat".to_owned(), "wardrobe")
+            ]
+        );
+        assert_eq!(
+            found("Two dogs bark at a taxi."),
+            vec![
+                ("dogs".to_owned(), "vehicles_animals"),
+                ("taxi".to_owned(), "vehicles_animals")
+            ]
+        );
+        assert_eq!(
+            found("Mara's battered suitcase."),
+            vec![("battered suitcase".to_owned(), "props")]
+        );
+    }
+
+    #[test]
+    fn leaves_verbs_caps_and_sets_alone() {
+        // "watches" here is a verb: no determiner before it.
+        assert!(found("Hale watches the door.").is_empty());
+        // Capitals are the ALL-CAPS rule's job.
+        assert!(found("She grabs the REVOLVER.").is_empty());
+        // Punctuation ends a phrase.
+        assert!(found("the end. Revolver").is_empty());
+        // So do prepositions, and a verb after the thing.
+        assert_eq!(found("a stack of letters"), vec![]);
+        assert_eq!(
+            found("A man in a suit watches them."),
+            vec![("suit".to_owned(), "wardrobe")]
+        );
+        assert_eq!(
+            found("the leather jacket"),
+            vec![("leather jacket".to_owned(), "wardrobe")]
+        );
+    }
+}

@@ -42,6 +42,18 @@ export function parseFountain(src: string): Array<{ kind: string; text: string }
 
 type XmlEl = globalThis.Element;
 
+/** A few entries of crates/prepro-core/src/lexicon.tsv, for the browser mock. */
+const MOCK_LEXICON: Record<string, string> = Object.fromEntries(
+  [
+    ["props", "revolver gun pistol knife mug cup bottle phone key laptop cigarette sandwich briefcase watch photograph letter suitcase bag wallet"],
+    ["wardrobe", "coat raincoat jacket hat boot dress shirt suit scarf necklace"],
+    ["vehicles_animals", "dog cat horse bird taxi sedan car truck van bicycle motorcycle"],
+    ["special_effects", "rain snow fog smoke fire"],
+    ["makeup_hair", "blood scar bruise wound wig"],
+    ["extras_atmosphere", "crowd"],
+  ].flatMap(([c, words]) => words.split(" ").map((w) => [w, c])),
+);
+
 const FDX_KINDS: Record<string, string> = {
   "scene heading": "scene_heading",
   character: "character",
@@ -137,13 +149,30 @@ export function suggest(doc: Y.Doc, catalog: Element[]): number {
       if (b.kind === "character") {
         const name = text.split("(")[0].trim();
         add(text.indexOf(name), name.length, "cast", name);
-      } else if (b.kind === "action" && !(text.includes("\n") === false && /[A-Z]/.test(text) && text === text.toUpperCase())) {
-        // (A whole line in capitals is a shot, skipped like the core does.)
-        for (const m of text.matchAll(/\b[A-Z][A-Z'’-]+(?: [A-Z][A-Z'’-]+)*\b/g)) {
+      } else if (b.kind === "action") {
+        // A whole line in capitals is a shot, skipped like the core does.
+        const shot = !text.includes("\n") && /[A-Z]/.test(text) && text === text.toUpperCase();
+        for (const m of shot ? [] : text.matchAll(/\b[A-Z][A-Z'’-]+(?: [A-Z][A-Z'’-]+)*\b/g)) {
           const word = m[0].replace(/['’]S$/, "");
           if (word.length < 2) continue;
           add(m.index!, word.length, cast.has(word) ? "cast" : "props", word);
         }
+        // Lowercase mentions after a determiner ("the old revolver"). The core
+        // uses a WordNet word list; this uses a handful of its entries.
+        const words = [...text.matchAll(/[A-Za-z'’-]+/g)];
+        words.forEach((d, i) => {
+          if (!/^(a|an|the|his|her|their|my|your|its|two|some)$/i.test(d[0]) && !/['’]s$/i.test(d[0])) return;
+          for (let j = i + 1; j <= i + 4 && j < words.length; j++) {
+            const w = words[j][0];
+            const gap = text.slice(words[j - 1].index! + words[j - 1][0].length, words[j].index!);
+            if (gap !== " " || /[A-Z]/.test(w) || /^(of|with|and|in|on|at|to|into|from)$/.test(w)) break;
+            const category = MOCK_LEXICON[w.toLowerCase().replace(/s$/, "")];
+            if (!category) continue;
+            const start = words[i + 1].index!;
+            add(start, words[j].index! + w.length - start, category, text.slice(start, words[j].index! + w.length));
+            break;
+          }
+        });
       }
     }
   });

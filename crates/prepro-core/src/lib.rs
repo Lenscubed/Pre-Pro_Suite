@@ -14,6 +14,7 @@ pub mod error;
 pub mod fdx;
 pub mod fountain;
 pub mod index;
+pub mod lexicon;
 pub mod project;
 pub mod script;
 pub mod suggest;

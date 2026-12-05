@@ -70,3 +70,10 @@ Copy the folder to back up or move the whole production.
 ## Licensing rule for contributions
 
 Every dependency, model, font and training file must allow use on commercial productions with no paid key or watermark: MIT, Apache 2.0, BSD, ISC, zlib, MPL 2.0 or SIL OFL and similar. `pnpm check-licenses` enforces this for code. Models are trained only on data the project has rights to; users' scripts are never used for training.
+
+### Bundled data and fonts
+
+| What | Where | License |
+| --- | --- | --- |
+| Word list for suggestions, derived from WordNet 3.0 | `crates/prepro-core/src/lexicon.tsv` (built by `scripts/build-lexicon.py`) | WordNet 3.0 license, see `crates/prepro-core/src/LEXICON-NOTICE.txt` |
+| Atkinson Hyperlegible, Courier Prime (PDF output) | `crates/prepro-pdf/fonts/` | SIL Open Font License 1.1 |

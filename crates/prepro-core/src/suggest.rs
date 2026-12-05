@@ -15,6 +15,7 @@ use std::collections::HashSet;
 
 use crate::catalog::Element;
 use crate::fountain::ElementKind;
+use crate::lexicon;
 use crate::script::{Block, Placement, Tag, TagStatus, cue_name, rejected_key, utf16_len};
 
 /// Words that are screenplay shorthand, not things to break down.
@@ -233,6 +234,13 @@ pub fn suggest(
                     let element = catalog_match(catalog, category, name);
                     push(start, len, category, name, element, &mut out);
                 }
+                // Lowercase mentions from the word list: "the old revolver".
+                for m in lexicon::mentions(&b.text) {
+                    let start = utf16_len(&b.text[..m.start]);
+                    let len = utf16_len(&m.name);
+                    let element = catalog_match(catalog, m.category, &m.name);
+                    push(start, len, m.category, &m.name, element, &mut out);
+                }
             }
             _ => {}
         }
@@ -371,6 +379,8 @@ mod tests {
                 ("cast".into(), "MARA".into()),
                 ("props".into(), "OLD REVOLVER".into()),
                 ("sound_music".into(), "BARKS".into()),
+                // Lowercase, from the word list.
+                ("vehicles_animals".into(), "dog".into()),
                 ("cast".into(), "MARA".into()),
             ]
         );
