@@ -1,0 +1,23 @@
+//! Core of Pre-Pro Suite.
+//!
+//! Everything that touches the disk, the shared documents or the query index
+//! lives here, with no dependency on the desktop shell. The Tauri app is a thin
+//! layer of commands over [`Workspace`].
+//!
+//! Ground rule for this crate and everything built on it: the app never
+//! generates story content. It stores, links and labels what people write.
+
+pub mod blobs;
+pub mod catalog;
+pub mod categories;
+pub mod error;
+pub mod index;
+pub mod project;
+pub mod workspace;
+
+pub use catalog::{Catalog, Element};
+pub use categories::{CategoryStyle, Marking, default_palette};
+pub use error::{Error, Result};
+pub use project::{DocumentKind, DocumentMeta, Manifest, Project};
+pub use uuid::Uuid;
+pub use workspace::{CategoryCount, ProjectSummary, Workspace};

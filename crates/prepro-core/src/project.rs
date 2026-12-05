@@ -1,0 +1,345 @@
+//! The project folder: the whole production lives in one folder on disk.
+//!
+//! ```text
+//! My Film/
+//!   project.prepro.json   manifest: title, palette, list of documents
+//!   docs/<uuid>.yjs       one Yjs document per piece of paperwork
+//!   blobs/<sha256>        images and PDFs, stored by content hash
+//!   .index/index.sqlite   query index, rebuilt from docs/ whenever needed
+//! ```
+//!
+//! Copying the folder copies the production. The index is disposable.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+use yrs::updates::decoder::Decode;
+use yrs::{Doc, ReadTxn, StateVector, Transact, Update};
+
+use crate::categories::{CategoryStyle, default_palette, validate_palette};
+use crate::error::{Error, IoContext, Result};
+
+pub const MANIFEST_FILE: &str = "project.prepro.json";
+pub const DOCS_DIR: &str = "docs";
+pub const BLOBS_DIR: &str = "blobs";
+pub const INDEX_DIR: &str = ".index";
+/// Bump when the folder layout or manifest changes in a way older apps can't read.
+pub const FORMAT_VERSION: u32 = 1;
+
+/// The kinds of paperwork. Each document is its own Yjs doc so that access
+/// can later be granted per document (the 1st AD owns the schedule, and so on).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DocumentKind {
+    /// Shared records every sheet links to: elements, cast, locations. One per project.
+    Catalog,
+    Script,
+    Stripboard,
+    ShotList,
+    Storyboard,
+    EquipmentList,
+    CallSheet,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DocumentMeta {
+    pub id: Uuid,
+    pub kind: DocumentKind,
+    pub title: String,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Manifest {
+    pub format_version: u32,
+    pub id: Uuid,
+    pub title: String,
+    pub created_at: DateTime<Utc>,
+    pub palette: Vec<CategoryStyle>,
+    pub documents: Vec<DocumentMeta>,
+}
+
+/// An open project folder.
+#[derive(Debug)]
+pub struct Project {
+    root: PathBuf,
+    manifest: Manifest,
+}
+
+impl Project {
+    /// Makes a new project in `root`, which must be missing or empty.
+    pub fn create(root: impl AsRef<Path>, title: &str) -> Result<Self> {
+        let root = root.as_ref().to_path_buf();
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(Error::Invalid("the project needs a title".into()));
+        }
+        if root.exists() {
+            let mut entries = fs::read_dir(&root).at(&root)?;
+            if entries.next().is_some() {
+                return Err(Error::FolderNotEmpty(root));
+            }
+        }
+        for dir in [DOCS_DIR, BLOBS_DIR] {
+            let p = root.join(dir);
+            fs::create_dir_all(&p).at(&p)?;
+        }
+        let now = Utc::now();
+        let catalog = DocumentMeta {
+            id: Uuid::new_v4(),
+            kind: DocumentKind::Catalog,
+            title: "Catalog".into(),
+            created_at: now,
+        };
+        let project = Self {
+            manifest: Manifest {
+                format_version: FORMAT_VERSION,
+                id: Uuid::new_v4(),
+                title: title.to_owned(),
+                created_at: now,
+                palette: default_palette(),
+                documents: vec![catalog.clone()],
+            },
+            root,
+        };
+        project.save_doc(catalog.id, &Doc::new())?;
+        project.write_manifest()?;
+        // Keep the index out of sync tools and version control.
+        let index_dir = project.root.join(INDEX_DIR);
+        fs::create_dir_all(&index_dir).at(&index_dir)?;
+        let ignore = index_dir.join(".gitignore");
+        fs::write(&ignore, "*\n").at(&ignore)?;
+        Ok(project)
+    }
+
+    /// Opens an existing project folder.
+    pub fn open(root: impl AsRef<Path>) -> Result<Self> {
+        let root = root.as_ref().to_path_buf();
+        let path = root.join(MANIFEST_FILE);
+        if !path.is_file() {
+            return Err(Error::NotAProject(root));
+        }
+        let text = fs::read_to_string(&path).at(&path)?;
+        let manifest: Manifest = serde_json::from_str(&text)?;
+        if manifest.format_version > FORMAT_VERSION {
+            return Err(Error::NewerFormat {
+                found: manifest.format_version,
+                supported: FORMAT_VERSION,
+            });
+        }
+        if manifest
+            .documents
+            .iter()
+            .filter(|d| d.kind == DocumentKind::Catalog)
+            .count()
+            != 1
+        {
+            return Err(Error::Invalid(
+                "the project must have exactly one catalog".into(),
+            ));
+        }
+        validate_palette(&manifest.palette).map_err(Error::Invalid)?;
+        Ok(Self { root, manifest })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn manifest(&self) -> &Manifest {
+        &self.manifest
+    }
+
+    pub fn palette(&self) -> &[CategoryStyle] {
+        &self.manifest.palette
+    }
+
+    pub fn catalog_id(&self) -> Uuid {
+        self.manifest
+            .documents
+            .iter()
+            .find(|d| d.kind == DocumentKind::Catalog)
+            .map(|d| d.id)
+            .expect("open() and create() guarantee one catalog")
+    }
+
+    /// Adds a new, empty document of `kind` and saves the manifest.
+    pub fn add_document(&mut self, kind: DocumentKind, title: &str) -> Result<DocumentMeta> {
+        if kind == DocumentKind::Catalog {
+            return Err(Error::Invalid("a project has exactly one catalog".into()));
+        }
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(Error::Invalid("the document needs a title".into()));
+        }
+        let meta = DocumentMeta {
+            id: Uuid::new_v4(),
+            kind,
+            title: title.to_owned(),
+            created_at: Utc::now(),
+        };
+        self.save_doc(meta.id, &Doc::new())?;
+        self.manifest.documents.push(meta.clone());
+        self.write_manifest()?;
+        Ok(meta)
+    }
+
+    /// Replaces the palette after checking it.
+    pub fn set_palette(&mut self, palette: Vec<CategoryStyle>) -> Result<()> {
+        validate_palette(&palette).map_err(Error::Invalid)?;
+        self.manifest.palette = palette;
+        self.write_manifest()
+    }
+
+    pub fn doc_path(&self, id: Uuid) -> PathBuf {
+        self.root.join(DOCS_DIR).join(format!("{id}.yjs"))
+    }
+
+    pub fn index_path(&self) -> PathBuf {
+        self.root.join(INDEX_DIR).join("index.sqlite")
+    }
+
+    fn known(&self, id: Uuid) -> Result<()> {
+        if self.manifest.documents.iter().any(|d| d.id == id) {
+            Ok(())
+        } else {
+            Err(Error::UnknownDocument(id.to_string()))
+        }
+    }
+
+    /// Loads a document's full state.
+    pub fn load_doc(&self, id: Uuid) -> Result<Doc> {
+        self.known(id)?;
+        let path = self.doc_path(id);
+        let bytes = fs::read(&path).at(&path)?;
+        let doc = Doc::new();
+        {
+            let update =
+                Update::decode_v1(&bytes).map_err(|_| Error::BadDocument(id.to_string()))?;
+            let mut txn = doc.transact_mut();
+            txn.apply_update(update)
+                .map_err(|_| Error::BadDocument(id.to_string()))?;
+        }
+        Ok(doc)
+    }
+
+    /// Saves a document's full state, atomically.
+    ///
+    /// Live sync (Phase 3) adds per-device update logs next to this snapshot;
+    /// the snapshot stays the format other tools and backups read.
+    pub fn save_doc(&self, id: Uuid, doc: &Doc) -> Result<()> {
+        let bytes = doc
+            .transact()
+            .encode_state_as_update_v1(&StateVector::default());
+        write_atomic(&self.doc_path(id), &bytes)
+    }
+
+    fn write_manifest(&self) -> Result<()> {
+        let json = serde_json::to_vec_pretty(&self.manifest)?;
+        write_atomic(&self.root.join(MANIFEST_FILE), &json)
+    }
+}
+
+/// Writes to a temp file in the same folder, then renames over the target,
+/// so a crash never leaves half a file.
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    let dir = path.parent().unwrap_or(Path::new("."));
+    fs::create_dir_all(dir).at(dir)?;
+    let tmp = dir.join(format!(
+        ".{}.tmp-{}",
+        path.file_name().and_then(|n| n.to_str()).unwrap_or("file"),
+        Uuid::new_v4()
+    ));
+    fs::write(&tmp, bytes).at(&tmp)?;
+    fs::rename(&tmp, path).at(path)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use yrs::{GetString, Text};
+
+    #[test]
+    fn create_then_open_round_trips() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("My Film");
+        let p = Project::create(&root, "  My Film ").unwrap();
+        assert_eq!(p.manifest().title, "My Film");
+        assert!(root.join(MANIFEST_FILE).is_file());
+        assert!(root.join(BLOBS_DIR).is_dir());
+        assert!(p.doc_path(p.catalog_id()).is_file());
+
+        let again = Project::open(&root).unwrap();
+        assert_eq!(again.manifest(), p.manifest());
+    }
+
+    #[test]
+    fn refuses_non_empty_folder_and_non_projects() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("notes.txt"), "hi").unwrap();
+        assert!(matches!(
+            Project::create(dir.path(), "X"),
+            Err(Error::FolderNotEmpty(_))
+        ));
+        assert!(matches!(
+            Project::open(dir.path()),
+            Err(Error::NotAProject(_))
+        ));
+    }
+
+    #[test]
+    fn refuses_newer_format() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = Project::create(dir.path(), "X").unwrap();
+        let mut m = p.manifest().clone();
+        m.format_version = FORMAT_VERSION + 1;
+        fs::write(
+            dir.path().join(MANIFEST_FILE),
+            serde_json::to_vec(&m).unwrap(),
+        )
+        .unwrap();
+        assert!(matches!(
+            Project::open(dir.path()),
+            Err(Error::NewerFormat { .. })
+        ));
+    }
+
+    #[test]
+    fn documents_persist_their_content() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut p = Project::create(dir.path(), "X").unwrap();
+        let meta = p
+            .add_document(DocumentKind::Script, "Shooting script")
+            .unwrap();
+
+        let doc = p.load_doc(meta.id).unwrap();
+        let text = doc.get_or_insert_text("t");
+        text.insert(&mut doc.transact_mut(), 0, "INT. KITCHEN - NIGHT");
+        p.save_doc(meta.id, &doc).unwrap();
+
+        let reopened = Project::open(dir.path()).unwrap();
+        let loaded = reopened.load_doc(meta.id).unwrap();
+        let t = loaded.get_or_insert_text("t");
+        assert_eq!(t.get_string(&loaded.transact()), "INT. KITCHEN - NIGHT");
+        assert!(p.add_document(DocumentKind::Catalog, "Second").is_err());
+        assert!(matches!(
+            p.load_doc(Uuid::new_v4()),
+            Err(Error::UnknownDocument(_))
+        ));
+    }
+
+    #[test]
+    fn damaged_document_is_reported() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = Project::create(dir.path(), "X").unwrap();
+        fs::write(p.doc_path(p.catalog_id()), b"\xff\xff\xff garbage").unwrap();
+        assert!(matches!(
+            p.load_doc(p.catalog_id()),
+            Err(Error::BadDocument(_))
+        ));
+    }
+}

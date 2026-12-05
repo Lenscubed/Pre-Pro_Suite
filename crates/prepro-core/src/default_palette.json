@@ -1,0 +1,14 @@
+[
+  { "id": "cast", "label": "Cast", "color": "#e5484d", "marking": "highlight" },
+  { "id": "stunts", "label": "Stunts", "color": "#f76b15", "marking": "highlight" },
+  { "id": "extras_silent", "label": "Extras, silent bits", "color": "#ffc53d", "marking": "highlight" },
+  { "id": "extras_atmosphere", "label": "Extras, atmosphere", "color": "#46a758", "marking": "highlight" },
+  { "id": "special_effects", "label": "Special effects", "color": "#0090ff", "marking": "highlight" },
+  { "id": "props", "label": "Props", "color": "#8e4ec6", "marking": "highlight" },
+  { "id": "vehicles_animals", "label": "Vehicles and animals", "color": "#e93d82", "marking": "highlight" },
+  { "id": "sound_music", "label": "Sound effects and music", "color": "#ad7f58", "marking": "highlight" },
+  { "id": "wardrobe", "label": "Wardrobe", "color": "#12a594", "marking": "circle" },
+  { "id": "makeup_hair", "label": "Makeup and hair", "color": "#d6409f", "marking": "asterisk" },
+  { "id": "special_equipment", "label": "Special equipment", "color": "#3e63dd", "marking": "box" },
+  { "id": "production_notes", "label": "Production notes", "color": "#8b8d98", "marking": "underline" }
+]

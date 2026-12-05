@@ -1,0 +1,34 @@
+// Display preferences, kept in the browser's local storage.
+
+type Theme = "light" | "dark";
+
+function load<T>(key: string, fallback: T): T {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : (JSON.parse(v) as T);
+  } catch {
+    return fallback;
+  }
+}
+
+function systemTheme(): Theme {
+  return typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+class Prefs {
+  theme = $state<Theme>(load("prepro.theme", systemTheme()));
+  /** Pattern overlays on category colors, for colorblind users. */
+  patterns = $state<boolean>(load("prepro.patterns", false));
+
+  apply() {
+    document.documentElement.dataset.theme = this.theme;
+    localStorage.setItem("prepro.theme", JSON.stringify(this.theme));
+    localStorage.setItem("prepro.patterns", JSON.stringify(this.patterns));
+  }
+
+  toggleTheme() {
+    this.theme = this.theme === "dark" ? "light" : "dark";
+  }
+}
+
+export const prefs = new Prefs();
