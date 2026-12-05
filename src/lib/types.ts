@@ -306,6 +306,8 @@ export interface Member {
   id: string;
   name: string;
   email: string;
+  /** Their crew role, e.g. "Gaffer". It sets their starting access. */
+  role: string;
   access: Access;
   /** Their personal invite link: whoever has it can sign in as them. */
   link: string;

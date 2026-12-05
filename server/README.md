@@ -17,7 +17,7 @@ Whichever you pick, everyone keeps a full copy on their own computer and can kee
 - **Sync server**: a small program that passes changes between everyone's computers and keeps a backup copy. It's included in the app, and also comes as a separate program for an always-on computer.
 - **Invite link**: a personal link for each crew member. On a phone, it opens that day's call sheet. In the app, it joins the production. Anyone who has someone's link can sign in as them, so send each link only to its owner.
 - **Setup code**: a password the sync server makes when it first starts. You need it once, to put a production on the server.
-- **Producer**: the person who invites people and decides what each one can change.
+- **Producer**: the person who invites people. Each person is invited by their crew role, which decides what they can change.
 
 ## 1. Host from this computer
 
@@ -113,7 +113,9 @@ On Linux, Google Drive has no official app. A tool such as [rclone](https://rclo
 
 ## Who can change what
 
-The producer ticks, for each person:
+You invite each person by their crew role (Director, 2nd assistant director, Gaffer, and so on), and the role decides what they can change. For example, the 2nd assistant director can change the schedule and call sheets, the director of photography can change the shot list and other breakdown lists, and a gaffer can view everything. Roles that aren't on the list start as view only.
+
+If one person needs more or less than their role gives, click **Adjust access** next to them and tick what they can change:
 
 - **Script**: the screenplay text.
 - **Breakdown and lists**: breakdown elements, cast, crew, locations, shot lists and equipment.

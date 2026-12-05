@@ -514,13 +514,15 @@ pub(crate) async fn invite(
     state: State<'_, AppState>,
     name: String,
     email: String,
-    access: Access,
+    role: String,
+    access: Option<Access>,
 ) -> CmdResult<Vec<Member>> {
     members_after(
         &state,
         ClientMsg::Invite {
             name,
             email,
+            role,
             access,
         },
     )
@@ -531,6 +533,7 @@ pub(crate) async fn invite(
 pub(crate) async fn update_member(
     state: State<'_, AppState>,
     member: String,
+    role: Option<String>,
     access: Option<Access>,
     alerts: Option<bool>,
     email: Option<String>,
@@ -542,6 +545,7 @@ pub(crate) async fn update_member(
             member,
             name: None,
             email,
+            role,
             access,
             alerts,
         },

@@ -31,7 +31,7 @@ pub mod suggest;
 pub mod sync;
 pub mod workspace;
 
-pub use access::Access;
+pub use access::{Access, CrewRole, crew_roles};
 pub use board::{Board, BoardDay, BoardStrip, SceneStrip};
 pub use callsheet::{
     CallSheet, CallTimes, CallTimesPatch, CastCall, CastCallPatch, CrewCall, DayNeeds,

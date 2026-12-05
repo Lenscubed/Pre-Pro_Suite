@@ -163,7 +163,7 @@
         <form class="form" onsubmit={(e) => { e.preventDefault(); act(() => api.hostHere(form.name, form.email)); }}>
           <input class="field" bind:value={form.name} placeholder="Your name, as on the crew list" aria-label="Your name" />
           <input class="field" bind:value={form.email} type="email" placeholder="Your email (optional)" aria-label="Your email" />
-          <p class="small muted">You become the producer: you invite people and choose what each can change. The app needs to stay open for others to sync, and your computer may ask to allow incoming connections.</p>
+          <p class="small muted">You become the producer: you invite people by their crew role, which sets what each can change. The app needs to stay open for others to sync, and your computer may ask to allow incoming connections.</p>
           <div><button class="btn primary" disabled={busy || !form.name.trim() || !inDesktopApp} title={inDesktopApp ? "" : "Needs the desktop app"}>{busy ? "Starting…" : "Start hosting"}</button></div>
         </form>
       {/if}

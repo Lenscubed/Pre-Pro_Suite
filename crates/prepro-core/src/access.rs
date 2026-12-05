@@ -32,7 +32,37 @@ pub struct Access {
     pub schedule: bool,
 }
 
+/// A crew role from the built-in list, with the access it starts with.
+/// People are invited by role; the producer can still adjust their access.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CrewRole {
+    pub role: String,
+    pub department: String,
+    /// What the job is, in plain English.
+    pub explains: String,
+    #[serde(default)]
+    pub access: Access,
+}
+
+const CREW_ROLES_JSON: &str = include_str!("crew_roles.json");
+
+/// The built-in crew roles, shared with the UI.
+pub fn crew_roles() -> Vec<CrewRole> {
+    serde_json::from_str(CREW_ROLES_JSON).expect("crew_roles.json is valid")
+}
+
 impl Access {
+    /// What a role starts with. Roles not on the list (any name people
+    /// type) start as view only.
+    pub fn for_role(role: &str) -> Access {
+        let role = role.trim();
+        crew_roles()
+            .into_iter()
+            .find(|r| r.role.eq_ignore_ascii_case(role))
+            .map(|r| r.access)
+            .unwrap_or_default()
+    }
+
     pub const FULL: Access = Access {
         producer: true,
         script: true,
@@ -221,6 +251,19 @@ pub fn denied_kinds(access: &Access) -> HashSet<DocumentKind> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn roles_give_their_starting_access() {
+        let roles = crew_roles();
+        assert!(roles.len() > 10);
+        assert_eq!(Access::for_role("producer"), Access::FULL);
+        let ad = Access::for_role(" 2nd Assistant Director ");
+        assert!(ad.schedule && !ad.script && !ad.producer);
+        assert_eq!(Access::for_role("Gaffer"), Access::default());
+        assert_eq!(Access::for_role("Dolly wrangler"), Access::default());
+        // Only the producer role is a producer.
+        assert_eq!(roles.iter().filter(|r| r.access.producer).count(), 1);
+    }
 
     #[test]
     fn view_only_changes_are_refused_and_undone() {

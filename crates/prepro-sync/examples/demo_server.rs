@@ -112,7 +112,8 @@ async fn main() {
     c.send(prepro_sync::ClientMsg::Invite {
         name: "Ana Ruiz".into(),
         email: String::new(),
-        access: prepro_core::Access::default(),
+        role: "2nd assistant director".into(),
+        access: None,
     });
     tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     println!("producer link: {url}/join/{token}");

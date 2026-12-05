@@ -163,19 +163,20 @@ async fn producer_and_crew_sync_through_a_server() {
     })
     .await;
 
-    // The producer invites a 1st AD who may only change the schedule.
+    // The producer invites a 2nd AD by role; the role alone means she may
+    // only change the schedule.
     a_client.send(ClientMsg::Invite {
         name: "Ana Ruiz".into(),
         email: String::new(),
-        access: Access {
-            schedule: true,
-            ..Default::default()
-        },
+        role: "2nd assistant director".into(),
+        access: None,
     });
     until("invite made", || {
-        a.events()
-            .iter()
-            .any(|e| matches!(e, ClientEvent::Members(m) if m.len() == 2))
+        a.events().iter().any(|e| {
+            matches!(e, ClientEvent::Members(m) if m.len() == 2
+                && m[1].role == "2nd assistant director"
+                && m[1].access == Access { schedule: true, ..Default::default() })
+        })
     })
     .await;
     let link = a

@@ -59,6 +59,8 @@ pub(crate) struct StoredMember {
     name: String,
     #[serde(default)]
     email: String,
+    #[serde(default)]
+    role: String,
     access: Access,
     token: String,
     #[serde(default = "yes")]
@@ -298,6 +300,7 @@ impl Server {
                 owner_name.trim().to_owned()
             },
             email: owner_email.trim().to_owned(),
+            role: "Producer".into(),
             access: Access::FULL,
             token: token.clone(),
             alerts: true,
@@ -790,8 +793,11 @@ fn on_message(
         ClientMsg::Invite {
             name,
             email,
+            role,
             access: given,
         } => {
+            let role = role.trim().to_owned();
+            let given = given.unwrap_or_else(|| Access::for_role(&role));
             let name = name.trim();
             if name.is_empty() {
                 return vec![err("give the person a name")];
@@ -801,6 +807,7 @@ fn on_message(
                     id: Uuid::new_v4(),
                     name: name.to_owned(),
                     email: email.trim().to_owned(),
+                    role,
                     access: given,
                     token: new_token(),
                     alerts: true,
@@ -812,6 +819,7 @@ fn on_message(
             member: id,
             name,
             email,
+            role,
             access: new_access,
             alerts,
         } => {
@@ -831,10 +839,19 @@ fn on_message(
                 if let Some(a) = alerts {
                     m.alerts = a;
                 }
+                let role = role.map(|r| r.trim().to_owned());
+                let new_access = new_access.or_else(|| role.as_deref().map(Access::for_role));
+                if let Some(a) = new_access
+                    && m.access.producer
+                    && !a.producer
+                    && producers == 1
+                {
+                    return Err("someone has to stay producer");
+                }
+                if let Some(r) = role {
+                    m.role = r;
+                }
                 if let Some(a) = new_access {
-                    if m.access.producer && !a.producer && producers == 1 {
-                        return Err("someone has to stay producer");
-                    }
                     m.access = a;
                 }
                 Ok(())
@@ -899,6 +916,7 @@ fn members_msg(server: &Server, room: &Room) -> ServerMsg {
                     id: m.id,
                     name: m.name.clone(),
                     email: m.email.clone(),
+                    role: m.role.clone(),
                     access: m.access,
                     link: server.link(&m.token),
                     alerts: m.alerts,

@@ -29,6 +29,9 @@ pub struct Member {
     pub name: String,
     #[serde(default)]
     pub email: String,
+    /// Their crew role, e.g. "Gaffer". It sets their starting access.
+    #[serde(default)]
+    pub role: String,
     pub access: Access,
     /// Their personal invite link; whoever has it can sign in as them.
     pub link: String,
@@ -88,13 +91,19 @@ pub enum ClientMsg {
     Invite {
         name: String,
         email: String,
-        access: Access,
+        role: String,
+        /// Leave out to use the role's starting access.
+        #[serde(default)]
+        access: Option<Access>,
     },
     /// Producer only.
     UpdateMember {
         member: Uuid,
         name: Option<String>,
         email: Option<String>,
+        /// A new role. Without `access`, their access resets to the role's.
+        #[serde(default)]
+        role: Option<String>,
         access: Option<Access>,
         alerts: Option<bool>,
     },

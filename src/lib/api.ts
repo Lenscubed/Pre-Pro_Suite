@@ -129,9 +129,12 @@ export const api = {
   joinWithLink: (link: string, path: string) => call<ProjectSummary>("join_with_link", { link, path }),
   setPlace: (place: string) => call<void>("set_place", { place }),
   members: () => call<Member[]>("members"),
-  invite: (name: string, email: string, access: Access) => call<Member[]>("invite", { name, email, access }),
-  updateMember: (member: string, change: { access?: Access; alerts?: boolean; email?: string }) =>
-    call<Member[]>("update_member", { member, access: change.access ?? null, alerts: change.alerts ?? null, email: change.email ?? null }),
+  /** Leave out `access` to use the role's starting access. */
+  invite: (name: string, email: string, role: string, access?: Access) =>
+    call<Member[]>("invite", { name, email, role, access: access ?? null }),
+  /** A new role without `access` resets their access to the role's. */
+  updateMember: (member: string, change: { role?: string; access?: Access; alerts?: boolean; email?: string }) =>
+    call<Member[]>("update_member", { member, role: change.role ?? null, access: change.access ?? null, alerts: change.alerts ?? null, email: change.email ?? null }),
   removeMember: (member: string) => call<Member[]>("remove_member", { member }),
   newLink: (member: string) => call<Member[]>("new_link", { member }),
   getMail: () => call<MailView | null>("get_mail"),
