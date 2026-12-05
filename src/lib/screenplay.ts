@@ -50,6 +50,8 @@ export const TAB_CYCLE: Record<BlockType, BlockType> = {
 
 function block(name: BlockType, extra: Partial<NodeSpec> = {}): NodeSpec {
   return {
+    // rev: the script revision that last changed this paragraph's words.
+    attrs: { rev: { default: null } },
     group: "block",
     content: "text*",
     marks: "tag",
@@ -65,7 +67,7 @@ export const schema = new Schema({
     doc: { content: "block+" },
     text: { group: "inline" },
     scene_heading: block("scene_heading", {
-      attrs: { sid: { default: null }, number: { default: null } },
+      attrs: { sid: { default: null }, number: { default: null }, rev: { default: null } },
       toDOM: (node) => ["p", { class: "sp sp-scene_heading", "data-number": node.attrs.number ?? "" }, 0],
     }),
     action: block("action"),

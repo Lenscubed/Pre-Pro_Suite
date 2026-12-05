@@ -3,7 +3,7 @@
 // suggester live in crates/prepro-core; this one only handles the basics.
 
 import * as Y from "yjs";
-import type { DepartmentItem, Element, Scene, SceneTag } from "./types";
+import type { DepartmentItem, Element, Revision, Scene, SceneTag } from "./types";
 
 const HEADING = /^(INT|EXT|EST|INT\.\/EXT|I\/E)[. ]/i;
 
@@ -201,11 +201,14 @@ export function scenes(doc: Y.Doc): Scene[] {
         eighths: 1,
         tags: [],
         speaking: [],
+        revised: [],
       });
-      continue;
     }
     const scene = out.at(-1);
     if (!scene) continue;
+    const rev = b.el.getAttribute("rev");
+    if (rev && !scene.revised.includes(String(rev))) scene.revised.push(String(rev));
+    if (b.kind === "scene_heading") continue;
     scene.eighths = Math.max(1, Math.round(((scene.eighths * 54) / 8 + text.split("\n").length + 1) * 8 / 54));
     if (b.kind === "character") {
       const n = text.split("(")[0].trim();
@@ -236,4 +239,31 @@ export function department(docs: Y.Doc[], elements: Element[], category: string)
           }
       return { element, scenes: nums, eighths };
     });
+}
+
+/** Revision colors after the original white draft, like crates/prepro-core/src/revisions.rs. */
+const REVISION_COLORS: Array<[string, string]> = [
+  ["Blue", "#5b8def"], ["Pink", "#f08cba"], ["Yellow", "#e6c300"], ["Green", "#46a758"], ["Goldenrod", "#daa520"],
+  ["Buff", "#d8b47a"], ["Salmon", "#fa8072"], ["Cherry", "#d2042d"], ["Double white", "#9a9a9a"],
+];
+
+export function revisions(doc: Y.Doc): Revision[] {
+  return doc.getArray<Y.Map<string>>("revisions").toArray().map((m) => ({
+    id: m.get("id") ?? "", name: m.get("name") ?? "", color: m.get("color") ?? "", started: m.get("started") ?? "",
+  })).filter((r) => r.id);
+}
+
+export function startRevision(doc: Y.Doc): Revision[] {
+  const arr = doc.getArray<Y.Map<string>>("revisions");
+  const n = arr.length;
+  const [base, color] = REVISION_COLORS[n % REVISION_COLORS.length];
+  const round = Math.floor(n / REVISION_COLORS.length);
+  const name = round === 0 ? base : round === 1 && base !== "Double white" ? `Double ${base.toLowerCase()}` : `${round === 1 ? "Triple" : `Revision ${round + 1},`} ${base.toLowerCase()}`;
+  const m = new Y.Map<string>();
+  m.set("id", crypto.randomUUID());
+  m.set("name", name);
+  m.set("color", color);
+  m.set("started", new Date().toISOString().slice(0, 10));
+  arr.push([m]);
+  return revisions(doc);
 }

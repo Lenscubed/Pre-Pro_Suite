@@ -3,9 +3,9 @@
 import { baseKeymap, setBlockType, splitBlockAs } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
 import type { Node as PMNode } from "prosemirror-model";
-import { Plugin, PluginKey, type Command, type EditorState } from "prosemirror-state";
+import { Plugin, PluginKey, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { redo, undo } from "y-prosemirror";
+import { redo, undo, ySyncPluginKey } from "y-prosemirror";
 import { NEXT_BLOCK, TAB_CYCLE, insertSceneNumber, schema, type BlockType } from "./screenplay";
 
 /** A tag in the editor with its document range. */
@@ -143,6 +143,72 @@ export function tagFocus(): Plugin {
         const f = focusKey.getState(state);
         if (!f || f.from >= f.to) return null;
         return DecorationSet.create(state.doc, [Decoration.inline(f.from, f.to, { class: "tag-focus" })]);
+      },
+    },
+  });
+}
+
+export const revisionKey = new PluginKey("revisions");
+
+/**
+ * Script revisions: while a revision is in progress, a paragraph whose
+ * words someone changes gets that revision's id (its `rev` attribute), and
+ * every revised paragraph shows a star in the margin in its revision color.
+ * Changes merged in from other computers keep the marks they came with.
+ */
+export function revisionMarks(opts: {
+  current: () => string | null;
+  colors: () => Map<string, { name: string; color: string }>;
+}): Plugin {
+  return new Plugin({
+    key: revisionKey,
+    appendTransaction(trs, _old, state) {
+      const rev = opts.current();
+      if (!rev) return null;
+      // Changed ranges in the final document, from typing and pasting only:
+      // tag marks, scene numbers and remote changes don't count.
+      const ranges: Array<[number, number]> = [];
+      trs.forEach((tr, ti) => {
+        if (!tr.docChanged || tr.getMeta(revisionKey) || tr.getMeta(ySyncPluginKey)?.isChangeOrigin) return;
+        tr.steps.forEach((step, si) => {
+          if (step.toJSON().stepType !== "replace") return;
+          step.getMap().forEach((_a, _b, from, to) => {
+            let f = from;
+            let t = to;
+            for (let j = si + 1; j < tr.steps.length; j++) {
+              const m = tr.steps[j].getMap();
+              f = m.map(f, -1);
+              t = m.map(t, 1);
+            }
+            for (let k = ti + 1; k < trs.length; k++) {
+              f = trs[k].mapping.map(f, -1);
+              t = trs[k].mapping.map(t, 1);
+            }
+            ranges.push([f, t]);
+          });
+        });
+      });
+      if (!ranges.length) return null;
+      let tr: Transaction | null = null;
+      state.doc.forEach((node, pos) => {
+        const end = pos + node.nodeSize;
+        if (node.attrs.rev === rev || !node.textContent.trim()) return;
+        if (ranges.some(([f, t]) => f <= end && t >= pos)) {
+          tr = (tr ?? state.tr).setNodeMarkup(pos, undefined, { ...node.attrs, rev });
+        }
+      });
+      return tr ? (tr as Transaction).setMeta(revisionKey, true) : null;
+    },
+    props: {
+      decorations(state) {
+        const colors = opts.colors();
+        if (!colors.size) return null;
+        const decos: Decoration[] = [];
+        state.doc.forEach((node, pos) => {
+          const r = node.attrs.rev ? colors.get(node.attrs.rev) : undefined;
+          if (r) decos.push(Decoration.node(pos, pos + node.nodeSize, { class: "revised", style: `--rev: ${r.color}`, title: `Changed in the ${r.name} revision` }));
+        });
+        return DecorationSet.create(state.doc, decos);
       },
     },
   });

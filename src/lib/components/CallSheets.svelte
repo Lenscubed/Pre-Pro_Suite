@@ -9,6 +9,7 @@
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
   import CommentButton from "./CommentButton.svelte";
+  import RestWarnings from "./RestWarnings.svelte";
 
   let { onback, onpeople, onstripboard }: {
     onback: () => void;
@@ -85,6 +86,7 @@
       <button class="btn primary" onclick={onstripboard}>Open the stripboard</button>
     </div>
   {:else if sheet}
+    <div class="warn-wrap"><RestWarnings day={sheet.day} version={sheet} /></div>
     <article class="card sheet">
       <header class="top">
         <div>
@@ -200,6 +202,8 @@
 </div>
 
 <style>
+  .warn-wrap { max-width: 76rem; margin: 1rem auto 0; padding: 0 1.2rem; }
+  .warn-wrap:empty { display: none; }
   .view { min-height: 100vh; }
   .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
   .bar h2 { flex: 1; font-size: 1.05rem; }

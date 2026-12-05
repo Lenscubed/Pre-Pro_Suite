@@ -124,6 +124,33 @@ impl Stripboard {
         })
     }
 
+    /// Replaces every day with these, in one change (switching schedule
+    /// versions). Days keep their ids, so call sheets stay attached.
+    pub fn replace_days(&self, days: &[ShootDay]) -> Result<()> {
+        for d in days {
+            clean_date(&d.date)?;
+        }
+        let mut txn = self.doc.transact_mut();
+        let len = self.days.len(&txn);
+        self.days.remove_range(&mut txn, 0, len);
+        for (i, d) in days.iter().enumerate() {
+            let day = self.days.insert(
+                &mut txn,
+                i as u32,
+                MapPrelim::from_iter([
+                    ("id", Any::from(d.id.to_string())),
+                    ("date", Any::from(d.date.as_str())),
+                    ("notes", Any::from(d.notes.as_str())),
+                ]),
+            );
+            let strips = day.insert(&mut txn, "strips", ArrayPrelim::default());
+            for (j, s) in d.strips.iter().enumerate() {
+                strips.insert(&mut txn, j as u32, s.encode());
+            }
+        }
+        Ok(())
+    }
+
     pub fn update_day(&self, id: Uuid, patch: &DayPatch) -> Result<()> {
         let date = patch.date.as_deref().map(clean_date).transpose()?;
         let mut txn = self.doc.transact_mut();

@@ -28,6 +28,8 @@ pub(crate) struct AppState {
     pub(crate) ws: Mutex<Option<Workspace>>,
     pub(crate) folder: Mutex<sync::FolderState>,
     pub(crate) remote: remote::RemoteState,
+    /// Name to watermark PDFs with (the "Watermarked PDFs" pro tool).
+    pub(crate) watermark: Mutex<Option<String>>,
 }
 
 type CmdResult<T> = Result<T, String>;
@@ -46,6 +48,27 @@ fn with_ws<T>(
 #[tauri::command]
 fn default_palette() -> Vec<CategoryStyle> {
     prepro_core::default_palette()
+}
+
+/// Makes a PDF, watermarked with the name set by `set_pdf_watermark`.
+fn marked(
+    state: &State<AppState>,
+    f: impl FnOnce() -> prepro_pdf::Result<Vec<u8>>,
+) -> CmdResult<Vec<u8>> {
+    let name = state
+        .watermark
+        .lock()
+        .map(|w| w.clone())
+        .unwrap_or_default();
+    prepro_pdf::watermarked(name.as_deref(), f).map_err(|e| e.to_string())
+}
+
+/// The name to watermark the next PDFs with (pro tool); `None` for none.
+#[tauri::command]
+fn set_pdf_watermark(state: State<AppState>, name: Option<String>) {
+    if let Ok(mut w) = state.watermark.lock() {
+        *w = name;
+    }
 }
 
 /// Makes `ws` the open project, stopping any sync of the previous one and
@@ -151,6 +174,14 @@ fn set_palette(state: State<AppState>, palette: Vec<CategoryStyle>) -> CmdResult
 }
 
 #[tauri::command]
+fn set_pro_tools(state: State<AppState>, pro: prepro_core::ProTools) -> CmdResult<ProjectSummary> {
+    with_ws(&state, |ws| {
+        ws.set_pro(pro)?;
+        ws.summary()
+    })
+}
+
+#[tauri::command]
 fn resolve_element(state: State<AppState>, category: String, name: String) -> CmdResult<Element> {
     with_ws(&state, |ws| ws.resolve_element(&category, &name))
 }
@@ -207,6 +238,18 @@ fn list_scenes(state: State<AppState>, id: String) -> CmdResult<Vec<Scene>> {
 }
 
 #[tauri::command]
+fn script_revisions(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_core::Revision>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.revisions(id))
+}
+
+#[tauri::command]
+fn start_revision(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_core::Revision>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.start_revision(id))
+}
+
+#[tauri::command]
 fn department(state: State<AppState>, category: String) -> CmdResult<Vec<DepartmentItem>> {
     with_ws(&state, |ws| ws.department(&category))
 }
@@ -231,15 +274,16 @@ fn export_breakdown_pdf(
             .unwrap_or_default();
         Ok((m.title.clone(), script, ws.scenes(id)?, m.palette.clone()))
     })?;
-    let pdf = prepro_pdf::breakdown_sheets(
-        &production,
-        &script,
-        &scenes,
-        &palette,
-        include_suggested,
-        paper,
-    )
-    .map_err(|e| e.to_string())?;
+    let pdf = marked(&state, || {
+        prepro_pdf::breakdown_sheets(
+            &production,
+            &script,
+            &scenes,
+            &palette,
+            include_suggested,
+            paper,
+        )
+    })?;
     write_pdf(&path, &pdf)
 }
 
@@ -263,8 +307,9 @@ fn export_department_pdf(
             })?;
         Ok((m.title.clone(), style, ws.department(&category)?))
     })?;
-    let pdf = prepro_pdf::department_list(&production, &style, &items, paper)
-        .map_err(|e| e.to_string())?;
+    let pdf = marked(&state, || {
+        prepro_pdf::department_list(&production, &style, &items, paper)
+    })?;
     write_pdf(&path, &pdf)
 }
 
@@ -324,10 +369,112 @@ fn remove_banner(state: State<AppState>, day: String, index: u32) -> CmdResult<B
 #[tauri::command]
 fn export_schedule_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
     let (production, board) = with_ws(&state, |ws| {
-        Ok((ws.project().manifest().title.clone(), ws.board()))
+        let mut title = ws.project().manifest().title.clone();
+        // With several schedule versions, say which one is printed.
+        let versions = ws.schedule_versions();
+        if ws.pro_on("schedule_versions") && !versions.versions.is_empty() {
+            title = format!("{title} ({})", versions.current);
+        }
+        Ok((title, ws.board()))
     })?;
-    let pdf = prepro_pdf::schedule(&production, &board, paper).map_err(|e| e.to_string())?;
+    let pdf = marked(&state, || prepro_pdf::schedule(&production, &board, paper))?;
     write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
+fn day_out_of_days(state: State<AppState>) -> CmdResult<prepro_core::DayOutOfDays> {
+    with_ws(&state, |ws| ws.day_out_of_days())
+}
+
+#[tauri::command]
+fn set_dood_mark(
+    state: State<AppState>,
+    day: String,
+    element: Option<String>,
+    character: String,
+    mark: Option<prepro_core::DoodMark>,
+) -> CmdResult<prepro_core::DayOutOfDays> {
+    let day = parse_id(&day)?;
+    let element = element.as_deref().map(parse_id).transpose()?;
+    with_ws(&state, |ws| {
+        ws.set_dood_mark(day, element, &character, mark)
+    })
+}
+
+#[tauri::command]
+fn export_dood_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
+    let (production, dood) = with_ws(&state, |ws| {
+        Ok((ws.project().manifest().title.clone(), ws.day_out_of_days()?))
+    })?;
+    let pdf = marked(&state, || {
+        prepro_pdf::day_out_of_days(&production, &dood, paper)
+    })?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
+fn rest_rules(state: State<AppState>) -> CmdResult<prepro_core::RestRules> {
+    with_ws(&state, |ws| Ok(ws.rest_rules()))
+}
+
+#[tauri::command]
+fn set_rest_rules(
+    state: State<AppState>,
+    rules: prepro_core::RestRules,
+) -> CmdResult<prepro_core::RestRules> {
+    with_ws(&state, |ws| ws.set_rest_rules(rules))
+}
+
+#[tauri::command]
+fn schedule_warnings(state: State<AppState>) -> CmdResult<Vec<prepro_core::ScheduleWarning>> {
+    with_ws(&state, |ws| ws.schedule_warnings())
+}
+
+#[tauri::command]
+fn schedule_versions(state: State<AppState>) -> CmdResult<prepro_core::ScheduleVersions> {
+    with_ws(&state, |ws| Ok(ws.schedule_versions()))
+}
+
+#[tauri::command]
+fn save_schedule_version(
+    state: State<AppState>,
+    name: String,
+) -> CmdResult<prepro_core::ScheduleVersions> {
+    with_ws(&state, |ws| ws.save_schedule_version(&name))
+}
+
+#[tauri::command]
+fn switch_schedule_version(state: State<AppState>, id: String) -> CmdResult<Board> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.switch_schedule_version(id))
+}
+
+#[tauri::command]
+fn rename_schedule_version(
+    state: State<AppState>,
+    id: Option<String>,
+    name: String,
+) -> CmdResult<prepro_core::ScheduleVersions> {
+    let id = id.as_deref().map(parse_id).transpose()?;
+    with_ws(&state, |ws| ws.rename_schedule_version(id, &name))
+}
+
+#[tauri::command]
+fn delete_schedule_version(
+    state: State<AppState>,
+    id: String,
+) -> CmdResult<prepro_core::ScheduleVersions> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.delete_schedule_version(id))
+}
+
+#[tauri::command]
+fn compare_schedule_version(
+    state: State<AppState>,
+    id: String,
+) -> CmdResult<prepro_core::ScheduleCompare> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.compare_schedule_version(id))
 }
 
 #[tauri::command]
@@ -434,7 +581,7 @@ fn export_call_sheet_pdf(
 ) -> CmdResult<()> {
     let day = parse_id(&day)?;
     let sheet = with_ws(&state, |ws| ws.call_sheet(day))?;
-    let pdf = prepro_pdf::call_sheet(&sheet, paper).map_err(|e| e.to_string())?;
+    let pdf = marked(&state, || prepro_pdf::call_sheet(&sheet, paper))?;
     write_pdf(&path, &pdf)
 }
 
@@ -471,7 +618,7 @@ fn export_shot_list_pdf(state: State<AppState>, path: String, paper: Paper) -> C
     let (production, list) = with_ws(&state, |ws| {
         Ok((ws.project().manifest().title.clone(), ws.shot_list()))
     })?;
-    let pdf = prepro_pdf::shot_list(&production, &list, paper).map_err(|e| e.to_string())?;
+    let pdf = marked(&state, || prepro_pdf::shot_list(&production, &list, paper))?;
     write_pdf(&path, &pdf)
 }
 
@@ -522,10 +669,16 @@ struct EquipmentImport {
 
 #[tauri::command]
 fn export_equipment_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
-    let (production, list) = with_ws(&state, |ws| {
-        Ok((ws.project().manifest().title.clone(), ws.equipment()))
+    let (production, list, costs) = with_ws(&state, |ws| {
+        Ok((
+            ws.project().manifest().title.clone(),
+            ws.equipment(),
+            ws.pro_on("costs"),
+        ))
     })?;
-    let pdf = prepro_pdf::equipment(&production, &list, paper).map_err(|e| e.to_string())?;
+    let pdf = marked(&state, || {
+        prepro_pdf::equipment(&production, &list, costs, paper)
+    })?;
     write_pdf(&path, &pdf)
 }
 
@@ -580,6 +733,22 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             default_palette,
+            set_pro_tools,
+            rest_rules,
+            set_rest_rules,
+            schedule_warnings,
+            schedule_versions,
+            save_schedule_version,
+            switch_schedule_version,
+            rename_schedule_version,
+            delete_schedule_version,
+            compare_schedule_version,
+            set_pdf_watermark,
+            script_revisions,
+            start_revision,
+            day_out_of_days,
+            set_dood_mark,
+            export_dood_pdf,
             create_project,
             open_project,
             close_project,

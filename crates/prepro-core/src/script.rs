@@ -102,6 +102,9 @@ pub struct Block {
     pub spans: Vec<Span>,
     pub sid: Option<String>,
     pub number: Option<String>,
+    /// The script revision that last changed this paragraph's words, set
+    /// by the editor while a revision is in progress.
+    pub rev: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,6 +131,9 @@ pub struct Scene {
     pub tags: Vec<SceneTag>,
     /// Characters with dialogue in the scene, from their cues.
     pub speaking: Vec<String>,
+    /// Script revisions that changed this scene, oldest first.
+    #[serde(default)]
+    pub revised: Vec<String>,
 }
 
 pub fn utf16_len(s: &str) -> u32 {
@@ -217,6 +223,7 @@ pub fn blocks(doc: &Doc) -> Vec<Block> {
             spans,
             sid: attr(&txn, &el, "sid"),
             number: attr(&txn, &el, "number"),
+            rev: attr(&txn, &el, "rev"),
         });
     }
     out
@@ -374,11 +381,17 @@ pub fn scenes(doc: &Doc) -> Vec<Scene> {
                 eighths: 1,
                 tags: Vec::new(),
                 speaking: Vec::new(),
+                revised: Vec::new(),
             });
         }
         let Some(scene) = out.last_mut() else {
             continue;
         };
+        if let Some(r) = &b.rev
+            && !scene.revised.contains(r)
+        {
+            scene.revised.push(r.clone());
+        }
         lines += printed_lines(&b);
         if b.kind == ElementKind::Character {
             let n = cue_name(&b.text);

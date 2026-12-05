@@ -41,6 +41,16 @@ export interface ProjectSummary {
   read_only: DocumentKind[];
   /** This person's access in plain words, when shared through a server. */
   access: string | null;
+  /** Pro tools this production turned on. */
+  pro: ProTools;
+}
+
+/** Mirrors prepro_core::ProTools: hidden features a production turns on. */
+export interface ProTools {
+  /** The master switch; off hides every pro feature but keeps the choices. */
+  enabled: boolean;
+  /** Keys from crates/prepro-core/src/pro_features.json. */
+  features: string[];
 }
 
 export interface Element {
@@ -75,6 +85,16 @@ export interface Scene {
   eighths: number;
   tags: SceneTag[];
   speaking: string[];
+  /** Script revisions that changed this scene, oldest first. */
+  revised: string[];
+}
+
+/** Mirrors prepro_core::Revision: one round of script changes, by paper color. */
+export interface Revision {
+  id: string;
+  name: string;
+  color: string;
+  started: string;
 }
 
 export interface ImportResult {
@@ -140,6 +160,8 @@ export interface CastMember {
   email: string;
   scenes: string[];
   eighths: number;
+  /** Under 18, for the rest and hours warnings (pro tool). */
+  minor: boolean;
 }
 
 export interface CastPatch {
@@ -148,6 +170,7 @@ export interface CastPatch {
   actor?: string;
   phone?: string;
   email?: string;
+  minor?: boolean;
 }
 
 export interface Location {
@@ -261,9 +284,16 @@ export interface EquipmentItem {
   cost: string;
   notes: string;
   element: string | null;
+  /** Equipment costs (pro tool): the rate as typed and what it's per. */
+  rate: string;
+  rate_per: "day" | "week" | "flat";
+  /** Days needed: pickup to return, or the whole shoot. */
+  days: number | null;
+  /** Rate x quantity x days (or weeks) in cents; without a rate, the cost if it's a number. */
+  total_cents: number | null;
 }
 
-export type EquipmentPatch = Partial<Omit<EquipmentItem, "id" | "element">>;
+export type EquipmentPatch = Partial<Omit<EquipmentItem, "id" | "element" | "days" | "total_cents">>;
 
 /** Mirrors prepro_core::FolderStatus. */
 export interface FolderStatus {
@@ -375,4 +405,78 @@ export interface Comment {
   at: string;
   resolved: boolean;
   mentions: string[];
+}
+
+/** Mirrors prepro_core::DoodMark: a mark set on a day someone doesn't work. */
+export type DoodMark = "travel" | "hold" | "drop";
+
+/** Mirrors prepro_core::DayOutOfDays. */
+export interface DayOutOfDays {
+  days: Array<{ id: string; date: string }>;
+  rows: DoodRow[];
+}
+
+export interface DoodRow {
+  element: string | null;
+  number: number | null;
+  character: string;
+  actor: string;
+  /** One code per day: SW, W, WF, SWF, PW, PWF, H, T, D or "". */
+  cells: string[];
+  work: number;
+  hold: number;
+  travel: number;
+  total: number;
+  start: string;
+  finish: string;
+}
+
+/** Mirrors prepro_core::RestRules: the production's limits, in hours. */
+export interface RestRules {
+  crew_rest: number;
+  cast_rest: number;
+  minor_hours: number;
+}
+
+/** Mirrors prepro_core::ScheduleWarning. */
+export interface ScheduleWarning {
+  day: string;
+  day_number: number;
+  who: string;
+  text: string;
+}
+
+export interface ScheduleVersion {
+  id: string;
+  name: string;
+  /** When it was saved, RFC 3339. */
+  saved: string;
+  days: number;
+  scenes: number;
+}
+
+export interface ScheduleVersions {
+  /** The name of the live schedule. */
+  current: string;
+  /** Saved versions, newest first. */
+  versions: ScheduleVersion[];
+}
+
+export interface SceneChange {
+  sid: string;
+  number: string;
+  heading: string;
+  /** Day number in the live schedule; null when not scheduled. */
+  current_day: number | null;
+  other_day: number | null;
+}
+
+export interface ScheduleCompare {
+  current: string;
+  other: string;
+  current_days: number;
+  other_days: number;
+  current_end: string;
+  other_end: string;
+  changes: SceneChange[];
 }

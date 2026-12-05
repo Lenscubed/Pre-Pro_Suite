@@ -15,13 +15,15 @@
   import { fromBase64, toBase64 } from "$lib/base64";
   import { withAlpha } from "$lib/color";
   import { BLOCKS, BLOCK_LABELS, schema, type BlockType } from "$lib/screenplay";
-  import { currentBlockType, focusKey, sceneNumbers, screenplayKeymap, tagFocus, tagsIn, type TagHit } from "$lib/editorPlugins";
-  import type { CategoryStyle, DocumentMeta, Scene } from "$lib/types";
+  import { currentBlockType, focusKey, revisionKey, revisionMarks, sceneNumbers, screenplayKeymap, tagFocus, tagsIn, type TagHit } from "$lib/editorPlugins";
+  import type { CategoryStyle, DocumentMeta, Revision, Scene } from "$lib/types";
   import Mark from "./Mark.svelte";
 
-  let { doc: meta, palette, onback, onbreakdown, readOnly = false }: {
+  let { doc: meta, palette, onback, onbreakdown, readOnly = false, revisionsOn = false }: {
     doc: DocumentMeta;
     palette: CategoryStyle[];
+    /** The "Script revisions" pro tool is on for this production. */
+    revisionsOn?: boolean;
     /** View only: the producer gave this person no access to the script. */
     readOnly?: boolean;
     onback: () => void;
@@ -90,6 +92,44 @@
 
   async function refreshScenes() {
     scenes = await api.scenes(meta.id);
+    if (revisionsOn) {
+      revisions = await api.revisions(meta.id);
+      redrawRevisions();
+    }
+  }
+
+  // --- Revisions (pro tool) ---------------------------------------------------
+  let revisions = $state<Revision[]>([]);
+  // Plain copies the editor plugin reads without tracking.
+  let revCurrent: string | null = null;
+  let revColors = new Map<string, { name: string; color: string }>();
+  const currentRevision = $derived(revisions.at(-1) ?? null);
+  const nextRevisionName = $derived(nextName(revisions.length));
+
+  function nextName(n: number): string {
+    const names = ["Blue", "Pink", "Yellow", "Green", "Goldenrod", "Buff", "Salmon", "Cherry", "Double white"];
+    return n < names.length ? names[n] : "next";
+  }
+
+  function redrawRevisions() {
+    revCurrent = revisionsOn ? (revisions.at(-1)?.id ?? null) : null;
+    revColors = revisionsOn ? new Map(revisions.map((r) => [r.id, { name: r.name, color: r.color }])) : new Map();
+    view?.dispatch(view.state.tr.setMeta(revisionKey, true));
+  }
+
+  async function startRevision() {
+    try {
+      revisions = await api.startRevision(meta.id);
+      redrawRevisions();
+      notice = `Started the ${revisions.at(-1)?.name} revision. Paragraphs you change now get a ${revisions.at(-1)?.name.toLowerCase()} star.`;
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  function short(date: string): string {
+    const [y, m, d] = date.split("-").map(Number);
+    return y && m && d ? new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : date;
   }
 
   // Changes to this script from another computer: merge them into the open
@@ -118,7 +158,10 @@
     view = new EditorView(host, {
       state: EditorState.create({
         schema,
-        plugins: [ySyncPlugin(fragment), yUndoPlugin(), ...screenplayKeymap(), sceneNumbers(), tagFocus()],
+        plugins: [
+          ySyncPlugin(fragment), yUndoPlugin(), ...screenplayKeymap(), sceneNumbers(), tagFocus(),
+          revisionMarks({ current: () => revCurrent, colors: () => revColors }),
+        ],
       }),
       attributes: { class: "page", spellcheck: "true", "aria-label": "Screenplay" },
       editable: () => !readOnly,
@@ -332,6 +375,26 @@
     <button class="btn primary" onclick={startReview} disabled={!suggestions.length}>Review {suggestions.length}</button>
   </header>
 
+  {#if revisionsOn}
+    <div class="revbar" role="region" aria-label="Script revisions">
+      {#if currentRevision}
+        <span class="chip" style:--rev={currentRevision.color}>{currentRevision.name} revision</span>
+        <span class="small muted">started {short(currentRevision.started)}. Changed paragraphs get a star in its color.</span>
+      {:else}
+        <span class="chip white">White draft</span>
+        <span class="small muted">The original. When this script goes out to the crew, start a revision so later changes are starred.</span>
+      {/if}
+      {#if revisions.length > 1}
+        <span class="history small" aria-label="Earlier revisions">
+          {#each revisions.slice(0, -1) as r (r.id)}<span class="dot" style:--rev={r.color} title="{r.name}, started {short(r.started)}"></span>{/each}
+        </span>
+      {/if}
+      {#if !readOnly}
+        <button class="btn small" onclick={startRevision} title="Start the next round of changes">Start {nextRevisionName} revision</button>
+      {/if}
+    </div>
+  {/if}
+
   {#if readOnly}<p class="notice" role="note">View only: you can read the script but not change it. Ask your producer for script access.</p>{/if}
   {#if error}<p class="error" role="alert">{error} <button class="btn ghost small" onclick={() => (error = "")}>Dismiss</button></p>{/if}
 
@@ -342,7 +405,7 @@
         {#each scenes as s, i (s.sid || i)}
           <li>
             <button class:active={i === sceneIndex} onclick={() => goToScene(i)}>
-              <span class="num">{s.number}</span>
+              <span class="num">{s.number}{#if revisionsOn && s.revised.length}{@const r = revisions.find((x) => x.id === s.revised.at(-1))}{#if r}<span class="star" style:color={r.color} title="Changed in the {r.name} revision">*</span>{/if}{/if}</span>
               <span class="head">{s.set || s.heading}</span>
               <span class="meta">{s.int_ext ?? ""} {s.time ?? ""} · {Math.floor(s.eighths / 8) ? `${Math.floor(s.eighths / 8)} ` : ""}{s.eighths % 8 ? `${s.eighths % 8}/8` : ""}</span>
               <span class="dots" aria-hidden="true">
@@ -441,7 +504,16 @@
 </div>
 
 <style>
-  .script-view { height: 100vh; display: grid; grid-template-rows: auto auto 1fr; }
+  .revbar { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; padding: 0.4rem 1.2rem; border-bottom: 1px solid var(--border); }
+  .revbar .chip { font-weight: 700; font-size: 0.85rem; padding: 0.15rem 0.6rem; border-radius: 999px; border: 2px solid var(--rev, var(--border)); background: color-mix(in srgb, var(--rev, #fff) 18%, transparent); }
+  .revbar .chip.white { --rev: #c8c8c8; }
+  .revbar .history { display: inline-flex; gap: 0.2rem; }
+  .revbar .dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--rev); display: inline-block; }
+  .star { font-weight: 800; margin-left: 0.1rem; }
+  .editor-host :global(.revised) { position: relative; }
+  .editor-host :global(.revised)::after { content: "*"; position: absolute; right: -2.2rem; top: 0; font-weight: 800; font-size: 1.15em; color: var(--rev); }
+  .script-view { height: 100vh; display: flex; flex-direction: column; }
+  .script-view > .cols { flex: 1; min-height: 0; }
   .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); }
   .bar h2 { flex: 1; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .type { padding: 0.35rem 0.5rem; }

@@ -2,6 +2,7 @@
   import BreakdownSheet from "$lib/components/BreakdownSheet.svelte";
   import DepartmentList from "$lib/components/DepartmentList.svelte";
   import Home, { type Nav } from "$lib/components/Home.svelte";
+  import DayOutOfDays from "$lib/components/DayOutOfDays.svelte";
   import Equipment from "$lib/components/Equipment.svelte";
   import ShotList from "$lib/components/ShotList.svelte";
   import CallSheets from "$lib/components/CallSheets.svelte";
@@ -11,6 +12,8 @@
   import Welcome from "$lib/components/Welcome.svelte";
   import type { ProjectSummary } from "$lib/types";
   import { api } from "$lib/api";
+  import { proOn } from "$lib/pro";
+  import { proState } from "$lib/proState.svelte";
   import { isEditing, listenForRemoteChanges, remote } from "$lib/remote.svelte";
   import { onMount, untrack } from "svelte";
   import Comments from "$lib/components/Comments.svelte";
@@ -30,6 +33,10 @@
 
   $effect(() => {
     if (remote.tick) untrack(refresh);
+  });
+
+  $effect(() => {
+    proState.pro = summary?.pro ?? null;
   });
 
   // A comment thread belongs to the screen it was opened on.
@@ -73,22 +80,24 @@
   <Welcome onopen={(s) => (summary = s)} />
 {:else if nav?.kind === "script"}
   {@const doc = nav.doc}
-  <ScriptView {doc} {palette} readOnly={summary.read_only.includes("script")} onback={() => (nav = null)} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid })} />
+  <ScriptView {doc} {palette} readOnly={summary.read_only.includes("script")} revisionsOn={proOn(summary.pro, "revisions")} onback={() => (nav = null)} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid })} />
 {:else if nav?.kind === "breakdown"}
   {@const doc = nav.doc}
   <BreakdownSheet {doc} {palette} sid={nav.sid ?? null} onback={() => (nav = { kind: "script", doc })} />
 {:else if nav?.kind === "shot_list"}
   <ShotList onback={() => (nav = null)} />
 {:else if nav?.kind === "equipment"}
-  <Equipment {palette} onback={() => (nav = null)} />
+  <Equipment {palette} costs={proOn(summary.pro, "costs")} onback={() => (nav = null)} />
 {:else if nav?.kind === "people"}
   <People tab={nav.tab ?? "cast"} onback={() => (nav = null)} />
 {:else if nav?.kind === "call_sheets"}
   <CallSheets onback={() => (nav = null)} onpeople={(tab) => (nav = { kind: "people", tab })} onstripboard={() => (nav = { kind: "stripboard" })} />
 {:else if nav?.kind === "stripboard"}
   <Stripboard onback={() => (nav = null)} />
+{:else if nav?.kind === "day_out_of_days"}
+  <DayOutOfDays readOnly={summary.read_only.includes("stripboard")} onback={() => (nav = null)} onstripboard={() => (nav = { kind: "stripboard" })} />
 {:else if nav?.kind === "department"}
   <DepartmentList {palette} category={nav.category} onback={() => (nav = null)} />
 {:else}
-  <Home {summary} onclose={() => { summary = null; thread.open = null; }} onnav={(n) => (nav = n)} />
+  <Home {summary} onsummary={(s) => (summary = s)} onclose={() => { summary = null; thread.open = null; }} onnav={(n) => (nav = n)} />
 {/if}

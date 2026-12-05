@@ -8,8 +8,8 @@
 use std::sync::LazyLock;
 
 use prepro_core::{
-    Board, BoardStrip, CallSheet, CategoryStyle, DepartmentItem, EquipmentItem, Scene, SceneShots,
-    SceneStrip, TagStatus,
+    Board, BoardStrip, CallSheet, CategoryStyle, DayOutOfDays, DepartmentItem, EquipmentItem,
+    Scene, SceneShots, SceneStrip, TagStatus,
 };
 use serde::Serialize;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
@@ -253,7 +253,12 @@ pub fn shot_list(production: &str, list: &[SceneShots], paper: Paper) -> Result<
 }
 
 /// The equipment list, grouped by department.
-pub fn equipment(production: &str, items: &[EquipmentItem], paper: Paper) -> Result<Vec<u8>> {
+pub fn equipment(
+    production: &str,
+    items: &[EquipmentItem],
+    costs: bool,
+    paper: Paper,
+) -> Result<Vec<u8>> {
     let mut groups: Vec<(String, Vec<&EquipmentItem>)> = Vec::new();
     for i in items {
         let dept = if i.department.trim().is_empty() {
@@ -266,12 +271,111 @@ pub fn equipment(production: &str, items: &[EquipmentItem], paper: Paper) -> Res
             None => groups.push((dept, vec![i])),
         }
     }
+    let row = |i: &EquipmentItem| {
+        let rate = if i.rate.trim().is_empty() {
+            String::new()
+        } else if i.rate_per == "flat" {
+            format!("{} flat", i.rate.trim())
+        } else {
+            format!("{} / {}", i.rate.trim(), i.rate_per)
+        };
+        serde_json::json!({
+            "name": i.name, "quantity": i.quantity, "vendor": i.vendor, "pickup": i.pickup,
+            "return_date": i.return_date, "cost": i.cost, "notes": i.notes, "rate": rate,
+            "days": i.days.map(|d| d.to_string()).unwrap_or_default(),
+            "total": i.total_cents.map(money).unwrap_or_default(),
+        })
+    };
+    let total = |v: &[&EquipmentItem]| money(v.iter().filter_map(|i| i.total_cents).sum());
     let data = serde_json::json!({
         "production": production,
         "paper": paper,
-        "groups": groups.iter().map(|(d, v)| serde_json::json!({ "department": d, "items": v })).collect::<Vec<_>>(),
+        "costs": costs,
+        "total": total(&items.iter().collect::<Vec<_>>()),
+        "groups": groups.iter().map(|(d, v)| serde_json::json!({
+            "department": d,
+            "items": v.iter().map(|i| row(i)).collect::<Vec<_>>(),
+            "total": total(v),
+        })).collect::<Vec<_>>(),
     });
     render(include_str!("../templates/equipment.typ"), &data)
+}
+
+/// Cents as "1,234.56".
+pub fn money(cents: i64) -> String {
+    let sign = if cents < 0 { "-" } else { "" };
+    let c = cents.abs();
+    let whole = (c / 100).to_string();
+    let mut grouped = String::new();
+    for (i, ch) in whole.chars().enumerate() {
+        if i > 0 && (whole.len() - i).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(ch);
+    }
+    format!("{sign}{grouped}.{:02}", c % 100)
+}
+
+/// Day out of days, with days split into blocks that fit across a page.
+pub fn day_out_of_days(production: &str, dood: &DayOutOfDays, paper: Paper) -> Result<Vec<u8>> {
+    const PER_BLOCK: usize = 14;
+    let days: Vec<_> = dood
+        .days
+        .iter()
+        .enumerate()
+        .map(|(i, d)| {
+            serde_json::json!({
+                "number": i + 1,
+                "date": short_date(&d.date),
+            })
+        })
+        .collect();
+    let blocks: Vec<_> = days
+        .chunks(PER_BLOCK)
+        .enumerate()
+        .map(|(i, c)| serde_json::json!({ "start": i * PER_BLOCK, "days": c }))
+        .collect();
+    let rows: Vec<_> = dood
+        .rows
+        .iter()
+        .map(|r| {
+            serde_json::json!({
+                "number": r.number.map(|n| n.to_string()).unwrap_or_default(),
+                "character": r.character,
+                "actor": r.actor,
+                "cells": r.cells,
+                "work": r.work,
+                "hold": r.hold,
+                "travel": r.travel,
+                "total": r.total,
+                "start": short_date(&r.start),
+                "finish": short_date(&r.finish),
+            })
+        })
+        .collect();
+    let data = serde_json::json!({
+        "production": production,
+        "paper": paper,
+        "blocks": blocks,
+        "rows": rows,
+    });
+    render(include_str!("../templates/dood.typ"), &data)
+}
+
+/// "2027-01-04" as "Jan 4"; anything else as it is.
+fn short_date(date: &str) -> String {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let mut parts = date.split('-');
+    match (
+        parts.next(),
+        parts.next().and_then(|m| m.parse::<usize>().ok()),
+        parts.next().and_then(|d| d.parse::<u32>().ok()),
+    ) {
+        (Some(_), Some(m @ 1..=12), Some(d)) => format!("{} {d}", MONTHS[m - 1]),
+        _ => date.to_owned(),
+    }
 }
 
 /// Page length the way crews write it: "1 3/8", "4/8", "2".
@@ -349,11 +453,45 @@ impl World for Sheet {
     }
 }
 
+thread_local! {
+    static WATERMARK: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f` with every PDF it makes watermarked with `name` (a person's
+/// name across each page, so a leaked copy can be traced). `None` or a
+/// blank name means no watermark.
+pub fn watermarked<T>(name: Option<&str>, f: impl FnOnce() -> T) -> T {
+    let name = name
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .map(str::to_owned);
+    let before = WATERMARK.with(|w| w.replace(name));
+    let out = f();
+    WATERMARK.with(|w| *w.borrow_mut() = before);
+    out
+}
+
+/// Draws the watermark behind every page. The name comes from data.json,
+/// so it's never read as markup.
+const WATERMARK_PREAMBLE: &str = "#set page(background: place(center + horizon, rotate(-35deg, text(font: \"Atkinson Hyperlegible\", size: 44pt, weight: \"bold\", fill: luma(222), json(\"/data.json\").watermark))))\n";
+
 fn render(template: &str, data: &serde_json::Value) -> Result<Vec<u8>> {
+    let mark = WATERMARK.with(|w| w.borrow().clone());
+    let (main, data) = match (mark, data) {
+        (Some(m), serde_json::Value::Object(o)) => {
+            let mut o = o.clone();
+            o.insert("watermark".into(), serde_json::Value::String(m));
+            (
+                format!("{WATERMARK_PREAMBLE}{template}"),
+                serde_json::Value::Object(o),
+            )
+        }
+        _ => (template.to_owned(), data.clone()),
+    };
     let world = Sheet {
-        main: Source::new(file_id("/main.typ"), template.to_owned()),
+        main: Source::new(file_id("/main.typ"), main),
         data_id: file_id("/data.json"),
-        data: Bytes::new(serde_json::to_vec(data).expect("JSON values always serialize")),
+        data: Bytes::new(serde_json::to_vec(&data).expect("JSON values always serialize")),
     };
     let doc: PagedDocument = typst::compile(&world).output.map_err(diagnostics)?;
     typst_pdf::pdf(&doc, &typst_pdf::PdfOptions::default()).map_err(diagnostics)
@@ -399,6 +537,7 @@ mod tests {
                 tag("props", "CHIPPED TEAPOT", TagStatus::Suggested),
             ],
             speaking: vec!["HALE".into(), "MARA".into()],
+            revised: Vec::new(),
         }
     }
 
@@ -586,6 +725,10 @@ mod tests {
             cost: "$40".into(),
             notes: String::new(),
             element: None,
+            rate: "$25".into(),
+            rate_per: "day".into(),
+            days: Some(7),
+            total_cents: Some(35000),
         };
         let pdf = equipment(
             "The Long Night",
@@ -594,14 +737,19 @@ mod tests {
                 EquipmentItem {
                     department: String::new(),
                     name: "Gaffer tape".into(),
-                    ..item
+                    ..item.clone()
                 },
             ],
+            false,
             Paper::UsLetter,
         )
         .unwrap();
         assert!(pdf.starts_with(b"%PDF"));
         out("equipment.pdf", &pdf);
+        let pdf = equipment("The Long Night", &[item], true, Paper::UsLetter).unwrap();
+        out("equipment-costs.pdf", &pdf);
+        assert_eq!(money(123456789), "1,234,567.89");
+        assert_eq!(money(5), "0.05");
     }
 
     #[test]
@@ -644,6 +792,63 @@ mod tests {
         assert!(with.starts_with(b"%PDF"));
         let none = breakdown_sheets("X", "Y", &[], &default_palette(), false, Paper::A4).unwrap();
         assert!(none.starts_with(b"%PDF"));
+    }
+
+    #[test]
+    fn renders_day_out_of_days() {
+        let days: Vec<_> = (0..20)
+            .map(|i| prepro_core::DoodDay {
+                id: Uuid::new_v4(),
+                date: format!("2027-01-{:02}", i + 1),
+            })
+            .collect();
+        let mut cells = vec![String::new(); 20];
+        cells[0] = "SW".into();
+        cells[1] = "H".into();
+        cells[19] = "WF".into();
+        let dood = DayOutOfDays {
+            days,
+            rows: vec![prepro_core::DoodRow {
+                element: None,
+                number: Some(1),
+                character: "MARA #panic()".into(),
+                actor: "Ana Ruiz".into(),
+                cells,
+                work: 2,
+                hold: 1,
+                travel: 0,
+                total: 3,
+                start: "2027-01-01".into(),
+                finish: "2027-01-20".into(),
+            }],
+        };
+        let pdf = day_out_of_days("Night Bus", &dood, Paper::A4).unwrap();
+        let marked = watermarked(Some("Ana Ruiz #panic()"), || {
+            day_out_of_days("Night Bus", &dood, Paper::A4).unwrap()
+        });
+        assert!(marked.starts_with(b"%PDF") && marked != pdf);
+        out("dood-watermarked.pdf", &marked);
+        // The watermark ends with the call.
+        assert_eq!(
+            day_out_of_days("Night Bus", &dood, Paper::A4)
+                .unwrap()
+                .len(),
+            pdf.len()
+        );
+        assert!(pdf.starts_with(b"%PDF"));
+        out("dood.pdf", &pdf);
+        assert_eq!(short_date("2027-01-04"), "Jan 4");
+        assert_eq!(short_date(""), "");
+        // An empty chart still prints.
+        let empty = DayOutOfDays {
+            days: vec![],
+            rows: vec![],
+        };
+        assert!(
+            day_out_of_days("X", &empty, Paper::UsLetter)
+                .unwrap()
+                .starts_with(b"%PDF")
+        );
     }
 
     #[test]

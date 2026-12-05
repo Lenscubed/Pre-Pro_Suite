@@ -5,7 +5,19 @@ import palette from "../../crates/prepro-core/src/default_palette.json";
 import * as Y from "yjs";
 import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
+import { PRO_FEATURES } from "./pro";
+import { doodCodes, WORK_CODES } from "./dood";
+import { rowTotal } from "./money";
+import { DEFAULT_RULES, scheduleWarnings } from "./rest";
 import type {
+  Revision,
+  RestRules,
+  ScheduleWarning,
+  ScheduleVersions,
+  ScheduleCompare,
+  DayOutOfDays,
+  DoodMark,
+  ProTools,
   Comment,
   InviteInfo,
   MailView,
@@ -50,6 +62,7 @@ interface MockProject {
   title: string;
   path: string;
   palette: CategoryStyle[];
+  pro: ProTools;
   documents: DocumentMeta[];
   elements: Element[];
   docs: Map<string, Y.Doc>;
@@ -60,6 +73,12 @@ interface MockProject {
   locations: Record<string, Record<string, string>>;
   crew: Record<string, Record<string, string>>;
   calls: Record<string, Record<string, string>>;
+  /** Day out of days marks, keyed "<day>|<cast element id or name:NAME>" like the core. */
+  dood: Record<string, DoodMark>;
+  rules: RestRules;
+  /** Schedule versions by id and the live schedule's name, like the core's stripboard maps. */
+  versions: Record<string, { name: string; saved: string; days: MockProject["days"] }>;
+  scheduleName: string;
   /** Shots by id (fields incl. sid) and their order per scene, like the core. */
   shots: Record<string, Record<string, string>>;
   shotOrder: Record<string, string[]>;
@@ -69,6 +88,12 @@ interface MockProject {
 }
 
 let project: MockProject | null = null;
+
+function cleanVersionName(name: string): string {
+  const n = name.trim();
+  if (!n) throw new Error("give the version a name");
+  return [...n].slice(0, 80).join("");
+}
 
 function need(): MockProject {
   if (!project) throw new Error("no project is open");
@@ -98,6 +123,7 @@ function summary(): ProjectSummary {
     element_total: p.elements.length,
     read_only: [],
     access: null,
+    pro: structuredClone(p.pro),
   };
 }
 
@@ -172,11 +198,20 @@ function letters(n: number): string {
 }
 
 function equipmentList(): EquipmentItem[] {
+  const shootDays = board().days.length;
   return Object.entries(need().equipment)
-    .map(([id, f]) => ({
-      id, department: f.department ?? "", name: f.name ?? "", quantity: f.quantity ?? "", vendor: f.vendor ?? "", pickup: f.pickup ?? "",
-      return_date: f.return_date ?? "", cost: f.cost ?? "", notes: f.notes ?? "", element: f.element || null,
-    }))
+    .map(([id, f]) => {
+      const per = (f.rate_per === "week" || f.rate_per === "flat" ? f.rate_per : "day") as EquipmentItem["rate_per"];
+      const a = Date.parse(f.pickup ?? "");
+      const b = Date.parse(f.return_date ?? "");
+      const rental = Number.isFinite(a) && Number.isFinite(b) && b >= a ? Math.round((b - a) / 86400000) + 1 : null;
+      const days = rental ?? (shootDays > 0 ? shootDays : null);
+      return {
+        id, department: f.department ?? "", name: f.name ?? "", quantity: f.quantity ?? "", vendor: f.vendor ?? "", pickup: f.pickup ?? "",
+        return_date: f.return_date ?? "", cost: f.cost ?? "", notes: f.notes ?? "", element: f.element || null,
+        rate: f.rate ?? "", rate_per: per, days, total_cents: rowTotal(f.rate ?? "", per, f.quantity ?? "", f.cost ?? "", days),
+      };
+    })
     .sort((a, b) => a.department.toLowerCase().localeCompare(b.department.toLowerCase()) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 }
 
@@ -185,7 +220,7 @@ function castList(): CastMember[] {
   const out: CastMember[] = script.department(scriptDocs(), p.elements, "cast").map((d) => {
     const r = p.cast[d.element.id] ?? {};
     const fixed = Number(r.number) > 0 ? Number(r.number) : 0;
-    return { element: d.element, number: fixed, number_fixed: fixed > 0, actor: r.actor ?? "", phone: r.phone ?? "", email: r.email ?? "", scenes: d.scenes, eighths: d.eighths };
+    return { element: d.element, number: fixed, number_fixed: fixed > 0, actor: r.actor ?? "", phone: r.phone ?? "", email: r.email ?? "", scenes: d.scenes, eighths: d.eighths, minor: r.minor === "yes" };
   });
   const taken = new Set(out.filter((c) => c.number_fixed).map((c) => c.number));
   let next = 1;
@@ -250,6 +285,48 @@ function crewList(): CrewMember[] {
   return Object.entries(need().crew)
     .map(([id, r]) => ({ id, name: r.name ?? "", role: r.role ?? "", department: r.department ?? "", phone: r.phone ?? "", email: r.email ?? "" }))
     .sort((a, b) => a.department.localeCompare(b.department) || a.role.localeCompare(b.role) || a.name.localeCompare(b.name));
+}
+
+function dayOutOfDays(): DayOutOfDays {
+  const b = board();
+  const members = castList();
+  const n = b.days.length;
+  type Acc = { element: string | null; number: number | null; character: string; actor: string; work: boolean[] };
+  const rows: Acc[] = [];
+  b.days.forEach((d, i) => {
+    for (const s of d.strips) {
+      if (s.kind !== "scene") continue;
+      for (const name of s.scene.cast) {
+        const m = members.find((x) => x.element.name.toLowerCase() === name.toLowerCase());
+        const character = m?.element.name ?? name;
+        let r = rows.find((x) => x.character.toLowerCase() === character.toLowerCase());
+        if (!r) rows.push((r = { element: m?.element.id ?? null, number: m?.number || null, character, actor: m?.actor ?? "", work: Array(n).fill(false) }));
+        r.work[i] = true;
+      }
+    }
+  });
+  for (const m of members)
+    if (!rows.some((r) => r.character.toLowerCase() === m.element.name.toLowerCase()))
+      rows.push({ element: m.element.id, number: m.number || null, character: m.element.name, actor: m.actor, work: Array(n).fill(false) });
+  rows.sort((a, c) => (a.number ?? 1e9) - (c.number ?? 1e9) || (a.character < c.character ? -1 : a.character > c.character ? 1 : 0));
+  const days = b.days.map((d) => ({ id: d.id, date: d.date }));
+  const marks = need().dood;
+  return {
+    days,
+    rows: rows.map((r) => {
+      const key = r.element ?? `name:${r.character.trim().toUpperCase()}`;
+      const cells = doodCodes(r.work, days.map((d) => marks[`${d.id}|${key}`] ?? null));
+      const count = (f: (c: string) => boolean) => cells.filter(f).length;
+      const work = count((c) => WORK_CODES.includes(c));
+      const hold = count((c) => c === "H");
+      const travel = count((c) => c === "T");
+      const used = cells.flatMap((c, i) => (WORK_CODES.includes(c) || c === "T" ? [i] : []));
+      return {
+        element: r.element, number: r.number, character: r.character, actor: r.actor, cells, work, hold, travel,
+        total: work + hold + travel, start: used.length ? days[used[0]].date : "", finish: used.length ? days[used[used.length - 1]].date : "",
+      };
+    }),
+  };
 }
 
 function callSheet(dayId: string): CallSheet {
@@ -334,6 +411,7 @@ export const mock = {
       title: t,
       path,
       palette: structuredClone(DEFAULT_PALETTE),
+      pro: { enabled: false, features: [] },
       documents: [{ id: uuid(), kind: "catalog", title: "Catalog", created_at: new Date().toISOString() }],
       elements: [],
       docs: new Map(),
@@ -342,6 +420,10 @@ export const mock = {
       locations: {},
       crew: {},
       calls: {},
+      dood: {},
+      rules: { ...DEFAULT_RULES },
+      versions: {},
+      scheduleName: "",
       shots: {},
       shotOrder: {},
       equipment: {},
@@ -416,6 +498,8 @@ export const mock = {
   list_scenes({ id }: { id: string }): Scene[] {
     return script.scenes(doc(id));
   },
+  script_revisions: ({ id }: { id: string }): Revision[] => script.revisions(doc(id)),
+  start_revision: ({ id }: { id: string }): Revision[] => script.startRevision(doc(id)),
   department({ category }: { category: string }): DepartmentItem[] {
     const p = need();
     return script.department([...p.docs.values()], p.elements, category);
@@ -479,11 +563,91 @@ export const mock = {
     return board();
   },
   cast_list: (): CastMember[] => castList(),
+  day_out_of_days: dayOutOfDays,
+  rest_rules: (): RestRules => ({ ...need().rules }),
+  set_rest_rules({ rules }: { rules: RestRules }): RestRules {
+    for (const [v, what] of [[rules.crew_rest, "crew rest"], [rules.cast_rest, "cast rest"], [rules.minor_hours, "a minor's hours"]] as const)
+      if (!(v > 0 && v <= 24)) throw new Error(`${what} must be between 0 and 24 hours`);
+    need().rules = { ...rules };
+    return { ...rules };
+  },
+  schedule_versions(): ScheduleVersions {
+    const p = need();
+    return {
+      current: p.scheduleName.trim() || "Main schedule",
+      versions: Object.entries(p.versions)
+        .map(([id, v]) => ({ id, name: v.name, saved: v.saved, days: v.days.length, scenes: v.days.flatMap((d) => d.strips).filter((s) => s.startsWith("s:")).length }))
+        .sort((a, b) => b.saved.localeCompare(a.saved) || a.id.localeCompare(b.id)),
+    };
+  },
+  save_schedule_version({ name }: { name: string }): ScheduleVersions {
+    const n = cleanVersionName(name);
+    need().versions[uuid()] = { name: n, saved: new Date().toISOString(), days: structuredClone(need().days) };
+    return mock.schedule_versions();
+  },
+  switch_schedule_version({ id }: { id: string }): Board {
+    const p = need();
+    const other = p.versions[id];
+    if (!other) throw new Error(`no schedule version with id ${id}`);
+    const current = p.scheduleName.trim() || "Main schedule";
+    p.versions[id] = { name: current, saved: new Date().toISOString(), days: p.days };
+    p.days = structuredClone(other.days);
+    p.scheduleName = other.name;
+    return board();
+  },
+  rename_schedule_version({ id, name }: { id: string | null; name: string }): ScheduleVersions {
+    const n = cleanVersionName(name);
+    if (id === null) need().scheduleName = n;
+    else if (need().versions[id]) need().versions[id].name = n;
+    else throw new Error(`no schedule version with id ${id}`);
+    return mock.schedule_versions();
+  },
+  delete_schedule_version({ id }: { id: string }): ScheduleVersions {
+    if (!need().versions[id]) throw new Error(`no schedule version with id ${id}`);
+    delete need().versions[id];
+    return mock.schedule_versions();
+  },
+  compare_schedule_version({ id }: { id: string }): ScheduleCompare {
+    const p = need();
+    const other = p.versions[id];
+    if (!other) throw new Error(`no schedule version with id ${id}`);
+    const dayOf = (days: MockProject["days"]) => {
+      const m = new Map<string, number>();
+      days.forEach((d, i) => d.strips.forEach((s) => s.startsWith("s:") && !m.has(s.slice(2)) && m.set(s.slice(2), i + 1)));
+      return m;
+    };
+    const lastDate = (days: MockProject["days"]) => days.map((d) => d.date).filter(Boolean).sort().at(-1) ?? "";
+    const [here, there] = [dayOf(p.days), dayOf(other.days)];
+    return {
+      current: p.scheduleName.trim() || "Main schedule",
+      other: other.name,
+      current_days: p.days.length,
+      other_days: other.days.length,
+      current_end: lastDate(p.days),
+      other_end: lastDate(other.days),
+      changes: allStrips()
+        .filter((s) => (here.get(s.sid) ?? null) !== (there.get(s.sid) ?? null))
+        .map((s) => ({ sid: s.sid, number: s.number, heading: s.heading, current_day: here.get(s.sid) ?? null, other_day: there.get(s.sid) ?? null })),
+    };
+  },
+  schedule_warnings(): ScheduleWarning[] {
+    const minors = new Set(castList().filter((c) => c.minor).map((c) => c.element.id));
+    return scheduleWarnings(board().days.map((d) => callSheet(d.id)), need().rules, minors);
+  },
+  set_dood_mark({ day, element, character, mark }: { day: string; element: string | null; character: string; mark: DoodMark | null }): DayOutOfDays {
+    if (!board().days.some((d) => d.id === day)) throw new Error(`no shoot day with id ${day}`);
+    if (!element && !character.trim()) throw new Error("say whose day this is");
+    const key = `${day}|${element ?? `name:${character.trim().toUpperCase()}`}`;
+    if (mark) need().dood[key] = mark;
+    else delete need().dood[key];
+    return dayOutOfDays();
+  },
   update_cast({ element, patch }: { element: string; patch: CastPatch }): CastMember[] {
     if (!need().elements.some((e) => e.id === element && e.category === "cast")) throw new Error(`no element with id ${element}`);
     const n = patch.number?.trim();
     if (n && !(Number.isInteger(Number(n)) && Number(n) > 0)) throw new Error(`"${n}" is not a cast number (use 1, 2, 3…)`);
-    writeRecord(need().cast, element, patch);
+    const { minor, ...rest } = patch;
+    writeRecord(need().cast, element, minor === undefined ? rest : { ...rest, minor: minor ? "yes" : "" });
     return castList();
   },
   locations: (): Location[] => locationList(),
@@ -572,6 +736,7 @@ export const mock = {
     if (patch.name !== undefined && !patch.name.trim()) throw new Error("an equipment row needs a name");
     checkDate(patch.pickup ?? "");
     checkDate(patch.return_date ?? "");
+    if (patch.rate_per !== undefined && !["day", "week", "flat"].includes(patch.rate_per)) throw new Error(`a rate is per day, week or flat, not "${patch.rate_per}"`);
     writeRecord(need().equipment, id, patch);
     return equipmentList();
   },
@@ -680,8 +845,21 @@ export const mock = {
   export_call_sheet_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
   },
+  set_pdf_watermark(): void {},
+  export_dood_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
   export_schedule_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
+  },
+  set_pro_tools({ pro }: { pro: ProTools }): ProjectSummary {
+    const features: string[] = [];
+    for (const f of pro.features) {
+      if (!PRO_FEATURES.some((k) => k.key === f)) throw new Error(`there's no pro tool called "${f}"`);
+      if (!features.includes(f)) features.push(f);
+    }
+    need().pro = { enabled: pro.enabled, features };
+    return summary();
   },
   set_palette({ palette }: { palette: CategoryStyle[] }): ProjectSummary {
     need().palette = palette;

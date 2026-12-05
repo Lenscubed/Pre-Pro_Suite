@@ -675,6 +675,7 @@ fn on_message(
             if access.producer {
                 allowed.title = manifest.title.clone();
                 allowed.palette = manifest.palette.clone();
+                allowed.pro = manifest.pro.clone();
                 allowed.updated_at = manifest.updated_at;
             }
             match ws.merge_manifest(&allowed) {

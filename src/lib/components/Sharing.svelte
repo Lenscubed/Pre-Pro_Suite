@@ -68,7 +68,7 @@
   const onServer = $derived(!!server?.url);
   const PLACES: Record<string, string> = {
     home: "Home", script: "the script", breakdown: "breakdown sheets", stripboard: "the stripboard",
-    call_sheets: "call sheets", shot_list: "the shot list", equipment: "equipment", people: "cast and crew",
+    call_sheets: "call sheets", shot_list: "the shot list", equipment: "equipment", people: "cast and crew", day_out_of_days: "the day out of days",
     department: "department lists",
   };
 </script>

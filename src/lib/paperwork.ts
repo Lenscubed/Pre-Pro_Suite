@@ -9,6 +9,8 @@ export interface PaperworkCard {
   phase: number;
   /** Opens a working editor (otherwise shows when it arrives). */
   ready?: boolean;
+  /** Only shown when this pro tool is turned on (see pro.ts). */
+  pro?: string;
 }
 
 export const PAPERWORK: PaperworkCard[] = [
@@ -20,6 +22,7 @@ export const PAPERWORK: PaperworkCard[] = [
   { key: "equipment", title: "Equipment", explains: "Gear each department needs, with quantities, vendors and rental dates.", accent: "#3e63dd", phase: 2, ready: true },
   { key: "call_sheets", title: "Call sheets", explains: "Tells everyone where to be and when, for one shoot day.", accent: "#46a758", phase: 2, ready: true },
   { key: "people", title: "Cast, crew and locations", explains: "Actors, crew contacts and the real places you film, for call sheets.", accent: "#ffc53d", phase: 2, ready: true },
+  { key: "day_out_of_days", title: "Day out of days", explains: "Which shoot days each actor works, travels or is on hold. Fills in from the stripboard.", accent: "#d6409f", phase: 4, ready: true, pro: "day_out_of_days" },
   { key: "storyboards", title: "Storyboards", explains: "Drawings or photos for each shot, linked to the shot list.", accent: "#e93d82", phase: 4 },
 ];
 

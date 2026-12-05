@@ -9,7 +9,8 @@
     | { kind: "people"; tab?: "cast" | "crew" | "locations" }
     | { kind: "call_sheets" }
     | { kind: "shot_list" }
-    | { kind: "equipment" };
+    | { kind: "equipment" }
+    | { kind: "day_out_of_days" };
 </script>
 
 <script lang="ts">
@@ -17,6 +18,7 @@
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import { PAPERWORK, nextSteps } from "$lib/paperwork";
+  import { proOn } from "$lib/pro";
   import { prefs } from "$lib/prefs.svelte";
   import type { ProjectSummary } from "$lib/types";
   import Catalog from "./Catalog.svelte";
@@ -24,11 +26,19 @@
   import PaperworkCard from "./PaperworkCard.svelte";
   import Palette from "./Palette.svelte";
   import Sharing from "./Sharing.svelte";
+  import ProToolsPanel from "./ProToolsPanel.svelte";
 
-  let { summary, onclose, onnav }: { summary: ProjectSummary; onclose: () => void; onnav: (n: Nav) => void } = $props();
+  let { summary, onclose, onnav, onsummary }: {
+    summary: ProjectSummary;
+    onclose: () => void;
+    onnav: (n: Nav) => void;
+    /** The project's settings changed here (pro tools), for other screens. */
+    onsummary?: (s: ProjectSummary) => void;
+  } = $props();
 
   let importing = $state(false);
   let sharing = $state(false);
+  let proOpen = $state(false);
   let syncing = $state(false);
 
   async function checkSync() {
@@ -104,9 +114,16 @@
       <button class="btn" onclick={() => (sharing = true)} title="Share this production with your crew">
         {syncing ? "● Shared" : "Work together"}
       </button>
+      <button class="btn ghost" onclick={() => (proOpen = true)} title="Extra tools for bigger shoots, off unless you turn them on">
+        Pro tools{s.pro.enabled ? " ●" : ""}
+      </button>
       <button class="btn ghost" onclick={close}>Close</button>
     </div>
   </header>
+
+  {#if proOpen}
+    <ProToolsPanel summary={s} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (proOpen = false)} />
+  {/if}
 
   {#if sharing}
     <Sharing onclose={() => { sharing = false; checkSync(); }} />
@@ -121,7 +138,7 @@
 
   <div class="layout">
     <section class="papers" aria-label="Paperwork">
-      {#each PAPERWORK as card (card.key)}
+      {#each PAPERWORK.filter((c) => !c.pro || proOn(s.pro, c.pro)) as card (card.key)}
         {#if card.key === "script"}
           <PaperworkCard {card} place="script">
             <div class="script-actions">
@@ -150,6 +167,8 @@
           <PaperworkCard {card} place="people" onopen={() => onnav({ kind: "people" })} />
         {:else if card.key === "stripboard"}
           <PaperworkCard {card} place="stripboard" onopen={() => onnav({ kind: "stripboard" })} />
+        {:else if card.key === "day_out_of_days"}
+          <PaperworkCard {card} place="day_out_of_days" onopen={() => onnav({ kind: "day_out_of_days" })} />
         {:else if card.key === "departments"}
           <PaperworkCard {card} place="department" onopen={() => onnav({ kind: "department" })} />
         {:else}
