@@ -125,9 +125,10 @@ export const mock = {
     const found = need().elements.find((e) => e.category === category && e.name.toLowerCase() === name.trim().toLowerCase());
     return found ?? mock.add_element({ category, name, notes: "" });
   },
-  import_fountain({ source, fileName }: { source: string; fileName: string }): ImportResult {
+  import_script({ source, fileName }: { source: string; fileName: string }): ImportResult {
     const p = need();
-    const title = /^Title:\s*(.+)$/im.exec(source)?.[1]?.trim() || fileName.replace(/\.[^.]+$/, "") || "Script";
+    const fromFile = script.looksLikeFdx(source) ? script.parseFdx(source).title : /^Title:\s*(.+)$/im.exec(source)?.[1]?.trim();
+    const title = fromFile || fileName.replace(/\.[^.]+$/, "") || "Script";
     const document = mock.add_document({ kind: "script", title });
     const doc = new Y.Doc();
     script.writeScript(doc, source);

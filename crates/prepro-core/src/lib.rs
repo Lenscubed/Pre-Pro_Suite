@@ -11,6 +11,7 @@ pub mod blobs;
 pub mod catalog;
 pub mod categories;
 pub mod error;
+pub mod fdx;
 pub mod fountain;
 pub mod index;
 pub mod project;

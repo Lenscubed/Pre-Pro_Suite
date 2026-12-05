@@ -122,7 +122,7 @@ fn resolve_element(state: State<AppState>, category: String, name: String) -> Cm
 }
 
 #[tauri::command]
-fn import_fountain(
+fn import_script(
     state: State<AppState>,
     source: String,
     file_name: String,
@@ -131,7 +131,7 @@ fn import_fountain(
         .rsplit_once('.')
         .map_or(file_name.as_str(), |(stem, _)| stem)
         .to_owned();
-    with_ws(&state, |ws| ws.import_fountain(&source, &fallback))
+    with_ws(&state, |ws| ws.import_script(&source, &fallback))
 }
 
 /// The script as one base64 Yjs update, for the editor to load.
@@ -200,7 +200,7 @@ pub fn run() {
             add_document,
             set_palette,
             resolve_element,
-            import_fountain,
+            import_script,
             doc_state,
             apply_update,
             suggest_tags,

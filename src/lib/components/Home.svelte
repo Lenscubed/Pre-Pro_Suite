@@ -29,7 +29,7 @@
     importing = true;
     error = "";
     try {
-      const r = await api.importFountain(await file.text(), file.name);
+      const r = await api.importScript(await file.text(), file.name);
       await refresh();
       onnav({ kind: "script", doc: r.document });
     } catch (err) {
@@ -95,7 +95,7 @@
               <button class="btn small" onclick={() => fileInput?.click()} disabled={importing}>
                 {importing ? "Importing…" : scripts.length ? "Import another" : "Import a script…"}
               </button>
-              <input bind:this={fileInput} type="file" accept=".fountain,.spmd,.txt,text/plain" onchange={importFile} hidden />
+              <input bind:this={fileInput} type="file" accept=".fountain,.spmd,.txt,.fdx,text/plain" onchange={importFile} hidden />
             </div>
           </PaperworkCard>
         {:else if card.key === "breakdown"}

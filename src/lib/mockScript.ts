@@ -40,11 +40,55 @@ export function parseFountain(src: string): Array<{ kind: string; text: string }
   return out;
 }
 
+type XmlEl = globalThis.Element;
+
+const FDX_KINDS: Record<string, string> = {
+  "scene heading": "scene_heading",
+  character: "character",
+  parenthetical: "parenthetical",
+  dialogue: "dialogue",
+  lyrics: "dialogue",
+  transition: "transition",
+  "new act": "centered",
+  "end of act": "centered",
+};
+
+export function looksLikeFdx(src: string): boolean {
+  const head = src.replace(/^\uFEFF/, "").slice(0, 512);
+  return head.trimStart().startsWith("<?xml") || head.includes("<FinalDraft");
+}
+
+/** Final Draft (.fdx): one <Paragraph Type="…"> per paragraph, like crates/prepro-core/src/fdx.rs. */
+export function parseFdx(src: string): { title: string | null; blocks: Array<{ kind: string; text: string }> } {
+  const xml = new DOMParser().parseFromString(src.replace(/^\uFEFF/, ""), "application/xml");
+  const root = xml.documentElement;
+  if (root.nodeName !== "FinalDraft" || xml.querySelector("parsererror")) throw new Error("that file isn't a Final Draft (.fdx) script");
+  const text = (p: XmlEl) => [...p.children].filter((c) => c.nodeName === "Text").map((t) => t.textContent ?? "").join("").trim();
+  const out: Array<{ kind: string; text: string }> = [];
+  const walk = (node: XmlEl) => {
+    for (const p of [...node.children].filter((c) => c.nodeName === "Paragraph")) {
+      const dual = [...p.children].find((c) => c.nodeName === "DualDialogue");
+      if (dual) { walk(dual); continue; }
+      const type = (p.getAttribute("Type") ?? "Action").toLowerCase();
+      const t = text(p);
+      if (!t || type === "cast list") continue;
+      const kind = FDX_KINDS[type] ?? "action";
+      out.push({ kind, text: ["scene_heading", "character", "transition"].includes(kind) ? t.toUpperCase() : t });
+    }
+  };
+  const content = [...root.children].find((c) => c.nodeName === "Content");
+  if (content) walk(content);
+  const tp = [...root.children].find((c) => c.nodeName === "TitlePage")?.querySelector("Content");
+  const title = tp ? [...tp.children].map(text).find((t) => t) ?? null : null;
+  return { title, blocks: out };
+}
+
 export function writeScript(doc: Y.Doc, src: string) {
   const frag = doc.getXmlFragment("script");
   let n = 0;
+  const parsed = looksLikeFdx(src) ? parseFdx(src).blocks : parseFountain(src);
   doc.transact(() => {
-    for (const b of parseFountain(src)) {
+    for (const b of parsed) {
       const el = new Y.XmlElement(b.kind);
       if (b.kind === "scene_heading") {
         el.setAttribute("sid", crypto.randomUUID());

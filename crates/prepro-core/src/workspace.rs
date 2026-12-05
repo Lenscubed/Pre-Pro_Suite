@@ -15,7 +15,7 @@ use crate::error::{Error, Result};
 use crate::index::Index;
 use crate::project::{DocumentKind, DocumentMeta, Project};
 use crate::script::{self, Scene};
-use crate::{fountain, suggest};
+use crate::{fdx, fountain, suggest};
 
 pub struct Workspace {
     project: Project,
@@ -196,10 +196,15 @@ impl Workspace {
         self.project.set_palette(palette)
     }
 
-    /// Imports a Fountain screenplay as a new script document and suggests
-    /// breakdown tags for it. The writer's text is stored exactly as parsed.
-    pub fn import_fountain(&mut self, source: &str, fallback_title: &str) -> Result<ImportResult> {
-        let parsed = fountain::parse(source);
+    /// Imports a screenplay (Fountain or Final Draft .fdx, detected from the
+    /// text) as a new script document and suggests breakdown tags for it. The
+    /// writer's text is stored exactly as parsed.
+    pub fn import_script(&mut self, source: &str, fallback_title: &str) -> Result<ImportResult> {
+        let parsed = if fdx::looks_like_fdx(source) {
+            fdx::parse(source)?
+        } else {
+            fountain::parse(source)
+        };
         if parsed.elements.is_empty() {
             return Err(Error::Invalid(
                 "that file has no screenplay text in it".into(),
@@ -354,7 +359,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("Short");
         let mut ws = Workspace::create(&root, "Short").unwrap();
-        let r = ws.import_fountain(SCRIPT, "fallback").unwrap();
+        let r = ws.import_script(SCRIPT, "fallback").unwrap();
         assert_eq!(r.document.title, "Short");
         assert_eq!(r.scenes, 2);
         assert!(r.suggestions >= 4, "got {}", r.suggestions);
@@ -417,9 +422,9 @@ mod tests {
     fn suggesting_twice_adds_nothing_and_empty_files_are_refused() {
         let dir = tempfile::tempdir().unwrap();
         let mut ws = Workspace::create(dir.path().join("S"), "S").unwrap();
-        let r = ws.import_fountain(SCRIPT, "x").unwrap();
+        let r = ws.import_script(SCRIPT, "x").unwrap();
         let (_, n) = ws.suggest_tags(r.document.id).unwrap();
         assert_eq!(n, 0);
-        assert!(ws.import_fountain("   \n\n", "x").is_err());
+        assert!(ws.import_script("   \n\n", "x").is_err());
     }
 }
