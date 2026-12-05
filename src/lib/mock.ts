@@ -5,7 +5,9 @@ import palette from "../../crates/prepro-core/src/default_palette.json";
 import * as Y from "yjs";
 import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
+import { PRO_FEATURES } from "./pro";
 import type {
+  ProTools,
   Comment,
   InviteInfo,
   MailView,
@@ -50,6 +52,7 @@ interface MockProject {
   title: string;
   path: string;
   palette: CategoryStyle[];
+  pro: ProTools;
   documents: DocumentMeta[];
   elements: Element[];
   docs: Map<string, Y.Doc>;
@@ -98,6 +101,7 @@ function summary(): ProjectSummary {
     element_total: p.elements.length,
     read_only: [],
     access: null,
+    pro: structuredClone(p.pro),
   };
 }
 
@@ -334,6 +338,7 @@ export const mock = {
       title: t,
       path,
       palette: structuredClone(DEFAULT_PALETTE),
+      pro: { enabled: false, features: [] },
       documents: [{ id: uuid(), kind: "catalog", title: "Catalog", created_at: new Date().toISOString() }],
       elements: [],
       docs: new Map(),
@@ -682,6 +687,15 @@ export const mock = {
   },
   export_schedule_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
+  },
+  set_pro_tools({ pro }: { pro: ProTools }): ProjectSummary {
+    const features: string[] = [];
+    for (const f of pro.features) {
+      if (!PRO_FEATURES.some((k) => k.key === f)) throw new Error(`there's no pro tool called "${f}"`);
+      if (!features.includes(f)) features.push(f);
+    }
+    need().pro = { enabled: pro.enabled, features };
+    return summary();
   },
   set_palette({ palette }: { palette: CategoryStyle[] }): ProjectSummary {
     need().palette = palette;

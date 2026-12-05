@@ -4,6 +4,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { mock } from "./mock";
 import type {
+  ProTools,
   Board,
   EquipmentItem,
   EquipmentPatch,
@@ -66,6 +67,7 @@ export const api = {
   removeElement: (id: string) => call<void>("remove_element", { id }),
   addDocument: (kind: DocumentKind, title: string) => call<DocumentMeta>("add_document", { kind, title }),
   setPalette: (palette: CategoryStyle[]) => call<ProjectSummary>("set_palette", { palette }),
+  setProTools: (pro: ProTools) => call<ProjectSummary>("set_pro_tools", { pro }),
   resolveElement: (category: string, name: string) => call<Element>("resolve_element", { category, name }),
   importScript: (source: string, fileName: string) => call<ImportResult>("import_script", { source, fileName }),
   docState: (id: string) => call<string>("doc_state", { id }),

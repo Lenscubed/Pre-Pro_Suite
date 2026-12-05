@@ -55,6 +55,8 @@ pub struct ProjectSummary {
     /// This person's access in plain words, when the project is shared
     /// through a server; `None` otherwise.
     pub access: Option<String>,
+    /// Pro tools this production turned on.
+    pub pro: crate::project::ProTools,
 }
 
 /// The result of importing a script.
@@ -165,6 +167,7 @@ impl Workspace {
             element_total: counts.iter().map(|(_, n)| n).sum(),
             read_only: self.read_only_kinds(),
             access: self.access.map(|a| a.describe()),
+            pro: self.project.manifest().pro.clone(),
             categories,
         })
     }
@@ -230,6 +233,18 @@ impl Workspace {
         }
         self.reindex()?;
         Ok(meta)
+    }
+
+    /// Turns pro tools on or off for the whole production. Producer only
+    /// when shared, like the palette.
+    pub fn set_pro(&mut self, pro: crate::project::ProTools) -> Result<()> {
+        self.require_producer()?;
+        self.project.set_pro(pro)
+    }
+
+    /// Whether a pro feature is turned on for this production.
+    pub fn pro_on(&self, key: &str) -> bool {
+        self.project.manifest().pro.on(key)
     }
 
     pub fn set_palette(&mut self, palette: Vec<CategoryStyle>) -> Result<()> {

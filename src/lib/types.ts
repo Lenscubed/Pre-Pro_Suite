@@ -41,6 +41,16 @@ export interface ProjectSummary {
   read_only: DocumentKind[];
   /** This person's access in plain words, when shared through a server. */
   access: string | null;
+  /** Pro tools this production turned on. */
+  pro: ProTools;
+}
+
+/** Mirrors prepro_core::ProTools: hidden features a production turns on. */
+export interface ProTools {
+  /** The master switch; off hides every pro feature but keeps the choices. */
+  enabled: boolean;
+  /** Keys from crates/prepro-core/src/pro_features.json. */
+  features: string[];
 }
 
 export interface Element {

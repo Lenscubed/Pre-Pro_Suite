@@ -1,0 +1,8 @@
+[
+  { "key": "day_out_of_days", "title": "Day out of days", "explains": "A chart of which shoot days each actor works, travels or is on hold, built from the stripboard." },
+  { "key": "revisions", "title": "Script revisions", "explains": "Colored revision drafts, stars on changed lines, and locked page and scene numbers (new ones become 12A, 12B)." },
+  { "key": "watermarks", "title": "Watermarked PDFs", "explains": "Puts a person's name across every page of a PDF, so a leaked copy can be traced." },
+  { "key": "costs", "title": "Equipment costs", "explains": "A rental rate on each equipment item, multiplied by the days it's needed, with totals per department." },
+  { "key": "rest_warnings", "title": "Rest and hours warnings", "explains": "Warns when someone's next call is too soon after their last wrap (turnaround), or a minor works past their hours." },
+  { "key": "schedule_versions", "title": "Schedule versions", "explains": "Keep several versions of the schedule, like a rain plan, compare them and pick the current one." }
+]

@@ -151,6 +151,14 @@ fn set_palette(state: State<AppState>, palette: Vec<CategoryStyle>) -> CmdResult
 }
 
 #[tauri::command]
+fn set_pro_tools(state: State<AppState>, pro: prepro_core::ProTools) -> CmdResult<ProjectSummary> {
+    with_ws(&state, |ws| {
+        ws.set_pro(pro)?;
+        ws.summary()
+    })
+}
+
+#[tauri::command]
 fn resolve_element(state: State<AppState>, category: String, name: String) -> CmdResult<Element> {
     with_ws(&state, |ws| ws.resolve_element(&category, &name))
 }
@@ -580,6 +588,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             default_palette,
+            set_pro_tools,
             create_project,
             open_project,
             close_project,

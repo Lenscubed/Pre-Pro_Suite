@@ -45,7 +45,9 @@ pub use error::{Error, Result};
 pub use folder::{FolderStatus, FolderSync, SharedProject};
 pub use index::ElementUsage;
 pub use people::{CastMember, CastPatch, CrewMember, CrewPatch, Location, LocationPatch};
-pub use project::{DocumentKind, DocumentMeta, Manifest, Project};
+pub use project::{
+    DocumentKind, DocumentMeta, Manifest, ProFeature, ProTools, Project, pro_features,
+};
 pub use script::{Scene, SceneTag, TagStatus};
 pub use shots::{SceneShots, Shot, ShotPatch};
 pub use stripboard::{DayPatch, ShootDay, Strip};

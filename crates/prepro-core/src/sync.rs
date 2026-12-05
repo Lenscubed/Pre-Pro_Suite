@@ -183,6 +183,7 @@ impl Workspace {
     pub fn merge_manifest(&mut self, other: &Manifest) -> Result<bool> {
         let before_title = self.project.manifest().title.clone();
         let before_palette = self.project.manifest().palette.clone();
+        let before_pro = self.project.manifest().pro.clone();
         let added = self.project.merge_manifest(other)?;
         for meta in &added {
             match meta.kind {
@@ -198,7 +199,8 @@ impl Workspace {
         }
         let changed = !added.is_empty()
             || before_title != self.project.manifest().title
-            || before_palette != self.project.manifest().palette;
+            || before_palette != self.project.manifest().palette
+            || before_pro != self.project.manifest().pro;
         Ok(changed)
     }
 

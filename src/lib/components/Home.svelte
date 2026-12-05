@@ -24,11 +24,13 @@
   import PaperworkCard from "./PaperworkCard.svelte";
   import Palette from "./Palette.svelte";
   import Sharing from "./Sharing.svelte";
+  import ProToolsPanel from "./ProToolsPanel.svelte";
 
   let { summary, onclose, onnav }: { summary: ProjectSummary; onclose: () => void; onnav: (n: Nav) => void } = $props();
 
   let importing = $state(false);
   let sharing = $state(false);
+  let proOpen = $state(false);
   let syncing = $state(false);
 
   async function checkSync() {
@@ -104,9 +106,16 @@
       <button class="btn" onclick={() => (sharing = true)} title="Share this production with your crew">
         {syncing ? "● Shared" : "Work together"}
       </button>
+      <button class="btn ghost" onclick={() => (proOpen = true)} title="Extra tools for bigger shoots, off unless you turn them on">
+        Pro tools{s.pro.enabled ? " ●" : ""}
+      </button>
       <button class="btn ghost" onclick={close}>Close</button>
     </div>
   </header>
+
+  {#if proOpen}
+    <ProToolsPanel summary={s} onchange={(n) => (current = n)} onclose={() => (proOpen = false)} />
+  {/if}
 
   {#if sharing}
     <Sharing onclose={() => { sharing = false; checkSync(); }} />

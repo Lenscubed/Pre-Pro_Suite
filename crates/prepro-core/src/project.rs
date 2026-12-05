@@ -66,6 +66,48 @@ pub struct Manifest {
     /// manifests, the later change wins; documents are merged by id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<DateTime<Utc>>,
+    /// Pro tools this production turned on. Saved in the project, so
+    /// everyone it syncs with gets the same tools.
+    #[serde(default, skip_serializing_if = "ProTools::is_off")]
+    pub pro: ProTools,
+}
+
+/// Features most student crews won't need, hidden until a production turns
+/// them on. Nothing here is paid; "pro" only means "out of the way".
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProTools {
+    /// The master switch. Off hides every pro feature, keeping the choices.
+    #[serde(default)]
+    pub enabled: bool,
+    /// Keys from `pro_features.json` that are turned on.
+    #[serde(default)]
+    pub features: Vec<String>,
+}
+
+/// One pro feature, for the settings screen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProFeature {
+    pub key: String,
+    pub title: String,
+    pub explains: String,
+}
+
+const PRO_FEATURES_JSON: &str = include_str!("pro_features.json");
+
+/// Every pro feature, in the order they're offered. Shared with the UI.
+pub fn pro_features() -> Vec<ProFeature> {
+    serde_json::from_str(PRO_FEATURES_JSON).expect("pro_features.json is valid")
+}
+
+impl ProTools {
+    pub fn is_off(&self) -> bool {
+        !self.enabled && self.features.is_empty()
+    }
+
+    /// Whether a feature is usable: the master switch and its own toggle.
+    pub fn on(&self, key: &str) -> bool {
+        self.enabled && self.features.iter().any(|f| f == key)
+    }
 }
 
 /// An open project folder.
@@ -109,6 +151,7 @@ impl Project {
                 palette: default_palette(),
                 documents: vec![catalog.clone()],
                 updated_at: None,
+                pro: ProTools::default(),
             },
             root,
         };
@@ -248,6 +291,27 @@ impl Project {
         self.write_manifest()
     }
 
+    pub fn set_pro(&mut self, pro: ProTools) -> Result<()> {
+        let known = pro_features();
+        let mut features = Vec::new();
+        for f in pro.features {
+            if !known.iter().any(|k| k.key == f) {
+                return Err(Error::Invalid(format!(
+                    "there's no pro tool called \"{f}\""
+                )));
+            }
+            if !features.contains(&f) {
+                features.push(f);
+            }
+        }
+        self.manifest.pro = ProTools {
+            enabled: pro.enabled,
+            features,
+        };
+        self.manifest.updated_at = Some(Utc::now());
+        self.write_manifest()
+    }
+
     /// Merges another computer's manifest into this one: documents it has
     /// that we lack are added (empty, ready to sync), and its title and
     /// palette win if they were changed later. Returns the added documents.
@@ -278,6 +342,7 @@ impl Project {
         {
             self.manifest.title = other.title.clone();
             self.manifest.palette = other.palette.clone();
+            self.manifest.pro = other.pro.clone();
             self.manifest.updated_at = other.updated_at;
             changed = true;
         }
@@ -399,6 +464,40 @@ mod tests {
             Project::open(dir.path()),
             Err(Error::NewerFormat { .. })
         ));
+    }
+
+    #[test]
+    fn pro_tools_are_saved_and_merged() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut a = Project::create(dir.path().join("a"), "X").unwrap();
+        assert!(!a.manifest().pro.on("day_out_of_days"));
+        assert!(
+            a.set_pro(ProTools {
+                enabled: true,
+                features: vec!["teleporter".into()],
+            })
+            .is_err()
+        );
+        let mut b = Project::create(dir.path().join("b"), "X").unwrap();
+        b.manifest.id = a.manifest().id;
+        a.set_pro(ProTools {
+            enabled: true,
+            features: vec!["day_out_of_days".into(), "day_out_of_days".into()],
+        })
+        .unwrap();
+        assert_eq!(a.manifest().pro.features.len(), 1);
+        assert!(a.manifest().pro.on("day_out_of_days"));
+        assert!(!a.manifest().pro.on("costs"));
+        let reopened = Project::open(dir.path().join("a")).unwrap();
+        assert!(reopened.manifest().pro.on("day_out_of_days"));
+        b.merge_manifest(a.manifest()).unwrap();
+        assert!(b.manifest().pro.on("day_out_of_days"));
+        // Every feature has a title and explanation for the settings screen.
+        assert!(
+            pro_features()
+                .iter()
+                .all(|f| !f.title.is_empty() && !f.explains.is_empty())
+        );
     }
 
     #[test]
