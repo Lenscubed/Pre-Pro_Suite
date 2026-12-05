@@ -7,7 +7,7 @@
 
 use std::sync::LazyLock;
 
-use prepro_core::{CategoryStyle, DepartmentItem, Scene, TagStatus};
+use prepro_core::{Board, BoardStrip, CategoryStyle, DepartmentItem, Scene, SceneStrip, TagStatus};
 use serde::Serialize;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
 use typst::foundations::{Bytes, Datetime, Duration};
@@ -121,6 +121,64 @@ pub fn department_list(
         "items": rows,
     });
     render(include_str!("../templates/department.typ"), &data)
+}
+
+/// Strip color by the industry convention: white for interior day, yellow
+/// for exterior day, blue for interior night, green for exterior night.
+pub fn strip_color(int_ext: Option<&str>, time: Option<&str>) -> &'static str {
+    let ext = int_ext.is_some_and(|s| s.trim().to_uppercase().starts_with("EXT"));
+    let t = time.unwrap_or("").to_uppercase();
+    let night = ["NIGHT", "EVENING", "DUSK"].iter().any(|w| t.contains(w));
+    match (ext, night) {
+        (false, false) => "#ffffff",
+        (true, false) => "#fff3a3",
+        (false, true) => "#b9d4ff",
+        (true, true) => "#bfe8c4",
+    }
+}
+
+/// The shooting schedule: every day with its strips, then unscheduled scenes.
+pub fn schedule(production: &str, board: &Board, paper: Paper) -> Result<Vec<u8>> {
+    let row = |s: &SceneStrip| {
+        serde_json::json!({
+            "kind": "scene",
+            "number": s.number,
+            "int_ext": s.int_ext.as_deref().unwrap_or(""),
+            "set": s.set,
+            "time": s.time.as_deref().unwrap_or(""),
+            "pages": pages(s.eighths),
+            "cast": s.cast.join(", "),
+            "color": strip_color(s.int_ext.as_deref(), s.time.as_deref()),
+        })
+    };
+    let days: Vec<_> = board
+        .days
+        .iter()
+        .map(|d| {
+            let strips: Vec<_> = d
+                .strips
+                .iter()
+                .map(|s| match s {
+                    BoardStrip::Scene { scene } => row(scene),
+                    BoardStrip::Missing { .. } => serde_json::json!({ "kind": "banner", "text": "Scene removed from the script" }),
+                    BoardStrip::Banner { text } => serde_json::json!({ "kind": "banner", "text": text }),
+                })
+                .collect();
+            serde_json::json!({
+                "date": d.date,
+                "notes": d.notes,
+                "pages": pages(d.eighths),
+                "strips": strips,
+            })
+        })
+        .collect();
+    let data = serde_json::json!({
+        "production": production,
+        "paper": paper,
+        "days": days,
+        "unscheduled": board.unscheduled.iter().map(row).collect::<Vec<_>>(),
+    });
+    render(include_str!("../templates/schedule.typ"), &data)
 }
 
 /// Page length the way crews write it: "1 3/8", "4/8", "2".
@@ -259,6 +317,59 @@ mod tests {
         if let Ok(dir) = std::env::var("PREPRO_PDF_OUT") {
             std::fs::write(std::path::Path::new(&dir).join(name), pdf).unwrap();
         }
+    }
+
+    #[test]
+    fn renders_schedule() {
+        use prepro_core::{BoardDay, Uuid};
+        let strip = SceneStrip {
+            sid: "a".into(),
+            script: Uuid::new_v4(),
+            number: "1".into(),
+            heading: "INT. KITCHEN - NIGHT".into(),
+            int_ext: Some("INT.".into()),
+            set: "KITCHEN".into(),
+            time: Some("NIGHT".into()),
+            eighths: 11,
+            cast: vec!["MARA".into(), "HALE".into()],
+        };
+        let board = Board {
+            days: vec![BoardDay {
+                id: Uuid::new_v4(),
+                date: "2027-01-04".into(),
+                notes: "Bring rain gear".into(),
+                strips: vec![
+                    BoardStrip::Scene {
+                        scene: strip.clone(),
+                    },
+                    BoardStrip::Banner {
+                        text: "Company move".into(),
+                    },
+                    BoardStrip::Missing { sid: "x".into() },
+                ],
+                eighths: 11,
+            }],
+            unscheduled: vec![SceneStrip {
+                number: "2".into(),
+                int_ext: Some("EXT.".into()),
+                time: Some("DAY".into()),
+                ..strip
+            }],
+        };
+        let pdf = schedule("The Long Night", &board, Paper::UsLetter).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("schedule.pdf", &pdf);
+        let empty = Board {
+            days: vec![],
+            unscheduled: vec![],
+        };
+        assert!(
+            schedule("X", &empty, Paper::A4)
+                .unwrap()
+                .starts_with(b"%PDF")
+        );
+        assert_eq!(strip_color(Some("EXT."), Some("NIGHT")), "#bfe8c4");
+        assert_eq!(strip_color(Some("INT."), None), "#ffffff");
     }
 
     #[test]

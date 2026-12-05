@@ -4,7 +4,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { mock } from "./mock";
 import type {
+  Board,
   CategoryStyle,
+  DayPatch,
   DepartmentItem,
   DocumentKind,
   DocumentMeta,
@@ -49,6 +51,16 @@ export const api = {
   suggestTags: (id: string) => call<{ update: string; count: number }>("suggest_tags", { id }),
   scenes: (id: string) => call<Scene[]>("list_scenes", { id }),
   department: (category: string) => call<DepartmentItem[]>("department", { category }),
+  board: () => call<Board>("board"),
+  addShootDay: (date = "") => call<Board>("add_shoot_day", { date }),
+  updateShootDay: (id: string, patch: DayPatch) => call<Board>("update_shoot_day", { id, patch }),
+  removeShootDay: (id: string) => call<Board>("remove_shoot_day", { id }),
+  moveShootDay: (id: string, to: number) => call<Board>("move_shoot_day", { id, to }),
+  /** `day: null` takes the scene off the board. */
+  moveStrip: (sid: string, day: string | null, index: number) => call<Board>("move_strip", { sid, day, index }),
+  addBanner: (day: string, index: number, text: string) => call<Board>("add_banner", { day, index, text }),
+  removeBanner: (day: string, index: number) => call<Board>("remove_banner", { day, index }),
+  exportSchedulePdf: (path: string, paper: Paper) => call<void>("export_schedule_pdf", { path, paper }),
   exportBreakdownPdf: (id: string, path: string, includeSuggested: boolean, paper: Paper) =>
     call<void>("export_breakdown_pdf", { id, path, includeSuggested, paper }),
   exportDepartmentPdf: (category: string, path: string, paper: Paper) =>

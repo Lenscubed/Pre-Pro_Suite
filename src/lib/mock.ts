@@ -6,7 +6,12 @@ import * as Y from "yjs";
 import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
 import type {
+  Board,
+  BoardDay,
+  BoardStrip,
   CategoryStyle,
+  DayPatch,
+  SceneStrip,
   DepartmentItem,
   DocumentKind,
   DocumentMeta,
@@ -26,6 +31,8 @@ interface MockProject {
   documents: DocumentMeta[];
   elements: Element[];
   docs: Map<string, Y.Doc>;
+  /** Shoot days; strips are "s:<sid>" or "b:<text>" like the core's stripboard. */
+  days: Array<{ id: string; date: string; notes: string; strips: string[] }>;
 }
 
 let project: MockProject | null = null;
@@ -59,6 +66,51 @@ function summary(): ProjectSummary {
   };
 }
 
+function allStrips(): SceneStrip[] {
+  const p = need();
+  return p.documents
+    .filter((d) => d.kind === "script")
+    .flatMap((d) =>
+      script.scenes(doc(d.id)).map((s) => {
+        const seen = new Set<string>();
+        const cast = [
+          ...s.tags.filter((t) => t.category === "cast" && t.status === "accepted").map((t) => t.name),
+          ...s.speaking,
+        ].filter((n) => !seen.has(n.toUpperCase()) && seen.add(n.toUpperCase()));
+        return { sid: s.sid, script: d.id, number: s.number, heading: s.heading, int_ext: s.int_ext, set: s.set, time: s.time, eighths: s.eighths, cast };
+      }),
+    );
+}
+
+function board(): Board {
+  const all = allStrips();
+  const scheduled = new Set<string>();
+  const days: BoardDay[] = need().days.map((d) => {
+    const strips: BoardStrip[] = d.strips.map((raw) => {
+      if (raw.startsWith("b:")) return { kind: "banner", text: raw.slice(2) };
+      const sid = raw.slice(2);
+      scheduled.add(sid);
+      const scene = all.find((s) => s.sid === sid);
+      return scene ? { kind: "scene", scene } : { kind: "missing", sid };
+    });
+    const eighths = strips.reduce((n, s) => n + (s.kind === "scene" ? s.scene.eighths : 0), 0);
+    return { id: d.id, date: d.date, notes: d.notes, strips, eighths };
+  });
+  return { days, unscheduled: all.filter((s) => !scheduled.has(s.sid)) };
+}
+
+function day(id: string) {
+  const d = need().days.find((x) => x.id === id);
+  if (!d) throw new Error(`no shoot day with id ${id}`);
+  return d;
+}
+
+function checkDate(date: string): string {
+  const d = date.trim();
+  if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error(`"${d}" is not a date (use YYYY-MM-DD)`);
+  return d;
+}
+
 function cleanName(name: string): string {
   const n = name.trim();
   if (!n) throw new Error("an element needs a name");
@@ -81,6 +133,7 @@ export const mock = {
       documents: [{ id: uuid(), kind: "catalog", title: "Catalog", created_at: new Date().toISOString() }],
       elements: [],
       docs: new Map(),
+      days: [],
     };
     return summary();
   },
@@ -160,6 +213,60 @@ export const mock = {
     throw new Error("saving a PDF needs the desktop app");
   },
   export_department_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
+  board: (): Board => board(),
+  add_shoot_day({ date }: { date: string }): Board {
+    checkDate(date);
+    need().days.push({ id: uuid(), date: date.trim(), notes: "", strips: [] });
+    return board();
+  },
+  update_shoot_day({ id, patch }: { id: string; patch: DayPatch }): Board {
+    const d = day(id);
+    if (patch.date != null) d.date = checkDate(patch.date);
+    if (patch.notes != null) d.notes = patch.notes.trim();
+    return board();
+  },
+  remove_shoot_day({ id }: { id: string }): Board {
+    const p = need();
+    day(id);
+    p.days = p.days.filter((d) => d.id !== id);
+    return board();
+  },
+  move_shoot_day({ id, to }: { id: string; to: number }): Board {
+    const p = need();
+    const d = day(id);
+    p.days = p.days.filter((x) => x !== d);
+    p.days.splice(Math.min(to, p.days.length), 0, d);
+    return board();
+  },
+  move_strip({ sid, day: dayId, index }: { sid: string; day: string | null; index: number }): Board {
+    const target = dayId ? day(dayId) : null;
+    if (target && !allStrips().some((s) => s.sid === sid)) throw new Error("that scene isn't in any script");
+    const key = `s:${sid}`;
+    for (const d of need().days) {
+      for (let i = d.strips.length - 1; i >= 0; i--) {
+        if (d.strips[i] !== key) continue;
+        if (d === target && i < index) index--;
+        d.strips.splice(i, 1);
+      }
+    }
+    target?.strips.splice(Math.min(index, target.strips.length), 0, key);
+    return board();
+  },
+  add_banner({ day: dayId, index, text }: { day: string; index: number; text: string }): Board {
+    if (!text.trim()) throw new Error("a banner needs some text");
+    const d = day(dayId);
+    d.strips.splice(Math.min(index, d.strips.length), 0, `b:${text.trim()}`);
+    return board();
+  },
+  remove_banner({ day: dayId, index }: { day: string; index: number }): Board {
+    const d = day(dayId);
+    if (!d.strips[index]?.startsWith("b:")) throw new Error("there is no banner there");
+    d.strips.splice(index, 1);
+    return board();
+  },
+  export_schedule_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
   },
   set_palette({ palette }: { palette: CategoryStyle[] }): ProjectSummary {

@@ -2,6 +2,7 @@
   import BreakdownSheet from "$lib/components/BreakdownSheet.svelte";
   import DepartmentList from "$lib/components/DepartmentList.svelte";
   import Home, { type Nav } from "$lib/components/Home.svelte";
+  import Stripboard from "$lib/components/Stripboard.svelte";
   import ScriptView from "$lib/components/ScriptView.svelte";
   import Welcome from "$lib/components/Welcome.svelte";
   import type { ProjectSummary } from "$lib/types";
@@ -19,6 +20,8 @@
 {:else if nav?.kind === "breakdown"}
   {@const doc = nav.doc}
   <BreakdownSheet {doc} {palette} sid={nav.sid ?? null} onback={() => (nav = { kind: "script", doc })} />
+{:else if nav?.kind === "stripboard"}
+  <Stripboard onback={() => (nav = null)} />
 {:else if nav?.kind === "department"}
   <DepartmentList {palette} category={nav.category} onback={() => (nav = null)} />
 {:else}

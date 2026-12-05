@@ -86,3 +86,40 @@ export interface DepartmentItem {
 
 /** Paper size for PDFs (prepro_pdf::Paper). */
 export type Paper = "us-letter" | "a4";
+
+/** A scene as a stripboard strip (prepro_core::SceneStrip). */
+export interface SceneStrip {
+  sid: string;
+  script: string;
+  number: string;
+  heading: string;
+  int_ext: string | null;
+  set: string;
+  time: string | null;
+  eighths: number;
+  cast: string[];
+}
+
+export type BoardStrip =
+  | { kind: "scene"; scene: SceneStrip }
+  | { kind: "missing"; sid: string }
+  | { kind: "banner"; text: string };
+
+export interface BoardDay {
+  id: string;
+  /** YYYY-MM-DD, or "" while not set. */
+  date: string;
+  notes: string;
+  strips: BoardStrip[];
+  eighths: number;
+}
+
+export interface Board {
+  days: BoardDay[];
+  unscheduled: SceneStrip[];
+}
+
+export interface DayPatch {
+  date?: string | null;
+  notes?: string | null;
+}

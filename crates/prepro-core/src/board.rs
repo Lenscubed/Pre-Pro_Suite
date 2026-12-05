@@ -1,0 +1,245 @@
+//! The stripboard as the app shows it: shoot days with scene strips filled in
+//! from the scripts, plus the scenes not scheduled yet.
+
+use std::collections::HashSet;
+
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::error::{Error, Result};
+use crate::project::DocumentKind;
+use crate::script::{self, Scene, TagStatus};
+use crate::stripboard::{DayPatch, Strip, Stripboard};
+use crate::workspace::Workspace;
+
+/// What a strip shows about its scene.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SceneStrip {
+    pub sid: String,
+    pub script: Uuid,
+    pub number: String,
+    pub heading: String,
+    pub int_ext: Option<String>,
+    pub set: String,
+    pub time: Option<String>,
+    pub eighths: u32,
+    /// Accepted cast, then anyone who speaks, without repeats.
+    pub cast: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum BoardStrip {
+    Scene {
+        scene: SceneStrip,
+    },
+    /// A scheduled scene that no longer exists in any script.
+    Missing {
+        sid: String,
+    },
+    Banner {
+        text: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BoardDay {
+    pub id: Uuid,
+    pub date: String,
+    pub notes: String,
+    pub strips: Vec<BoardStrip>,
+    /// Page length of the day's scenes, in eighths.
+    pub eighths: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Board {
+    pub days: Vec<BoardDay>,
+    /// Scenes on no day, in script order.
+    pub unscheduled: Vec<SceneStrip>,
+}
+
+fn strip_of(script: Uuid, s: &Scene) -> SceneStrip {
+    let mut seen = HashSet::new();
+    let cast = s
+        .tags
+        .iter()
+        .filter(|t| t.category == "cast" && t.status == TagStatus::Accepted)
+        .map(|t| t.name.clone())
+        .chain(s.speaking.iter().cloned())
+        .filter(|n| seen.insert(n.to_uppercase()))
+        .collect();
+    SceneStrip {
+        sid: s.sid.clone(),
+        script,
+        number: s.number.clone(),
+        heading: s.heading.clone(),
+        int_ext: s.int_ext.clone(),
+        set: s.set.clone(),
+        time: s.time.clone(),
+        eighths: s.eighths,
+        cast,
+    }
+}
+
+impl Workspace {
+    /// Every scene of every script, in order.
+    fn all_strips(&self) -> Vec<SceneStrip> {
+        self.script_ids()
+            .into_iter()
+            .filter_map(|id| self.scripts.get(&id).map(|d| (id, script::scenes(d))))
+            .flat_map(|(id, scenes)| scenes.iter().map(|s| strip_of(id, s)).collect::<Vec<_>>())
+            .collect()
+    }
+
+    pub fn board(&self) -> Board {
+        let all = self.all_strips();
+        let days = self
+            .stripboard
+            .as_ref()
+            .map(|(_, b)| b.days())
+            .unwrap_or_default();
+        let mut scheduled = HashSet::new();
+        let days = days
+            .into_iter()
+            .map(|d| {
+                let strips: Vec<BoardStrip> = d
+                    .strips
+                    .into_iter()
+                    .map(|s| match s {
+                        Strip::Scene { sid } => {
+                            scheduled.insert(sid.clone());
+                            match all.iter().find(|x| x.sid == sid) {
+                                Some(scene) => BoardStrip::Scene {
+                                    scene: scene.clone(),
+                                },
+                                None => BoardStrip::Missing { sid },
+                            }
+                        }
+                        Strip::Banner { text } => BoardStrip::Banner { text },
+                    })
+                    .collect();
+                let eighths = strips
+                    .iter()
+                    .map(|s| match s {
+                        BoardStrip::Scene { scene } => scene.eighths,
+                        _ => 0,
+                    })
+                    .sum();
+                BoardDay {
+                    id: d.id,
+                    date: d.date,
+                    notes: d.notes,
+                    strips,
+                    eighths,
+                }
+            })
+            .collect();
+        let unscheduled = all
+            .into_iter()
+            .filter(|s| !scheduled.contains(&s.sid))
+            .collect();
+        Board { days, unscheduled }
+    }
+
+    /// The stripboard document, created on first use.
+    fn stripboard_mut(&mut self) -> Result<&Stripboard> {
+        if self.stripboard.is_none() {
+            let meta = self
+                .project
+                .add_document(DocumentKind::Stripboard, "Stripboard")?;
+            let board = Stripboard::new(crate::script::new_doc());
+            self.project.save_doc(meta.id, board.doc())?;
+            self.stripboard = Some((meta.id, board));
+        }
+        Ok(&self.stripboard.as_ref().expect("just created").1)
+    }
+
+    fn change_board(&mut self, f: impl FnOnce(&Stripboard) -> Result<()>) -> Result<Board> {
+        f(self.stripboard_mut()?)?;
+        let (id, b) = self.stripboard.as_ref().expect("created above");
+        self.project.save_doc(*id, b.doc())?;
+        Ok(self.board())
+    }
+
+    pub fn add_shoot_day(&mut self, date: &str) -> Result<Board> {
+        self.change_board(|b| b.add_day(date).map(|_| ()))
+    }
+
+    pub fn update_shoot_day(&mut self, id: Uuid, patch: &DayPatch) -> Result<Board> {
+        self.change_board(|b| b.update_day(id, patch))
+    }
+
+    pub fn remove_shoot_day(&mut self, id: Uuid) -> Result<Board> {
+        self.change_board(|b| b.remove_day(id))
+    }
+
+    pub fn move_shoot_day(&mut self, id: Uuid, to: u32) -> Result<Board> {
+        self.change_board(|b| b.move_day(id, to))
+    }
+
+    /// Schedules a scene on a day at a position, or unschedules it (`day: None`).
+    pub fn move_strip(&mut self, sid: &str, day: Option<Uuid>, index: u32) -> Result<Board> {
+        if day.is_some() && !self.all_strips().iter().any(|s| s.sid == sid) {
+            return Err(Error::Invalid("that scene isn't in any script".into()));
+        }
+        self.change_board(|b| b.move_scene(sid, day, index))
+    }
+
+    pub fn add_banner(&mut self, day: Uuid, index: u32, text: &str) -> Result<Board> {
+        self.change_board(|b| b.add_banner(day, index, text))
+    }
+
+    pub fn remove_banner(&mut self, day: Uuid, index: u32) -> Result<Board> {
+        self.change_board(|b| b.remove_banner(day, index))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SCRIPT: &str = "INT. KITCHEN - NIGHT\n\nMARA cooks.\n\nHALE\nHi.\n\nEXT. STREET - DAY\n\nRain.\n\nINT. HALL - NIGHT\n\nDark.\n";
+
+    #[test]
+    fn schedule_scenes_on_days() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("p"), "Test").unwrap();
+        ws.import_script(SCRIPT, "s").unwrap();
+        let b = ws.board();
+        assert!(b.days.is_empty());
+        assert_eq!(b.unscheduled.len(), 3);
+        assert_eq!(b.unscheduled[0].cast, ["HALE"]);
+
+        let b = ws.add_shoot_day("2027-01-04").unwrap();
+        let day = b.days[0].id;
+        let sid = b.unscheduled[2].sid.clone();
+        let b = ws.move_strip(&sid, Some(day), 0).unwrap();
+        assert_eq!(b.unscheduled.len(), 2);
+        assert_eq!(
+            b.days[0].eighths,
+            b.days[0]
+                .strips
+                .iter()
+                .map(|s| match s {
+                    BoardStrip::Scene { scene } => scene.eighths,
+                    _ => 0,
+                })
+                .sum::<u32>()
+        );
+        assert!(ws.move_strip("nope", Some(day), 0).is_err());
+        let b = ws.add_banner(day, 1, "Company move").unwrap();
+        assert!(
+            matches!(&b.days[0].strips[1], BoardStrip::Banner { text } if text == "Company move")
+        );
+
+        // Survives closing and reopening.
+        drop(ws);
+        let ws = Workspace::open(dir.path().join("p")).unwrap();
+        let b = ws.board();
+        assert_eq!(b.days.len(), 1);
+        assert_eq!(b.days[0].date, "2027-01-04");
+        assert_eq!(b.days[0].strips.len(), 2);
+        assert_eq!(b.unscheduled.len(), 2);
+    }
+}

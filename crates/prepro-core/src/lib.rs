@@ -8,6 +8,7 @@
 //! generates story content. It stores, links and labels what people write.
 
 pub mod blobs;
+pub mod board;
 pub mod catalog;
 pub mod categories;
 pub mod error;
@@ -17,14 +18,17 @@ pub mod index;
 pub mod lexicon;
 pub mod project;
 pub mod script;
+pub mod stripboard;
 pub mod suggest;
 pub mod workspace;
 
+pub use board::{Board, BoardDay, BoardStrip, SceneStrip};
 pub use catalog::{Catalog, Element};
 pub use categories::{CategoryStyle, Marking, default_palette};
 pub use error::{Error, Result};
 pub use index::ElementUsage;
 pub use project::{DocumentKind, DocumentMeta, Manifest, Project};
 pub use script::{Scene, SceneTag, TagStatus};
+pub use stripboard::{DayPatch, ShootDay, Strip};
 pub use uuid::Uuid;
 pub use workspace::{CategoryCount, DepartmentItem, ImportResult, ProjectSummary, Workspace};

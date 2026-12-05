@@ -8,8 +8,8 @@ use base64::engine::general_purpose::STANDARD as B64;
 use prepro_core::Uuid;
 use prepro_core::catalog::ElementPatch;
 use prepro_core::{
-    CategoryStyle, DepartmentItem, DocumentKind, DocumentMeta, Element, ImportResult,
-    ProjectSummary, Scene, Workspace,
+    Board, CategoryStyle, DayPatch, DepartmentItem, DocumentKind, DocumentMeta, Element,
+    ImportResult, ProjectSummary, Scene, Workspace,
 };
 use prepro_pdf::Paper;
 use tauri::State;
@@ -235,6 +235,68 @@ fn export_department_pdf(
     write_pdf(&path, &pdf)
 }
 
+#[tauri::command]
+fn board(state: State<AppState>) -> CmdResult<Board> {
+    with_ws(&state, |ws| Ok(ws.board()))
+}
+
+#[tauri::command]
+fn add_shoot_day(state: State<AppState>, date: String) -> CmdResult<Board> {
+    with_ws(&state, |ws| ws.add_shoot_day(&date))
+}
+
+#[tauri::command]
+fn update_shoot_day(state: State<AppState>, id: String, patch: DayPatch) -> CmdResult<Board> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.update_shoot_day(id, &patch))
+}
+
+#[tauri::command]
+fn remove_shoot_day(state: State<AppState>, id: String) -> CmdResult<Board> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_shoot_day(id))
+}
+
+#[tauri::command]
+fn move_shoot_day(state: State<AppState>, id: String, to: u32) -> CmdResult<Board> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.move_shoot_day(id, to))
+}
+
+/// Puts a scene on a day at `index`, or takes it off the board when `day` is null.
+#[tauri::command]
+fn move_strip(
+    state: State<AppState>,
+    sid: String,
+    day: Option<String>,
+    index: u32,
+) -> CmdResult<Board> {
+    let day = day.as_deref().map(parse_id).transpose()?;
+    with_ws(&state, |ws| ws.move_strip(&sid, day, index))
+}
+
+#[tauri::command]
+fn add_banner(state: State<AppState>, day: String, index: u32, text: String) -> CmdResult<Board> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.add_banner(day, index, &text))
+}
+
+#[tauri::command]
+fn remove_banner(state: State<AppState>, day: String, index: u32) -> CmdResult<Board> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.remove_banner(day, index))
+}
+
+/// Saves the shooting schedule (one line per scene, grouped by day) as a PDF.
+#[tauri::command]
+fn export_schedule_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
+    let (production, board) = with_ws(&state, |ws| {
+        Ok((ws.project().manifest().title.clone(), ws.board()))
+    })?;
+    let pdf = prepro_pdf::schedule(&production, &board, paper).map_err(|e| e.to_string())?;
+    write_pdf(&path, &pdf)
+}
+
 fn write_pdf(path: &str, pdf: &[u8]) -> CmdResult<()> {
     std::fs::write(path, pdf).map_err(|e| format!("couldn't save the PDF to {path}: {e}"))
 }
@@ -270,6 +332,15 @@ pub fn run() {
             department,
             export_breakdown_pdf,
             export_department_pdf,
+            board,
+            add_shoot_day,
+            update_shoot_day,
+            remove_shoot_day,
+            move_shoot_day,
+            move_strip,
+            add_banner,
+            remove_banner,
+            export_schedule_pdf,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

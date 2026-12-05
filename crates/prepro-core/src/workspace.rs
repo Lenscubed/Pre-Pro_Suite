@@ -15,14 +15,17 @@ use crate::error::{Error, Result};
 use crate::index::Index;
 use crate::project::{DocumentKind, DocumentMeta, Project};
 use crate::script::{self, Scene};
+use crate::stripboard::Stripboard;
 use crate::{fdx, fountain, suggest};
 
 pub struct Workspace {
-    project: Project,
+    pub(crate) project: Project,
     catalog: Catalog,
     index: Index,
     /// Script documents loaded so far, kept in memory while the project is open.
-    scripts: HashMap<Uuid, Doc>,
+    pub(crate) scripts: HashMap<Uuid, Doc>,
+    /// The shooting schedule; created with the first shoot day.
+    pub(crate) stripboard: Option<(Uuid, Stripboard)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,7 +78,18 @@ impl Workspace {
             catalog,
             index,
             scripts: HashMap::new(),
+            stripboard: None,
         };
+        let board = ws
+            .project
+            .manifest()
+            .documents
+            .iter()
+            .find(|d| d.kind == DocumentKind::Stripboard)
+            .map(|d| d.id);
+        if let Some(id) = board {
+            ws.stripboard = Some((id, Stripboard::new(ws.project.load_doc(id)?)));
+        }
         let ids: Vec<Uuid> = ws.script_ids();
         for id in ids {
             let doc = ws.project.load_doc(id)?;
@@ -85,7 +99,7 @@ impl Workspace {
         Ok(ws)
     }
 
-    fn script_ids(&self) -> Vec<Uuid> {
+    pub(crate) fn script_ids(&self) -> Vec<Uuid> {
         self.project
             .manifest()
             .documents
