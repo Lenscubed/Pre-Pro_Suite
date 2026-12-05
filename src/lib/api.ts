@@ -3,7 +3,17 @@
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { mock } from "./mock";
-import type { CategoryStyle, DocumentKind, DocumentMeta, Element, ElementPatch, ProjectSummary } from "./types";
+import type {
+  CategoryStyle,
+  DepartmentItem,
+  DocumentKind,
+  DocumentMeta,
+  Element,
+  ElementPatch,
+  ImportResult,
+  ProjectSummary,
+  Scene,
+} from "./types";
 
 export const inDesktopApp = isTauri();
 
@@ -31,6 +41,13 @@ export const api = {
   removeElement: (id: string) => call<void>("remove_element", { id }),
   addDocument: (kind: DocumentKind, title: string) => call<DocumentMeta>("add_document", { kind, title }),
   setPalette: (palette: CategoryStyle[]) => call<ProjectSummary>("set_palette", { palette }),
+  resolveElement: (category: string, name: string) => call<Element>("resolve_element", { category, name }),
+  importFountain: (source: string, fileName: string) => call<ImportResult>("import_fountain", { source, fileName }),
+  docState: (id: string) => call<string>("doc_state", { id }),
+  applyUpdate: (id: string, update: string) => call<void>("apply_update", { id, update }),
+  suggestTags: (id: string) => call<{ update: string; count: number }>("suggest_tags", { id }),
+  scenes: (id: string) => call<Scene[]>("list_scenes", { id }),
+  department: (category: string) => call<DepartmentItem[]>("department", { category }),
 };
 
 /** Turns any thrown value into a sentence for the UI. */

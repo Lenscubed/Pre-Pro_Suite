@@ -1,0 +1,149 @@
+// ProseMirror plugins and commands for the screenplay editor.
+
+import { baseKeymap, setBlockType, splitBlockAs } from "prosemirror-commands";
+import { keymap } from "prosemirror-keymap";
+import type { Node as PMNode } from "prosemirror-model";
+import { Plugin, PluginKey, type Command, type EditorState } from "prosemirror-state";
+import { Decoration, DecorationSet } from "prosemirror-view";
+import { redo, undo } from "y-prosemirror";
+import { NEXT_BLOCK, TAB_CYCLE, insertSceneNumber, schema, type BlockType } from "./screenplay";
+
+/** A tag in the editor with its document range. */
+export interface TagHit {
+  from: number;
+  to: number;
+  category: string;
+  name: string;
+  element: string | null;
+  status: "suggested" | "accepted";
+  text: string;
+}
+
+/** Every tag in document order, joining adjacent pieces of the same tag. */
+export function tagsIn(doc: PMNode): TagHit[] {
+  const out: TagHit[] = [];
+  doc.descendants((node, pos) => {
+    if (!node.isText) return;
+    const mark = node.marks.find((m) => m.type === schema.marks.tag);
+    if (!mark) return;
+    const last = out.at(-1);
+    const a = mark.attrs;
+    if (last && last.to === pos && last.category === a.category && last.name === a.name && last.status === a.status) {
+      last.to = pos + node.nodeSize;
+      last.text += node.text ?? "";
+    } else {
+      out.push({ from: pos, to: pos + node.nodeSize, category: a.category, name: a.name, element: a.element, status: a.status, text: node.text ?? "" });
+    }
+  });
+  return out;
+}
+
+export function currentBlockType(state: EditorState): BlockType {
+  return state.selection.$from.parent.type.name as BlockType;
+}
+
+const enter: Command = splitBlockAs((node, atEnd) =>
+  atEnd ? { type: schema.nodes[NEXT_BLOCK[node.type.name as BlockType] ?? "action"] } : null,
+);
+
+/** An empty non-action paragraph turns into action on Enter, like screenwriting apps. */
+const emptyToAction: Command = (state, dispatch) => {
+  const { $from, empty } = state.selection;
+  const node = $from.parent;
+  if (!empty || node.content.size > 0 || node.type === schema.nodes.action) return false;
+  return setBlockType(schema.nodes.action)(state, dispatch);
+};
+
+function cycle(reverse: boolean): Command {
+  return (state, dispatch) => {
+    const type = currentBlockType(state);
+    let next: BlockType = TAB_CYCLE[type];
+    if (reverse) {
+      next = (Object.keys(TAB_CYCLE) as BlockType[]).find((k) => TAB_CYCLE[k] === type) ?? "action";
+    }
+    return setBlockType(schema.nodes[next])(state, dispatch);
+  };
+}
+
+const lineBreak: Command = (state, dispatch) => {
+  dispatch?.(state.tr.insertText("\n").scrollIntoView());
+  return true;
+};
+
+export function screenplayKeymap(): Plugin[] {
+  return [
+    keymap({
+      Enter: (s, d) => emptyToAction(s, d) || enter(s, d),
+      "Shift-Enter": lineBreak,
+      Tab: cycle(false),
+      "Shift-Tab": cycle(true),
+      "Mod-z": undo,
+      "Mod-y": redo,
+      "Mod-Shift-z": redo,
+    }),
+    keymap(baseKeymap),
+  ];
+}
+
+/**
+ * Gives new scene headings a stable id and a scene number that doesn't
+ * renumber existing scenes (a scene added between 12 and 13 is 12A).
+ */
+export function sceneNumbers(): Plugin {
+  return new Plugin({
+    appendTransaction(trs, _old, state) {
+      if (!trs.some((t) => t.docChanged)) return null;
+      const heads: Array<{ pos: number; node: PMNode }> = [];
+      state.doc.forEach((node, pos) => {
+        if (node.type === schema.nodes.scene_heading) heads.push({ pos, node });
+      });
+      const sids = new Set<string>();
+      const used = new Set(heads.map((h) => h.node.attrs.number).filter(Boolean) as string[]);
+      let tr = null;
+      for (let i = 0; i < heads.length; i++) {
+        const { pos, node } = heads[i];
+        const dupSid = node.attrs.sid && sids.has(node.attrs.sid);
+        if (node.attrs.sid && !dupSid && node.attrs.number) {
+          sids.add(node.attrs.sid);
+          continue;
+        }
+        const prev = i > 0 ? (tr?.doc.nodeAt(heads[i - 1].pos)?.attrs.number ?? heads[i - 1].node.attrs.number) : null;
+        const next = heads.slice(i + 1).find((h) => h.node.attrs.sid && !sids.has(h.node.attrs.sid))?.node.attrs.number ?? null;
+        const number = dupSid || !node.attrs.number ? insertSceneNumber(prev, next, used) : node.attrs.number;
+        used.add(number);
+        const sid = crypto.randomUUID();
+        sids.add(sid);
+        tr = (tr ?? state.tr).setNodeMarkup(pos, undefined, { ...node.attrs, sid, number });
+      }
+      return tr;
+    },
+  });
+}
+
+export const focusKey = new PluginKey<{ from: number; to: number } | null>("tag-focus");
+
+
+/** Outlines the tag being reviewed. */
+type Range = { from: number; to: number } | null;
+
+export function tagFocus(): Plugin {
+  return new Plugin<Range>({
+    key: focusKey,
+    state: {
+      init: (): Range => null,
+      apply(tr, value: Range): Range {
+        const meta = tr.getMeta(focusKey);
+        if (meta !== undefined) return meta;
+        if (!value) return null;
+        return { from: tr.mapping.map(value.from), to: tr.mapping.map(value.to) };
+      },
+    },
+    props: {
+      decorations(state) {
+        const f = focusKey.getState(state);
+        if (!f || f.from >= f.to) return null;
+        return DecorationSet.create(state.doc, [Decoration.inline(f.from, f.to, { class: "tag-focus" })]);
+      },
+    },
+  });
+}

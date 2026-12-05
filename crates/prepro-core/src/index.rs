@@ -10,11 +10,25 @@ use std::path::Path;
 
 use rusqlite::{Connection, params};
 
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
 use crate::catalog::Element;
 use crate::error::{IoContext, Result};
 use crate::project::Project;
+use crate::script::{Scene, TagStatus};
 
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
+
+/// The scenes an element appears in, for department lists.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ElementUsage {
+    pub element: String,
+    /// Scene numbers in script order.
+    pub scenes: Vec<String>,
+    /// Total page eighths of those scenes.
+    pub eighths: u32,
+}
 
 pub struct Index {
     conn: Connection,
@@ -66,16 +80,30 @@ impl Index {
                  id TEXT PRIMARY KEY, category TEXT NOT NULL,
                  name TEXT NOT NULL, notes TEXT NOT NULL);
              CREATE INDEX IF NOT EXISTS elements_by_category ON elements(category);
+             CREATE TABLE IF NOT EXISTS scenes (
+                 doc TEXT NOT NULL, sid TEXT NOT NULL, ord INTEGER NOT NULL, number TEXT NOT NULL,
+                 heading TEXT NOT NULL, int_ext TEXT, set_name TEXT NOT NULL, time TEXT, eighths INTEGER NOT NULL,
+                 PRIMARY KEY (doc, sid));
+             CREATE TABLE IF NOT EXISTS scene_tags (
+                 doc TEXT NOT NULL, sid TEXT NOT NULL, category TEXT NOT NULL, name TEXT NOT NULL,
+                 element TEXT, accepted INTEGER NOT NULL);
+             CREATE INDEX IF NOT EXISTS scene_tags_by_element ON scene_tags(element);
              PRAGMA user_version = {SCHEMA_VERSION};"
         ))?;
         Ok(())
     }
 
     /// Replaces the whole index with the current documents, in one transaction.
-    pub fn rebuild(&mut self, project: &Project, elements: &[Element]) -> Result<()> {
+    pub fn rebuild(
+        &mut self,
+        project: &Project,
+        elements: &[Element],
+        scripts: &[(Uuid, Vec<Scene>)],
+    ) -> Result<()> {
         let tx = self.conn.transaction()?;
-        tx.execute("DELETE FROM documents", [])?;
-        tx.execute("DELETE FROM elements", [])?;
+        for table in ["documents", "elements", "scenes", "scene_tags"] {
+            tx.execute(&format!("DELETE FROM {table}"), [])?;
+        }
         {
             let mut ins =
                 tx.prepare("INSERT INTO documents (id, kind, title) VALUES (?1, ?2, ?3)")?;
@@ -93,6 +121,32 @@ impl Index {
             for e in elements {
                 ins.execute(params![e.id.to_string(), e.category, e.name, e.notes])?;
             }
+            let mut scene = tx.prepare(
+                "INSERT OR REPLACE INTO scenes (doc, sid, ord, number, heading, int_ext, set_name, time, eighths)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            )?;
+            let mut tag = tx.prepare(
+                "INSERT INTO scene_tags (doc, sid, category, name, element, accepted) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            )?;
+            for (doc, scenes) in scripts {
+                let doc = doc.to_string();
+                for (ord, s) in scenes.iter().enumerate() {
+                    scene.execute(params![
+                        doc, s.sid, ord as i64, s.number, s.heading, s.int_ext, s.set, s.time,
+                        s.eighths
+                    ])?;
+                    for t in &s.tags {
+                        tag.execute(params![
+                            doc,
+                            s.sid,
+                            t.category,
+                            t.name,
+                            t.element,
+                            (t.status == TagStatus::Accepted) as i64
+                        ])?;
+                    }
+                }
+            }
         }
         tx.commit()?;
         Ok(())
@@ -107,6 +161,41 @@ impl Index {
             Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as u64))
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Where each catalog element is used: accepted tags, by scene, in script order.
+    pub fn element_usage(&self) -> Result<Vec<ElementUsage>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT t.element, s.number, s.eighths FROM scene_tags t
+             JOIN scenes s ON s.doc = t.doc AND s.sid = t.sid
+             WHERE t.accepted = 1 AND t.element IS NOT NULL
+             ORDER BY t.element, s.doc, s.ord",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, i64>(2)?,
+            ))
+        })?;
+        let mut out: Vec<ElementUsage> = Vec::new();
+        for row in rows {
+            let (element, number, eighths) = row?;
+            match out.last_mut() {
+                Some(u) if u.element == element => {
+                    if !u.scenes.contains(&number) {
+                        u.scenes.push(number);
+                        u.eighths += eighths as u32;
+                    }
+                }
+                _ => out.push(ElementUsage {
+                    element,
+                    scenes: vec![number],
+                    eighths: eighths as u32,
+                }),
+            }
+        }
+        Ok(out)
     }
 
     /// Element ids whose name contains `text`, ignoring case.
@@ -142,7 +231,7 @@ mod tests {
         c.add("wardrobe", "100% wool coat", "").unwrap();
 
         let mut index = Index::open(&project.index_path()).unwrap();
-        index.rebuild(&project, &c.elements()).unwrap();
+        index.rebuild(&project, &c.elements(), &[]).unwrap();
         assert_eq!(
             index.counts_by_category().unwrap(),
             vec![("props".to_string(), 2), ("wardrobe".to_string(), 1)]
@@ -152,7 +241,7 @@ mod tests {
         assert_eq!(index.search_elements("%").unwrap().len(), 1);
 
         // Rebuilding replaces rather than appends.
-        index.rebuild(&project, &[]).unwrap();
+        index.rebuild(&project, &[], &[]).unwrap();
         assert!(index.counts_by_category().unwrap().is_empty());
     }
 

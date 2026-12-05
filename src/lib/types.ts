@@ -50,3 +50,36 @@ export interface ElementPatch {
   name?: string;
   notes?: string;
 }
+
+export type TagStatus = "suggested" | "accepted";
+
+export interface SceneTag {
+  category: string;
+  name: string;
+  element: string | null;
+  status: TagStatus;
+}
+
+export interface Scene {
+  sid: string;
+  number: string;
+  heading: string;
+  int_ext: string | null;
+  set: string;
+  time: string | null;
+  eighths: number;
+  tags: SceneTag[];
+  speaking: string[];
+}
+
+export interface ImportResult {
+  document: DocumentMeta;
+  scenes: number;
+  suggestions: number;
+}
+
+export interface DepartmentItem {
+  element: Element;
+  scenes: string[];
+  eighths: number;
+}

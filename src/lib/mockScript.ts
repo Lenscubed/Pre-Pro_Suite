@@ -1,0 +1,165 @@
+// A rough in-browser stand-in for the Rust script code, so the editor can be
+// developed and screenshotted without the desktop app. The real parser and
+// suggester live in crates/prepro-core; this one only handles the basics.
+
+import * as Y from "yjs";
+import type { DepartmentItem, Element, Scene, SceneTag } from "./types";
+
+const HEADING = /^(INT|EXT|EST|INT\.\/EXT|I\/E)[. ]/i;
+
+export function parseFountain(src: string): Array<{ kind: string; text: string }> {
+  const out: Array<{ kind: string; text: string }> = [];
+  const lines = src.replace(/\r\n?/g, "\n").split("\n");
+  let i = 0;
+  // Skip a title page.
+  if (/^\w[\w ]*:/.test(lines[0] ?? "")) while (i < lines.length && lines[i].trim()) i++;
+  while (i < lines.length) {
+    const line = lines[i].trim();
+    const next = (lines[i + 1] ?? "").trim();
+    if (!line) { i++; continue; }
+    if (HEADING.test(line) || (line.startsWith(".") && !line.startsWith(".."))) {
+      out.push({ kind: "scene_heading", text: line.replace(/^\./, "").replace(/\s*#.*#$/, "") });
+      i++;
+    } else if (line === line.toUpperCase() && /[A-Z]/.test(line) && line.endsWith("TO:")) {
+      out.push({ kind: "transition", text: line });
+      i++;
+    } else if (line === line.toUpperCase() && /[A-Z]/.test(line) && next) {
+      out.push({ kind: "character", text: line });
+      i++;
+      while (i < lines.length && lines[i].trim()) {
+        const l = lines[i].trim();
+        out.push({ kind: l.startsWith("(") ? "parenthetical" : "dialogue", text: l });
+        i++;
+      }
+    } else {
+      const para: string[] = [];
+      while (i < lines.length && lines[i].trim()) para.push(lines[i++].trimEnd());
+      out.push({ kind: "action", text: para.join("\n") });
+    }
+  }
+  return out;
+}
+
+export function writeScript(doc: Y.Doc, src: string) {
+  const frag = doc.getXmlFragment("script");
+  let n = 0;
+  doc.transact(() => {
+    for (const b of parseFountain(src)) {
+      const el = new Y.XmlElement(b.kind);
+      if (b.kind === "scene_heading") {
+        el.setAttribute("sid", crypto.randomUUID());
+        el.setAttribute("number", String(++n));
+      }
+      el.insert(0, [new Y.XmlText(b.text)]);
+      frag.push([el]);
+    }
+  });
+}
+
+function blocks(doc: Y.Doc) {
+  return doc
+    .getXmlFragment("script")
+    .toArray()
+    .filter((n): n is Y.XmlElement => n instanceof Y.XmlElement)
+    .map((el) => {
+      const text = el.toArray().find((c): c is Y.XmlText => c instanceof Y.XmlText);
+      return { el, text, kind: el.nodeName };
+    });
+}
+
+export function suggest(doc: Y.Doc, catalog: Element[]): number {
+  let count = 0;
+  const rejected = doc.getMap("rejected");
+  const cast = new Set(blocks(doc).filter((b) => b.kind === "character").map((b) => plain(b.text).split("(")[0].trim()));
+  doc.transact(() => {
+    for (const b of blocks(doc)) {
+      if (!b.text) continue;
+      const delta = b.text.toDelta() as Array<{ insert: string; attributes?: Record<string, unknown> }>;
+      const tagged: Array<[number, number]> = [];
+      let pos = 0;
+      for (const d of delta) {
+        if (d.attributes?.tag) tagged.push([pos, pos + d.insert.length]);
+        pos += d.insert.length;
+      }
+      const text = plain(b.text);
+      const add = (start: number, len: number, category: string, name: string) => {
+        if (tagged.some(([s, e]) => start < e && s < start + len)) return;
+        if (rejected.has(`${category}|${name.toLowerCase()}`)) return;
+        const element = catalog.find((e) => e.category === category && e.name.toLowerCase() === name.toLowerCase())?.id ?? null;
+        b.text!.format(start, len, { tag: { category, name, element, status: "suggested" } });
+        tagged.push([start, start + len]);
+        count++;
+      };
+      if (b.kind === "character") {
+        const name = text.split("(")[0].trim();
+        add(text.indexOf(name), name.length, "cast", name);
+      } else if (b.kind === "action") {
+        for (const m of text.matchAll(/\b[A-Z][A-Z'’-]+(?: [A-Z][A-Z'’-]+)*\b/g)) {
+          const word = m[0].replace(/['’]S$/, "");
+          if (word.length < 2) continue;
+          add(m.index!, word.length, cast.has(word) ? "cast" : "props", word);
+        }
+      }
+    }
+  });
+  return count;
+}
+
+/** The text without formatting (XmlText.toString() includes tag markup). */
+function plain(t: Y.XmlText | null | undefined): string {
+  if (!t) return "";
+  return (t.toDelta() as Array<{ insert?: unknown }>).map((d) => (typeof d.insert === "string" ? d.insert : "")).join("");
+}
+
+export function scenes(doc: Y.Doc): Scene[] {
+  const out: Scene[] = [];
+  for (const b of blocks(doc)) {
+    const text = plain(b.text);
+    if (b.kind === "scene_heading") {
+      const m = /^(INT\.\/EXT\.|INT\.|EXT\.|EST\.|I\/E)?\s*(.*?)(?: - (.*))?$/i.exec(text)!;
+      out.push({
+        sid: String(b.el.getAttribute("sid") ?? ""),
+        number: String(b.el.getAttribute("number") ?? ""),
+        heading: text,
+        int_ext: m[1] ?? null,
+        set: m[2] ?? text,
+        time: m[3] ?? null,
+        eighths: 1,
+        tags: [],
+        speaking: [],
+      });
+      continue;
+    }
+    const scene = out.at(-1);
+    if (!scene) continue;
+    scene.eighths = Math.max(1, Math.round(((scene.eighths * 54) / 8 + text.split("\n").length + 1) * 8 / 54));
+    if (b.kind === "character") {
+      const n = text.split("(")[0].trim();
+      if (n && !scene.speaking.includes(n)) scene.speaking.push(n);
+    }
+    for (const d of (b.text?.toDelta() ?? []) as Array<{ attributes?: { tag?: SceneTag } }>) {
+      const t = d.attributes?.tag;
+      if (!t) continue;
+      const dup = scene.tags.find((x) => x.category === t.category && (x.element && t.element ? x.element === t.element : x.name.toLowerCase() === t.name.toLowerCase()));
+      if (!dup) scene.tags.push({ ...t });
+      else if (t.status === "accepted") Object.assign(dup, t);
+    }
+  }
+  return out;
+}
+
+export function department(docs: Y.Doc[], elements: Element[], category: string): DepartmentItem[] {
+  return elements
+    .filter((e) => e.category === category)
+    .map((element) => {
+      const nums: string[] = [];
+      let eighths = 0;
+      for (const d of docs)
+        for (const s of scenes(d))
+          if (s.tags.some((t) => t.status === "accepted" && t.element === element.id) && !nums.includes(s.number)) {
+            nums.push(s.number);
+            eighths += s.eighths;
+          }
+      return { element, scenes: nums, eighths };
+    });
+}

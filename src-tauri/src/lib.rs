@@ -3,9 +3,14 @@
 
 use std::sync::Mutex;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as B64;
 use prepro_core::Uuid;
 use prepro_core::catalog::ElementPatch;
-use prepro_core::{CategoryStyle, DocumentKind, DocumentMeta, Element, ProjectSummary, Workspace};
+use prepro_core::{
+    CategoryStyle, DepartmentItem, DocumentKind, DocumentMeta, Element, ImportResult,
+    ProjectSummary, Scene, Workspace,
+};
 use tauri::State;
 
 /// The open project, if any. One project per window for now.
@@ -111,6 +116,67 @@ fn set_palette(state: State<AppState>, palette: Vec<CategoryStyle>) -> CmdResult
     })
 }
 
+#[tauri::command]
+fn resolve_element(state: State<AppState>, category: String, name: String) -> CmdResult<Element> {
+    with_ws(&state, |ws| ws.resolve_element(&category, &name))
+}
+
+#[tauri::command]
+fn import_fountain(
+    state: State<AppState>,
+    source: String,
+    file_name: String,
+) -> CmdResult<ImportResult> {
+    let fallback = file_name
+        .rsplit_once('.')
+        .map_or(file_name.as_str(), |(stem, _)| stem)
+        .to_owned();
+    with_ws(&state, |ws| ws.import_fountain(&source, &fallback))
+}
+
+/// The script as one base64 Yjs update, for the editor to load.
+#[tauri::command]
+fn doc_state(state: State<AppState>, id: String) -> CmdResult<String> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.doc_state(id)).map(|b| B64.encode(b))
+}
+
+/// An edit from the editor, as a base64 Yjs update.
+#[tauri::command]
+fn apply_update(state: State<AppState>, id: String, update: String) -> CmdResult<()> {
+    let id = parse_id(&id)?;
+    let bytes = B64
+        .decode(update)
+        .map_err(|_| "the editor sent a damaged update".to_string())?;
+    with_ws(&state, |ws| ws.apply_update(id, &bytes))
+}
+
+#[derive(serde::Serialize)]
+struct Suggested {
+    update: String,
+    count: usize,
+}
+
+#[tauri::command]
+fn suggest_tags(state: State<AppState>, id: String) -> CmdResult<Suggested> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.suggest_tags(id)).map(|(u, count)| Suggested {
+        update: B64.encode(u),
+        count,
+    })
+}
+
+#[tauri::command]
+fn list_scenes(state: State<AppState>, id: String) -> CmdResult<Vec<Scene>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.scenes(id))
+}
+
+#[tauri::command]
+fn department(state: State<AppState>, category: String) -> CmdResult<Vec<DepartmentItem>> {
+    with_ws(&state, |ws| ws.department(&category))
+}
+
 fn parse_id(id: &str) -> CmdResult<Uuid> {
     Uuid::parse_str(id).map_err(|_| format!("not a valid id: {id}"))
 }
@@ -133,6 +199,13 @@ pub fn run() {
             remove_element,
             add_document,
             set_palette,
+            resolve_element,
+            import_fountain,
+            doc_state,
+            apply_update,
+            suggest_tags,
+            list_scenes,
+            department,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

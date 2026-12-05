@@ -1,21 +1,28 @@
 //! A workspace is an open project plus its loaded catalog and index: the one
 //! object the app talks to. Every change is saved to disk before it returns.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+use yrs::updates::decoder::Decode;
+use yrs::{Doc, ReadTxn, StateVector, Transact, Update};
 
 use crate::catalog::{Catalog, Element, ElementPatch};
 use crate::categories::CategoryStyle;
 use crate::error::{Error, Result};
 use crate::index::Index;
 use crate::project::{DocumentKind, DocumentMeta, Project};
+use crate::script::{self, Scene};
+use crate::{fountain, suggest};
 
 pub struct Workspace {
     project: Project,
     catalog: Catalog,
     index: Index,
+    /// Script documents loaded so far, kept in memory while the project is open.
+    scripts: HashMap<Uuid, Doc>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,6 +42,22 @@ pub struct ProjectSummary {
     pub element_total: u64,
 }
 
+/// The result of importing a script.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportResult {
+    pub document: DocumentMeta,
+    pub scenes: usize,
+    pub suggestions: usize,
+}
+
+/// One department list: elements of a category with where they appear.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DepartmentItem {
+    pub element: Element,
+    pub scenes: Vec<String>,
+    pub eighths: u32,
+}
+
 impl Workspace {
     pub fn create(root: impl AsRef<Path>, title: &str) -> Result<Self> {
         Self::load(Project::create(root, title)?)
@@ -46,13 +69,40 @@ impl Workspace {
 
     fn load(project: Project) -> Result<Self> {
         let catalog = Catalog::new(project.load_doc(project.catalog_id())?);
-        let mut index = Index::open(&project.index_path())?;
-        index.rebuild(&project, &catalog.elements())?;
-        Ok(Self {
+        let index = Index::open(&project.index_path())?;
+        let mut ws = Self {
             project,
             catalog,
             index,
-        })
+            scripts: HashMap::new(),
+        };
+        let ids: Vec<Uuid> = ws.script_ids();
+        for id in ids {
+            let doc = ws.project.load_doc(id)?;
+            ws.scripts.insert(id, doc);
+        }
+        ws.reindex()?;
+        Ok(ws)
+    }
+
+    fn script_ids(&self) -> Vec<Uuid> {
+        self.project
+            .manifest()
+            .documents
+            .iter()
+            .filter(|d| d.kind == DocumentKind::Script)
+            .map(|d| d.id)
+            .collect()
+    }
+
+    fn reindex(&mut self) -> Result<()> {
+        let scripts: Vec<(Uuid, Vec<Scene>)> = self
+            .script_ids()
+            .into_iter()
+            .filter_map(|id| self.scripts.get(&id).map(|d| (id, script::scenes(d))))
+            .collect();
+        self.index
+            .rebuild(&self.project, &self.catalog.elements(), &scripts)
     }
 
     pub fn project(&self) -> &Project {
@@ -100,6 +150,22 @@ impl Workspace {
         Ok(element)
     }
 
+    /// The catalog element with this category and name (ignoring case),
+    /// created if it doesn't exist yet. Used when a tag is accepted.
+    pub fn resolve_element(&mut self, category: &str, name: &str) -> Result<Element> {
+        self.check_category(category)?;
+        let wanted = name.trim();
+        if let Some(e) = self
+            .catalog
+            .elements()
+            .into_iter()
+            .find(|e| e.category == category && e.name.eq_ignore_ascii_case(wanted))
+        {
+            return Ok(e);
+        }
+        self.add_element(category, wanted, "")
+    }
+
     pub fn update_element(&mut self, id: Uuid, patch: &ElementPatch) -> Result<Element> {
         if let Some(c) = &patch.category {
             self.check_category(c)?;
@@ -118,13 +184,117 @@ impl Workspace {
 
     pub fn add_document(&mut self, kind: DocumentKind, title: &str) -> Result<DocumentMeta> {
         let meta = self.project.add_document(kind, title)?;
-        self.index
-            .rebuild(&self.project, &self.catalog.elements())?;
+        if kind == DocumentKind::Script {
+            self.scripts
+                .insert(meta.id, self.project.load_doc(meta.id)?);
+        }
+        self.reindex()?;
         Ok(meta)
     }
 
     pub fn set_palette(&mut self, palette: Vec<CategoryStyle>) -> Result<()> {
         self.project.set_palette(palette)
+    }
+
+    /// Imports a Fountain screenplay as a new script document and suggests
+    /// breakdown tags for it. The writer's text is stored exactly as parsed.
+    pub fn import_fountain(&mut self, source: &str, fallback_title: &str) -> Result<ImportResult> {
+        let parsed = fountain::parse(source);
+        if parsed.elements.is_empty() {
+            return Err(Error::Invalid(
+                "that file has no screenplay text in it".into(),
+            ));
+        }
+        let title = parsed.title().unwrap_or(fallback_title).trim();
+        let title = if title.is_empty() { "Script" } else { title };
+        let meta = self.project.add_document(DocumentKind::Script, title)?;
+        let doc = script::new_doc();
+        script::write(&doc, &parsed);
+        self.scripts.insert(meta.id, doc);
+        let suggestions = self.suggest_in(meta.id)?;
+        self.save_script(meta.id)?;
+        let scenes = script::scenes(&self.scripts[&meta.id]).len();
+        Ok(ImportResult {
+            document: meta,
+            scenes,
+            suggestions,
+        })
+    }
+
+    fn script(&self, id: Uuid) -> Result<&Doc> {
+        self.scripts
+            .get(&id)
+            .ok_or_else(|| Error::UnknownDocument(id.to_string()))
+    }
+
+    /// The whole document as one Yjs update, for the editor to load.
+    pub fn doc_state(&self, id: Uuid) -> Result<Vec<u8>> {
+        Ok(self
+            .script(id)?
+            .transact()
+            .encode_state_as_update_v1(&StateVector::default()))
+    }
+
+    /// Applies an update from the editor, saves it and refreshes the index.
+    pub fn apply_update(&mut self, id: Uuid, update: &[u8]) -> Result<()> {
+        let doc = self.script(id)?;
+        let update = Update::decode_v1(update)
+            .map_err(|_| Error::Invalid("the editor sent a damaged update".into()))?;
+        doc.transact_mut().apply_update(update).map_err(|_| {
+            Error::Invalid("the editor sent an update that could not be applied".into())
+        })?;
+        self.save_script(id)
+    }
+
+    /// Runs the suggester and returns the change as a Yjs update for the editor.
+    pub fn suggest_tags(&mut self, id: Uuid) -> Result<(Vec<u8>, usize)> {
+        let before = self.script(id)?.transact().state_vector();
+        let n = self.suggest_in(id)?;
+        let update = self
+            .script(id)?
+            .transact()
+            .encode_state_as_update_v1(&before);
+        self.save_script(id)?;
+        Ok((update, n))
+    }
+
+    fn suggest_in(&mut self, id: Uuid) -> Result<usize> {
+        let doc = self.script(id)?;
+        let placements = suggest::suggest(
+            &script::blocks(doc),
+            &self.catalog.elements(),
+            &script::rejected(doc),
+        );
+        Ok(script::place_tags(doc, &placements))
+    }
+
+    pub fn scenes(&self, id: Uuid) -> Result<Vec<Scene>> {
+        Ok(script::scenes(self.script(id)?))
+    }
+
+    /// Accepted elements of a category, each with the scenes it appears in.
+    pub fn department(&self, category: &str) -> Result<Vec<DepartmentItem>> {
+        self.check_category(category)?;
+        let usage = self.index.element_usage()?;
+        Ok(self
+            .catalog
+            .elements()
+            .into_iter()
+            .filter(|e| e.category == category)
+            .map(|element| {
+                let u = usage.iter().find(|u| u.element == element.id.to_string());
+                DepartmentItem {
+                    scenes: u.map(|u| u.scenes.clone()).unwrap_or_default(),
+                    eighths: u.map_or(0, |u| u.eighths),
+                    element,
+                }
+            })
+            .collect())
+    }
+
+    fn save_script(&mut self, id: Uuid) -> Result<()> {
+        self.project.save_doc(id, self.script(id)?)?;
+        self.reindex()
     }
 
     fn check_category(&self, id: &str) -> Result<()> {
@@ -138,7 +308,7 @@ impl Workspace {
     fn persist_catalog(&mut self) -> Result<()> {
         self.project
             .save_doc(self.project.catalog_id(), self.catalog.doc())?;
-        self.index.rebuild(&self.project, &self.catalog.elements())
+        self.reindex()
     }
 }
 
@@ -175,5 +345,81 @@ mod tests {
             .unwrap();
         assert_eq!(props.count, 1);
         assert_eq!(ws.search_elements("lant").unwrap()[0].name, "Lantern");
+    }
+
+    const SCRIPT: &str = "Title: Short\n\nINT. KITCHEN - NIGHT\n\nMARA lifts the REVOLVER.\n\nMARA\nNot tonight.\n\nEXT. STREET - NIGHT\n\nMARA runs. The REVOLVER is gone.\n";
+
+    #[test]
+    fn import_suggest_accept_and_department_lists() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Short");
+        let mut ws = Workspace::create(&root, "Short").unwrap();
+        let r = ws.import_fountain(SCRIPT, "fallback").unwrap();
+        assert_eq!(r.document.title, "Short");
+        assert_eq!(r.scenes, 2);
+        assert!(r.suggestions >= 4, "got {}", r.suggestions);
+        let id = r.document.id;
+
+        // Suggestions aren't in department lists until accepted.
+        let gun = ws.resolve_element("props", "revolver").unwrap();
+        assert_eq!(ws.resolve_element("props", "REVOLVER").unwrap().id, gun.id);
+        assert!(ws.department("props").unwrap()[0].scenes.is_empty());
+
+        // Accept every REVOLVER tag the way the editor does: a Yjs edit.
+        let editor = script::new_doc();
+        editor
+            .transact_mut()
+            .apply_update(Update::decode_v1(&ws.doc_state(id).unwrap()).unwrap())
+            .unwrap();
+        let before = editor.transact().state_vector();
+        let placements: Vec<script::Placement> = script::blocks(&editor)
+            .iter()
+            .enumerate()
+            .flat_map(|(i, b)| {
+                b.spans
+                    .iter()
+                    .filter(|s| s.text == "REVOLVER")
+                    .map(move |s| script::Placement {
+                        block: i,
+                        start: s.start,
+                        len: 8,
+                        tag: script::Tag {
+                            category: "props".into(),
+                            name: "REVOLVER".into(),
+                            element: Some(gun.id.to_string()),
+                            status: script::TagStatus::Accepted,
+                        },
+                    })
+            })
+            .collect();
+        assert_eq!(script::place_tags(&editor, &placements), 2);
+        let update = editor.transact().encode_state_as_update_v1(&before);
+        ws.apply_update(id, &update).unwrap();
+
+        let props = ws.department("props").unwrap();
+        assert_eq!(props[0].element.name, "revolver");
+        assert_eq!(props[0].scenes, vec!["1", "2"]);
+
+        // Everything survives reopening.
+        drop(ws);
+        let ws = Workspace::open(&root).unwrap();
+        assert_eq!(ws.department("props").unwrap()[0].scenes, vec!["1", "2"]);
+        let scenes = ws.scenes(id).unwrap();
+        assert!(
+            scenes[0]
+                .tags
+                .iter()
+                .any(|t| t.name == "REVOLVER" && t.status == script::TagStatus::Accepted)
+        );
+    }
+
+    #[test]
+    fn suggesting_twice_adds_nothing_and_empty_files_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("S"), "S").unwrap();
+        let r = ws.import_fountain(SCRIPT, "x").unwrap();
+        let (_, n) = ws.suggest_tags(r.document.id).unwrap();
+        assert_eq!(n, 0);
+        assert!(ws.import_fountain("   \n\n", "x").is_err());
     }
 }

@@ -1,0 +1,499 @@
+<script lang="ts">
+  // The screenplay editor with breakdown review. The writer's text is only
+  // ever changed by the writer; the app adds and removes tag marks on it.
+  import { onDestroy, onMount, untrack } from "svelte";
+  import * as Y from "yjs";
+  import { EditorState, TextSelection } from "prosemirror-state";
+  import { EditorView } from "prosemirror-view";
+  import { ySyncPlugin, yUndoPlugin } from "y-prosemirror";
+  import { setBlockType } from "prosemirror-commands";
+  import "@fontsource/courier-prime/400.css";
+  import "@fontsource/courier-prime/700.css";
+
+  import { api, errorText } from "$lib/api";
+  import { fromBase64, toBase64 } from "$lib/base64";
+  import { withAlpha } from "$lib/color";
+  import { BLOCKS, BLOCK_LABELS, schema, type BlockType } from "$lib/screenplay";
+  import { currentBlockType, focusKey, sceneNumbers, screenplayKeymap, tagFocus, tagsIn, type TagHit } from "$lib/editorPlugins";
+  import type { CategoryStyle, DocumentMeta, Scene } from "$lib/types";
+  import Mark from "./Mark.svelte";
+
+  let { doc: meta, palette, onback, onbreakdown }: {
+    doc: DocumentMeta;
+    palette: CategoryStyle[];
+    onback: () => void;
+    onbreakdown: (sceneSid: string) => void;
+  } = $props();
+
+  let host: HTMLDivElement;
+  let reviewPanel = $state<HTMLElement>();
+  let view: EditorView | null = null;
+  const ydoc = new Y.Doc();
+
+  let version = $state(0); // bumps on every editor change, so derived values refresh
+  let scenes = $state<Scene[]>([]);
+  let error = $state("");
+  let notice = $state("");
+  let saving = $state(false);
+  let reviewIndex = $state(0);
+  let blockType = $state<BlockType>("action");
+  let selectionText = $state("");
+  let cursorPos = $state(0);
+
+  const catById = $derived(new Map(palette.map((c, i) => [c.id, { c, i }])));
+  const tags = $derived.by(() => {
+    void version;
+    return view ? tagsIn(view.state.doc) : [];
+  });
+  const suggestions = $derived(tags.filter((t) => t.status === "suggested"));
+  const accepted = $derived(tags.filter((t) => t.status === "accepted").length);
+  const current = $derived(suggestions[Math.min(reviewIndex, suggestions.length - 1)] ?? null);
+
+  // Which scene the cursor is in, by counting headings before it.
+  const sceneIndex = $derived.by(() => {
+    void version;
+    if (!view) return -1;
+    let n = -1;
+    view.state.doc.forEach((node, pos) => {
+      if (node.type === schema.nodes.scene_heading && pos <= cursorPos) n++;
+    });
+    return n;
+  });
+  const scene = $derived(scenes[sceneIndex] ?? null);
+
+  // --- Sync with the core ---------------------------------------------------
+  let pending: Uint8Array[] = [];
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  function flush() {
+    timer = null;
+    if (!pending.length) return;
+    const update = Y.mergeUpdates(pending);
+    pending = [];
+    saving = true;
+    api
+      .applyUpdate(meta.id, toBase64(update))
+      .then(refreshScenes)
+      .catch((e) => (error = errorText(e)))
+      .finally(() => (saving = false));
+  }
+
+  ydoc.on("update", (update: Uint8Array, origin: unknown) => {
+    if (origin === "core") return;
+    pending.push(update);
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(flush, 350);
+  });
+
+  async function refreshScenes() {
+    scenes = await api.scenes(meta.id);
+  }
+
+  onMount(async () => {
+    try {
+      Y.applyUpdate(ydoc, fromBase64(await api.docState(meta.id)), "core");
+    } catch (e) {
+      error = errorText(e);
+      return;
+    }
+    const fragment = ydoc.getXmlFragment("script");
+    view = new EditorView(host, {
+      state: EditorState.create({
+        schema,
+        plugins: [ySyncPlugin(fragment), yUndoPlugin(), ...screenplayKeymap(), sceneNumbers(), tagFocus()],
+      }),
+      attributes: { class: "page", spellcheck: "true", "aria-label": "Screenplay" },
+      dispatchTransaction(this: EditorView, tr) {
+        // `this` is the view; y-prosemirror dispatches during construction,
+        // before our `view` variable is assigned.
+        const v = this;
+        v.updateState(v.state.apply(tr));
+        blockType = currentBlockType(v.state);
+        const { from, to } = v.state.selection;
+        cursorPos = from;
+        selectionText = v.state.doc.textBetween(from, to, " ").trim();
+        version++;
+      },
+      handleKeyDown(_v, e) {
+        // Alt+1..9,0,-,= tags the selected words with that category.
+        const i = keyIndex(e);
+        if (e.altKey && i >= 0 && selectionText) {
+          e.preventDefault();
+          tagSelection(palette[i]);
+          return true;
+        }
+        return false;
+      },
+    });
+    version++;
+    await refreshScenes();
+  });
+
+  onDestroy(() => {
+    if (timer) clearTimeout(timer);
+    flush();
+    view?.destroy();
+    ydoc.destroy();
+  });
+
+  // --- Review ---------------------------------------------------------------
+  function keyIndex(e: KeyboardEvent): number {
+    const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
+    const code = e.code.startsWith("Digit") ? e.code.slice(5) : e.code === "Minus" ? "-" : e.code === "Equal" ? "=" : e.key;
+    return keys.indexOf(code);
+  }
+
+  function show(hit: TagHit | null) {
+    if (!view) return;
+    const tr = view.state.tr.setMeta(focusKey, hit ? { from: hit.from, to: hit.to } : null);
+    if (hit) tr.setSelection(TextSelection.create(tr.doc, hit.from)).scrollIntoView();
+    view.dispatch(tr);
+  }
+
+  // A stable key, so editor changes that don't move the current suggestion
+  // don't re-run the effect below (showing it dispatches, which bumps `version`).
+  const currentKey = $derived(current ? `${current.from}:${current.to}:${current.category}` : "");
+
+  $effect(() => {
+    // Keep the outline on the suggestion being reviewed.
+    void currentKey;
+    const on = reviewMode;
+    untrack(() => show(on ? current : null));
+  });
+
+  let reviewMode = $state(false);
+
+  function sameTag(a: TagHit, b: { category: string; name: string }) {
+    return a.category === b.category && a.name.toLowerCase() === b.name.toLowerCase();
+  }
+
+  /** Accepts one suggestion (or every matching one), as `category`. */
+  async function accept(hit: TagHit, all = false, category = hit.category) {
+    if (!view) return;
+    try {
+      const element = await api.resolveElement(category, hit.name || hit.text);
+      // Positions may have moved while we waited: find the targets again.
+      const now = tagsIn(view.state.doc).filter((t) => t.status === "suggested");
+      const exact = now.find((t) => t.from === hit.from && sameTag(t, hit));
+      const nearest = now.filter((t) => sameTag(t, hit)).sort((a, b) => Math.abs(a.from - hit.from) - Math.abs(b.from - hit.from))[0];
+      const one = exact ?? nearest;
+      const targets = all ? now.filter((t) => sameTag(t, hit)) : one ? [one] : [];
+      const tr = view.state.tr;
+      for (const t of targets) {
+        tr.removeMark(t.from, t.to, schema.marks.tag);
+        tr.addMark(t.from, t.to, schema.marks.tag.create({ category, name: hit.name || hit.text, element: element.id, status: "accepted" }));
+      }
+      view.dispatch(tr);
+      notice = targets.length > 1 ? `Accepted ${targets.length} × ${hit.name}` : "";
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  function reject(hit: TagHit, all = false) {
+    if (!view) return;
+    const now = tagsIn(view.state.doc).filter((t) => t.status === "suggested");
+    const targets = all ? now.filter((t) => sameTag(t, hit)) : now.filter((t) => t.from === hit.from).slice(0, 1);
+    const tr = view.state.tr;
+    for (const t of targets) tr.removeMark(t.from, t.to, schema.marks.tag);
+    view.dispatch(tr);
+    // Remember, so "Find suggestions" doesn't bring it back.
+    ydoc.getMap("rejected").set(`${hit.category}|${hit.name.trim().toLowerCase()}`, true);
+  }
+
+  async function tagSelection(category: CategoryStyle) {
+    if (!view || !selectionText) return;
+    const { from, to } = view.state.selection;
+    try {
+      const element = await api.resolveElement(category.id, selectionText);
+      const tr = view.state.tr.removeMark(from, to, schema.marks.tag);
+      tr.addMark(from, to, schema.marks.tag.create({ category: category.id, name: selectionText, element: element.id, status: "accepted" }));
+      view.dispatch(tr);
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  function untagAtCursor() {
+    if (!view) return;
+    const hit = tags.find((t) => t.from <= cursorPos && cursorPos <= t.to);
+    if (hit) view.dispatch(view.state.tr.removeMark(hit.from, hit.to, schema.marks.tag));
+  }
+
+  function startReview() {
+    reviewMode = true;
+    reviewIndex = 0;
+    reviewPanel?.focus();
+  }
+
+  function stopReview() {
+    reviewMode = false;
+    show(null);
+    view?.focus();
+  }
+
+  async function onReviewKey(e: KeyboardEvent) {
+    if (!current) {
+      if (e.key === "Escape") stopReview();
+      return;
+    }
+    const i = keyIndex(e);
+    if (e.key === "ArrowDown" || e.key === "j") reviewIndex = Math.min(reviewIndex + 1, suggestions.length - 1);
+    else if (e.key === "ArrowUp" || e.key === "k") reviewIndex = Math.max(reviewIndex - 1, 0);
+    else if (e.key === "Enter") await accept(current, e.shiftKey);
+    else if (e.key === "Backspace" || e.key === "Delete") reject(current, e.shiftKey);
+    else if (e.key === "Escape") stopReview();
+    else if (i >= 0 && palette[i]) await accept(current, e.shiftKey, palette[i].id);
+    else return;
+    e.preventDefault();
+  }
+
+  async function findSuggestions() {
+    flush();
+    try {
+      const r = await api.suggestTags(meta.id);
+      Y.applyUpdate(ydoc, fromBase64(r.update), "core");
+      notice = r.count ? `Found ${r.count} new suggestion${r.count === 1 ? "" : "s"}` : "No new suggestions";
+      await refreshScenes();
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  function setType(type: BlockType) {
+    if (!view) return;
+    setBlockType(schema.nodes[type])(view.state, view.dispatch);
+    view.focus();
+  }
+
+  function goToScene(i: number) {
+    if (!view) return;
+    let n = -1;
+    let target = -1;
+    view.state.doc.forEach((node, pos) => {
+      if (node.type === schema.nodes.scene_heading && ++n === i && target < 0) target = pos + 1;
+    });
+    if (target < 0) return;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, target)).scrollIntoView());
+    view.focus();
+  }
+
+  // Tag colors and markings for the editor, from the project palette.
+  const tagCss = $derived(
+    palette
+      .map((c) => {
+        const sel = `.page .tag[data-category="${c.id}"]`;
+        const base = `${sel}{--c:${c.color};--soft:${withAlpha(c.color, 0.28)}}`;
+        const look: Record<string, string> = {
+          highlight: `${sel}.tag-accepted{background:var(--soft);box-shadow:inset 0 -2px 0 var(--c)}`,
+          circle: `${sel}.tag-accepted{outline:2px solid var(--c);border-radius:999px;outline-offset:1px}`,
+          box: `${sel}.tag-accepted{outline:2px solid var(--c);outline-offset:1px}`,
+          underline: `${sel}.tag-accepted{text-decoration:underline 2.5px var(--c);text-underline-offset:3px}`,
+          asterisk: `${sel}.tag-accepted::after{content:"*";color:var(--c);font-weight:700}`,
+        };
+        return base + look[c.marking];
+      })
+      .join("\n"),
+  );
+</script>
+
+<svelte:head>
+  {@html `<style>${tagCss}</style>`}
+</svelte:head>
+
+<div class="script-view">
+  <header class="bar">
+    <button class="btn ghost" onclick={onback}>← Home</button>
+    <h2>{meta.title}</h2>
+    <select class="field type" value={blockType} onchange={(e) => setType(e.currentTarget.value as BlockType)} aria-label="Paragraph type" title="Tab cycles paragraph types">
+      {#each BLOCKS as b}<option value={b}>{BLOCK_LABELS[b]}</option>{/each}
+    </select>
+    <span class="muted small status">{saving ? "Saving…" : "Saved"}</span>
+    <button class="btn" onclick={findSuggestions}>Find suggestions</button>
+    <button class="btn primary" onclick={startReview} disabled={!suggestions.length}>Review {suggestions.length}</button>
+  </header>
+
+  {#if error}<p class="error" role="alert">{error} <button class="btn ghost small" onclick={() => (error = "")}>Dismiss</button></p>{/if}
+
+  <div class="cols">
+    <nav class="scenes" aria-label="Scenes">
+      <h3 class="muted small">Scenes · {scenes.length}</h3>
+      <ol>
+        {#each scenes as s, i (s.sid || i)}
+          <li>
+            <button class:active={i === sceneIndex} onclick={() => goToScene(i)}>
+              <span class="num">{s.number}</span>
+              <span class="head">{s.set || s.heading}</span>
+              <span class="meta">{s.int_ext ?? ""} {s.time ?? ""} · {Math.floor(s.eighths / 8) ? `${Math.floor(s.eighths / 8)} ` : ""}{s.eighths % 8 ? `${s.eighths % 8}/8` : ""}</span>
+              <span class="dots" aria-hidden="true">
+                {#each s.tags.filter((t) => t.status === "accepted").slice(0, 10) as t}
+                  <i style:background={catById.get(t.category)?.c.color}></i>
+                {/each}
+              </span>
+            </button>
+          </li>
+        {/each}
+      </ol>
+    </nav>
+
+    <main class="paper-wrap" class:reviewing={reviewMode}>
+      {#if selectionText && !reviewMode}
+        <div class="tagbar card" role="toolbar" aria-label="Tag the selected words">
+          <span class="small muted">Tag “{selectionText.length > 24 ? selectionText.slice(0, 24) + "…" : selectionText}” as</span>
+          {#each palette as c, i}
+            <button class="chip" style:--c={c.color} onmousedown={(e) => e.preventDefault()} onclick={() => tagSelection(c)} title="Alt+{['1','2','3','4','5','6','7','8','9','0','-','='][i]}">{c.label}</button>
+          {/each}
+        </div>
+      {/if}
+      <div bind:this={host} class="editor-host"></div>
+    </main>
+
+    <aside class="side">
+      <!-- The panel takes keys while it has focus; buttons inside do the same by mouse. -->
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <div
+        class="card review"
+        class:on={reviewMode}
+        bind:this={reviewPanel}
+        tabindex="-1"
+        role="application"
+        onkeydown={onReviewKey}
+        aria-label="Review suggestions"
+      >
+        <div class="row">
+          <h3>Suggestions</h3>
+          <span class="muted small">{suggestions.length} to review · {accepted} accepted</span>
+        </div>
+        {#if reviewMode && current}
+          {@const cat = catById.get(current.category)}
+          <p class="small muted">{reviewIndex + 1} of {suggestions.length}</p>
+          <p class="current">
+            {#if cat}<Mark category={cat.c} position={cat.i} text={current.text} />{:else}{current.text}{/if}
+            <span class="muted small">as {cat?.c.label ?? current.category}</span>
+          </p>
+          <div class="actions">
+            <button class="btn primary" onclick={() => accept(current)}>Accept <kbd>Enter</kbd></button>
+            <button class="btn" onclick={() => reject(current)}>Reject <kbd>⌫</kbd></button>
+          </div>
+          <p class="small muted keys">
+            <kbd>Shift</kbd> with either does every “{current.name}”. <kbd>↑</kbd><kbd>↓</kbd> move.
+            Number keys pick a different category: <kbd>1</kbd> {palette[0]?.label}, <kbd>6</kbd> {palette[5]?.label}…
+            <kbd>Esc</kbd> back to writing.
+          </p>
+        {:else if reviewMode}
+          <p><strong>All caught up.</strong></p>
+          <p class="small muted">Every suggestion is reviewed. Select words in the script to tag more by hand.</p>
+          <button class="btn" onclick={stopReview}>Back to writing</button>
+        {:else}
+          <p class="small muted">
+            Suggestions are dotted in the script. Review them one by one with the keyboard, or select any words and pick a
+            category to tag them yourself.
+          </p>
+          {#if notice}<p class="small notice">{notice}</p>{/if}
+        {/if}
+      </div>
+
+      {#if scene}
+        <section class="card scene-box">
+          <div class="row">
+            <h3>Scene {scene.number}</h3>
+            <button class="btn ghost small" onclick={() => onbreakdown(scene.sid)}>Breakdown sheet →</button>
+          </div>
+          <p class="small muted">{scene.heading}</p>
+          {#if scene.tags.length === 0}
+            <p class="small muted">Nothing tagged in this scene yet.</p>
+          {:else}
+            <ul>
+              {#each scene.tags as t}
+                {@const cat = catById.get(t.category)}
+                <li class:pending={t.status === "suggested"}>
+                  {#if cat}<Mark category={cat.c} position={cat.i} text={t.name} />{/if}
+                  {#if t.status === "suggested"}<span class="small muted">suggested</span>{/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          <button class="btn ghost small" onclick={untagAtCursor}>Remove tag at cursor</button>
+        </section>
+      {/if}
+    </aside>
+  </div>
+</div>
+
+<style>
+  .script-view { height: 100vh; display: grid; grid-template-rows: auto auto 1fr; }
+  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .bar h2 { flex: 1; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .type { padding: 0.35rem 0.5rem; }
+  .status { min-width: 4.5rem; text-align: right; }
+  .error { color: var(--danger); font-weight: 600; padding: 0.4rem 1.2rem; }
+  .cols { display: grid; grid-template-columns: 15rem 1fr 20rem; min-height: 0; }
+  .scenes { border-right: 1px solid var(--border); overflow: auto; padding: 0.8rem 0.5rem; }
+  .scenes h3 { padding: 0 0.6rem 0.4rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  .scenes ol { list-style: none; margin: 0; padding: 0; }
+  .scenes button {
+    width: 100%; text-align: left; background: none; border: 0; border-radius: var(--radius-sm); padding: 0.45rem 0.6rem;
+    display: grid; grid-template-columns: 2.4rem 1fr; gap: 0 0.3rem; cursor: pointer;
+  }
+  .scenes button:hover { background: var(--surface-2); }
+  .scenes button.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .num { font-weight: 800; color: var(--accent); grid-row: span 3; }
+  .head { font-weight: 600; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta { font-size: 0.75rem; color: var(--ink-3); }
+  .dots { display: flex; gap: 3px; margin-top: 3px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; }
+
+  .paper-wrap { overflow: auto; padding: 2rem 1.5rem 6rem; background: var(--surface-2); position: relative; }
+  .tagbar {
+    position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center;
+    padding: 0.5rem 0.7rem; margin: -1rem auto 1rem; max-width: 50rem;
+  }
+  .chip {
+    border: 1.5px solid var(--c); color: var(--ink); background: color-mix(in srgb, var(--c) 16%, transparent);
+    border-radius: 999px; font-size: 0.75rem; font-weight: 650; padding: 0.1rem 0.55rem; cursor: pointer;
+  }
+
+  .side { border-left: 1px solid var(--border); overflow: auto; padding: 1rem; display: grid; gap: 1rem; align-content: start; }
+  .review, .scene-box { padding: 1rem; display: grid; gap: 0.55rem; }
+  .review:focus { outline: none; }
+  .review.on { border-color: var(--accent); box-shadow: var(--focus); }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+  h3 { font-size: 0.98rem; }
+  .current { font-size: 1.1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+  .actions { display: flex; gap: 0.4rem; }
+  .keys { line-height: 1.8; }
+  kbd {
+    font: 600 0.72rem var(--font-ui); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px;
+    padding: 0 0.3rem; background: var(--surface-2); color: var(--ink); margin: 0 0.1rem;
+  }
+  .btn.primary kbd { background: rgb(255 255 255 / 0.2); border-color: rgb(255 255 255 / 0.45); color: inherit; }
+  .notice { color: var(--good); font-weight: 600; }
+  .scene-box ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+  .scene-box li { display: flex; gap: 0.4rem; align-items: center; }
+  .scene-box li.pending { opacity: 0.7; }
+
+  /* The page: standard screenplay layout in Courier. */
+  .editor-host :global(.page) {
+    background: #fff; color: #111; max-width: 50rem; margin: 0 auto; min-height: 60rem;
+    padding: 4rem 4rem 4rem 6rem; box-shadow: var(--shadow); border-radius: 4px;
+    font: 12pt/1.25 var(--font-script); outline: none; white-space: pre-wrap;
+  }
+  .editor-host :global(.sp) { margin: 0 0 1.25em; }
+  .editor-host :global(.sp-scene_heading) { text-transform: uppercase; font-weight: 700; margin-top: 2.2em; position: relative; }
+  .editor-host :global(.sp-scene_heading::before) {
+    content: attr(data-number); position: absolute; left: -4.5rem; width: 3.5rem; text-align: right; color: #6e56cf;
+  }
+  .editor-host :global(.sp-character) { margin: 0 0 0 22ch; text-transform: uppercase; }
+  .editor-host :global(.sp-parenthetical) { margin: 0 0 0 16ch; max-width: 25ch; }
+  .editor-host :global(.sp-dialogue) { margin: 0 0 1.25em 10ch; max-width: 35ch; }
+  .editor-host :global(.sp-dialogue + .sp-parenthetical), .editor-host :global(.sp-parenthetical + .sp-dialogue) { margin-top: 0; }
+  .editor-host :global(.sp-transition) { text-align: right; text-transform: uppercase; }
+  .editor-host :global(.sp-centered) { text-align: center; }
+  .editor-host :global(.tag) { border-radius: 3px; }
+  .editor-host :global(.tag-suggested) {
+    background: color-mix(in srgb, var(--c) 10%, transparent);
+    text-decoration: underline dotted 2px var(--c); text-underline-offset: 4px;
+  }
+  .editor-host :global(.tag-focus) { outline: 3px solid #6e56cf; outline-offset: 2px; border-radius: 3px; }
+  .reviewing .editor-host :global(.page) { caret-color: transparent; }
+</style>

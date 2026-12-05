@@ -1,4 +1,14 @@
+<script lang="ts" module>
+  import type { DocumentMeta } from "$lib/types";
+
+  export type Nav =
+    | { kind: "script"; doc: DocumentMeta }
+    | { kind: "breakdown"; doc: DocumentMeta; sid?: string | null }
+    | { kind: "department"; category?: string };
+</script>
+
 <script lang="ts">
+  import { onMount } from "svelte";
   import { api, errorText } from "$lib/api";
   import { PAPERWORK, nextSteps } from "$lib/paperwork";
   import { prefs } from "$lib/prefs.svelte";
@@ -8,9 +18,31 @@
   import PaperworkCard from "./PaperworkCard.svelte";
   import Palette from "./Palette.svelte";
 
-  let { summary, onclose }: { summary: ProjectSummary; onclose: () => void } = $props();
+  let { summary, onclose, onnav }: { summary: ProjectSummary; onclose: () => void; onnav: (n: Nav) => void } = $props();
+
+  let importing = $state(false);
+  let fileInput = $state<HTMLInputElement>();
+
+  async function importFile(e: Event) {
+    const file = (e.currentTarget as HTMLInputElement).files?.[0];
+    if (!file) return;
+    importing = true;
+    error = "";
+    try {
+      const r = await api.importFountain(await file.text(), file.name);
+      await refresh();
+      onnav({ kind: "script", doc: r.document });
+    } catch (err) {
+      error = errorText(err);
+    } finally {
+      importing = false;
+      if (fileInput) fileInput.value = "";
+    }
+  }
 
   let current = $state<ProjectSummary | null>(null);
+  // Counts may have changed while another screen was open.
+  onMount(refresh);
   const s = $derived(current ?? summary);
   let error = $state("");
 
@@ -28,6 +60,7 @@
   }
 
   const palette = $derived(s.categories.map((c) => c.category));
+  const scripts = $derived(s.documents.filter((d) => d.kind === "script"));
 </script>
 
 <div class="home">
@@ -53,11 +86,33 @@
   <div class="layout">
     <section class="papers" aria-label="Paperwork">
       {#each PAPERWORK as card (card.key)}
-        <PaperworkCard {card} />
+        {#if card.key === "script"}
+          <PaperworkCard {card}>
+            <div class="script-actions">
+              {#each scripts as d (d.id)}
+                <button class="btn small doc" onclick={() => onnav({ kind: "script", doc: d })}>{d.title}</button>
+              {/each}
+              <button class="btn small" onclick={() => fileInput?.click()} disabled={importing}>
+                {importing ? "Importing…" : scripts.length ? "Import another" : "Import a script…"}
+              </button>
+              <input bind:this={fileInput} type="file" accept=".fountain,.spmd,.txt,text/plain" onchange={importFile} hidden />
+            </div>
+          </PaperworkCard>
+        {:else if card.key === "breakdown"}
+          {#if scripts[0]}
+            <PaperworkCard {card} onopen={() => onnav({ kind: "breakdown", doc: scripts[0] })} />
+          {:else}
+            <PaperworkCard {card}><span class="small muted">Import a script first.</span></PaperworkCard>
+          {/if}
+        {:else if card.key === "departments"}
+          <PaperworkCard {card} onopen={() => onnav({ kind: "department" })} />
+        {:else}
+          <PaperworkCard {card} />
+        {/if}
       {/each}
     </section>
     <aside>
-      <NextSteps steps={nextSteps(s.element_total)} />
+      <NextSteps steps={nextSteps(s.element_total, scripts.length)} />
       <Palette categories={s.categories} />
     </aside>
   </div>
@@ -77,4 +132,7 @@
   .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 1rem; }
   aside { display: grid; gap: 1rem; }
   .error { color: var(--danger); font-weight: 600; }
+  .script-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.2rem; }
+  .script-actions .btn { padding: 0.3rem 0.8rem; font-size: 0.85rem; }
+  .script-actions .doc { border-color: #0090ff; color: #0090ff; }
 </style>

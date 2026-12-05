@@ -2,7 +2,20 @@
 // browser (`pnpm dev`, UI tests, screenshots). The desktop app never uses it.
 
 import palette from "../../crates/prepro-core/src/default_palette.json";
-import type { CategoryStyle, DocumentKind, DocumentMeta, Element, ElementPatch, ProjectSummary } from "./types";
+import * as Y from "yjs";
+import { fromBase64, toBase64 } from "./base64";
+import * as script from "./mockScript";
+import type {
+  CategoryStyle,
+  DepartmentItem,
+  DocumentKind,
+  DocumentMeta,
+  Element,
+  ElementPatch,
+  ImportResult,
+  ProjectSummary,
+  Scene,
+} from "./types";
 
 export const DEFAULT_PALETTE = palette as CategoryStyle[];
 
@@ -12,6 +25,7 @@ interface MockProject {
   palette: CategoryStyle[];
   documents: DocumentMeta[];
   elements: Element[];
+  docs: Map<string, Y.Doc>;
 }
 
 let project: MockProject | null = null;
@@ -19,6 +33,12 @@ let project: MockProject | null = null;
 function need(): MockProject {
   if (!project) throw new Error("no project is open");
   return project;
+}
+
+function doc(id: string): Y.Doc {
+  const d = need().docs.get(id);
+  if (!d) throw new Error(`no document with id ${id} in this project`);
+  return d;
 }
 
 function uuid(): string {
@@ -60,6 +80,7 @@ export const mock = {
       palette: structuredClone(DEFAULT_PALETTE),
       documents: [{ id: uuid(), kind: "catalog", title: "Catalog", created_at: new Date().toISOString() }],
       elements: [],
+      docs: new Map(),
     };
     return summary();
   },
@@ -99,6 +120,39 @@ export const mock = {
     const d = { id: uuid(), kind, title: title.trim(), created_at: new Date().toISOString() };
     need().documents.push(d);
     return d;
+  },
+  resolve_element({ category, name }: { category: string; name: string }): Element {
+    const found = need().elements.find((e) => e.category === category && e.name.toLowerCase() === name.trim().toLowerCase());
+    return found ?? mock.add_element({ category, name, notes: "" });
+  },
+  import_fountain({ source, fileName }: { source: string; fileName: string }): ImportResult {
+    const p = need();
+    const title = /^Title:\s*(.+)$/im.exec(source)?.[1]?.trim() || fileName.replace(/\.[^.]+$/, "") || "Script";
+    const document = mock.add_document({ kind: "script", title });
+    const doc = new Y.Doc();
+    script.writeScript(doc, source);
+    const suggestions = script.suggest(doc, p.elements);
+    p.docs.set(document.id, doc);
+    return { document, scenes: script.scenes(doc).length, suggestions };
+  },
+  doc_state({ id }: { id: string }): string {
+    return toBase64(Y.encodeStateAsUpdate(doc(id)));
+  },
+  apply_update({ id, update }: { id: string; update: string }) {
+    Y.applyUpdate(doc(id), fromBase64(update));
+  },
+  suggest_tags({ id }: { id: string }): { update: string; count: number } {
+    const d = doc(id);
+    const before = Y.encodeStateVector(d);
+    const count = script.suggest(d, need().elements);
+    return { update: toBase64(Y.encodeStateAsUpdate(d, before)), count };
+  },
+  list_scenes({ id }: { id: string }): Scene[] {
+    return script.scenes(doc(id));
+  },
+  department({ category }: { category: string }): DepartmentItem[] {
+    const p = need();
+    return script.department([...p.docs.values()], p.elements, category);
   },
   set_palette({ palette }: { palette: CategoryStyle[] }): ProjectSummary {
     need().palette = palette;

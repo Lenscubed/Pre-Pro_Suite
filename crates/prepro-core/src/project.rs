@@ -215,7 +215,7 @@ impl Project {
         self.known(id)?;
         let path = self.doc_path(id);
         let bytes = fs::read(&path).at(&path)?;
-        let doc = Doc::new();
+        let doc = crate::script::new_doc();
         {
             let update =
                 Update::decode_v1(&bytes).map_err(|_| Error::BadDocument(id.to_string()))?;
