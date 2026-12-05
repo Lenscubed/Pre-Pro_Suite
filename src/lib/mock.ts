@@ -8,8 +8,11 @@ import * as script from "./mockScript";
 import { PRO_FEATURES } from "./pro";
 import { doodCodes, WORK_CODES } from "./dood";
 import { rowTotal } from "./money";
+import { DEFAULT_RULES, scheduleWarnings } from "./rest";
 import type {
   Revision,
+  RestRules,
+  ScheduleWarning,
   DayOutOfDays,
   DoodMark,
   ProTools,
@@ -70,6 +73,7 @@ interface MockProject {
   calls: Record<string, Record<string, string>>;
   /** Day out of days marks, keyed "<day>|<cast element id or name:NAME>" like the core. */
   dood: Record<string, DoodMark>;
+  rules: RestRules;
   /** Shots by id (fields incl. sid) and their order per scene, like the core. */
   shots: Record<string, Record<string, string>>;
   shotOrder: Record<string, string[]>;
@@ -205,7 +209,7 @@ function castList(): CastMember[] {
   const out: CastMember[] = script.department(scriptDocs(), p.elements, "cast").map((d) => {
     const r = p.cast[d.element.id] ?? {};
     const fixed = Number(r.number) > 0 ? Number(r.number) : 0;
-    return { element: d.element, number: fixed, number_fixed: fixed > 0, actor: r.actor ?? "", phone: r.phone ?? "", email: r.email ?? "", scenes: d.scenes, eighths: d.eighths };
+    return { element: d.element, number: fixed, number_fixed: fixed > 0, actor: r.actor ?? "", phone: r.phone ?? "", email: r.email ?? "", scenes: d.scenes, eighths: d.eighths, minor: r.minor === "yes" };
   });
   const taken = new Set(out.filter((c) => c.number_fixed).map((c) => c.number));
   let next = 1;
@@ -406,6 +410,7 @@ export const mock = {
       crew: {},
       calls: {},
       dood: {},
+      rules: { ...DEFAULT_RULES },
       shots: {},
       shotOrder: {},
       equipment: {},
@@ -546,6 +551,17 @@ export const mock = {
   },
   cast_list: (): CastMember[] => castList(),
   day_out_of_days: dayOutOfDays,
+  rest_rules: (): RestRules => ({ ...need().rules }),
+  set_rest_rules({ rules }: { rules: RestRules }): RestRules {
+    for (const [v, what] of [[rules.crew_rest, "crew rest"], [rules.cast_rest, "cast rest"], [rules.minor_hours, "a minor's hours"]] as const)
+      if (!(v > 0 && v <= 24)) throw new Error(`${what} must be between 0 and 24 hours`);
+    need().rules = { ...rules };
+    return { ...rules };
+  },
+  schedule_warnings(): ScheduleWarning[] {
+    const minors = new Set(castList().filter((c) => c.minor).map((c) => c.element.id));
+    return scheduleWarnings(board().days.map((d) => callSheet(d.id)), need().rules, minors);
+  },
   set_dood_mark({ day, element, character, mark }: { day: string; element: string | null; character: string; mark: DoodMark | null }): DayOutOfDays {
     if (!board().days.some((d) => d.id === day)) throw new Error(`no shoot day with id ${day}`);
     if (!element && !character.trim()) throw new Error("say whose day this is");
@@ -558,7 +574,8 @@ export const mock = {
     if (!need().elements.some((e) => e.id === element && e.category === "cast")) throw new Error(`no element with id ${element}`);
     const n = patch.number?.trim();
     if (n && !(Number.isInteger(Number(n)) && Number(n) > 0)) throw new Error(`"${n}" is not a cast number (use 1, 2, 3…)`);
-    writeRecord(need().cast, element, patch);
+    const { minor, ...rest } = patch;
+    writeRecord(need().cast, element, minor === undefined ? rest : { ...rest, minor: minor ? "yes" : "" });
     return castList();
   },
   locations: (): Location[] => locationList(),

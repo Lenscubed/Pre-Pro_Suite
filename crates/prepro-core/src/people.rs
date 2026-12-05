@@ -70,6 +70,9 @@ pub struct CastMember {
     pub email: String,
     pub scenes: Vec<String>,
     pub eighths: u32,
+    /// Under 18, for the rest and hours warnings (pro tool).
+    #[serde(default)]
+    pub minor: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -79,6 +82,8 @@ pub struct CastPatch {
     pub actor: Option<String>,
     pub phone: Option<String>,
     pub email: Option<String>,
+    #[serde(default)]
+    pub minor: Option<bool>,
 }
 
 pub fn cast_list(doc: &Doc, elements: &[Element], usage: &[ElementUsage]) -> Vec<CastMember> {
@@ -98,6 +103,7 @@ pub fn cast_list(doc: &Doc, elements: &[Element], usage: &[ElementUsage]) -> Vec
                 actor: get(&f, "actor"),
                 phone: get(&f, "phone"),
                 email: get(&f, "email"),
+                minor: get(&f, "minor") == "yes",
                 scenes: u.map(|u| u.scenes.clone()).unwrap_or_default(),
                 eighths: u.map_or(0, |u| u.eighths),
             }
@@ -140,11 +146,15 @@ pub fn update_cast(doc: &Doc, element: Uuid, patch: &CastPatch) -> Result<()> {
         )));
     }
     let map = doc.get_or_insert_map(CAST);
+    let minor = patch
+        .minor
+        .map(|m| if m { "yes".to_owned() } else { String::new() });
     write(
         doc,
         &map,
         &element.to_string(),
         &[
+            ("minor", &minor),
             ("number", &patch.number),
             ("actor", &patch.actor),
             ("phone", &patch.phone),

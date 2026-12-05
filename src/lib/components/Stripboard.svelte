@@ -3,6 +3,7 @@
   // shoot days. Strips come from the script; days, order and banners are typed
   // by people. Every drag has a keyboard/mouse alternative ("Move to…").
   import { remote } from "$lib/remote.svelte";
+  import RestWarnings from "./RestWarnings.svelte";
   import { api, errorText } from "$lib/api";
   import { formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
   import type { Board, BoardDay, SceneStrip } from "$lib/types";
@@ -146,6 +147,7 @@
     </span>
   </p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
+  <div class="warn-wrap"><RestWarnings editable version={board} /></div>
 
   <div class="columns">
     <section class="card pool" aria-label="Not scheduled yet">
@@ -215,6 +217,8 @@
 </div>
 
 <style>
+  .warn-wrap { padding: 0 1.2rem; margin-top: 0.6rem; }
+  .warn-wrap:empty { display: none; }
   .view { min-height: 100vh; }
   .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
   .bar h2 { flex: 1; font-size: 1.05rem; }

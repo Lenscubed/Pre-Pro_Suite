@@ -2,11 +2,15 @@
   // Cast, crew and locations: the contact details and real places that call
   // sheets need. Characters and sets come from the script; people fill in the rest.
   import { remote } from "$lib/remote.svelte";
+  import { proOn } from "$lib/pro";
+  import { proState } from "$lib/proState.svelte";
   import { api, errorText } from "$lib/api";
   import type { CastMember, CrewMember, CrewPatch, Location } from "$lib/types";
   import Cell from "./Cell.svelte";
 
   let { tab = "cast", onback }: { tab?: "cast" | "crew" | "locations"; onback: () => void } = $props();
+  // Rest and hours warnings (pro tool) need to know who's a minor.
+  const minors = $derived(proOn(proState.pro, "rest_warnings"));
 
   let current = $state<"cast" | "crew" | "locations">("cast");
   let cast = $state<CastMember[]>([]);
@@ -67,7 +71,7 @@
         <p class="muted">No cast yet. Accept cast tags in your script (character names), and they appear here.</p>
       {:else}
         <table>
-          <thead><tr><th class="n">#</th><th>Character</th><th>Actor</th><th>Phone</th><th>Email</th><th>Scenes</th></tr></thead>
+          <thead><tr><th class="n">#</th><th>Character</th><th>Actor</th><th>Phone</th><th>Email</th>{#if minors}<th title="Under 18, for the rest and hours warnings">Minor</th>{/if}<th>Scenes</th></tr></thead>
           <tbody>
             {#each cast as c (c.element.id)}
               <tr>
@@ -79,6 +83,7 @@
                 <td><Cell value={c.actor} placeholder="Actor's name" label="Actor for {c.element.name}" onsave={(v) => load(api.updateCast(c.element.id, { actor: v }), (x) => (cast = x))} /></td>
                 <td><Cell value={c.phone} placeholder="Phone" label="Phone for {c.element.name}" onsave={(v) => load(api.updateCast(c.element.id, { phone: v }), (x) => (cast = x))} /></td>
                 <td><Cell value={c.email} placeholder="Email" label="Email for {c.element.name}" onsave={(v) => load(api.updateCast(c.element.id, { email: v }), (x) => (cast = x))} /></td>
+                {#if minors}<td class="minor"><input type="checkbox" checked={c.minor} aria-label="{c.element.name} is played by a minor" onchange={(e) => load(api.updateCast(c.element.id, { minor: e.currentTarget.checked }), (x) => (cast = x))} /></td>{/if}
                 <td class="muted">{c.scenes.join(", ") || "—"}</td>
               </tr>
             {/each}

@@ -27,3 +27,18 @@ describe("equipment money", () => {
     expect(rowTotal("", "day", "1", "$80", null)).toBe(8000);
   });
 });
+
+import { parseTime } from "./rest";
+
+describe("typed times", () => {
+  it("match the core", () => {
+    expect(parseTime("7")).toBe(420);
+    expect(parseTime("7am")).toBe(420);
+    expect(parseTime("7:30 PM")).toBe(19 * 60 + 30);
+    expect(parseTime("12:15 a.m.")).toBe(15);
+    expect(parseTime("19:30")).toBe(19 * 60 + 30);
+    expect(parseTime("noon")).toBe(720);
+    expect(parseTime("13pm")).toBeNull();
+    expect(parseTime("after lunch")).toBeNull();
+  });
+});

@@ -407,6 +407,24 @@ fn export_dood_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdRes
 }
 
 #[tauri::command]
+fn rest_rules(state: State<AppState>) -> CmdResult<prepro_core::RestRules> {
+    with_ws(&state, |ws| Ok(ws.rest_rules()))
+}
+
+#[tauri::command]
+fn set_rest_rules(
+    state: State<AppState>,
+    rules: prepro_core::RestRules,
+) -> CmdResult<prepro_core::RestRules> {
+    with_ws(&state, |ws| ws.set_rest_rules(rules))
+}
+
+#[tauri::command]
+fn schedule_warnings(state: State<AppState>) -> CmdResult<Vec<prepro_core::ScheduleWarning>> {
+    with_ws(&state, |ws| ws.schedule_warnings())
+}
+
+#[tauri::command]
 fn cast_list(state: State<AppState>) -> CmdResult<Vec<CastMember>> {
     with_ws(&state, |ws| ws.cast_list())
 }
@@ -663,6 +681,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             default_palette,
             set_pro_tools,
+            rest_rules,
+            set_rest_rules,
+            schedule_warnings,
             set_pdf_watermark,
             script_revisions,
             start_revision,

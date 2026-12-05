@@ -4,6 +4,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { mock } from "./mock";
 import type {
+  RestRules,
+  ScheduleWarning,
   Revision,
   DayOutOfDays,
   DoodMark,
@@ -73,6 +75,9 @@ export const api = {
   setProTools: (pro: ProTools) => call<ProjectSummary>("set_pro_tools", { pro }),
   /** Name to watermark the next PDFs with; null for none. */
   setPdfWatermark: (name: string | null) => call<void>("set_pdf_watermark", { name }),
+  restRules: () => call<RestRules>("rest_rules"),
+  setRestRules: (rules: RestRules) => call<RestRules>("set_rest_rules", { rules }),
+  scheduleWarnings: () => call<ScheduleWarning[]>("schedule_warnings"),
   dayOutOfDays: () => call<DayOutOfDays>("day_out_of_days"),
   setDoodMark: (day: string, element: string | null, character: string, mark: DoodMark | null) =>
     call<DayOutOfDays>("set_dood_mark", { day, element, character, mark }),

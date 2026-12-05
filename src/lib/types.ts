@@ -160,6 +160,8 @@ export interface CastMember {
   email: string;
   scenes: string[];
   eighths: number;
+  /** Under 18, for the rest and hours warnings (pro tool). */
+  minor: boolean;
 }
 
 export interface CastPatch {
@@ -168,6 +170,7 @@ export interface CastPatch {
   actor?: string;
   phone?: string;
   email?: string;
+  minor?: boolean;
 }
 
 export interface Location {
@@ -426,4 +429,19 @@ export interface DoodRow {
   total: number;
   start: string;
   finish: string;
+}
+
+/** Mirrors prepro_core::RestRules: the production's limits, in hours. */
+export interface RestRules {
+  crew_rest: number;
+  cast_rest: number;
+  minor_hours: number;
+}
+
+/** Mirrors prepro_core::ScheduleWarning. */
+export interface ScheduleWarning {
+  day: string;
+  day_number: number;
+  who: string;
+  text: string;
 }
