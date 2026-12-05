@@ -222,3 +222,40 @@ export interface CallSheet {
   crew: CrewCall[];
   needs: DayNeeds[];
 }
+
+export interface Shot {
+  id: string;
+  sid: string;
+  /** Scene number plus a letter: 12A, 12B… */
+  number: string;
+  size: string;
+  angle: string;
+  movement: string;
+  lens: string;
+  description: string;
+  notes: string;
+  done: boolean;
+}
+
+export type ShotPatch = Partial<Omit<Shot, "id" | "sid" | "number">>;
+
+export interface SceneShots {
+  scene: SceneStrip;
+  shots: Shot[];
+}
+
+export interface EquipmentItem {
+  id: string;
+  department: string;
+  name: string;
+  quantity: string;
+  vendor: string;
+  /** YYYY-MM-DD or "". */
+  pickup: string;
+  return_date: string;
+  cost: string;
+  notes: string;
+  element: string | null;
+}
+
+export type EquipmentPatch = Partial<Omit<EquipmentItem, "id" | "element">>;

@@ -7,6 +7,10 @@ import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
 import type {
   Board,
+  EquipmentItem,
+  EquipmentPatch,
+  SceneShots,
+  ShotPatch,
   CallSheet,
   CallTimes,
   CastCall,
@@ -49,6 +53,10 @@ interface MockProject {
   locations: Record<string, Record<string, string>>;
   crew: Record<string, Record<string, string>>;
   calls: Record<string, Record<string, string>>;
+  /** Shots by id (fields incl. sid) and their order per scene, like the core. */
+  shots: Record<string, Record<string, string>>;
+  shotOrder: Record<string, string[]>;
+  equipment: Record<string, Record<string, string>>;
 }
 
 let project: MockProject | null = null;
@@ -122,6 +130,43 @@ function writeRecord(store: Record<string, Record<string, string>>, key: string,
 
 function scriptDocs(): Y.Doc[] {
   return need().documents.filter((d) => d.kind === "script").map((d) => doc(d.id));
+}
+
+function writeShot(id: string, patch: ShotPatch, sid?: string) {
+  const { done, ...text } = patch;
+  writeRecord(need().shots, id, { ...text, ...(sid ? { sid } : {}), ...(done === undefined ? {} : { done: done ? "yes" : "" }) });
+}
+
+function shotList(): SceneShots[] {
+  const p = need();
+  return allStrips().map((scene) => {
+    const order = p.shotOrder[scene.sid] ?? [];
+    const mine = Object.entries(p.shots)
+      .filter(([, f]) => f.sid === scene.sid)
+      .sort(([a], [b]) => (order.indexOf(a) + 1 || 1e9) - (order.indexOf(b) + 1 || 1e9) || a.localeCompare(b));
+    return {
+      scene,
+      shots: mine.map(([id, f], i) => ({
+        id, sid: scene.sid, number: `${scene.number}${letters(i)}`, size: f.size ?? "", angle: f.angle ?? "", movement: f.movement ?? "",
+        lens: f.lens ?? "", description: f.description ?? "", notes: f.notes ?? "", done: f.done === "yes",
+      })),
+    };
+  });
+}
+
+function letters(n: number): string {
+  let s = "";
+  for (n += 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
+function equipmentList(): EquipmentItem[] {
+  return Object.entries(need().equipment)
+    .map(([id, f]) => ({
+      id, department: f.department ?? "", name: f.name ?? "", quantity: f.quantity ?? "", vendor: f.vendor ?? "", pickup: f.pickup ?? "",
+      return_date: f.return_date ?? "", cost: f.cost ?? "", notes: f.notes ?? "", element: f.element || null,
+    }))
+    .sort((a, b) => a.department.toLowerCase().localeCompare(b.department.toLowerCase()) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 }
 
 function castList(): CastMember[] {
@@ -256,6 +301,9 @@ export const mock = {
       locations: {},
       crew: {},
       calls: {},
+      shots: {},
+      shotOrder: {},
+      equipment: {},
     };
     return summary();
   },
@@ -435,6 +483,69 @@ export const mock = {
     day(d);
     writeRecord(need().calls, d, { [`crew:${crew}`]: call });
     return callSheet(d);
+  },
+  shot_list: (): SceneShots[] => shotList(),
+  add_shot({ sid, patch }: { sid: string; patch: ShotPatch }): SceneShots[] {
+    if (!allStrips().some((s) => s.sid === sid)) throw new Error("that scene isn't in any script");
+    const id = uuid();
+    writeShot(id, { ...patch }, sid);
+    (need().shotOrder[sid] ??= []).push(id);
+    return shotList();
+  },
+  update_shot({ id, patch }: { id: string; patch: ShotPatch }): SceneShots[] {
+    if (!need().shots[id]) throw new Error(`no shot with id ${id}`);
+    writeShot(id, patch);
+    return shotList();
+  },
+  remove_shot({ id }: { id: string }): SceneShots[] {
+    const p = need();
+    const s = p.shots[id];
+    if (!s) throw new Error(`no shot with id ${id}`);
+    delete p.shots[id];
+    p.shotOrder[s.sid] = (p.shotOrder[s.sid] ?? []).filter((x) => x !== id);
+    return shotList();
+  },
+  move_shot({ id, to }: { id: string; to: number }): SceneShots[] {
+    const p = need();
+    const s = p.shots[id];
+    if (!s) throw new Error(`no shot with id ${id}`);
+    const ids = (shotList().find((x) => x.scene.sid === s.sid)?.shots ?? []).map((x) => x.id).filter((x) => x !== id);
+    ids.splice(Math.min(to, ids.length), 0, id);
+    p.shotOrder[s.sid] = ids;
+    return shotList();
+  },
+  export_shot_list_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
+  equipment: (): EquipmentItem[] => equipmentList(),
+  add_equipment({ patch }: { patch: EquipmentPatch }): EquipmentItem[] {
+    if (!patch.name?.trim()) throw new Error("an equipment row needs a name");
+    checkDate(patch.pickup ?? "");
+    checkDate(patch.return_date ?? "");
+    writeRecord(need().equipment, uuid(), patch);
+    return equipmentList();
+  },
+  update_equipment({ id, patch }: { id: string; patch: EquipmentPatch }): EquipmentItem[] {
+    if (!need().equipment[id]) throw new Error(`no equipment row with id ${id}`);
+    if (patch.name !== undefined && !patch.name.trim()) throw new Error("an equipment row needs a name");
+    checkDate(patch.pickup ?? "");
+    checkDate(patch.return_date ?? "");
+    writeRecord(need().equipment, id, patch);
+    return equipmentList();
+  },
+  remove_equipment({ id }: { id: string }): EquipmentItem[] {
+    delete need().equipment[id];
+    return equipmentList();
+  },
+  equipment_from_breakdown({ category, department }: { category: string; department: string }): { items: EquipmentItem[]; added: number } {
+    checkCategory(category);
+    const linked = new Set(equipmentList().map((e) => e.element));
+    const add = need().elements.filter((e) => e.category === category && !linked.has(e.id));
+    for (const e of add) writeRecord(need().equipment, uuid(), { department, name: e.name, quantity: "1", notes: e.notes || undefined, element: e.id });
+    return { items: equipmentList(), added: add.length };
+  },
+  export_equipment_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
   },
   export_call_sheet_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");

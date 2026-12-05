@@ -324,6 +324,10 @@ impl Workspace {
         }
     }
 
+    pub(crate) fn check_category_pub(&self, id: &str) -> Result<()> {
+        self.check_category(id)
+    }
+
     pub(crate) fn persist_catalog(&mut self) -> Result<()> {
         self.project
             .save_doc(self.project.catalog_id(), self.catalog.doc())?;

@@ -8,7 +8,8 @@
 use std::sync::LazyLock;
 
 use prepro_core::{
-    Board, BoardStrip, CallSheet, CategoryStyle, DepartmentItem, Scene, SceneStrip, TagStatus,
+    Board, BoardStrip, CallSheet, CategoryStyle, DepartmentItem, EquipmentItem, Scene, SceneShots,
+    SceneStrip, TagStatus,
 };
 use serde::Serialize;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
@@ -231,6 +232,46 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
         "needs": sheet.needs,
     });
     render(include_str!("../templates/callsheet.typ"), &data)
+}
+
+/// The shot list: each scene that has shots, with its shots in order.
+pub fn shot_list(production: &str, list: &[SceneShots], paper: Paper) -> Result<Vec<u8>> {
+    let scenes: Vec<_> = list
+        .iter()
+        .filter(|s| !s.shots.is_empty())
+        .map(|s| {
+            serde_json::json!({
+                "heading": s.scene.heading,
+                "number": s.scene.number,
+                "color": strip_color(s.scene.int_ext.as_deref(), s.scene.time.as_deref()),
+                "shots": s.shots,
+            })
+        })
+        .collect();
+    let data = serde_json::json!({ "production": production, "paper": paper, "scenes": scenes });
+    render(include_str!("../templates/shotlist.typ"), &data)
+}
+
+/// The equipment list, grouped by department.
+pub fn equipment(production: &str, items: &[EquipmentItem], paper: Paper) -> Result<Vec<u8>> {
+    let mut groups: Vec<(String, Vec<&EquipmentItem>)> = Vec::new();
+    for i in items {
+        let dept = if i.department.trim().is_empty() {
+            "Other".to_owned()
+        } else {
+            i.department.clone()
+        };
+        match groups.iter_mut().find(|(d, _)| *d == dept) {
+            Some((_, v)) => v.push(i),
+            None => groups.push((dept, vec![i])),
+        }
+    }
+    let data = serde_json::json!({
+        "production": production,
+        "paper": paper,
+        "groups": groups.iter().map(|(d, v)| serde_json::json!({ "department": d, "items": v })).collect::<Vec<_>>(),
+    });
+    render(include_str!("../templates/equipment.typ"), &data)
 }
 
 /// Page length the way crews write it: "1 3/8", "4/8", "2".
@@ -497,6 +538,70 @@ mod tests {
         let pdf = call_sheet(&sheet, Paper::UsLetter).unwrap();
         assert!(pdf.starts_with(b"%PDF"));
         out("callsheet.pdf", &pdf);
+    }
+
+    #[test]
+    fn renders_shot_list_and_equipment() {
+        use prepro_core::{Shot, Uuid};
+        let scene = SceneStrip {
+            sid: "a".into(),
+            script: Uuid::new_v4(),
+            number: "1".into(),
+            heading: "INT. KITCHEN - NIGHT".into(),
+            int_ext: Some("INT.".into()),
+            set: "KITCHEN".into(),
+            time: Some("NIGHT".into()),
+            eighths: 11,
+            cast: vec![],
+        };
+        let shot = |n: &str, d: &str| Shot {
+            id: Uuid::new_v4(),
+            sid: "a".into(),
+            number: n.into(),
+            size: "Wide".into(),
+            angle: "Eye level".into(),
+            movement: "Static".into(),
+            lens: "24mm".into(),
+            description: d.into(),
+            notes: String::new(),
+            done: n == "1A",
+        };
+        let list = [SceneShots {
+            scene,
+            shots: vec![shot("1A", "Mara at the sink"), shot("1B", "Her hands")],
+        }];
+        let pdf = shot_list("The Long Night", &list, Paper::UsLetter).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("shotlist.pdf", &pdf);
+        assert!(shot_list("X", &[], Paper::A4).unwrap().starts_with(b"%PDF"));
+
+        let item = EquipmentItem {
+            id: Uuid::new_v4(),
+            department: "Camera".into(),
+            name: "Tripod".into(),
+            quantity: "2".into(),
+            vendor: "Rental house".into(),
+            pickup: "2027-01-02".into(),
+            return_date: "2027-01-08".into(),
+            cost: "$40".into(),
+            notes: String::new(),
+            element: None,
+        };
+        let pdf = equipment(
+            "The Long Night",
+            &[
+                item.clone(),
+                EquipmentItem {
+                    department: String::new(),
+                    name: "Gaffer tape".into(),
+                    ..item
+                },
+            ],
+            Paper::UsLetter,
+        )
+        .unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("equipment.pdf", &pdf);
     }
 
     #[test]

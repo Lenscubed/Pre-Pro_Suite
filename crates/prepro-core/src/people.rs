@@ -22,9 +22,9 @@ const LOCATIONS: &str = "locations";
 const CREW: &str = "crew";
 
 /// Text fields of one record. Missing fields read as empty.
-type Fields = BTreeMap<String, String>;
+pub(crate) type Fields = BTreeMap<String, String>;
 
-fn read<T: ReadTxn>(txn: &T, map: &MapRef, key: &str) -> Fields {
+pub(crate) fn read<T: ReadTxn>(txn: &T, map: &MapRef, key: &str) -> Fields {
     match map.get(txn, key) {
         Some(Out::YMap(m)) => m
             .iter(txn)
@@ -38,7 +38,7 @@ fn read<T: ReadTxn>(txn: &T, map: &MapRef, key: &str) -> Fields {
 }
 
 /// Sets the given fields of a record (trimmed), creating it if needed.
-fn write(doc: &Doc, map: &MapRef, key: &str, fields: &[(&str, &Option<String>)]) {
+pub(crate) fn write(doc: &Doc, map: &MapRef, key: &str, fields: &[(&str, &Option<String>)]) {
     let mut txn = doc.transact_mut();
     let record = match map.get(&txn, key) {
         Some(Out::YMap(m)) => m,
@@ -51,7 +51,7 @@ fn write(doc: &Doc, map: &MapRef, key: &str, fields: &[(&str, &Option<String>)])
     }
 }
 
-fn get(f: &Fields, k: &str) -> String {
+pub(crate) fn get(f: &Fields, k: &str) -> String {
     f.get(k).cloned().unwrap_or_default()
 }
 

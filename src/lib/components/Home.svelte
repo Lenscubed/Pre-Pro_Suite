@@ -7,7 +7,9 @@
     | { kind: "department"; category?: string }
     | { kind: "stripboard" }
     | { kind: "people"; tab?: "cast" | "crew" | "locations" }
-    | { kind: "call_sheets" };
+    | { kind: "call_sheets" }
+    | { kind: "shot_list" }
+    | { kind: "equipment" };
 </script>
 
 <script lang="ts">
@@ -109,6 +111,10 @@
           {:else}
             <PaperworkCard {card}><span class="small muted">Import a script first.</span></PaperworkCard>
           {/if}
+        {:else if card.key === "shot_list"}
+          <PaperworkCard {card} onopen={() => onnav({ kind: "shot_list" })} />
+        {:else if card.key === "equipment"}
+          <PaperworkCard {card} onopen={() => onnav({ kind: "equipment" })} />
         {:else if card.key === "call_sheets"}
           <PaperworkCard {card} onopen={() => onnav({ kind: "call_sheets" })} />
         {:else if card.key === "people"}

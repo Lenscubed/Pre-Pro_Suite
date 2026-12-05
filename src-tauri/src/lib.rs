@@ -10,7 +10,8 @@ use prepro_core::catalog::ElementPatch;
 use prepro_core::{
     Board, CallSheet, CallTimesPatch, CastCallPatch, CastMember, CastPatch, CategoryStyle,
     CrewMember, CrewPatch, DayPatch, DepartmentItem, DocumentKind, DocumentMeta, Element,
-    ImportResult, Location, LocationPatch, ProjectSummary, Scene, Workspace,
+    EquipmentItem, EquipmentPatch, ImportResult, Location, LocationPatch, ProjectSummary, Scene,
+    SceneShots, ShotPatch, Workspace,
 };
 use prepro_pdf::Paper;
 use tauri::State;
@@ -406,6 +407,97 @@ fn export_call_sheet_pdf(
     write_pdf(&path, &pdf)
 }
 
+#[tauri::command]
+fn shot_list(state: State<AppState>) -> CmdResult<Vec<SceneShots>> {
+    with_ws(&state, |ws| Ok(ws.shot_list()))
+}
+
+#[tauri::command]
+fn add_shot(state: State<AppState>, sid: String, patch: ShotPatch) -> CmdResult<Vec<SceneShots>> {
+    with_ws(&state, |ws| ws.add_shot(&sid, &patch))
+}
+
+#[tauri::command]
+fn update_shot(state: State<AppState>, id: String, patch: ShotPatch) -> CmdResult<Vec<SceneShots>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.update_shot(id, &patch))
+}
+
+#[tauri::command]
+fn remove_shot(state: State<AppState>, id: String) -> CmdResult<Vec<SceneShots>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_shot(id))
+}
+
+#[tauri::command]
+fn move_shot(state: State<AppState>, id: String, to: u32) -> CmdResult<Vec<SceneShots>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.move_shot(id, to))
+}
+
+#[tauri::command]
+fn export_shot_list_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
+    let (production, list) = with_ws(&state, |ws| {
+        Ok((ws.project().manifest().title.clone(), ws.shot_list()))
+    })?;
+    let pdf = prepro_pdf::shot_list(&production, &list, paper).map_err(|e| e.to_string())?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
+fn equipment(state: State<AppState>) -> CmdResult<Vec<EquipmentItem>> {
+    with_ws(&state, |ws| Ok(ws.equipment()))
+}
+
+#[tauri::command]
+fn add_equipment(state: State<AppState>, patch: EquipmentPatch) -> CmdResult<Vec<EquipmentItem>> {
+    with_ws(&state, |ws| ws.add_equipment(&patch))
+}
+
+#[tauri::command]
+fn update_equipment(
+    state: State<AppState>,
+    id: String,
+    patch: EquipmentPatch,
+) -> CmdResult<Vec<EquipmentItem>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.update_equipment(id, &patch))
+}
+
+#[tauri::command]
+fn remove_equipment(state: State<AppState>, id: String) -> CmdResult<Vec<EquipmentItem>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_equipment(id))
+}
+
+/// Adds a row for each element of a breakdown category not on the list yet.
+#[tauri::command]
+fn equipment_from_breakdown(
+    state: State<AppState>,
+    category: String,
+    department: String,
+) -> CmdResult<EquipmentImport> {
+    with_ws(&state, |ws| {
+        ws.equipment_from_breakdown(&category, &department)
+    })
+    .map(|(items, added)| EquipmentImport { items, added })
+}
+
+#[derive(serde::Serialize)]
+struct EquipmentImport {
+    items: Vec<EquipmentItem>,
+    added: usize,
+}
+
+#[tauri::command]
+fn export_equipment_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
+    let (production, list) = with_ws(&state, |ws| {
+        Ok((ws.project().manifest().title.clone(), ws.equipment()))
+    })?;
+    let pdf = prepro_pdf::equipment(&production, &list, paper).map_err(|e| e.to_string())?;
+    write_pdf(&path, &pdf)
+}
+
 fn write_pdf(path: &str, pdf: &[u8]) -> CmdResult<()> {
     std::fs::write(path, pdf).map_err(|e| format!("couldn't save the PDF to {path}: {e}"))
 }
@@ -463,6 +555,18 @@ pub fn run() {
             update_cast_call,
             update_crew_call,
             export_call_sheet_pdf,
+            shot_list,
+            add_shot,
+            update_shot,
+            remove_shot,
+            move_shot,
+            export_shot_list_pdf,
+            equipment,
+            add_equipment,
+            update_equipment,
+            remove_equipment,
+            equipment_from_breakdown,
+            export_equipment_pdf,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -5,6 +5,10 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { mock } from "./mock";
 import type {
   Board,
+  EquipmentItem,
+  EquipmentPatch,
+  SceneShots,
+  ShotPatch,
   CallSheet,
   CallTimes,
   CastCallPatch,
@@ -84,6 +88,19 @@ export const api = {
     call<CallSheet>("update_cast_call", { day, element, character, patch }),
   updateCrewCall: (day: string, crew: string, callTime: string) => call<CallSheet>("update_crew_call", { day, crew, call: callTime }),
   exportCallSheetPdf: (day: string, path: string, paper: Paper) => call<void>("export_call_sheet_pdf", { day, path, paper }),
+  shotList: () => call<SceneShots[]>("shot_list"),
+  addShot: (sid: string, patch: ShotPatch) => call<SceneShots[]>("add_shot", { sid, patch }),
+  updateShot: (id: string, patch: ShotPatch) => call<SceneShots[]>("update_shot", { id, patch }),
+  removeShot: (id: string) => call<SceneShots[]>("remove_shot", { id }),
+  moveShot: (id: string, to: number) => call<SceneShots[]>("move_shot", { id, to }),
+  exportShotListPdf: (path: string, paper: Paper) => call<void>("export_shot_list_pdf", { path, paper }),
+  equipment: () => call<EquipmentItem[]>("equipment"),
+  addEquipment: (patch: EquipmentPatch) => call<EquipmentItem[]>("add_equipment", { patch }),
+  updateEquipment: (id: string, patch: EquipmentPatch) => call<EquipmentItem[]>("update_equipment", { id, patch }),
+  removeEquipment: (id: string) => call<EquipmentItem[]>("remove_equipment", { id }),
+  equipmentFromBreakdown: (category: string, department: string) =>
+    call<{ items: EquipmentItem[]; added: number }>("equipment_from_breakdown", { category, department }),
+  exportEquipmentPdf: (path: string, paper: Paper) => call<void>("export_equipment_pdf", { path, paper }),
   exportBreakdownPdf: (id: string, path: string, includeSuggested: boolean, paper: Paper) =>
     call<void>("export_breakdown_pdf", { id, path, includeSuggested, paper }),
   exportDepartmentPdf: (category: string, path: string, paper: Paper) =>

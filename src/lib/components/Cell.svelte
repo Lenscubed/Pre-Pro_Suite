@@ -1,10 +1,13 @@
 <script lang="ts">
   // A table cell you can type in. Saves when you leave it or press Enter.
-  let { value, label, placeholder = "", width = "", onsave }: {
+  let { value, label, placeholder = "", width = "", list, type = "text", onsave }: {
     value: string;
     label: string;
     placeholder?: string;
     width?: string;
+    /** Id of a <datalist> with suggestions. */
+    list?: string;
+    type?: "text" | "date";
     onsave: (v: string) => void;
   } = $props();
 
@@ -18,6 +21,8 @@
   class="cell"
   {value}
   {placeholder}
+  {list}
+  {type}
   aria-label={label}
   style:width={width || undefined}
   onchange={commit}
