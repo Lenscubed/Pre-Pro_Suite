@@ -1,8 +1,8 @@
 // Changes that arrive from other computers. The desktop app sends a
 // "remote-change" event; screens watch `remote.tick` and reload.
 
-import { inDesktopApp } from "./api";
-import type { RemoteChange } from "./types";
+import { api, inDesktopApp } from "./api";
+import type { Present, RemoteChange } from "./types";
 
 export const remote = $state({
   /** Bumps the moment a change arrives. */
@@ -19,6 +19,19 @@ export function notifyRemote(change: RemoteChange) {
   remote.tick++;
 }
 
+/** Who is connected through the sync server, and where. */
+export const presence = $state({ people: [] as Present[], me: "" });
+
+async function refreshPresence() {
+  try {
+    const s = await api.serverStatus();
+    presence.people = s.people;
+    presence.me = s.my_name;
+  } catch {
+    presence.people = [];
+  }
+}
+
 let started = false;
 
 /** Starts listening once, for the life of the window. */
@@ -27,6 +40,8 @@ export async function listenForRemoteChanges() {
   started = true;
   const { listen } = await import("@tauri-apps/api/event");
   await listen<RemoteChange>("remote-change", (e) => notifyRemote(e.payload));
+  await listen("sync-status", refreshPresence);
+  refreshPresence();
 }
 
 /** True while the person is typing in a field, so a refresh would lose it. */

@@ -1,0 +1,127 @@
+# Working together: hosting guide
+
+Pre-Pro Suite has no official online service and no accounts. Your production's paperwork lives on your own computers, and you choose how they connect. Everything here is free.
+
+There are three ways to connect. Pick the first one that fits.
+
+| Way | Good for | What you need |
+| --- | --- | --- |
+| **Host from this computer** | Crews working together in one place (a shoot, a class, an office) | One laptop with the app open |
+| **Your production's own server** | Crews in different places, working at different times | A computer that's always on: a home server, an old PC, or a small rented server |
+| **Shared folder** | Small crews who already share a Dropbox, Google Drive, OneDrive, Nextcloud or Syncthing folder | That folder on every computer |
+
+Whichever you pick, everyone keeps a full copy on their own computer and can keep working with no connection. Changes merge automatically when computers reconnect, so nobody ends up with a "conflicted copy".
+
+## A few words used here
+
+- **Sync server**: a small program that passes changes between everyone's computers and keeps a backup copy. It's included in the app, and also comes as a separate program for an always-on computer.
+- **Invite link**: a personal link for each crew member. On a phone, it opens that day's call sheet. In the app, it joins the production. Anyone who has someone's link can sign in as them, so send each link only to its owner.
+- **Setup code**: a password the sync server makes when it first starts. You need it once, to put a production on the server.
+- **Producer**: the person who invites people and decides what each one can change.
+
+## 1. Host from this computer
+
+1. Open your production and click **Work together**.
+2. Choose **Host from this computer**, type your name, and click **Start hosting**.
+3. If your computer asks whether to allow incoming connections, say yes. Allow it on private networks only; you don't need public ones.
+4. Under **Your crew**, add each person and tick what they can change. Leave every box unticked for view only. Click **Copy link** and send each person their own link.
+
+People on the same Wi-Fi can now open their link. **Keep the app open** while others work. When you close it, everyone keeps working on their own copy, and their changes come together the next time you host.
+
+### Crew in other places
+
+The link only works for people on your Wi-Fi. For crew elsewhere, the simplest option is [Tailscale](https://tailscale.com), a free private network:
+
+1. Everyone installs Tailscale and joins your Tailscale network (Tailscale calls it a "tailnet"). You invite them from the Tailscale app.
+2. In the Tailscale app on the hosting computer, find its Tailscale address (it starts with `100.`).
+3. In each invite link, replace the part between `http://` and `:7878` with that address before you send it.
+
+## 2. Your production's own server (Docker)
+
+Use this when people work at different times and nobody wants to keep a laptop on. You need a computer that's always on and can run [Docker](https://docs.docker.com/get-started/get-docker/). A home server, a NAS that runs Docker, or a small rented Linux server all work.
+
+### On a home or office network
+
+1. Copy this repository's `server` folder and the rest of the repository to that computer, or clone it with git.
+2. Find the computer's address on your network, for example `192.168.1.20`.
+3. In the `server` folder, make a file named `.env` containing:
+
+   ```
+   PREPRO_ADDRESS=http://192.168.1.20:7878
+   ```
+
+4. Start it:
+
+   ```
+   docker compose -f compose.local.yml up -d
+   docker compose -f compose.local.yml logs prepro
+   ```
+
+   The second command shows the **setup code**.
+5. In the app, open your production, click **Work together**, choose **Use your production's own server**, and enter `http://192.168.1.20:7878`, the setup code and your name. You become the producer and can invite your crew from there.
+
+To reach this server from outside the building, use Tailscale as described above.
+
+### On a rented server with its own web address
+
+This setup gives you a secure `https://` address that works from anywhere, including phones on set.
+
+1. Rent a small Linux server from any hosting company and install Docker on it. The smallest size is enough.
+2. Choose a web address, such as `sync.myfilm.com`, and point it at the server's IP address in your domain settings (this is called an "A record").
+3. Copy the repository to the server. In the `server` folder, make a file named `.env` containing:
+
+   ```
+   PREPRO_DOMAIN=sync.myfilm.com
+   ```
+
+4. Start it:
+
+   ```
+   docker compose up -d
+   docker compose logs prepro
+   ```
+
+   Caddy, the web server included in the setup, gets a free security certificate automatically. The logs show the **setup code**.
+5. In the app, choose **Use your production's own server** and enter `https://sync.myfilm.com`, the setup code and your name.
+
+### Without Docker
+
+The server is one program, `prepro-server`. Build it with `cargo build --release -p prepro-sync --bin prepro-server`, then run it. These settings are read from the environment:
+
+| Setting | Meaning | Default |
+| --- | --- | --- |
+| `PREPRO_DATA` | Folder where productions are kept | `./prepro-data` |
+| `PREPRO_PORT` | Port to listen on | `7878` |
+| `PREPRO_PUBLIC_URL` | Address people use, for invite links | `http://<this computer's network address>:<port>` |
+| `PREPRO_NAME` | Name the app shows for this server | `Sync server` |
+| `PREPRO_SETUP_CODE` | Setup code | Made on first start and saved in `<data>/setup-code` |
+
+### Backups
+
+The server keeps a full copy of every production in its data folder (the `prepro-data` Docker volume). Each production is an ordinary Pre-Pro Suite project folder under `projects/`, so a backup is just a copy of that folder. Every crew member's computer also holds a full copy.
+
+## 3. Shared folder
+
+1. Make sure the shared folder (Dropbox, Google Drive, OneDrive, Nextcloud, Syncthing or a network drive) is on every computer.
+2. Keep your production itself somewhere else, not inside the shared folder.
+3. Click **Work together**, choose **Shared folder**, and pick the shared folder. A folder for your production appears inside it.
+4. On the other computers, choose **Open a shared project** on the start screen and pick the same shared folder.
+
+Changes arrive when the folder service copies them, usually within a minute. Each computer only ever writes its own files inside the shared folder, so the folder service never creates conflicted copies. In this mode everyone can change everything, and there's no phone view.
+
+On Linux, Google Drive has no official app. A tool such as [rclone](https://rclone.org) can keep a Google Drive folder on your computer.
+
+## Who can change what
+
+The producer ticks, for each person:
+
+- **Script**: the screenplay text.
+- **Breakdown and lists**: breakdown elements, cast, crew, locations, shot lists and equipment.
+- **Schedule and call sheets**: the stripboard and every call sheet.
+- **Producer**: everything, plus inviting people and changing access.
+
+With nothing ticked, the person can view everything but change nothing. The server checks every change, so the limits hold even if someone runs a modified app. If a link gets shared by mistake, click **New link** next to that person. The old link stops working at once.
+
+## The phone view
+
+Every invite link opens a read-only page on a phone: the day's call sheet, the person's own call time, scenes, locations with the nearest hospital, cast and crew. It refreshes on its own. When the signal drops, it shows the last copy it loaded. With an `https://` address, phones can also keep the page itself for offline use.

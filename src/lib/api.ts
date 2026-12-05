@@ -31,6 +31,10 @@ import type {
   Scene,
   SharedProject,
   SyncStatus,
+  Access,
+  InviteInfo,
+  Member,
+  ServerStatus,
 } from "./types";
 
 export const inDesktopApp = isTauri();
@@ -113,6 +117,20 @@ export const api = {
   findSharedProjects: (folder: string) => call<SharedProject[]>("find_shared_projects", { folder }),
   joinSharedProject: (shared: string, path: string) =>
     call<ProjectSummary>("join_shared_project", { shared, path }),
+  serverStatus: () => call<ServerStatus>("server_status"),
+  hostHere: (name: string, email: string) => call<ServerStatus>("host_here", { name, email }),
+  connectServer: (url: string, setupCode: string, name: string, email: string) =>
+    call<ServerStatus>("connect_server", { url, setupCode, name, email }),
+  stopServerSync: () => call<ServerStatus>("stop_server_sync"),
+  checkInvite: (link: string) => call<InviteInfo>("check_invite", { link }),
+  joinWithLink: (link: string, path: string) => call<ProjectSummary>("join_with_link", { link, path }),
+  setPlace: (place: string) => call<void>("set_place", { place }),
+  members: () => call<Member[]>("members"),
+  invite: (name: string, email: string, access: Access) => call<Member[]>("invite", { name, email, access }),
+  updateMember: (member: string, change: { access?: Access; alerts?: boolean; email?: string }) =>
+    call<Member[]>("update_member", { member, access: change.access ?? null, alerts: change.alerts ?? null, email: change.email ?? null }),
+  removeMember: (member: string) => call<Member[]>("remove_member", { member }),
+  newLink: (member: string) => call<Member[]>("new_link", { member }),
 };
 
 /** Asks for a folder. Only works in the desktop app. */

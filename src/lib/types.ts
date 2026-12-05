@@ -36,6 +36,10 @@ export interface ProjectSummary {
   documents: DocumentMeta[];
   categories: CategoryCount[];
   element_total: number;
+  /** Paperwork this computer may only look at, in a shared project. */
+  read_only: DocumentKind[];
+  /** This person's access in plain words, when shared through a server. */
+  access: string | null;
 }
 
 export interface Element {
@@ -286,4 +290,52 @@ export interface SharedProject {
 export interface RemoteChange {
   docs: string[];
   manifest: boolean;
+}
+
+/** Mirrors prepro_core::Access. Nothing ticked means view only. */
+export interface Access {
+  producer: boolean;
+  script: boolean;
+  breakdown: boolean;
+  schedule: boolean;
+}
+
+/** Mirrors prepro_sync::Member: one person on the server's crew list. */
+export interface Member {
+  id: string;
+  name: string;
+  email: string;
+  access: Access;
+  /** Their personal invite link: whoever has it can sign in as them. */
+  link: string;
+  alerts: boolean;
+}
+
+/** Mirrors prepro_sync::Present: someone connected right now. */
+export interface Present {
+  member: string;
+  name: string;
+  place: string;
+}
+
+/** Mirrors the app's ServerStatus. */
+export interface ServerStatus {
+  url: string | null;
+  connected: boolean;
+  server_name: string;
+  my_name: string;
+  access: Access | null;
+  access_text: string;
+  people: Present[];
+  members: Member[];
+  problem: string | null;
+  hosting: { address: string; setup_code: string } | null;
+}
+
+/** What an invite link leads to, before joining. */
+export interface InviteInfo {
+  production: string;
+  name: string;
+  access: string;
+  server: string;
 }

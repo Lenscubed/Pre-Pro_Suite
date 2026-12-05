@@ -1,11 +1,13 @@
 <script lang="ts">
   import { api, errorText, inDesktopApp } from "$lib/api";
-  import type { ProjectSummary, SharedProject } from "$lib/types";
+  import type { InviteInfo, ProjectSummary, SharedProject } from "$lib/types";
   import { DEFAULT_PALETTE } from "$lib/mock";
 
   let { onopen }: { onopen: (s: ProjectSummary) => void } = $props();
 
-  let mode = $state<"choose" | "new" | "join">("choose");
+  let mode = $state<"choose" | "new" | "join" | "invite">("choose");
+  let link = $state("");
+  let invite = $state<InviteInfo | null>(null);
   let sharedFolder = $state("");
   let found = $state<SharedProject[]>([]);
   let joining = $state<SharedProject | null>(null);
@@ -72,6 +74,36 @@
     }
   }
 
+  async function checkLink() {
+    error = "";
+    invite = null;
+    if (!link.trim()) return;
+    busy = true;
+    try {
+      invite = await api.checkInvite(link);
+    } catch (err) {
+      error = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function joinLink(e: Event) {
+    e.preventDefault();
+    if (!invite) return;
+    error = "";
+    busy = true;
+    try {
+      const { join: joinPath } = await import("@tauri-apps/api/path");
+      const name = invite.production.replace(/[\\/:*?"<>|]+/g, "-").trim() || "Production";
+      onopen(await api.joinWithLink(link, await joinPath(parent, name)));
+    } catch (err) {
+      error = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
   async function openExisting() {
     error = "";
     try {
@@ -99,10 +131,33 @@
       <button class="btn" onclick={openExisting} disabled={!inDesktopApp} title={inDesktopApp ? "" : "Opening folders needs the desktop app"}>
         Open production…
       </button>
+      <button class="btn" onclick={() => (mode = "invite")} disabled={!inDesktopApp} title={inDesktopApp ? "Paste the link your producer sent you" : "Needs the desktop app"}>
+        Join with an invite link…
+      </button>
       <button class="btn" onclick={() => (mode = "join")} disabled={!inDesktopApp} title={inDesktopApp ? "Join a production someone shared through Syncthing, Dropbox, Drive…" : "Needs the desktop app"}>
         Open a shared project…
       </button>
     </div>
+  {:else if mode === "invite"}
+    <form class="card new" onsubmit={joinLink}>
+      <h2>Join with an invite link</h2>
+      <p class="muted small">Paste the link your producer sent you. A copy of the production is made on this computer and kept in step with everyone else's, even when you work offline.</p>
+      <label>
+        <span>Invite link</span>
+        <input class="field" bind:value={link} placeholder="http://…/join/…" onchange={checkLink} onpaste={() => setTimeout(checkLink, 0)} />
+      </label>
+      {#if invite}
+        <p class="found small">You're joining <strong>{invite.production}</strong> as <strong>{invite.name}</strong>. {invite.access}.</p>
+      {/if}
+      <div class="where">
+        <span>Keep this computer's copy in</span>
+        <button type="button" class="btn" onclick={chooseParent}>{parent || "Choose a folder…"}</button>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn ghost" onclick={() => (mode = "choose")}>Back</button>
+        <button class="btn primary" disabled={busy || !invite || !parent}>{busy ? "Joining…" : "Join production"}</button>
+      </div>
+    </form>
   {:else if mode === "join"}
     <form class="card new" onsubmit={join}>
       <h2>Open a shared project</h2>

@@ -7,6 +7,7 @@
 //! Ground rule for this crate and everything built on it: the app never
 //! generates story content. It stores, links and labels what people write.
 
+pub mod access;
 pub mod blobs;
 pub mod board;
 pub mod callsheet;
@@ -29,13 +30,14 @@ pub mod suggest;
 pub mod sync;
 pub mod workspace;
 
+pub use access::Access;
 pub use board::{Board, BoardDay, BoardStrip, SceneStrip};
 pub use callsheet::{
     CallSheet, CallTimes, CallTimesPatch, CastCall, CastCallPatch, CrewCall, DayNeeds,
 };
 pub use catalog::{Catalog, Element};
 pub use categories::{CategoryStyle, Marking, default_palette};
-pub use device::DeviceSettings;
+pub use device::{DeviceSettings, ServerLink};
 pub use equipment::{EquipmentItem, EquipmentPatch};
 pub use error::{Error, Result};
 pub use folder::{FolderStatus, FolderSync, SharedProject};

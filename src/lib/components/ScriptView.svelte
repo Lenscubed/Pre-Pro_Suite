@@ -19,9 +19,11 @@
   import type { CategoryStyle, DocumentMeta, Scene } from "$lib/types";
   import Mark from "./Mark.svelte";
 
-  let { doc: meta, palette, onback, onbreakdown }: {
+  let { doc: meta, palette, onback, onbreakdown, readOnly = false }: {
     doc: DocumentMeta;
     palette: CategoryStyle[];
+    /** View only: the producer gave this person no access to the script. */
+    readOnly?: boolean;
     onback: () => void;
     onbreakdown: (sceneSid: string) => void;
   } = $props();
@@ -119,6 +121,7 @@
         plugins: [ySyncPlugin(fragment), yUndoPlugin(), ...screenplayKeymap(), sceneNumbers(), tagFocus()],
       }),
       attributes: { class: "page", spellcheck: "true", "aria-label": "Screenplay" },
+      editable: () => !readOnly,
       dispatchTransaction(this: EditorView, tr) {
         // `this` is the view; y-prosemirror dispatches during construction,
         // before our `view` variable is assigned.
@@ -329,6 +332,7 @@
     <button class="btn primary" onclick={startReview} disabled={!suggestions.length}>Review {suggestions.length}</button>
   </header>
 
+  {#if readOnly}<p class="notice" role="note">View only: you can read the script but not change it. Ask your producer for script access.</p>{/if}
   {#if error}<p class="error" role="alert">{error} <button class="btn ghost small" onclick={() => (error = "")}>Dismiss</button></p>{/if}
 
   <div class="cols">

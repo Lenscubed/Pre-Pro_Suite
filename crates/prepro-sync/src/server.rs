@@ -1,0 +1,774 @@
+//! The self-hosted sync server. One binary (or one Docker container, or a
+//! thread inside the desktop app for "Host from this computer") serves any
+//! number of projects. It keeps a full copy of each project, so it doubles
+//! as a backup, relays changes between computers, and checks every change
+//! against the sender's access, because a CRDT on its own can't.
+//!
+//! ```text
+//! <data>/
+//!   setup-code                 needed to put a new project on the server
+//!   projects/<project id>/
+//!     project/                 an ordinary Pre-Pro Suite project folder
+//!     members.json             who may connect, with their access
+//! ```
+
+use std::collections::{BTreeMap, HashMap};
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use axum::Router;
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Path as UrlPath, State};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::get;
+use futures_util::StreamExt;
+use prepro_core::{Access, DocumentKind, Manifest, Uuid, Workspace};
+use serde::{Deserialize, Serialize};
+use tokio::sync::broadcast;
+
+use crate::protocol::{self, ClientMsg, Member, PROTOCOL, Present, ServerMsg};
+
+/// How the server presents itself and where it keeps things.
+#[derive(Debug, Clone)]
+pub struct ServerConfig {
+    pub data_dir: PathBuf,
+    /// The address people use to reach this server, for invite links,
+    /// e.g. `http://192.168.1.20:7878` or `https://sync.myfilm.com`.
+    pub public_url: String,
+    /// The server's name as the app shows it, e.g. "Sam's laptop".
+    pub name: String,
+    /// Needed to put a new project on the server. Read from
+    /// `<data>/setup-code` (made on first start) when `None`.
+    pub setup_code: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct StoredMember {
+    id: Uuid,
+    name: String,
+    #[serde(default)]
+    email: String,
+    access: Access,
+    token: String,
+    #[serde(default = "yes")]
+    alerts: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Members {
+    members: Vec<StoredMember>,
+}
+
+/// A message for the connections in one room.
+#[derive(Debug, Clone)]
+struct Envelope {
+    /// The connection that caused it; it doesn't get its own echo.
+    from: u64,
+    /// Only for this member's connections, when set.
+    to: Option<Uuid>,
+    msg: ServerMsg,
+}
+
+/// One project on the server.
+pub(crate) struct Room {
+    dir: PathBuf,
+    pub(crate) ws: Mutex<Workspace>,
+    members: Mutex<Members>,
+    tx: broadcast::Sender<Envelope>,
+    present: Mutex<BTreeMap<u64, Present>>,
+}
+
+impl Room {
+    fn save_members(&self, m: &Members) -> std::io::Result<()> {
+        let bytes = serde_json::to_vec_pretty(m)?;
+        let tmp = self.dir.join(".members.json.tmp");
+        std::fs::write(&tmp, bytes)?;
+        std::fs::rename(&tmp, self.dir.join("members.json"))
+    }
+
+    fn member(&self, id: Uuid) -> Option<StoredMember> {
+        self.members
+            .lock()
+            .ok()?
+            .members
+            .iter()
+            .find(|m| m.id == id)
+            .cloned()
+    }
+
+    fn send(&self, from: u64, to: Option<Uuid>, msg: ServerMsg) {
+        let _ = self.tx.send(Envelope { from, to, msg });
+    }
+
+    fn presence(&self) -> ServerMsg {
+        let people = self
+            .present
+            .lock()
+            .map(|p| p.values().cloned().collect())
+            .unwrap_or_default();
+        ServerMsg::Presence { people }
+    }
+}
+
+pub struct Server {
+    cfg: ServerConfig,
+    setup_code: String,
+    rooms: Mutex<HashMap<Uuid, Arc<Room>>>,
+    next_conn: AtomicU64,
+}
+
+fn new_token() -> String {
+    format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple())
+}
+
+fn err(reason: impl Into<String>) -> ServerMsg {
+    ServerMsg::Error {
+        reason: reason.into(),
+        fatal: false,
+    }
+}
+
+fn fatal(reason: impl Into<String>) -> ServerMsg {
+    ServerMsg::Error {
+        reason: reason.into(),
+        fatal: true,
+    }
+}
+
+impl Server {
+    /// Opens the data folder and every project in it.
+    pub fn open(cfg: ServerConfig) -> std::io::Result<Arc<Self>> {
+        let projects = cfg.data_dir.join("projects");
+        std::fs::create_dir_all(&projects)?;
+        let setup_code = match &cfg.setup_code {
+            Some(c) => c.clone(),
+            None => {
+                let path = cfg.data_dir.join("setup-code");
+                match std::fs::read_to_string(&path) {
+                    Ok(c) if !c.trim().is_empty() => c.trim().to_owned(),
+                    _ => {
+                        let c = Uuid::new_v4().simple().to_string()[..12].to_owned();
+                        std::fs::write(&path, &c)?;
+                        c
+                    }
+                }
+            }
+        };
+        let mut rooms = HashMap::new();
+        for entry in std::fs::read_dir(&projects)?.flatten() {
+            let dir = entry.path();
+            let Some(id) = dir
+                .file_name()
+                .and_then(|n| n.to_str())
+                .and_then(|n| Uuid::parse_str(n).ok())
+            else {
+                continue;
+            };
+            match open_room(&dir) {
+                Ok(room) => {
+                    rooms.insert(id, Arc::new(room));
+                }
+                Err(e) => eprintln!("skipping project {id}: {e}"),
+            }
+        }
+        Ok(Arc::new(Self {
+            cfg,
+            setup_code,
+            rooms: Mutex::new(rooms),
+            next_conn: AtomicU64::new(1),
+        }))
+    }
+
+    pub fn setup_code(&self) -> &str {
+        &self.setup_code
+    }
+
+    pub fn public_url(&self) -> &str {
+        &self.cfg.public_url
+    }
+
+    pub fn link(&self, token: &str) -> String {
+        format!("{}/join/{token}", self.cfg.public_url.trim_end_matches('/'))
+    }
+
+    /// Projects on this server, by id and title.
+    pub fn projects(&self) -> Vec<(Uuid, String)> {
+        let rooms = self.rooms.lock().map(|r| r.clone()).unwrap_or_default();
+        rooms
+            .iter()
+            .filter_map(|(id, r)| Some((*id, r.ws.lock().ok()?.project().manifest().title.clone())))
+            .collect()
+    }
+
+    /// The first producer's token for a project, for the host computer to
+    /// sign itself back in.
+    pub fn producer_token(&self, project: Uuid) -> Option<String> {
+        let room = self.rooms.lock().ok()?.get(&project)?.clone();
+        let ms = room.members.lock().ok()?;
+        ms.members
+            .iter()
+            .find(|m| m.access.producer)
+            .map(|m| m.token.clone())
+    }
+
+    pub(crate) fn find_token(&self, token: &str) -> Option<(Arc<Room>, StoredMember)> {
+        if token.len() < 32 {
+            return None;
+        }
+        let rooms = self.rooms.lock().ok()?;
+        for room in rooms.values() {
+            let found = room
+                .members
+                .lock()
+                .ok()?
+                .members
+                .iter()
+                .find(|m| m.token == token)
+                .cloned();
+            if let Some(m) = found {
+                return Some((room.clone(), m));
+            }
+        }
+        None
+    }
+
+    fn create_project(
+        &self,
+        setup_code: &str,
+        owner_name: &str,
+        owner_email: &str,
+        manifest: &Manifest,
+    ) -> Result<String, String> {
+        if setup_code.trim() != self.setup_code {
+            return Err("that setup code isn't right for this server".into());
+        }
+        let mut rooms = self.rooms.lock().map_err(|_| "server error")?;
+        if rooms.contains_key(&manifest.id) {
+            return Err(
+                "this production is already on the server; join it with an invite link instead"
+                    .into(),
+            );
+        }
+        let dir = self
+            .cfg
+            .data_dir
+            .join("projects")
+            .join(manifest.id.to_string());
+        let ws = Workspace::create_from_manifest(dir.join("project"), manifest)
+            .map_err(|e| e.to_string())?;
+        let token = new_token();
+        let owner = StoredMember {
+            id: Uuid::new_v4(),
+            name: if owner_name.trim().is_empty() {
+                "Producer".into()
+            } else {
+                owner_name.trim().to_owned()
+            },
+            email: owner_email.trim().to_owned(),
+            access: Access::FULL,
+            token: token.clone(),
+            alerts: true,
+        };
+        let (tx, _) = broadcast::channel(256);
+        let room = Room {
+            dir,
+            ws: Mutex::new(ws),
+            members: Mutex::new(Members::default()),
+            tx,
+            present: Mutex::new(BTreeMap::new()),
+        };
+        let members = Members {
+            members: vec![owner],
+        };
+        room.save_members(&members).map_err(|e| e.to_string())?;
+        *room.members.lock().map_err(|_| "server error")? = members;
+        rooms.insert(manifest.id, Arc::new(room));
+        Ok(token)
+    }
+
+    /// The HTTP routes: the sync socket, plus the phone view.
+    pub fn router(self: &Arc<Self>) -> Router {
+        Router::new()
+            .route("/", get(home))
+            .route("/sync", get(sync_socket))
+            .merge(crate::phone::routes())
+            .with_state(self.clone())
+    }
+
+    /// Serves until `shutdown` resolves.
+    pub async fn serve(
+        self: Arc<Self>,
+        listener: tokio::net::TcpListener,
+        shutdown: impl std::future::Future<Output = ()> + Send + 'static,
+    ) -> std::io::Result<()> {
+        let app = self.router();
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(shutdown)
+        .await
+    }
+}
+
+fn open_room(dir: &Path) -> Result<Room, String> {
+    let ws = Workspace::open(dir.join("project")).map_err(|e| e.to_string())?;
+    let members: Members = std::fs::read_to_string(dir.join("members.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    let (tx, _) = broadcast::channel(256);
+    Ok(Room {
+        dir: dir.to_path_buf(),
+        ws: Mutex::new(ws),
+        members: Mutex::new(members),
+        tx,
+        present: Mutex::new(BTreeMap::new()),
+    })
+}
+
+async fn home(State(server): State<Arc<Server>>) -> Html<String> {
+    let n = server.projects().len();
+    Html(format!(
+        "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>\
+         <title>Pre-Pro Suite sync server</title>\
+         <body style='font-family:system-ui;max-width:34rem;margin:3rem auto;padding:0 1rem'>\
+         <h1>Pre-Pro Suite sync server</h1><p>Running, with {n} production{}. \
+         Open your invite link to see today's call sheet, or paste it into the Pre-Pro Suite app to join.</p>",
+        if n == 1 { "" } else { "s" }
+    ))
+}
+
+async fn sync_socket(State(server): State<Arc<Server>>, upgrade: WebSocketUpgrade) -> Response {
+    upgrade
+        .max_message_size(64 << 20)
+        .on_upgrade(move |socket| handle(server, socket))
+        .into_response()
+}
+
+async fn send(socket: &mut WebSocket, msg: &ServerMsg) -> bool {
+    match serde_json::to_string(msg) {
+        Ok(text) => socket.send(Message::Text(text.into())).await.is_ok(),
+        Err(_) => false,
+    }
+}
+
+async fn recv(socket: &mut WebSocket) -> Option<ClientMsg> {
+    loop {
+        match socket.next().await? {
+            Ok(Message::Text(t)) => match serde_json::from_str(&t) {
+                Ok(m) => return Some(m),
+                Err(_) => continue,
+            },
+            Ok(Message::Close(_)) | Err(_) => return None,
+            Ok(_) => continue,
+        }
+    }
+}
+
+async fn handle(server: Arc<Server>, mut socket: WebSocket) {
+    let conn = server.next_conn.fetch_add(1, Ordering::SeqCst);
+    // Before Hello: maybe a CreateProject, then Hello.
+    let (room, member_id) = loop {
+        let Some(msg) = recv(&mut socket).await else {
+            return;
+        };
+        match msg {
+            ClientMsg::CreateProject {
+                setup_code,
+                owner_name,
+                owner_email,
+                manifest,
+            } => match server.create_project(&setup_code, &owner_name, &owner_email, &manifest) {
+                Ok(token) => {
+                    let link = server.link(&token);
+                    if !send(&mut socket, &ServerMsg::Created { token, link }).await {
+                        return;
+                    }
+                }
+                Err(e) => {
+                    send(&mut socket, &fatal(e)).await;
+                    return;
+                }
+            },
+            ClientMsg::Hello {
+                token, protocol, ..
+            } => {
+                if protocol > PROTOCOL {
+                    send(
+                        &mut socket,
+                        &fatal("the app is newer than this sync server; update the server"),
+                    )
+                    .await;
+                    return;
+                }
+                match server.find_token(&token) {
+                    Some((room, m)) => break (room, m.id),
+                    None => {
+                        send(
+                            &mut socket,
+                            &fatal("this invite link isn't valid any more; ask your producer for a new one"),
+                        )
+                        .await;
+                        return;
+                    }
+                }
+            }
+            _ => {
+                send(&mut socket, &fatal("say hello first")).await;
+                return;
+            }
+        }
+    };
+
+    let mut rx = room.tx.subscribe();
+    let welcome = {
+        let Some(member) = room.member(member_id) else {
+            return;
+        };
+        let Ok(ws) = room.ws.lock() else { return };
+        let svs = ws
+            .synced_docs()
+            .into_iter()
+            .filter_map(|d| Some((d, protocol::encode(&ws.state_vector(d).ok()?))))
+            .collect();
+        ServerMsg::Welcome {
+            member: member.id,
+            name: member.name.clone(),
+            access: member.access,
+            manifest: ws.project().manifest().clone(),
+            svs,
+            server: server.cfg.name.clone(),
+        }
+    };
+    if !send(&mut socket, &welcome).await {
+        return;
+    }
+    if let Some(m) = room.member(member_id)
+        && let Ok(mut p) = room.present.lock()
+    {
+        p.insert(
+            conn,
+            Present {
+                member: m.id,
+                name: m.name,
+                place: "home".into(),
+            },
+        );
+    }
+    room.send(0, None, room.presence());
+
+    loop {
+        tokio::select! {
+            incoming = socket.next() => {
+                let text = match incoming {
+                    Some(Ok(Message::Text(t))) => t,
+                    Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
+                    Some(Ok(_)) => continue,
+                };
+                let Ok(msg) = serde_json::from_str::<ClientMsg>(&text) else {
+                    if !send(&mut socket, &err("the server didn't understand a message")).await { break; }
+                    continue;
+                };
+                // Access is read fresh each time: the producer may change it.
+                let Some(member) = room.member(member_id) else {
+                    send(&mut socket, &fatal("you were removed from this production")).await;
+                    break;
+                };
+                let replies = on_message(&server, &room, conn, &member, msg);
+                let mut ok = true;
+                for r in replies {
+                    if !send(&mut socket, &r).await { ok = false; break; }
+                }
+                if !ok { break; }
+            }
+            env = rx.recv() => {
+                let env = match env {
+                    Ok(e) => e,
+                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                        // Fell behind: the app re-syncs from state vectors.
+                        if !send(&mut socket, &err("resync")).await { break; }
+                        continue;
+                    }
+                    Err(_) => break,
+                };
+                if env.from == conn || env.to.is_some_and(|t| t != member_id) {
+                    continue;
+                }
+                if !send(&mut socket, &env.msg).await { break; }
+            }
+        }
+    }
+    if let Ok(mut p) = room.present.lock() {
+        p.remove(&conn);
+    }
+    room.send(conn, None, room.presence());
+}
+
+fn kind_of(ws: &Workspace, doc: Uuid) -> Option<DocumentKind> {
+    ws.project()
+        .manifest()
+        .documents
+        .iter()
+        .find(|d| d.id == doc)
+        .map(|d| d.kind)
+}
+
+/// Handles one message from a signed-in member. Returns replies for them;
+/// anything for others goes out through the room.
+fn on_message(
+    server: &Server,
+    room: &Room,
+    conn: u64,
+    member: &StoredMember,
+    msg: ClientMsg,
+) -> Vec<ServerMsg> {
+    let access = member.access;
+    match msg {
+        ClientMsg::Hello { .. } | ClientMsg::CreateProject { .. } => {
+            vec![err("already signed in")]
+        }
+        ClientMsg::Manifest { manifest } => {
+            let Ok(mut ws) = room.ws.lock() else {
+                return vec![];
+            };
+            // Keep only what this person may add or change.
+            let mut allowed = ws.project().manifest().clone();
+            for d in &manifest.documents {
+                if access.can_edit(d.kind) && !allowed.documents.iter().any(|x| x.id == d.id) {
+                    allowed.documents.push(d.clone());
+                }
+            }
+            if access.producer {
+                allowed.title = manifest.title.clone();
+                allowed.palette = manifest.palette.clone();
+                allowed.updated_at = manifest.updated_at;
+            }
+            match ws.merge_manifest(&allowed) {
+                Ok(true) => {
+                    let m = ws.project().manifest().clone();
+                    room.send(conn, None, ServerMsg::Manifest { manifest: m });
+                    vec![]
+                }
+                Ok(false) => vec![],
+                Err(e) => vec![err(e.to_string())],
+            }
+        }
+        ClientMsg::Sync { svs } => {
+            let Ok(ws) = room.ws.lock() else {
+                return vec![];
+            };
+            ws.synced_docs()
+                .into_iter()
+                .filter_map(|d| {
+                    let sv = svs
+                        .get(&d)
+                        .and_then(|s| protocol::decode(s))
+                        .unwrap_or_else(|| vec![0]);
+                    let diff = ws.diff_since(d, &sv).ok()?;
+                    // An empty v1 update is two zero bytes.
+                    (diff.len() > 2).then(|| ServerMsg::Update {
+                        doc: d,
+                        data: protocol::encode(&diff),
+                    })
+                })
+                .collect()
+        }
+        ClientMsg::Update { doc, data } => {
+            let Some(bytes) = protocol::decode(&data) else {
+                return vec![err("a change arrived damaged")];
+            };
+            let Ok(mut ws) = room.ws.lock() else {
+                return vec![];
+            };
+            let Some(kind) = kind_of(&ws, doc) else {
+                return vec![err(
+                    "a change arrived for paperwork the server doesn't know yet",
+                )];
+            };
+            if !access.can_edit(kind) {
+                let snapshot = ws.full_state(doc).ok().map(|s| protocol::encode(&s));
+                return vec![ServerMsg::Denied {
+                    doc: Some(doc),
+                    reason: format!(
+                        "your access is {}, so changes to that paperwork weren't kept",
+                        access.describe().to_lowercase()
+                    ),
+                    snapshot,
+                }];
+            }
+            match ws.apply_remote(&[(doc, bytes.clone())]) {
+                Ok(applied) if !applied.changed.is_empty() => {
+                    drop(ws);
+                    room.send(conn, None, ServerMsg::Update { doc, data });
+                    vec![]
+                }
+                Ok(_) => vec![],
+                Err(e) => vec![err(e.to_string())],
+            }
+        }
+        ClientMsg::Presence { place } => {
+            if let Ok(mut p) = room.present.lock()
+                && let Some(me) = p.get_mut(&conn)
+            {
+                me.place = place.chars().take(40).collect();
+            }
+            room.send(0, None, room.presence());
+            vec![]
+        }
+        ClientMsg::Members
+        | ClientMsg::Invite { .. }
+        | ClientMsg::UpdateMember { .. }
+        | ClientMsg::RemoveMember { .. }
+        | ClientMsg::NewLink { .. }
+            if !access.producer =>
+        {
+            vec![err("only the producer can manage the crew list")]
+        }
+        ClientMsg::Members => vec![members_msg(server, room)],
+        ClientMsg::Invite {
+            name,
+            email,
+            access: given,
+        } => {
+            let name = name.trim();
+            if name.is_empty() {
+                return vec![err("give the person a name")];
+            }
+            change_members(server, room, |ms| {
+                ms.members.push(StoredMember {
+                    id: Uuid::new_v4(),
+                    name: name.to_owned(),
+                    email: email.trim().to_owned(),
+                    access: given,
+                    token: new_token(),
+                    alerts: true,
+                });
+                Ok(())
+            })
+        }
+        ClientMsg::UpdateMember {
+            member: id,
+            name,
+            email,
+            access: new_access,
+            alerts,
+        } => {
+            let out = change_members(server, room, |ms| {
+                let producers = ms.members.iter().filter(|m| m.access.producer).count();
+                let m = ms
+                    .members
+                    .iter_mut()
+                    .find(|m| m.id == id)
+                    .ok_or("no such person")?;
+                if let Some(n) = name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+                    m.name = n.to_owned();
+                }
+                if let Some(e) = email {
+                    m.email = e.trim().to_owned();
+                }
+                if let Some(a) = alerts {
+                    m.alerts = a;
+                }
+                if let Some(a) = new_access {
+                    if m.access.producer && !a.producer && producers == 1 {
+                        return Err("someone has to stay producer");
+                    }
+                    m.access = a;
+                }
+                Ok(())
+            });
+            if let Some(a) = new_access
+                && let Some(m) = room.member(id)
+                && m.access == a
+            {
+                room.send(0, Some(id), ServerMsg::Access { access: a });
+            }
+            out
+        }
+        ClientMsg::RemoveMember { member: id } => {
+            if id == member.id {
+                return vec![err(
+                    "you can't remove yourself; make someone else producer first",
+                )];
+            }
+            change_members(server, room, |ms| {
+                ms.members.retain(|m| m.id != id);
+                Ok(())
+            })
+        }
+        ClientMsg::NewLink { member: id } => change_members(server, room, |ms| {
+            let m = ms
+                .members
+                .iter_mut()
+                .find(|m| m.id == id)
+                .ok_or("no such person")?;
+            m.token = new_token();
+            Ok(())
+        }),
+    }
+}
+
+fn members_msg(server: &Server, room: &Room) -> ServerMsg {
+    let members = room
+        .members
+        .lock()
+        .map(|ms| {
+            ms.members
+                .iter()
+                .map(|m| Member {
+                    id: m.id,
+                    name: m.name.clone(),
+                    email: m.email.clone(),
+                    access: m.access,
+                    link: server.link(&m.token),
+                    alerts: m.alerts,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    ServerMsg::Members { members }
+}
+
+fn change_members(
+    server: &Server,
+    room: &Room,
+    f: impl FnOnce(&mut Members) -> Result<(), &'static str>,
+) -> Vec<ServerMsg> {
+    let result = {
+        let Ok(mut ms) = room.members.lock() else {
+            return vec![];
+        };
+        let before = serde_json::to_string(&*ms).unwrap_or_default();
+        match f(&mut ms) {
+            Ok(()) => match room.save_members(&ms) {
+                Ok(()) => Ok(()),
+                Err(e) => {
+                    if let Ok(old) = serde_json::from_str(&before) {
+                        *ms = old;
+                    }
+                    Err(e.to_string())
+                }
+            },
+            Err(e) => Err(e.to_string()),
+        }
+    };
+    match result {
+        Ok(()) => vec![members_msg(server, room)],
+        Err(e) => vec![err(e)],
+    }
+}
+
+/// The Pre-Pro Suite project of a member token, for the phone view.
+pub(crate) fn room_for(server: &Server, token: &str) -> Option<(Arc<Room>, String)> {
+    server.find_token(token).map(|(r, m)| (r, m.name))
+}
+
+pub(crate) type ServerState = State<Arc<Server>>;
+pub(crate) type TokenPath = UrlPath<String>;

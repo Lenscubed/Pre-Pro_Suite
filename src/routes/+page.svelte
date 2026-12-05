@@ -30,6 +30,11 @@
     if (remote.tick) untrack(refresh);
   });
 
+  // Tell the crew which screen this person is on ("who's in here").
+  $effect(() => {
+    if (summary) void api.setPlace(nav?.kind ?? "home").catch(() => {});
+  });
+
   async function refresh() {
     if (!summary) return;
     if (isEditing()) {
@@ -48,7 +53,7 @@
   <Welcome onopen={(s) => (summary = s)} />
 {:else if nav?.kind === "script"}
   {@const doc = nav.doc}
-  <ScriptView {doc} {palette} onback={() => (nav = null)} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid })} />
+  <ScriptView {doc} {palette} readOnly={summary.read_only.includes("script")} onback={() => (nav = null)} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid })} />
 {:else if nav?.kind === "breakdown"}
   {@const doc = nav.doc}
   <BreakdownSheet {doc} {palette} sid={nav.sid ?? null} onback={() => (nav = { kind: "script", doc })} />

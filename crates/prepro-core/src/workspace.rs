@@ -28,6 +28,8 @@ pub struct Workspace {
     pub(crate) stripboard: Option<(Uuid, Stripboard)>,
     /// Local changes waiting to be sent to other computers.
     pub(crate) outbox: crate::sync::Outbox,
+    /// What this computer may change; `None` means everything.
+    pub(crate) access: Option<crate::access::Access>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,6 +47,12 @@ pub struct ProjectSummary {
     /// Every palette category in order, with how many elements it has.
     pub categories: Vec<CategoryCount>,
     pub element_total: u64,
+    /// Paperwork this computer may only look at (a shared project where the
+    /// producer gave narrower access). Empty when everything is editable.
+    pub read_only: Vec<DocumentKind>,
+    /// This person's access in plain words, when the project is shared
+    /// through a server; `None` otherwise.
+    pub access: Option<String>,
 }
 
 /// The result of importing a script.
@@ -93,6 +101,7 @@ impl Workspace {
             scripts: HashMap::new(),
             stripboard: None,
             outbox,
+            access: None,
         };
         ws.adopt_canonical_stripboard()?;
         let ids: Vec<Uuid> = ws.script_ids();
@@ -150,6 +159,8 @@ impl Workspace {
             path: self.project.root().display().to_string(),
             documents: self.project.manifest().documents.clone(),
             element_total: counts.iter().map(|(_, n)| n).sum(),
+            read_only: self.read_only_kinds(),
+            access: self.access.map(|a| a.describe()),
             categories,
         })
     }
@@ -207,6 +218,7 @@ impl Workspace {
     }
 
     pub fn add_document(&mut self, kind: DocumentKind, title: &str) -> Result<DocumentMeta> {
+        self.require(kind)?;
         let meta = self.project.add_document(kind, title)?;
         if kind == DocumentKind::Script {
             self.scripts
@@ -217,6 +229,7 @@ impl Workspace {
     }
 
     pub fn set_palette(&mut self, palette: Vec<CategoryStyle>) -> Result<()> {
+        self.require_producer()?;
         self.project.set_palette(palette)
     }
 
@@ -224,6 +237,7 @@ impl Workspace {
     /// text) as a new script document and suggests breakdown tags for it. The
     /// writer's text is stored exactly as parsed.
     pub fn import_script(&mut self, source: &str, fallback_title: &str) -> Result<ImportResult> {
+        self.require(DocumentKind::Script)?;
         let parsed = if fdx::looks_like_fdx(source) {
             fdx::parse(source)?
         } else {
@@ -324,8 +338,10 @@ impl Workspace {
     }
 
     fn save_script(&mut self, id: Uuid) -> Result<()> {
-        self.project.save_doc(id, self.script(id)?)?;
-        self.reindex()
+        self.script(id)?;
+        let result = self.commit(id, DocumentKind::Script);
+        self.reindex()?;
+        result
     }
 
     fn check_category(&self, id: &str) -> Result<()> {
@@ -341,9 +357,9 @@ impl Workspace {
     }
 
     pub(crate) fn persist_catalog(&mut self) -> Result<()> {
-        self.project
-            .save_doc(self.project.catalog_id(), self.catalog.doc())?;
-        self.reindex()
+        let result = self.commit(self.project.catalog_id(), DocumentKind::Catalog);
+        self.reindex()?;
+        result
     }
 }
 

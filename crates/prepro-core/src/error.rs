@@ -29,6 +29,9 @@ pub enum Error {
     UnknownElement(String),
     #[error("{0}")]
     Invalid(String),
+    /// This computer may look at the document but not change it.
+    #[error("{0}")]
+    ReadOnly(String),
     #[error("index error: {0}")]
     Index(#[from] rusqlite::Error),
 }

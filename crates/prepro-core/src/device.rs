@@ -25,6 +25,20 @@ pub struct DeviceSettings {
     /// The shared folder this project syncs through, if any.
     #[serde(default)]
     pub shared_folder: Option<String>,
+    /// The sync server this project syncs through, if any.
+    #[serde(default)]
+    pub server: Option<ServerLink>,
+    /// This computer hosts the sync server itself ("Host from this computer").
+    #[serde(default)]
+    pub hosting: bool,
+}
+
+/// How this computer signs in to a sync server. The token is a secret: it
+/// stays in this computer's own settings and never syncs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerLink {
+    pub url: String,
+    pub token: String,
 }
 
 /// Loads this computer's settings, making a fresh identity when there is
@@ -44,7 +58,9 @@ pub fn load(project_root: &Path) -> Result<DeviceSettings> {
     let fresh = DeviceSettings {
         id: Uuid::new_v4(),
         root,
-        shared_folder: old.and_then(|s| s.shared_folder),
+        shared_folder: old.as_ref().and_then(|s| s.shared_folder.clone()),
+        server: old.as_ref().and_then(|s| s.server.clone()),
+        hosting: false,
     };
     save(project_root, &fresh)?;
     Ok(fresh)

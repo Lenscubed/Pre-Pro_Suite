@@ -16,6 +16,7 @@ use prepro_core::{
 use prepro_pdf::Paper;
 use tauri::State;
 
+mod remote;
 mod sync;
 
 /// The open project, if any, and how it syncs. One project per window for now.
@@ -26,6 +27,7 @@ mod sync;
 pub(crate) struct AppState {
     pub(crate) ws: Mutex<Option<Workspace>>,
     pub(crate) folder: Mutex<sync::FolderState>,
+    pub(crate) remote: remote::RemoteState,
 }
 
 type CmdResult<T> = Result<T, String>;
@@ -48,39 +50,50 @@ fn default_palette() -> Vec<CategoryStyle> {
 
 /// Makes `ws` the open project, stopping any sync of the previous one and
 /// resuming this one's.
-fn set_open(state: &State<AppState>, ws: Option<Workspace>) -> CmdResult<()> {
+pub(crate) fn set_open(
+    app: &tauri::AppHandle,
+    state: &State<'_, AppState>,
+    ws: Option<Workspace>,
+) -> CmdResult<()> {
+    state.remote.stop();
     let mut folder = state.folder.lock().map_err(|_| UNAVAILABLE)?;
     let mut guard = state.ws.lock().map_err(|_| UNAVAILABLE)?;
     folder.stop();
     *guard = ws;
     if let Some(ws) = guard.as_mut() {
         folder.resume(ws);
+        state.remote.resume(app, ws);
     }
     Ok(())
 }
 
 #[tauri::command]
 fn create_project(
+    app: tauri::AppHandle,
     state: State<AppState>,
     path: String,
     title: String,
 ) -> CmdResult<ProjectSummary> {
     let ws = Workspace::create(&path, &title).map_err(|e| e.to_string())?;
     let summary = ws.summary().map_err(|e| e.to_string())?;
-    set_open(&state, Some(ws))?;
+    set_open(&app, &state, Some(ws))?;
     Ok(summary)
 }
 
 #[tauri::command]
-fn open_project(state: State<AppState>, path: String) -> CmdResult<ProjectSummary> {
+fn open_project(
+    app: tauri::AppHandle,
+    state: State<AppState>,
+    path: String,
+) -> CmdResult<ProjectSummary> {
     let ws = Workspace::open(&path).map_err(|e| e.to_string())?;
-    set_open(&state, Some(ws))?;
+    set_open(&app, &state, Some(ws))?;
     with_ws(&state, |ws| ws.summary())
 }
 
 #[tauri::command]
-fn close_project(state: State<AppState>) -> CmdResult<()> {
-    set_open(&state, None)
+fn close_project(app: tauri::AppHandle, state: State<AppState>) -> CmdResult<()> {
+    set_open(&app, &state, None)
 }
 
 #[tauri::command]
@@ -594,6 +607,18 @@ pub fn run() {
             sync::stop_folder_sync,
             sync::find_shared_projects,
             sync::join_shared_project,
+            remote::server_status,
+            remote::host_here,
+            remote::connect_server,
+            remote::stop_server_sync,
+            remote::check_invite,
+            remote::join_with_link,
+            remote::set_place,
+            remote::members,
+            remote::invite,
+            remote::update_member,
+            remote::remove_member,
+            remote::new_link,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

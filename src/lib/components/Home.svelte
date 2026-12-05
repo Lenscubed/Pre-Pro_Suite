@@ -33,7 +33,8 @@
 
   async function checkSync() {
     try {
-      syncing = !!(await api.syncStatus()).folder;
+      const [f, srv] = await Promise.all([api.syncStatus(), api.serverStatus()]);
+      syncing = !!f.folder || !!srv.url;
     } catch {
       syncing = false;
     }
@@ -112,12 +113,17 @@
   {/if}
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if s.access && s.read_only.length}
+    <p class="access-note small" role="note">
+      Your access: <strong>{s.access}</strong>. You can open everything; paperwork you can't change says so when you try.
+    </p>
+  {/if}
 
   <div class="layout">
     <section class="papers" aria-label="Paperwork">
       {#each PAPERWORK as card (card.key)}
         {#if card.key === "script"}
-          <PaperworkCard {card}>
+          <PaperworkCard {card} place="script">
             <div class="script-actions">
               {#each scripts as d (d.id)}
                 <button class="btn small doc" onclick={() => onnav({ kind: "script", doc: d })}>{d.title}</button>
@@ -130,22 +136,22 @@
           </PaperworkCard>
         {:else if card.key === "breakdown"}
           {#if scripts[0]}
-            <PaperworkCard {card} onopen={() => onnav({ kind: "breakdown", doc: scripts[0] })} />
+            <PaperworkCard {card} place="breakdown" onopen={() => onnav({ kind: "breakdown", doc: scripts[0] })} />
           {:else}
             <PaperworkCard {card}><span class="small muted">Import a script first.</span></PaperworkCard>
           {/if}
         {:else if card.key === "shot_list"}
-          <PaperworkCard {card} onopen={() => onnav({ kind: "shot_list" })} />
+          <PaperworkCard {card} place="shot_list" onopen={() => onnav({ kind: "shot_list" })} />
         {:else if card.key === "equipment"}
-          <PaperworkCard {card} onopen={() => onnav({ kind: "equipment" })} />
+          <PaperworkCard {card} place="equipment" onopen={() => onnav({ kind: "equipment" })} />
         {:else if card.key === "call_sheets"}
-          <PaperworkCard {card} onopen={() => onnav({ kind: "call_sheets" })} />
+          <PaperworkCard {card} place="call_sheets" onopen={() => onnav({ kind: "call_sheets" })} />
         {:else if card.key === "people"}
-          <PaperworkCard {card} onopen={() => onnav({ kind: "people" })} />
+          <PaperworkCard {card} place="people" onopen={() => onnav({ kind: "people" })} />
         {:else if card.key === "stripboard"}
-          <PaperworkCard {card} onopen={() => onnav({ kind: "stripboard" })} />
+          <PaperworkCard {card} place="stripboard" onopen={() => onnav({ kind: "stripboard" })} />
         {:else if card.key === "departments"}
-          <PaperworkCard {card} onopen={() => onnav({ kind: "department" })} />
+          <PaperworkCard {card} place="department" onopen={() => onnav({ kind: "department" })} />
         {:else}
           <PaperworkCard {card} />
         {/if}
@@ -162,6 +168,7 @@
 
 <style>
   .home { max-width: 1240px; margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.5rem; }
+  .access-note { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.8rem; margin: 0 0 1rem; }
   header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; }
   .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; font-weight: 700; color: var(--accent); }
   .path { max-width: 40rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -56,6 +56,13 @@ impl Outbox {
         });
     }
 
+    /// Drops queued changes to a document that were undone.
+    pub(crate) fn forget(&self, id: Uuid) {
+        if let Ok(mut q) = self.queue.lock() {
+            q.retain(|(d, _)| *d != id);
+        }
+    }
+
     /// Queues a document's whole state, for a document that just appeared.
     pub(crate) fn announce(&self, id: Uuid, doc: &Doc) {
         if self.on.load(Ordering::SeqCst) {

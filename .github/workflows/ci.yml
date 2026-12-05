@@ -55,3 +55,16 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libsoup-3.0-dev
       - run: pnpm install --frozen-lockfile
       - run: pnpm tauri build --no-bundle
+
+  docker:
+    # The self-hosted sync server image must keep building.
+    needs: checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f server/Dockerfile -t prepro-server .
+      - name: Server starts and answers
+        run: |
+          docker run -d --name prepro -p 7878:7878 -e PREPRO_PUBLIC_URL=http://localhost:7878 prepro-server
+          for i in $(seq 1 30); do curl -sf http://localhost:7878/ && break; sleep 1; done
+          docker logs prepro | grep "setup code"

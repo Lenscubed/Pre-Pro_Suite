@@ -144,6 +144,7 @@ impl Workspace {
 
     /// The stripboard document, created on first use.
     fn stripboard_mut(&mut self) -> Result<&Stripboard> {
+        self.require(DocumentKind::Stripboard)?;
         if self.stripboard.is_none() {
             let id = self.project.stripboard_id();
             let meta =
@@ -159,8 +160,8 @@ impl Workspace {
 
     fn change_board(&mut self, f: impl FnOnce(&Stripboard) -> Result<()>) -> Result<Board> {
         f(self.stripboard_mut()?)?;
-        let (id, b) = self.stripboard.as_ref().expect("created above");
-        self.project.save_doc(*id, b.doc())?;
+        let (id, _) = self.stripboard.as_ref().expect("created above");
+        self.commit(*id, DocumentKind::Stripboard)?;
         Ok(self.board())
     }
 

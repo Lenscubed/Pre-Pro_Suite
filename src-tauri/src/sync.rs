@@ -132,6 +132,8 @@ pub(crate) fn sync_status(state: State<AppState>) -> CmdResult<SyncStatus> {
 /// Starts syncing the open project through a shared folder.
 #[tauri::command]
 pub(crate) fn share_to_folder(state: State<AppState>, folder: String) -> CmdResult<SyncStatus> {
+    // One way of syncing at a time: a shared folder replaces a server.
+    state.remote.stop();
     let mut fs = state.folder.lock().map_err(|_| UNAVAILABLE)?;
     let mut guard = state.ws.lock().map_err(|_| UNAVAILABLE)?;
     let ws = guard.as_mut().ok_or("no project is open")?;
@@ -141,6 +143,8 @@ pub(crate) fn share_to_folder(state: State<AppState>, folder: String) -> CmdResu
         FolderSync::connect(ws, Path::new(&folder), settings.id).map_err(|e| e.to_string())?;
     sync.poll(ws).map_err(|e| e.to_string())?;
     settings.shared_folder = Some(folder.clone());
+    settings.server = None;
+    settings.hosting = false;
     device::save(&root, &settings).map_err(|e| e.to_string())?;
     fs.sync = Some(sync);
     fs.wanted = Some(PathBuf::from(folder));
@@ -175,6 +179,7 @@ pub(crate) fn find_shared_projects(folder: String) -> CmdResult<Vec<SharedProjec
 /// Makes a local copy of a shared project at `path` and starts syncing it.
 #[tauri::command]
 pub(crate) fn join_shared_project(
+    app: AppHandle,
     state: State<AppState>,
     shared: String,
     path: String,
@@ -191,7 +196,7 @@ pub(crate) fn join_shared_project(
     let mut settings = device::load(&root).map_err(|e| e.to_string())?;
     settings.shared_folder = Some(folder.to_string_lossy().into_owned());
     device::save(&root, &settings).map_err(|e| e.to_string())?;
-    crate::set_open(&state, Some(ws))?;
+    crate::set_open(&app, &state, Some(ws))?;
     {
         let mut fs = state.folder.lock().map_err(|_| UNAVAILABLE)?;
         let mut guard = state.ws.lock().map_err(|_| UNAVAILABLE)?;

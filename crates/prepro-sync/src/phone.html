@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#6c4fd6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Call sheet</title>
+<style>
+  :root { --ink:#1c1b22; --muted:#6b6878; --bg:#f6f5f1; --card:#fff; --line:#e6e3dc; --accent:#6c4fd6; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#f1eff7; --muted:#a6a2b4; --bg:#16151b; --card:#211f29; --line:#34313f; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg);
+         padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  main { max-width: 40rem; margin: 0 auto; padding: 1rem; display: grid; gap: .9rem; }
+  header h1 { margin:0; font-size:1.5rem; }
+  .eyebrow { text-transform:uppercase; letter-spacing:.08em; font-size:.72rem; font-weight:700; color:var(--accent); margin:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:.9rem 1rem; }
+  .card h2 { margin:0 0 .5rem; font-size:1rem; }
+  .mine { border:2px solid var(--accent); }
+  .mine .time { font-size:2.2rem; font-weight:800; line-height:1.1; }
+  .muted { color:var(--muted); }
+  .small { font-size:.85rem; }
+  .grid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:.5rem .9rem; }
+  .grid div span { display:block; font-size:.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .grid div b { font-size:1.05rem; }
+  ul { list-style:none; margin:0; padding:0; display:grid; gap:.45rem; }
+  .strip { border-radius:9px; padding:.5rem .7rem; color:#1c1b22; border:1px solid rgb(0 0 0 / .08); }
+  .strip b { margin-right:.4rem; }
+  .row { display:flex; justify-content:space-between; gap:.8rem; border-bottom:1px solid var(--line); padding:.35rem 0; }
+  .row:last-child { border-bottom:0; }
+  select { font:inherit; padding:.45rem .6rem; border-radius:9px; border:1px solid var(--line); background:var(--card); color:var(--ink); width:100%; }
+  footer { text-align:center; }
+  .offline { color:#b4452f; font-weight:600; }
+  .empty { text-align:center; padding:2rem 1rem; }
+</style>
+</head>
+<body>
+<main id="app"><p class="muted">Loading the call sheet…</p></main>
+<script>
+"use strict";
+// Everything is built with textContent, never HTML strings, so nothing
+// typed into the paperwork can run as code here.
+const token = location.pathname.split("/join/")[1] || "";
+const KEY = "prepro-phone-" + token.slice(0, 12);
+let day = null;
+let last = null;
+
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v; else if (k === "style") e.style.cssText = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== "") e.append(k instanceof Node ? k : String(k));
+  return e;
+}
+
+function stripColor(s) {
+  const ext = (s.int_ext || "").toUpperCase().startsWith("EXT");
+  const night = /NIGHT|EVENING|DUSK/i.test(s.time || "");
+  return ext ? (night ? "#bfe8c4" : "#fff3a3") : (night ? "#b9d4ff" : "#ffffff");
+}
+
+function eighths(n) {
+  const whole = Math.floor(n / 8), rest = n % 8;
+  return [whole || "", rest ? rest + "/8" : ""].join(" ").trim() || "0";
+}
+
+function niceDate(iso) {
+  if (!iso) return "No date yet";
+  const d = new Date(iso + "T12:00:00");
+  return isNaN(d) ? iso : d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+}
+
+function render(data, offline) {
+  const app = document.getElementById("app");
+  app.replaceChildren();
+  document.title = data.production + " · Call sheet";
+  const s = data.sheet;
+  app.append(el("header", {},
+    el("p", { class: "eyebrow" }, data.production),
+    el("h1", {}, s ? `Day ${s.day_number} of ${s.day_count}` : "Call sheet"),
+    s ? el("p", { class: "muted", style: "margin:0" }, niceDate(s.date)) : null,
+  ));
+  if (data.days.length > 1) {
+    const sel = el("select", { "aria-label": "Shoot day" },
+      data.days.map((d) => {
+        const o = el("option", { value: d.id }, `Day ${d.number} · ${d.date ? niceDate(d.date) : "no date"}`);
+        if (s && d.id === s.day) o.selected = true;
+        return o;
+      }));
+    sel.addEventListener("change", () => { day = sel.value; load(); });
+    app.append(sel);
+  }
+  if (!s) {
+    app.append(el("div", { class: "card empty" },
+      el("h2", {}, "No shoot days yet"),
+      el("p", { class: "muted" }, "Once the schedule has shoot days, the call sheet shows up here.")));
+  } else {
+    if (data.mine) {
+      app.append(el("section", { class: "card mine" },
+        el("h2", {}, `Your call, ${data.name}`),
+        el("div", { class: "time" }, data.mine.call || s.times.crew_call || "Not set yet"),
+        el("div", { class: "muted" }, data.mine.as_what),
+        data.mine.details.map(([k, v]) => el("div", { class: "small" }, `${k}: ${v}`)),
+      ));
+    }
+    const t = s.times;
+    const times = [["Crew call", t.crew_call], ["Shooting call", t.shoot_call], ["Lunch", t.lunch], ["Wrap", t.wrap],
+      ["Sunrise", t.sunrise], ["Sunset", t.sunset], ["Weather", t.weather]].filter(([, v]) => v);
+    if (times.length) {
+      app.append(el("section", { class: "card" }, el("h2", {}, "Times"),
+        el("div", { class: "grid" }, times.map(([k, v]) => el("div", {}, el("span", {}, k), el("b", {}, v))))));
+    }
+    if (t.notes) app.append(el("section", { class: "card" }, el("h2", {}, "Notes"), el("p", { style: "margin:0;white-space:pre-wrap" }, t.notes)));
+    if (s.banners.length) app.append(el("section", { class: "card" }, s.banners.map((b) => el("p", { style: "margin:0;font-weight:600" }, b))));
+    app.append(el("section", { class: "card" }, el("h2", {}, `Scenes · ${eighths(s.eighths)} pages`),
+      s.scenes.length ? el("ul", {}, s.scenes.map((sc) =>
+        el("li", { class: "strip", style: `background:${stripColor(sc)}` },
+          el("b", {}, sc.number), sc.heading,
+          sc.cast.length ? el("div", { class: "small", style: "opacity:.75" }, sc.cast.join(", ")) : null)))
+        : el("p", { class: "muted", style: "margin:0" }, "No scenes on this day yet.")));
+    if (s.locations.length) {
+      app.append(el("section", { class: "card" }, el("h2", {}, "Locations"),
+        s.locations.map((l) => el("div", { class: "row", style: "display:block" },
+          el("b", {}, l.set), l.address ? el("div", {}, l.address) : el("div", { class: "muted small" }, "Address not set yet"),
+          l.parking ? el("div", { class: "small" }, "Parking: " + l.parking) : null,
+          l.hospital ? el("div", { class: "small" }, "Nearest hospital: " + l.hospital) : null))));
+    }
+    if (s.cast.length) {
+      app.append(el("section", { class: "card" }, el("h2", {}, "Cast"),
+        s.cast.map((c) => el("div", { class: "row" },
+          el("span", {}, el("b", {}, c.character), c.actor ? " · " + c.actor : ""),
+          el("span", {}, c.on_set || "")))));
+    }
+    if (s.crew.length) {
+      app.append(el("section", { class: "card" }, el("h2", {}, "Crew"),
+        s.crew.map((c) => el("div", { class: "row" },
+          el("span", {}, el("b", {}, c.member.name), c.member.role ? " · " + c.member.role : ""),
+          el("span", {}, c.call || t.crew_call || "")))));
+    }
+  }
+  const when = new Date(data.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  app.append(el("footer", { class: "small muted" },
+    offline ? el("span", { class: "offline" }, `No connection. Showing the copy from ${when}.`) : `Updated ${when}. Refreshes on its own.`,
+    el("br"), "View only. Changes are made in the Pre-Pro Suite app."));
+}
+
+async function load() {
+  try {
+    const q = day ? "?day=" + encodeURIComponent(day) : "";
+    const r = await fetch("/api/phone/" + encodeURIComponent(token) + q, { cache: "no-store" });
+    if (r.status === 404) {
+      document.getElementById("app").replaceChildren(el("div", { class: "card empty" },
+        el("h2", {}, "Link not valid"), el("p", {}, "Ask your producer for a new link.")));
+      localStorage.removeItem(KEY);
+      return;
+    }
+    if (!r.ok) throw new Error(String(r.status));
+    last = await r.json();
+    if (!day) localStorage.setItem(KEY, JSON.stringify(last));
+    render(last, false);
+  } catch {
+    const saved = last || JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved) render(saved, true);
+    else document.getElementById("app").replaceChildren(el("p", { class: "offline" }, "Can't reach the sync server. Check your connection."));
+  }
+}
+
+const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+if (saved) render(saved, false);
+load();
+setInterval(load, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("/sw.js").catch(() => {});
+</script>
+</body>
+</html>

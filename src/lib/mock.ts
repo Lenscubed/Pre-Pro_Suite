@@ -6,6 +6,9 @@ import * as Y from "yjs";
 import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
 import type {
+  InviteInfo,
+  Member,
+  ServerStatus,
   SharedProject,
   SyncStatus,
   Board,
@@ -89,6 +92,8 @@ function summary(): ProjectSummary {
       count: p.elements.filter((e) => e.category === category.id).length,
     })),
     element_total: p.elements.length,
+    read_only: [],
+    access: null,
   };
 }
 
@@ -566,6 +571,43 @@ export const mock = {
   },
   join_shared_project(): ProjectSummary {
     throw new Error("opening a shared project needs the desktop app");
+  },
+  server_status(): ServerStatus {
+    return {
+      url: null, connected: false, server_name: "", my_name: "", access: null, access_text: "",
+      people: [], members: [], problem: null, hosting: null,
+    };
+  },
+  host_here(): ServerStatus {
+    throw new Error("hosting needs the desktop app");
+  },
+  connect_server(): ServerStatus {
+    throw new Error("connecting to a sync server needs the desktop app");
+  },
+  stop_server_sync(): ServerStatus {
+    return mock.server_status();
+  },
+  check_invite(): InviteInfo {
+    throw new Error("joining needs the desktop app");
+  },
+  join_with_link(): ProjectSummary {
+    throw new Error("joining needs the desktop app");
+  },
+  set_place(): void {},
+  members(): Member[] {
+    return [];
+  },
+  invite(): Member[] {
+    throw new Error("inviting needs the desktop app");
+  },
+  update_member(): Member[] {
+    throw new Error("needs the desktop app");
+  },
+  remove_member(): Member[] {
+    throw new Error("needs the desktop app");
+  },
+  new_link(): Member[] {
+    throw new Error("needs the desktop app");
   },
   export_call_sheet_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");

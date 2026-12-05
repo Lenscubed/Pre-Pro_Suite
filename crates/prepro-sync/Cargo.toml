@@ -1,0 +1,27 @@
+[package]
+name = "prepro-sync"
+description = "Pre-Pro Suite sync server and client: self-hosted, no official service"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "prepro-server"
+path = "src/bin/prepro-server.rs"
+
+[dependencies]
+prepro-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+base64 = "0.22"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws", "query", "json"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+
+[dev-dependencies]
+tempfile = "3"
