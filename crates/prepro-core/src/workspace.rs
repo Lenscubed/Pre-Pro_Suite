@@ -20,8 +20,8 @@ use crate::{fdx, fountain, suggest};
 
 pub struct Workspace {
     pub(crate) project: Project,
-    catalog: Catalog,
-    index: Index,
+    pub(crate) catalog: Catalog,
+    pub(crate) index: Index,
     /// Script documents loaded so far, kept in memory while the project is open.
     pub(crate) scripts: HashMap<Uuid, Doc>,
     /// The shooting schedule; created with the first shoot day.
@@ -324,7 +324,7 @@ impl Workspace {
         }
     }
 
-    fn persist_catalog(&mut self) -> Result<()> {
+    pub(crate) fn persist_catalog(&mut self) -> Result<()> {
         self.project
             .save_doc(self.project.catalog_id(), self.catalog.doc())?;
         self.reindex()

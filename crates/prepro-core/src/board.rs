@@ -84,7 +84,7 @@ fn strip_of(script: Uuid, s: &Scene) -> SceneStrip {
 
 impl Workspace {
     /// Every scene of every script, in order.
-    fn all_strips(&self) -> Vec<SceneStrip> {
+    pub(crate) fn all_strips(&self) -> Vec<SceneStrip> {
         self.script_ids()
             .into_iter()
             .filter_map(|id| self.scripts.get(&id).map(|d| (id, script::scenes(d))))

@@ -301,12 +301,8 @@ mod tests {
             tags: vec![
                 tag("cast", "MARA", TagStatus::Accepted),
                 tag("props", "OLD REVOLVER", TagStatus::Accepted),
-                // Markup-looking text must come out as plain text.
-                tag(
-                    "props",
-                    "#set page(width: 1pt) *bold* $x$",
-                    TagStatus::Accepted,
-                ),
+                tag("wardrobe", "red coat", TagStatus::Accepted),
+                tag("sound_music", "KNOCK", TagStatus::Accepted),
                 tag("props", "CHIPPED TEAPOT", TagStatus::Suggested),
             ],
             speaking: vec!["HALE".into(), "MARA".into()],
@@ -412,6 +408,27 @@ mod tests {
         assert!(with.starts_with(b"%PDF"));
         let none = breakdown_sheets("X", "Y", &[], &default_palette(), false, Paper::A4).unwrap();
         assert!(none.starts_with(b"%PDF"));
+    }
+
+    #[test]
+    fn typed_text_is_never_markup() {
+        // Text that looks like Typst code must print as plain text, not run.
+        let mut s = scene();
+        s.tags.push(tag(
+            "props",
+            "#set page(width: 1pt) *bold* $x$ #panic()",
+            TagStatus::Accepted,
+        ));
+        let pdf = breakdown_sheets(
+            "#panic()",
+            "*x*",
+            &[s],
+            &default_palette(),
+            false,
+            Paper::A4,
+        )
+        .unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
     }
 
     #[test]

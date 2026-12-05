@@ -9,6 +9,7 @@
 
 pub mod blobs;
 pub mod board;
+pub mod callsheet;
 pub mod catalog;
 pub mod categories;
 pub mod error;
@@ -16,6 +17,7 @@ pub mod fdx;
 pub mod fountain;
 pub mod index;
 pub mod lexicon;
+pub mod people;
 pub mod project;
 pub mod script;
 pub mod stripboard;
@@ -23,10 +25,14 @@ pub mod suggest;
 pub mod workspace;
 
 pub use board::{Board, BoardDay, BoardStrip, SceneStrip};
+pub use callsheet::{
+    CallSheet, CallTimes, CallTimesPatch, CastCall, CastCallPatch, CrewCall, DayNeeds,
+};
 pub use catalog::{Catalog, Element};
 pub use categories::{CategoryStyle, Marking, default_palette};
 pub use error::{Error, Result};
 pub use index::ElementUsage;
+pub use people::{CastMember, CastPatch, CrewMember, CrewPatch, Location, LocationPatch};
 pub use project::{DocumentKind, DocumentMeta, Manifest, Project};
 pub use script::{Scene, SceneTag, TagStatus};
 pub use stripboard::{DayPatch, ShootDay, Strip};
