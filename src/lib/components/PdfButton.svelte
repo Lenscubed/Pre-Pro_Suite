@@ -1,6 +1,8 @@
 <script lang="ts">
   // "Save PDF" with a paper size picker. In a plain browser it prints instead.
-  import { errorText, inDesktopApp, savePdf } from "$lib/api";
+  import { api, errorText, inDesktopApp, savePdf } from "$lib/api";
+  import { proOn } from "$lib/pro";
+  import { proState } from "$lib/proState.svelte";
   import { prefs } from "$lib/prefs.svelte";
   import type { Paper } from "$lib/types";
 
@@ -12,6 +14,9 @@
   } = $props();
 
   let busy = $state(false);
+  // Watermarked PDFs (pro tool): a name printed across every page.
+  const watermarks = $derived(proOn(proState.pro, "watermarks"));
+  let watermark = $state("");
   let status = $state("");
   let failed = $state(false);
 
@@ -20,7 +25,11 @@
     status = "";
     failed = false;
     try {
-      const path = await savePdf(name, (p) => write(p, prefs.paper));
+      const mark = watermarks ? watermark.trim() : "";
+      const path = await savePdf(mark ? `${name} - ${mark}` : name, async (p) => {
+        await api.setPdfWatermark(mark || null);
+        await write(p, prefs.paper);
+      });
       if (path) status = `Saved ${path.split(/[\\/]/).pop()}`;
     } catch (e) {
       failed = true;
@@ -32,6 +41,10 @@
 </script>
 
 {#if status}<span class="small" class:error={failed} class:ok={!failed} role="status">{status}</span>{/if}
+{#if watermarks && inDesktopApp}
+  <input class="field mark" bind:value={watermark} placeholder="Watermark name (optional)" aria-label="Name to watermark this PDF with"
+    title="Prints this person's name across every page, so a leaked copy can be traced" />
+{/if}
 {#if inDesktopApp}
   <select class="field paper" bind:value={prefs.paper} aria-label="Paper size">
     <option value="us-letter">US Letter</option>
@@ -44,6 +57,7 @@
 
 <style>
   .paper { width: auto; padding-block: 0.35rem; }
+  .mark { width: 13rem; padding-block: 0.35rem; }
   .ok { color: var(--good); font-weight: 600; }
   .error { color: var(--danger); }
 </style>

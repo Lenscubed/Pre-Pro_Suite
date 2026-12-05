@@ -71,6 +71,8 @@ export const api = {
   addDocument: (kind: DocumentKind, title: string) => call<DocumentMeta>("add_document", { kind, title }),
   setPalette: (palette: CategoryStyle[]) => call<ProjectSummary>("set_palette", { palette }),
   setProTools: (pro: ProTools) => call<ProjectSummary>("set_pro_tools", { pro }),
+  /** Name to watermark the next PDFs with; null for none. */
+  setPdfWatermark: (name: string | null) => call<void>("set_pdf_watermark", { name }),
   dayOutOfDays: () => call<DayOutOfDays>("day_out_of_days"),
   setDoodMark: (day: string, element: string | null, character: string, mark: DoodMark | null) =>
     call<DayOutOfDays>("set_dood_mark", { day, element, character, mark }),

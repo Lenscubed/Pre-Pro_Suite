@@ -745,6 +745,7 @@ export const mock = {
   export_call_sheet_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
   },
+  set_pdf_watermark(): void {},
   export_dood_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
   },

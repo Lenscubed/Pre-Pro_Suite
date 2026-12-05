@@ -13,6 +13,7 @@
   import type { ProjectSummary } from "$lib/types";
   import { api } from "$lib/api";
   import { proOn } from "$lib/pro";
+  import { proState } from "$lib/proState.svelte";
   import { isEditing, listenForRemoteChanges, remote } from "$lib/remote.svelte";
   import { onMount, untrack } from "svelte";
   import Comments from "$lib/components/Comments.svelte";
@@ -32,6 +33,10 @@
 
   $effect(() => {
     if (remote.tick) untrack(refresh);
+  });
+
+  $effect(() => {
+    proState.pro = summary?.pro ?? null;
   });
 
   // A comment thread belongs to the screen it was opened on.

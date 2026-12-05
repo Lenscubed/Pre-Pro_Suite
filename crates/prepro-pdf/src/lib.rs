@@ -411,11 +411,45 @@ impl World for Sheet {
     }
 }
 
+thread_local! {
+    static WATERMARK: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f` with every PDF it makes watermarked with `name` (a person's
+/// name across each page, so a leaked copy can be traced). `None` or a
+/// blank name means no watermark.
+pub fn watermarked<T>(name: Option<&str>, f: impl FnOnce() -> T) -> T {
+    let name = name
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .map(str::to_owned);
+    let before = WATERMARK.with(|w| w.replace(name));
+    let out = f();
+    WATERMARK.with(|w| *w.borrow_mut() = before);
+    out
+}
+
+/// Draws the watermark behind every page. The name comes from data.json,
+/// so it's never read as markup.
+const WATERMARK_PREAMBLE: &str = "#set page(background: place(center + horizon, rotate(-35deg, text(font: \"Atkinson Hyperlegible\", size: 44pt, weight: \"bold\", fill: luma(222), json(\"/data.json\").watermark))))\n";
+
 fn render(template: &str, data: &serde_json::Value) -> Result<Vec<u8>> {
+    let mark = WATERMARK.with(|w| w.borrow().clone());
+    let (main, data) = match (mark, data) {
+        (Some(m), serde_json::Value::Object(o)) => {
+            let mut o = o.clone();
+            o.insert("watermark".into(), serde_json::Value::String(m));
+            (
+                format!("{WATERMARK_PREAMBLE}{template}"),
+                serde_json::Value::Object(o),
+            )
+        }
+        _ => (template.to_owned(), data.clone()),
+    };
     let world = Sheet {
-        main: Source::new(file_id("/main.typ"), template.to_owned()),
+        main: Source::new(file_id("/main.typ"), main),
         data_id: file_id("/data.json"),
-        data: Bytes::new(serde_json::to_vec(data).expect("JSON values always serialize")),
+        data: Bytes::new(serde_json::to_vec(&data).expect("JSON values always serialize")),
     };
     let doc: PagedDocument = typst::compile(&world).output.map_err(diagnostics)?;
     typst_pdf::pdf(&doc, &typst_pdf::PdfOptions::default()).map_err(diagnostics)
@@ -738,6 +772,18 @@ mod tests {
             }],
         };
         let pdf = day_out_of_days("Night Bus", &dood, Paper::A4).unwrap();
+        let marked = watermarked(Some("Ana Ruiz #panic()"), || {
+            day_out_of_days("Night Bus", &dood, Paper::A4).unwrap()
+        });
+        assert!(marked.starts_with(b"%PDF") && marked != pdf);
+        out("dood-watermarked.pdf", &marked);
+        // The watermark ends with the call.
+        assert_eq!(
+            day_out_of_days("Night Bus", &dood, Paper::A4)
+                .unwrap()
+                .len(),
+            pdf.len()
+        );
         assert!(pdf.starts_with(b"%PDF"));
         out("dood.pdf", &pdf);
         assert_eq!(short_date("2027-01-04"), "Jan 4");
