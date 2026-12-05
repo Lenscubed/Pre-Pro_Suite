@@ -480,3 +480,26 @@ export interface ScheduleCompare {
   other_end: string;
   changes: SceneChange[];
 }
+
+export interface Opened {
+  name: string;
+  /** RFC 3339, the first time they opened this version. */
+  at: string;
+}
+
+export interface PublishedVersion {
+  version: number;
+  published_at: string;
+  by: string;
+  opened: Opened[];
+}
+
+export interface Publishing {
+  day: string;
+  /** Newest first. */
+  versions: PublishedVersion[];
+  /** The call sheet changed since the latest version was published. */
+  changed: boolean;
+  /** People on the latest version who haven't opened it yet. */
+  not_opened: string[];
+}

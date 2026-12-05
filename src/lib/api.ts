@@ -7,6 +7,7 @@ import type {
   RestRules,
   ScheduleWarning,
   ScheduleVersions,
+  Publishing,
   ScheduleCompare,
   Revision,
   DayOutOfDays,
@@ -123,6 +124,10 @@ export const api = {
     call<CallSheet>("update_cast_call", { day, element, character, patch }),
   updateCrewCall: (day: string, crew: string, callTime: string) => call<CallSheet>("update_crew_call", { day, crew, call: callTime }),
   exportCallSheetPdf: (day: string, path: string, paper: Paper) => call<void>("export_call_sheet_pdf", { day, path, paper }),
+  publishCallSheet: (day: string, by: string) => call<Publishing>("publish_call_sheet", { day, by }),
+  callSheetPublishing: (day: string) => call<Publishing>("call_sheet_publishing", { day }),
+  exportPublishedCallSheetPdf: (day: string, version: number, path: string, paper: Paper) =>
+    call<void>("export_published_call_sheet_pdf", { day, version, path, paper }),
   shotList: () => call<SceneShots[]>("shot_list"),
   addShot: (sid: string, patch: ShotPatch) => call<SceneShots[]>("add_shot", { sid, patch }),
   updateShot: (id: string, patch: ShotPatch) => call<SceneShots[]>("update_shot", { id, patch }),

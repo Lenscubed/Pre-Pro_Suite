@@ -25,6 +25,7 @@ pub mod index;
 pub mod lexicon;
 pub mod people;
 pub mod project;
+pub mod published;
 pub mod rest;
 pub mod revisions;
 pub mod schedule_versions;
@@ -53,6 +54,7 @@ pub use people::{CastMember, CastPatch, CrewMember, CrewPatch, Location, Locatio
 pub use project::{
     DocumentKind, DocumentMeta, Manifest, ProFeature, ProTools, Project, pro_features,
 };
+pub use published::{Opened, PublishedSheet, PublishedVersion, Publishing};
 pub use rest::{RestRules, ScheduleWarning};
 pub use revisions::Revision;
 pub use schedule_versions::{SceneChange, ScheduleCompare, ScheduleVersion, ScheduleVersions};

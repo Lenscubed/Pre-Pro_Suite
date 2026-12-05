@@ -82,18 +82,24 @@ function render(data, offline) {
     el("p", { class: "eyebrow" }, data.production),
     el("h1", {}, s ? `Day ${s.day_number} of ${s.day_count}` : "Call sheet"),
     s ? el("p", { class: "muted", style: "margin:0" }, niceDate(s.date)) : null,
+    data.published ? el("p", { class: "muted", style: "margin:0" },
+      `Version ${data.published.version} · sent ${new Date(data.published.published_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`) : null,
   ));
   if (data.days.length > 1) {
     const sel = el("select", { "aria-label": "Shoot day" },
       data.days.map((d) => {
         const o = el("option", { value: d.id }, `Day ${d.number} · ${d.date ? niceDate(d.date) : "no date"}`);
-        if (s && d.id === s.day) o.selected = true;
+        if (s ? d.id === s.day : d.id === day) o.selected = true;
         return o;
       }));
     sel.addEventListener("change", () => { day = sel.value; load(); });
     app.append(sel);
   }
-  if (!s) {
+  if (!s && data.publishing && data.days.length) {
+    app.append(el("div", { class: "card empty" },
+      el("h2", {}, "Not sent out yet"),
+      el("p", { class: "muted" }, "The call sheet for this day hasn't been sent out yet. It shows up here once it is.")));
+  } else if (!s) {
     app.append(el("div", { class: "card empty" },
       el("h2", {}, "No shoot days yet"),
       el("p", { class: "muted" }, "Once the schedule has shoot days, the call sheet shows up here.")));

@@ -29,7 +29,7 @@ use prepro_core::{Access, DocumentKind, Manifest, Uuid, Workspace};
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast;
 
-use crate::alerts::{MailSettings, Pending, compose};
+use crate::alerts::{MailSettings, Pending, compose, compose_published};
 use crate::protocol::{self, ClientMsg, Member, PROTOCOL, Present, ServerMsg};
 
 /// How the server presents itself and where it keeps things.
@@ -95,6 +95,8 @@ pub(crate) struct Room {
     present: Mutex<BTreeMap<u64, Present>>,
     mail: Mutex<Option<MailSettings>>,
     pending: Mutex<Pending>,
+    /// Call sheets just published (day, version), to email out.
+    pub(crate) announce: Mutex<Vec<(Uuid, u32)>>,
 }
 
 impl Room {
@@ -131,7 +133,7 @@ impl Room {
             .cloned()
     }
 
-    fn send(&self, from: u64, to: Option<Uuid>, msg: ServerMsg) {
+    pub(crate) fn send(&self, from: u64, to: Option<Uuid>, msg: ServerMsg) {
         let _ = self.tx.send(Envelope { from, to, msg });
     }
 
@@ -314,6 +316,7 @@ impl Server {
             present: Mutex::new(BTreeMap::new()),
             mail: Mutex::new(None),
             pending: Mutex::new(Pending::default()),
+            announce: Mutex::new(Vec::new()),
         };
         let members = Members {
             members: vec![owner],
@@ -369,6 +372,7 @@ fn open_room(dir: &Path) -> Result<Room, String> {
         present: Mutex::new(BTreeMap::new()),
         mail: Mutex::new(mail),
         pending: Mutex::new(Pending::default()),
+        announce: Mutex::new(Vec::new()),
     })
 }
 
@@ -396,14 +400,19 @@ async fn alert_loop(server: Arc<Server>) {
             .map(|r| r.values().cloned().collect())
             .unwrap_or_default();
         for room in rooms {
-            let Some(by) = room
+            let by = room
                 .pending
                 .lock()
                 .ok()
-                .and_then(|mut p| p.take_if_ready(server.cfg.alert_quiet))
-            else {
+                .and_then(|mut p| p.take_if_ready(server.cfg.alert_quiet));
+            let published: Vec<(Uuid, u32)> = room
+                .announce
+                .lock()
+                .map(|mut a| std::mem::take(&mut *a))
+                .unwrap_or_default();
+            if by.is_none() && published.is_empty() {
                 continue;
-            };
+            }
             let Some(mail) = room.mail.lock().ok().and_then(|m| m.clone()) else {
                 continue;
             };
@@ -413,20 +422,31 @@ async fn alert_loop(server: Arc<Server>) {
                 .map(|ms| {
                     ms.members
                         .iter()
-                        .filter(|m| m.alerts && m.email.contains('@') && !by.contains(&m.name))
+                        .filter(|m| m.alerts && m.email.contains('@'))
                         .cloned()
                         .collect()
                 })
                 .unwrap_or_default();
             let emails: Vec<(String, String, String, String)> = {
                 let Ok(ws) = room.ws.lock() else { continue };
-                recipients
-                    .iter()
-                    .map(|m| {
-                        let (subject, body) = compose(&ws, &m.name, &by, &server.link(&m.token));
-                        (m.email.clone(), m.name.clone(), subject, body)
-                    })
-                    .collect()
+                let mut out = Vec::new();
+                if let Some(by) = &by {
+                    for m in recipients.iter().filter(|m| !by.contains(&m.name)) {
+                        let (subject, body) = compose(&ws, &m.name, by, &server.link(&m.token));
+                        out.push((m.email.clone(), m.name.clone(), subject, body));
+                    }
+                }
+                for (day, version) in &published {
+                    let Ok(p) = ws.published_call_sheet(*day, *version) else {
+                        continue;
+                    };
+                    for m in recipients.iter().filter(|m| m.name != p.by) {
+                        let (subject, body) =
+                            compose_published(&p, &m.name, &server.link(&m.token));
+                        out.push((m.email.clone(), m.name.clone(), subject, body));
+                    }
+                }
+                out
             };
             for (to, name, subject, body) in emails {
                 if let Err(e) = mail.send(&to, &name, &subject, &body).await {
@@ -731,10 +751,22 @@ fn on_message(
                     snapshot,
                 }];
             }
+            let before = ws.published_keys();
             match ws.apply_remote(&[(doc, bytes.clone())]) {
                 Ok(applied) if !applied.changed.is_empty() => {
+                    let published: Vec<(Uuid, u32)> = if ws.pro_on("publish_call_sheets") {
+                        ws.published_keys().difference(&before).copied().collect()
+                    } else {
+                        Vec::new()
+                    };
                     drop(ws);
-                    if kind == DocumentKind::Stripboard
+                    if !published.is_empty() {
+                        // A publish gets its own email instead of the
+                        // "schedule changed" one.
+                        if let Ok(mut a) = room.announce.lock() {
+                            a.extend(published);
+                        }
+                    } else if kind == DocumentKind::Stripboard
                         && let Ok(mut p) = room.pending.lock()
                     {
                         p.note(&member.name);

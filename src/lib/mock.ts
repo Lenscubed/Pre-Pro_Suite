@@ -14,6 +14,8 @@ import type {
   RestRules,
   ScheduleWarning,
   ScheduleVersions,
+  Publishing,
+  Opened,
   ScheduleCompare,
   DayOutOfDays,
   DoodMark,
@@ -78,6 +80,9 @@ interface MockProject {
   rules: RestRules;
   /** Schedule versions by id and the live schedule's name, like the core's stripboard maps. */
   versions: Record<string, { name: string; saved: string; days: MockProject["days"] }>;
+  /** Published call sheets keyed "<day>|<version>" and first opens keyed "<day>|<version>|<name>", like the core. */
+  published: Record<string, { day: string; version: number; published_at: string; by: string; sheet: CallSheet }>;
+  opened: Record<string, Opened>;
   scheduleName: string;
   /** Shots by id (fields incl. sid) and their order per scene, like the core. */
   shots: Record<string, Record<string, string>>;
@@ -329,6 +334,32 @@ function dayOutOfDays(): DayOutOfDays {
   };
 }
 
+function publishing(day: string): Publishing {
+  const live = callSheet(day);
+  const p = need();
+  const copies = Object.values(p.published).filter((x) => x.day === day).sort((a, b) => b.version - a.version);
+  const versions = copies.map((c) => {
+    const prefix = `${day}|${String(c.version).padStart(4, "0")}|`;
+    const opened = Object.entries(p.opened).filter(([k]) => k.startsWith(prefix)).map(([, o]) => o).sort((a, b) => a.at.localeCompare(b.at) || a.name.localeCompare(b.name));
+    return { version: c.version, published_at: c.published_at, by: c.by, opened };
+  });
+  const latest = copies[0];
+  if (!latest) return { day, versions, changed: false, not_opened: [] };
+  const frozen = { ...latest.sheet, day_count: live.day_count, production: live.production };
+  const seen = new Set<string>();
+  const opened = new Set(versions[0].opened.map((o) => o.name.trim().toLowerCase()));
+  const people = [...latest.sheet.crew.map((c) => c.member.name), ...latest.sheet.cast.map((c) => c.actor)].filter((n) => {
+    const k = n.trim().toLowerCase();
+    return k && !seen.has(k) && (seen.add(k), true);
+  });
+  return {
+    day,
+    versions,
+    changed: JSON.stringify(frozen) !== JSON.stringify(live),
+    not_opened: people.filter((n) => !opened.has(n.trim().toLowerCase())),
+  };
+}
+
 function callSheet(dayId: string): CallSheet {
   const b = board();
   const index = b.days.findIndex((d) => d.id === dayId);
@@ -423,6 +454,8 @@ export const mock = {
       dood: {},
       rules: { ...DEFAULT_RULES },
       versions: {},
+      published: {},
+      opened: {},
       scheduleName: "",
       shots: {},
       shotOrder: {},
@@ -841,6 +874,24 @@ export const mock = {
   },
   test_mail(): string {
     throw new Error("email alerts need the desktop app");
+  },
+  publish_call_sheet({ day, by }: { day: string; by: string }): Publishing {
+    const sheet = callSheet(day);
+    const p = need();
+    const version = Math.max(0, ...Object.values(p.published).filter((x) => x.day === day).map((x) => x.version)) + 1;
+    p.published[`${day}|${String(version).padStart(4, "0")}`] = { day, version, published_at: new Date().toISOString(), by: by.trim().slice(0, 80), sheet: structuredClone(sheet) };
+    return publishing(day);
+  },
+  call_sheet_publishing: ({ day }: { day: string }): Publishing => publishing(day),
+  /** Test hook: what the server does when someone opens the phone view. */
+  record_call_sheet_opened({ day, version, name }: { day: string; version: number; name: string }): boolean {
+    const k = `${day}|${String(version).padStart(4, "0")}|${name.trim().toLowerCase()}`;
+    if (!name.trim() || need().opened[k]) return false;
+    need().opened[k] = { name: name.trim(), at: new Date().toISOString() };
+    return true;
+  },
+  export_published_call_sheet_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
   },
   export_call_sheet_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");

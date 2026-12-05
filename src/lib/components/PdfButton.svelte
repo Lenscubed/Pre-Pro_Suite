@@ -6,10 +6,14 @@
   import { prefs } from "$lib/prefs.svelte";
   import type { Paper } from "$lib/types";
 
-  let { name, title = "Save every page as a PDF you can print, email or share", write }: {
+  let { name, title = "Save every page as a PDF you can print, email or share", write, what = "", quiet = false }: {
     /** Suggested file name, without .pdf. */
     name: string;
     title?: string;
+    /** Says what gets saved, e.g. "version 2", when a screen has two of these. */
+    what?: string;
+    /** A plain button instead of the main one. */
+    quiet?: boolean;
     write: (path: string, paper: Paper) => Promise<void>;
   } = $props();
 
@@ -51,8 +55,8 @@
     <option value="a4">A4</option>
   </select>
 {/if}
-<button class="btn primary" onclick={run} disabled={busy} {title}>
-  {inDesktopApp ? (busy ? "Saving…" : "Save PDF") : "Print"}
+<button class="btn" class:primary={!quiet} onclick={run} disabled={busy} {title}>
+  {inDesktopApp ? (busy ? "Saving…" : what ? `Save ${what} as PDF` : "Save PDF") : what ? `Print ${what}` : "Print"}
 </button>
 
 <style>

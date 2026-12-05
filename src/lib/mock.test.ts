@@ -68,4 +68,22 @@ describe("browser mock mirrors the core's rules", () => {
     mock.delete_schedule_version({ id: rain.id });
     expect(mock.schedule_versions().versions).toHaveLength(0);
   });
+
+  it("publishes call sheets and tracks opens", () => {
+    mock.close_project();
+    mock.create_project({ path: "/tmp/P", title: "P" });
+    mock.import_script({ source: "INT. BUS - NIGHT\n\nHi.\n", fileName: "s.fountain" });
+    const day = mock.add_shoot_day({ date: "2027-01-04" }).days[0].id;
+    mock.add_crew({ patch: { name: "Ana" } });
+    mock.add_crew({ patch: { name: "Ben" } });
+    let p = mock.publish_call_sheet({ day, by: "Jo" });
+    expect([p.versions[0].version, p.changed, p.not_opened]).toEqual([1, false, ["Ana", "Ben"]]);
+    expect(mock.record_call_sheet_opened({ day, version: 1, name: "ana" })).toBe(true);
+    expect(mock.record_call_sheet_opened({ day, version: 1, name: "Ana" })).toBe(false);
+    expect(mock.call_sheet_publishing({ day }).not_opened).toEqual(["Ben"]);
+    mock.update_call_times({ day, patch: { crew_call: "7am" } });
+    expect(mock.call_sheet_publishing({ day }).changed).toBe(true);
+    p = mock.publish_call_sheet({ day, by: "Jo" });
+    expect([p.versions[0].version, p.changed, p.not_opened.length]).toEqual([2, false, 2]);
+  });
 });

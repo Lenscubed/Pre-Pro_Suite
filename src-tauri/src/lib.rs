@@ -586,6 +586,40 @@ fn export_call_sheet_pdf(
 }
 
 #[tauri::command]
+fn publish_call_sheet(
+    state: State<AppState>,
+    day: String,
+    by: String,
+) -> CmdResult<prepro_core::Publishing> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.publish_call_sheet(day, &by))
+}
+
+#[tauri::command]
+fn call_sheet_publishing(
+    state: State<AppState>,
+    day: String,
+) -> CmdResult<prepro_core::Publishing> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.call_sheet_publishing(day))
+}
+
+#[tauri::command]
+fn export_published_call_sheet_pdf(
+    state: State<AppState>,
+    day: String,
+    version: u32,
+    path: String,
+    paper: Paper,
+) -> CmdResult<()> {
+    let day = parse_id(&day)?;
+    let mut sheet = with_ws(&state, |ws| ws.published_call_sheet(day, version))?.sheet;
+    sheet.production = format!("{} (version {version})", sheet.production);
+    let pdf = marked(&state, || prepro_pdf::call_sheet(&sheet, paper))?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
 fn shot_list(state: State<AppState>) -> CmdResult<Vec<SceneShots>> {
     with_ws(&state, |ws| Ok(ws.shot_list()))
 }
@@ -791,6 +825,9 @@ pub fn run() {
             update_cast_call,
             update_crew_call,
             export_call_sheet_pdf,
+            publish_call_sheet,
+            call_sheet_publishing,
+            export_published_call_sheet_pdf,
             shot_list,
             add_shot,
             update_shot,

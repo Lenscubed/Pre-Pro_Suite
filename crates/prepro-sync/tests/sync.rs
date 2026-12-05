@@ -318,4 +318,41 @@ async fn producer_and_crew_sync_through_a_server() {
     assert!(data.contains("\"day_number\":1"), "{data}");
     let bad = http_get(addr, "/api/phone/nonsense").await;
     assert!(bad.starts_with("HTTP/1.1 404"));
+
+    // Publishing: the phone shows the frozen copy, not later edits, and
+    // the producer sees who opened it.
+    a.ws(|w| {
+        w.set_pro(prepro_core::ProTools {
+            enabled: true,
+            features: vec!["publish_call_sheets".into()],
+        })
+    })
+    .unwrap();
+    let day = a.ws(|w| w.board().days[0].id);
+    let times = |call: &str| prepro_core::CallTimesPatch {
+        crew_call: Some(call.into()),
+        ..Default::default()
+    };
+    a.ws(|w| w.update_call_times(day, &times("7am"))).unwrap();
+    a.ws(|w| w.publish_call_sheet(day, "Jo")).unwrap();
+    a.ws(|w| w.update_call_times(day, &times("9am"))).unwrap();
+    let mut data = String::new();
+    for _ in 0..100 {
+        data = http_get(addr, &format!("/api/phone/{b_token}")).await;
+        if data.contains("\"published\":{\"version\":1") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(data.contains("\"published\":{\"version\":1"), "{data}");
+    assert!(data.contains("\"crew_call\":\"7am\""), "{data}");
+    until("producer sees Ana opened it", || {
+        a.ws(|w| {
+            w.call_sheet_publishing(day).unwrap().versions[0]
+                .opened
+                .iter()
+                .any(|o| o.name == "Ana Ruiz")
+        })
+    })
+    .await;
 }
