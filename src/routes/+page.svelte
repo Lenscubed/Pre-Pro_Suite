@@ -10,17 +10,70 @@
   import ScriptView from "$lib/components/ScriptView.svelte";
   import Welcome from "$lib/components/Welcome.svelte";
   import type { ProjectSummary } from "$lib/types";
+  import { api } from "$lib/api";
+  import { isEditing, listenForRemoteChanges, remote } from "$lib/remote.svelte";
+  import { onMount, untrack } from "svelte";
+  import Comments from "$lib/components/Comments.svelte";
+  import { refreshCounts, thread } from "$lib/comments.svelte";
 
   let summary = $state<ProjectSummary | null>(null);
   let nav = $state<Nav | null>(null);
+  let waiting = false;
+
+  onMount(() => {
+    listenForRemoteChanges();
+    // A refresh held back while someone typed runs once they leave the field.
+    const onblur = () => setTimeout(() => waiting && refresh(), 0);
+    document.addEventListener("focusout", onblur);
+    return () => document.removeEventListener("focusout", onblur);
+  });
+
+  $effect(() => {
+    if (remote.tick) untrack(refresh);
+  });
+
+  // A comment thread belongs to the screen it was opened on.
+  $effect(() => {
+    void nav;
+    untrack(() => (thread.open = null));
+  });
+
+  // Comment badges follow local and remote changes.
+  $effect(() => {
+    void remote.settled;
+    if (summary) untrack(refreshCounts);
+  });
+
+  // Tell the crew which screen this person is on ("who's in here").
+  $effect(() => {
+    if (summary) void api.setPlace(nav?.kind ?? "home").catch(() => {});
+  });
+
+  async function refresh() {
+    if (!summary) return;
+    if (isEditing()) {
+      waiting = true;
+      return;
+    }
+    waiting = false;
+    summary = await api.summary();
+    // Screens reload their data; the script editor merges changes itself.
+    remote.settled++;
+  }
   const palette = $derived(summary?.categories.map((c) => c.category) ?? []);
 </script>
+
+{#if summary && thread.open}
+  {#key thread.open.target}
+    <Comments target={thread.open.target} title={thread.open.title} onclose={() => (thread.open = null)} onchange={refreshCounts} />
+  {/key}
+{/if}
 
 {#if !summary}
   <Welcome onopen={(s) => (summary = s)} />
 {:else if nav?.kind === "script"}
   {@const doc = nav.doc}
-  <ScriptView {doc} {palette} onback={() => (nav = null)} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid })} />
+  <ScriptView {doc} {palette} readOnly={summary.read_only.includes("script")} onback={() => (nav = null)} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid })} />
 {:else if nav?.kind === "breakdown"}
   {@const doc = nav.doc}
   <BreakdownSheet {doc} {palette} sid={nav.sid ?? null} onback={() => (nav = { kind: "script", doc })} />
@@ -37,5 +90,5 @@
 {:else if nav?.kind === "department"}
   <DepartmentList {palette} category={nav.category} onback={() => (nav = null)} />
 {:else}
-  <Home {summary} onclose={() => (summary = null)} onnav={(n) => (nav = n)} />
+  <Home {summary} onclose={() => { summary = null; thread.open = null; }} onnav={(n) => (nav = n)} />
 {/if}

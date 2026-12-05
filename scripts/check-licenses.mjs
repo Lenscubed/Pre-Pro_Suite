@@ -13,7 +13,7 @@ const ALLOWED = new Set([
   "OFL-1.1", "MPL-2.0", "CDLA-Permissive-2.0", "Python-2.0", "BlueOak-1.0.0",
 ]);
 // Our own crates and packages are not third-party dependencies.
-const OWN = new Set(["pre-pro-suite", "prepro-core"]);
+const OWN = new Set(["pre-pro-suite", "prepro-core", "prepro-pdf", "prepro-sync"]);
 
 function allowed(expr) {
   if (!expr) return false;

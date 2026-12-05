@@ -8,14 +8,15 @@ Built first for student productions and solo indie filmmakers. Free and open sou
 
 ## Status
 
-Phase 0 (foundations) of the [roadmap](https://claude.ai/artifact/9q4x6JhdEPSGcf7sBnbWXS):
+Done so far, following the [roadmap](https://claude.ai/artifact/9q4x6JhdEPSGcf7sBnbWXS):
 
-- Project folder format with one Yjs document per piece of paperwork
-- Shared catalog of elements with hand editing
-- Disposable SQLite query index rebuilt from the documents
-- Production Home with the industry-standard breakdown colors, light and dark themes, and color patterns for colorblind users
+- **Phase 0–1:** project folder of Yjs documents, script import (Fountain and Final Draft), the screenplay editor, breakdown tag suggestions, breakdown sheets, department lists and PDFs.
+- **Phase 2:** stripboard and shooting schedule, cast, crew and locations, call sheets, shot lists and equipment lists, each with a PDF.
+- **Phase 3 (in progress):** working together. Sync through a self-hosted server (from the producer's laptop or in Docker) or a shared folder, per-person access checked by the server, invite links, and a read-only phone view of the call sheet. See the [hosting guide](server/README.md).
 
-Next is Phase 1: script import, the screenplay editor and breakdown tag suggestions.
+## Working together
+
+There is no official online service. A production connects its own computers: one laptop hosts, or the production runs the sync server itself, or everyone shares a synced folder. The [hosting guide](server/README.md) walks through each.
 
 ## Platforms
 
@@ -51,7 +52,10 @@ pnpm check-licenses         # fails if any dependency could block commercial pro
 | Path | What it is |
 | --- | --- |
 | `crates/prepro-core` | Project folder, Yjs documents, catalog, SQLite index. No UI code. |
-| `src-tauri` | Desktop shell: Tauri commands over `prepro-core`. |
+| `crates/prepro-pdf` | PDF output with Typst. |
+| `crates/prepro-sync` | Sync server (`prepro-server`), the app's sync client, and the phone view. |
+| `server` | Dockerfile, Compose files and the hosting guide. |
+| `src-tauri` | Desktop shell: Tauri commands over `prepro-core` and `prepro-sync`. |
 | `src` | Svelte UI. `src/lib/api.ts` is the only bridge to the core. |
 | `scripts/check-licenses.mjs` | Dependency license gate. |
 
@@ -63,6 +67,7 @@ My Film/
   docs/<uuid>.yjs       one Yjs document per piece of paperwork
   blobs/<sha256>        images and PDFs, stored once by content hash
   .index/index.sqlite   query index, safe to delete
+  .device/              this computer's identity and sync settings; never synced
 ```
 
 Copy the folder to back up or move the whole production.

@@ -7,14 +7,18 @@
 //! Ground rule for this crate and everything built on it: the app never
 //! generates story content. It stores, links and labels what people write.
 
+pub mod access;
 pub mod blobs;
 pub mod board;
 pub mod callsheet;
 pub mod catalog;
 pub mod categories;
+pub mod comments;
+pub mod device;
 pub mod equipment;
 pub mod error;
 pub mod fdx;
+pub mod folder;
 pub mod fountain;
 pub mod index;
 pub mod lexicon;
@@ -24,21 +28,27 @@ pub mod script;
 pub mod shots;
 pub mod stripboard;
 pub mod suggest;
+pub mod sync;
 pub mod workspace;
 
+pub use access::{Access, CrewRole, crew_roles};
 pub use board::{Board, BoardDay, BoardStrip, SceneStrip};
 pub use callsheet::{
     CallSheet, CallTimes, CallTimesPatch, CastCall, CastCallPatch, CrewCall, DayNeeds,
 };
 pub use catalog::{Catalog, Element};
 pub use categories::{CategoryStyle, Marking, default_palette};
+pub use comments::Comment;
+pub use device::{DeviceSettings, ServerLink};
 pub use equipment::{EquipmentItem, EquipmentPatch};
 pub use error::{Error, Result};
+pub use folder::{FolderStatus, FolderSync, SharedProject};
 pub use index::ElementUsage;
 pub use people::{CastMember, CastPatch, CrewMember, CrewPatch, Location, LocationPatch};
 pub use project::{DocumentKind, DocumentMeta, Manifest, Project};
 pub use script::{Scene, SceneTag, TagStatus};
 pub use shots::{SceneShots, Shot, ShotPatch};
 pub use stripboard::{DayPatch, ShootDay, Strip};
+pub use sync::Applied;
 pub use uuid::Uuid;
 pub use workspace::{CategoryCount, DepartmentItem, ImportResult, ProjectSummary, Workspace};

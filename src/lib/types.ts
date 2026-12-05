@@ -16,7 +16,8 @@ export type DocumentKind =
   | "shot_list"
   | "storyboard"
   | "equipment_list"
-  | "call_sheet";
+  | "call_sheet"
+  | "comments";
 
 export interface DocumentMeta {
   id: string;
@@ -36,6 +37,10 @@ export interface ProjectSummary {
   documents: DocumentMeta[];
   categories: CategoryCount[];
   element_total: number;
+  /** Paperwork this computer may only look at, in a shared project. */
+  read_only: DocumentKind[];
+  /** This person's access in plain words, when shared through a server. */
+  access: string | null;
 }
 
 export interface Element {
@@ -259,3 +264,115 @@ export interface EquipmentItem {
 }
 
 export type EquipmentPatch = Partial<Omit<EquipmentItem, "id" | "element">>;
+
+/** Mirrors prepro_core::FolderStatus. */
+export interface FolderStatus {
+  folder: string;
+  /** Other computers that have written to the shared project. */
+  others: number;
+  last_sync: string | null;
+  problem: string | null;
+}
+
+/** What the sync settings panel shows. */
+export interface SyncStatus {
+  folder: FolderStatus | null;
+}
+
+/** Mirrors prepro_core::SharedProject: a project found in a shared folder. */
+export interface SharedProject {
+  title: string;
+  project_id: string;
+  path: string;
+  computers: number;
+}
+
+/** Sent when changes from another computer arrive. */
+export interface RemoteChange {
+  docs: string[];
+  manifest: boolean;
+}
+
+/** Mirrors prepro_core::Access. Nothing ticked means view only. */
+export interface Access {
+  producer: boolean;
+  script: boolean;
+  breakdown: boolean;
+  schedule: boolean;
+}
+
+/** Mirrors prepro_sync::Member: one person on the server's crew list. */
+export interface Member {
+  id: string;
+  name: string;
+  email: string;
+  /** Their crew role, e.g. "Gaffer". It sets their starting access. */
+  role: string;
+  access: Access;
+  /** Their personal invite link: whoever has it can sign in as them. */
+  link: string;
+  alerts: boolean;
+}
+
+/** Mirrors prepro_sync::Present: someone connected right now. */
+export interface Present {
+  member: string;
+  name: string;
+  place: string;
+}
+
+/** Mirrors the app's ServerStatus. */
+export interface ServerStatus {
+  url: string | null;
+  connected: boolean;
+  server_name: string;
+  my_name: string;
+  access: Access | null;
+  access_text: string;
+  people: Present[];
+  members: Member[];
+  problem: string | null;
+  mail: MailView | null;
+  mail_result: [boolean, string] | null;
+  hosting: { address: string; setup_code: string } | null;
+}
+
+/** What an invite link leads to, before joining. */
+export interface InviteInfo {
+  production: string;
+  name: string;
+  access: string;
+  server: string;
+}
+
+/** The email account alerts go out from. The password is never sent back. */
+export interface MailView {
+  host: string;
+  port: number;
+  security: string;
+  username: string;
+  has_password: boolean;
+  from: string;
+}
+
+/** What the producer types to set up alerts. An empty password keeps the saved one. */
+export interface MailSettings {
+  host: string;
+  port: number;
+  security: string;
+  username: string;
+  password: string;
+  from: string;
+}
+
+/** Mirrors prepro_core::Comment. */
+export interface Comment {
+  id: string;
+  /** What it's about: "scene:<sid>", "day:<id>", "shot:<id>", "element:<id>"… */
+  target: string;
+  author: string;
+  text: string;
+  at: string;
+  resolved: boolean;
+  mentions: string[];
+}

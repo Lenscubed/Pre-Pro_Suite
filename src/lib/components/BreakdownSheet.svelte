@@ -2,10 +2,13 @@
   // A breakdown sheet: one page per scene listing everything it needs, in the
   // industry layout with a colored box per category. Built entirely from the
   // tags people accepted in the script; nothing here is typed twice.
+  import { untrack } from "svelte";
+  import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import type { CategoryStyle, DocumentMeta, Scene } from "$lib/types";
   import Mark from "./Mark.svelte";
   import PdfButton from "./PdfButton.svelte";
+  import CommentButton from "./CommentButton.svelte";
 
   let { doc, palette, sid = null, onback }: {
     doc: DocumentMeta;
@@ -20,11 +23,14 @@
   let showSuggested = $state(false);
 
   $effect(() => {
+    void remote.settled; // reload after changes from another computer
+    // Stay on the scene being looked at when reloading.
+    const keep = untrack(() => scenes[index]?.sid) ?? sid;
     api
       .scenes(doc.id)
       .then((s) => {
         scenes = s;
-        const i = s.findIndex((x) => x.sid === sid);
+        const i = s.findIndex((x) => x.sid === keep);
         index = i >= 0 ? i : 0;
       })
       .catch((e) => (error = errorText(e)));
@@ -54,6 +60,7 @@
       {#each scenes as s, i}<option value={i}>Scene {s.number}: {s.set}</option>{/each}
     </select>
     <button class="btn" disabled={index >= scenes.length - 1} onclick={() => index++}>Next →</button>
+    {#if scene}<CommentButton small={false} target="scene:{scene.sid}" title="Scene {scene.number}: {scene.set}" />{/if}
     <PdfButton
       name={`${doc.title} - Breakdown sheets`}
       write={(path, paper) => api.exportBreakdownPdf(doc.id, path, showSuggested, paper)}

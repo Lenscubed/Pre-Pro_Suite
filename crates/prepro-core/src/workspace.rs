@@ -26,6 +26,12 @@ pub struct Workspace {
     pub(crate) scripts: HashMap<Uuid, Doc>,
     /// The shooting schedule; created with the first shoot day.
     pub(crate) stripboard: Option<(Uuid, Stripboard)>,
+    /// Local changes waiting to be sent to other computers.
+    pub(crate) outbox: crate::sync::Outbox,
+    /// Everyone's comments; created with the first comment.
+    pub(crate) comments: Option<(Uuid, Doc)>,
+    /// What this computer may change; `None` means everything.
+    pub(crate) access: Option<crate::access::Access>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +49,12 @@ pub struct ProjectSummary {
     /// Every palette category in order, with how many elements it has.
     pub categories: Vec<CategoryCount>,
     pub element_total: u64,
+    /// Paperwork this computer may only look at (a shared project where the
+    /// producer gave narrower access). Empty when everything is editable.
+    pub read_only: Vec<DocumentKind>,
+    /// This person's access in plain words, when the project is shared
+    /// through a server; `None` otherwise.
+    pub access: Option<String>,
 }
 
 /// The result of importing a script.
@@ -70,29 +82,36 @@ impl Workspace {
         Self::load(Project::open(root)?)
     }
 
+    /// Makes a local copy of a project shared from another computer. It
+    /// starts empty and fills in as changes arrive.
+    pub fn create_from_manifest(
+        root: impl AsRef<Path>,
+        manifest: &crate::project::Manifest,
+    ) -> Result<Self> {
+        Self::load(Project::create_from_manifest(root, manifest)?)
+    }
+
     fn load(project: Project) -> Result<Self> {
         let catalog = Catalog::new(project.load_doc(project.catalog_id())?);
         let index = Index::open(&project.index_path())?;
+        let outbox = crate::sync::Outbox::default();
+        outbox.watch(project.catalog_id(), catalog.doc());
         let mut ws = Self {
             project,
             catalog,
             index,
             scripts: HashMap::new(),
             stripboard: None,
+            outbox,
+            comments: None,
+            access: None,
         };
-        let board = ws
-            .project
-            .manifest()
-            .documents
-            .iter()
-            .find(|d| d.kind == DocumentKind::Stripboard)
-            .map(|d| d.id);
-        if let Some(id) = board {
-            ws.stripboard = Some((id, Stripboard::new(ws.project.load_doc(id)?)));
-        }
+        ws.adopt_canonical_stripboard()?;
+        ws.adopt_comments()?;
         let ids: Vec<Uuid> = ws.script_ids();
         for id in ids {
             let doc = ws.project.load_doc(id)?;
+            ws.outbox.watch(id, &doc);
             ws.scripts.insert(id, doc);
         }
         ws.reindex()?;
@@ -107,6 +126,10 @@ impl Workspace {
             .filter(|d| d.kind == DocumentKind::Script)
             .map(|d| d.id)
             .collect()
+    }
+
+    pub(crate) fn reindex_pub(&mut self) -> Result<()> {
+        self.reindex()
     }
 
     fn reindex(&mut self) -> Result<()> {
@@ -140,6 +163,8 @@ impl Workspace {
             path: self.project.root().display().to_string(),
             documents: self.project.manifest().documents.clone(),
             element_total: counts.iter().map(|(_, n)| n).sum(),
+            read_only: self.read_only_kinds(),
+            access: self.access.map(|a| a.describe()),
             categories,
         })
     }
@@ -197,6 +222,7 @@ impl Workspace {
     }
 
     pub fn add_document(&mut self, kind: DocumentKind, title: &str) -> Result<DocumentMeta> {
+        self.require(kind)?;
         let meta = self.project.add_document(kind, title)?;
         if kind == DocumentKind::Script {
             self.scripts
@@ -207,6 +233,7 @@ impl Workspace {
     }
 
     pub fn set_palette(&mut self, palette: Vec<CategoryStyle>) -> Result<()> {
+        self.require_producer()?;
         self.project.set_palette(palette)
     }
 
@@ -214,6 +241,7 @@ impl Workspace {
     /// text) as a new script document and suggests breakdown tags for it. The
     /// writer's text is stored exactly as parsed.
     pub fn import_script(&mut self, source: &str, fallback_title: &str) -> Result<ImportResult> {
+        self.require(DocumentKind::Script)?;
         let parsed = if fdx::looks_like_fdx(source) {
             fdx::parse(source)?
         } else {
@@ -229,6 +257,8 @@ impl Workspace {
         let meta = self.project.add_document(DocumentKind::Script, title)?;
         let doc = script::new_doc();
         script::write(&doc, &parsed);
+        self.outbox.watch(meta.id, &doc);
+        self.outbox.announce(meta.id, &doc);
         self.scripts.insert(meta.id, doc);
         let suggestions = self.suggest_in(meta.id)?;
         self.save_script(meta.id)?;
@@ -312,8 +342,10 @@ impl Workspace {
     }
 
     fn save_script(&mut self, id: Uuid) -> Result<()> {
-        self.project.save_doc(id, self.script(id)?)?;
-        self.reindex()
+        self.script(id)?;
+        let result = self.commit(id, DocumentKind::Script);
+        self.reindex()?;
+        result
     }
 
     fn check_category(&self, id: &str) -> Result<()> {
@@ -329,9 +361,9 @@ impl Workspace {
     }
 
     pub(crate) fn persist_catalog(&mut self) -> Result<()> {
-        self.project
-            .save_doc(self.project.catalog_id(), self.catalog.doc())?;
-        self.reindex()
+        let result = self.commit(self.project.catalog_id(), DocumentKind::Catalog);
+        self.reindex()?;
+        result
     }
 }
 

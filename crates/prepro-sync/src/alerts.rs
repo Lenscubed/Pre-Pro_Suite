@@ -1,0 +1,244 @@
+//! Change alerts: when the schedule or call sheets change, the server emails
+//! the crew a short note with their own link. There is no official mail
+//! service; alerts go out through the production's own email account, which
+//! the producer sets up once. Each person can be left out of alerts.
+//!
+//! Changes are gathered until things have been quiet for a few minutes, so
+//! a producer moving ten strips sends one email, not ten.
+
+use std::time::{Duration, Instant};
+
+use lettre::message::{Mailbox, header::ContentType};
+use lettre::transport::smtp::authentication::Credentials;
+use lettre::transport::smtp::client::{Tls, TlsParameters};
+use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
+use prepro_core::Workspace;
+use serde::{Deserialize, Serialize};
+
+/// How to send email: the production's own account.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MailSettings {
+    /// e.g. `smtp.gmail.com`.
+    pub host: String,
+    /// 587 for STARTTLS (most providers), 465 for TLS.
+    pub port: u16,
+    /// `starttls`, `tls`, or `none` (only for a mail server on the same network).
+    pub security: String,
+    pub username: String,
+    /// Kept only on the server. Never sent back to the app.
+    #[serde(default)]
+    pub password: String,
+    /// The address emails come from, e.g. `office@myfilm.com`.
+    pub from: String,
+}
+
+/// The settings as the app sees them: no password, only whether one is set.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MailView {
+    pub host: String,
+    pub port: u16,
+    pub security: String,
+    pub username: String,
+    pub has_password: bool,
+    pub from: String,
+}
+
+impl MailSettings {
+    pub fn view(&self) -> MailView {
+        MailView {
+            host: self.host.clone(),
+            port: self.port,
+            security: self.security.clone(),
+            username: self.username.clone(),
+            has_password: !self.password.is_empty(),
+            from: self.from.clone(),
+        }
+    }
+
+    fn transport(&self) -> Result<AsyncSmtpTransport<Tokio1Executor>, String> {
+        crate::client::tls();
+        let host = self.host.trim();
+        if host.is_empty() {
+            return Err("set the email server first".into());
+        }
+        let tls = || {
+            TlsParameters::new(host.to_owned())
+                .map_err(|e| format!("couldn't set up a secure connection to {host}: {e}"))
+        };
+        let mut b = AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(host)
+            .port(self.port)
+            .timeout(Some(Duration::from_secs(20)));
+        b = match self.security.as_str() {
+            "tls" => b.tls(Tls::Wrapper(tls()?)),
+            "none" => b.tls(Tls::None),
+            _ => b.tls(Tls::Required(tls()?)),
+        };
+        if !self.username.is_empty() {
+            b = b.credentials(Credentials::new(
+                self.username.clone(),
+                self.password.clone(),
+            ));
+        }
+        Ok(b.build())
+    }
+
+    /// Sends one plain-text email.
+    pub async fn send(
+        &self,
+        to: &str,
+        to_name: &str,
+        subject: &str,
+        body: &str,
+    ) -> Result<(), String> {
+        let from: Mailbox = self
+            .from
+            .trim()
+            .parse()
+            .map_err(|_| format!("\"{}\" isn't an email address", self.from))?;
+        let to: Mailbox = format!("{} <{}>", to_name.replace(['<', '>', '"'], ""), to.trim())
+            .parse()
+            .or_else(|_| to.trim().parse())
+            .map_err(|_| format!("\"{to}\" isn't an email address"))?;
+        let msg = Message::builder()
+            .from(from)
+            .to(to)
+            .subject(subject)
+            .header(ContentType::TEXT_PLAIN)
+            .body(body.to_owned())
+            .map_err(|e| e.to_string())?;
+        self.transport()?
+            .send(msg)
+            .await
+            .map(|_| ())
+            .map_err(|e| format!("the email server said no: {e}"))
+    }
+}
+
+/// Changes waiting to be announced.
+#[derive(Debug, Default)]
+pub(crate) struct Pending {
+    since: Option<Instant>,
+    last: Option<Instant>,
+    by: Vec<String>,
+}
+
+impl Pending {
+    pub(crate) fn note(&mut self, who: &str) {
+        let now = Instant::now();
+        self.since.get_or_insert(now);
+        self.last = Some(now);
+        if !self.by.iter().any(|b| b == who) {
+            self.by.push(who.to_owned());
+        }
+    }
+
+    /// Takes the batch once it has been quiet for `quiet`, or has waited
+    /// for 30 minutes in all.
+    pub(crate) fn take_if_ready(&mut self, quiet: Duration) -> Option<Vec<String>> {
+        let (since, last) = (self.since?, self.last?);
+        if last.elapsed() >= quiet || since.elapsed() >= Duration::from_secs(30 * 60) {
+            let by = std::mem::take(&mut self.by);
+            *self = Self::default();
+            Some(by)
+        } else {
+            None
+        }
+    }
+}
+
+fn nice_date(iso: &str) -> String {
+    chrono::NaiveDate::parse_from_str(iso, "%Y-%m-%d")
+        .map(|d| d.format("%A, %B %-d").to_string())
+        .unwrap_or_else(|_| {
+            if iso.is_empty() {
+                "no date yet".into()
+            } else {
+                iso.to_owned()
+            }
+        })
+}
+
+/// The email for one person.
+pub(crate) fn compose(
+    ws: &Workspace,
+    to_name: &str,
+    by: &[String],
+    link: &str,
+) -> (String, String) {
+    let title = ws.project().manifest().title.clone();
+    let subject = format!("{title}: the schedule changed");
+    let mut body =
+        format!("Hi {to_name},\n\nThe shooting schedule or call sheets for \"{title}\" changed");
+    if !by.is_empty() {
+        body.push_str(&format!(" (by {})", by.join(", ")));
+    }
+    body.push_str(".\n\n");
+    let board = ws.board();
+    for (i, d) in board.days.iter().enumerate() {
+        let call = ws
+            .call_sheet(d.id)
+            .map(|s| s.times.crew_call)
+            .unwrap_or_default();
+        let scenes: Vec<String> = d
+            .strips
+            .iter()
+            .filter_map(|s| match s {
+                prepro_core::BoardStrip::Scene { scene } => Some(scene.number.clone()),
+                _ => None,
+            })
+            .collect();
+        body.push_str(&format!("Day {} · {}", i + 1, nice_date(&d.date)));
+        if !call.is_empty() {
+            body.push_str(&format!(" · crew call {call}"));
+        }
+        if !scenes.is_empty() {
+            body.push_str(&format!(" · scenes {}", scenes.join(", ")));
+        }
+        body.push('\n');
+    }
+    body.push_str(&format!(
+        "\nYour call sheet, always up to date: {link}\n\n\
+         To stop these emails, ask your producer to turn off alerts for you.\n\
+         Sent by your production's Pre-Pro Suite sync server.\n"
+    ));
+    (subject, body)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn waits_for_things_to_go_quiet() {
+        let mut p = Pending::default();
+        assert!(p.take_if_ready(Duration::ZERO).is_none());
+        p.note("Jo");
+        p.note("Ana");
+        p.note("Jo");
+        assert!(p.take_if_ready(Duration::from_secs(60)).is_none());
+        assert_eq!(
+            p.take_if_ready(Duration::ZERO),
+            Some(vec!["Jo".into(), "Ana".into()])
+        );
+        assert!(p.take_if_ready(Duration::ZERO).is_none());
+    }
+
+    #[test]
+    fn writes_a_plain_note() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("p"), "The Long Night").unwrap();
+        ws.import_script("INT. KITCHEN - NIGHT\n\nHi.\n", "x")
+            .unwrap();
+        let day = ws.add_shoot_day("2027-01-04").unwrap().days[0].id;
+        let sid = ws.board().unscheduled[0].sid.clone();
+        ws.move_strip(&sid, Some(day), 0).unwrap();
+        let (subject, body) = compose(&ws, "Ana", &["Jo".into()], "https://x/join/abc");
+        assert_eq!(subject, "The Long Night: the schedule changed");
+        assert!(body.contains("(by Jo)"), "{body}");
+        assert!(
+            body.contains("Day 1 · Monday, January 4 · scenes 1"),
+            "{body}"
+        );
+        assert!(body.contains("https://x/join/abc"));
+    }
+}

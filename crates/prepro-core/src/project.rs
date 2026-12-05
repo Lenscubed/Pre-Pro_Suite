@@ -42,6 +42,8 @@ pub enum DocumentKind {
     Storyboard,
     EquipmentList,
     CallSheet,
+    /// Everyone's comments. Anyone on a shared production may add to it.
+    Comments,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,6 +62,10 @@ pub struct Manifest {
     pub created_at: DateTime<Utc>,
     pub palette: Vec<CategoryStyle>,
     pub documents: Vec<DocumentMeta>,
+    /// When the title or palette last changed. When two computers merge their
+    /// manifests, the later change wins; documents are merged by id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<DateTime<Utc>>,
 }
 
 /// An open project folder.
@@ -102,6 +108,7 @@ impl Project {
                 created_at: now,
                 palette: default_palette(),
                 documents: vec![catalog.clone()],
+                updated_at: None,
             },
             root,
         };
@@ -112,6 +119,28 @@ impl Project {
         fs::create_dir_all(&index_dir).at(&index_dir)?;
         let ignore = index_dir.join(".gitignore");
         fs::write(&ignore, "*\n").at(&ignore)?;
+        Ok(project)
+    }
+
+    /// Makes a local copy of a project that lives on other computers, from
+    /// their manifest. Every document starts empty and fills in as it syncs.
+    pub fn create_from_manifest(root: impl AsRef<Path>, manifest: &Manifest) -> Result<Self> {
+        let root = root.as_ref().to_path_buf();
+        if manifest.format_version > FORMAT_VERSION {
+            return Err(Error::NewerFormat {
+                found: manifest.format_version,
+                supported: FORMAT_VERSION,
+            });
+        }
+        validate_palette(&manifest.palette).map_err(Error::Invalid)?;
+        let mut project = Self::create(&root, &manifest.title)?;
+        // Throw away the fresh catalog and take on the shared identity.
+        fs::remove_file(project.doc_path(project.catalog_id())).at(&root)?;
+        project.manifest = manifest.clone();
+        for d in &project.manifest.documents {
+            project.save_doc(d.id, &Doc::new())?;
+        }
+        project.write_manifest()?;
         Ok(project)
     }
 
@@ -168,6 +197,27 @@ impl Project {
 
     /// Adds a new, empty document of `kind` and saves the manifest.
     pub fn add_document(&mut self, kind: DocumentKind, title: &str) -> Result<DocumentMeta> {
+        self.add_document_with_id(kind, title, Uuid::new_v4())
+    }
+
+    /// The id the stripboard gets when it is first made. It is derived from
+    /// the project id so that two computers that each start a schedule while
+    /// offline end up editing the same document.
+    pub fn stripboard_id(&self) -> Uuid {
+        Uuid::new_v5(&self.manifest.id, b"stripboard")
+    }
+
+    /// The id the comments document gets, derived like the stripboard's.
+    pub fn comments_id(&self) -> Uuid {
+        Uuid::new_v5(&self.manifest.id, b"comments")
+    }
+
+    pub(crate) fn add_document_with_id(
+        &mut self,
+        kind: DocumentKind,
+        title: &str,
+        id: Uuid,
+    ) -> Result<DocumentMeta> {
         if kind == DocumentKind::Catalog {
             return Err(Error::Invalid("a project has exactly one catalog".into()));
         }
@@ -175,8 +225,11 @@ impl Project {
         if title.is_empty() {
             return Err(Error::Invalid("the document needs a title".into()));
         }
+        if self.manifest.documents.iter().any(|d| d.id == id) {
+            return Err(Error::Invalid("that document already exists".into()));
+        }
         let meta = DocumentMeta {
-            id: Uuid::new_v4(),
+            id,
             kind,
             title: title.to_owned(),
             created_at: Utc::now(),
@@ -191,7 +244,47 @@ impl Project {
     pub fn set_palette(&mut self, palette: Vec<CategoryStyle>) -> Result<()> {
         validate_palette(&palette).map_err(Error::Invalid)?;
         self.manifest.palette = palette;
+        self.manifest.updated_at = Some(Utc::now());
         self.write_manifest()
+    }
+
+    /// Merges another computer's manifest into this one: documents it has
+    /// that we lack are added (empty, ready to sync), and its title and
+    /// palette win if they were changed later. Returns the added documents.
+    pub fn merge_manifest(&mut self, other: &Manifest) -> Result<Vec<DocumentMeta>> {
+        if other.id != self.manifest.id {
+            return Err(Error::Invalid(
+                "those changes belong to a different project".into(),
+            ));
+        }
+        let mut changed = false;
+        let mut added = Vec::new();
+        for d in &other.documents {
+            if d.kind == DocumentKind::Catalog
+                || self.manifest.documents.iter().any(|m| m.id == d.id)
+            {
+                continue;
+            }
+            if !self.doc_path(d.id).is_file() {
+                self.save_doc(d.id, &Doc::new())?;
+            }
+            self.manifest.documents.push(d.clone());
+            added.push(d.clone());
+            changed = true;
+        }
+        if other.updated_at > self.manifest.updated_at
+            && validate_palette(&other.palette).is_ok()
+            && !other.title.trim().is_empty()
+        {
+            self.manifest.title = other.title.clone();
+            self.manifest.palette = other.palette.clone();
+            self.manifest.updated_at = other.updated_at;
+            changed = true;
+        }
+        if changed {
+            self.write_manifest()?;
+        }
+        Ok(added)
     }
 
     pub fn doc_path(&self, id: Uuid) -> PathBuf {

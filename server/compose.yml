@@ -1,0 +1,32 @@
+# Pre-Pro Suite sync server on a rented or home server with its own web
+# address, with automatic HTTPS from Caddy. See server/README.md.
+#
+#   1. Point your domain (e.g. sync.myfilm.com) at this server.
+#   2. Put PREPRO_DOMAIN=sync.myfilm.com in a file named .env next to this one.
+#   3. docker compose up -d
+#   4. docker compose logs prepro   (shows the setup code)
+services:
+  prepro:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    environment:
+      PREPRO_PUBLIC_URL: https://${PREPRO_DOMAIN:?set PREPRO_DOMAIN in .env}
+      PREPRO_NAME: ${PREPRO_NAME:-Our sync server}
+    volumes:
+      - prepro-data:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    command: caddy reverse-proxy --from ${PREPRO_DOMAIN} --to prepro:7878
+    volumes:
+      - caddy-data:/data
+
+volumes:
+  prepro-data:
+  caddy-data:

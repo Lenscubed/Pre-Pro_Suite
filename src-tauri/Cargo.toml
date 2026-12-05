@@ -23,3 +23,5 @@ serde_json.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 base64 = "0.22"
+prepro-sync.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time"] }

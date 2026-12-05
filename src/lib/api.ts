@@ -29,6 +29,15 @@ import type {
   Paper,
   ProjectSummary,
   Scene,
+  SharedProject,
+  SyncStatus,
+  Access,
+  InviteInfo,
+  Member,
+  ServerStatus,
+  MailSettings,
+  MailView,
+  Comment,
 } from "./types";
 
 export const inDesktopApp = isTauri();
@@ -105,7 +114,46 @@ export const api = {
     call<void>("export_breakdown_pdf", { id, path, includeSuggested, paper }),
   exportDepartmentPdf: (category: string, path: string, paper: Paper) =>
     call<void>("export_department_pdf", { category, path, paper }),
+  syncStatus: () => call<SyncStatus>("sync_status"),
+  shareToFolder: (folder: string) => call<SyncStatus>("share_to_folder", { folder }),
+  stopFolderSync: () => call<SyncStatus>("stop_folder_sync"),
+  findSharedProjects: (folder: string) => call<SharedProject[]>("find_shared_projects", { folder }),
+  joinSharedProject: (shared: string, path: string) =>
+    call<ProjectSummary>("join_shared_project", { shared, path }),
+  serverStatus: () => call<ServerStatus>("server_status"),
+  hostHere: (name: string, email: string) => call<ServerStatus>("host_here", { name, email }),
+  connectServer: (url: string, setupCode: string, name: string, email: string) =>
+    call<ServerStatus>("connect_server", { url, setupCode, name, email }),
+  stopServerSync: () => call<ServerStatus>("stop_server_sync"),
+  checkInvite: (link: string) => call<InviteInfo>("check_invite", { link }),
+  joinWithLink: (link: string, path: string) => call<ProjectSummary>("join_with_link", { link, path }),
+  setPlace: (place: string) => call<void>("set_place", { place }),
+  members: () => call<Member[]>("members"),
+  /** Leave out `access` to use the role's starting access. */
+  invite: (name: string, email: string, role: string, access?: Access) =>
+    call<Member[]>("invite", { name, email, role, access: access ?? null }),
+  /** A new role without `access` resets their access to the role's. */
+  updateMember: (member: string, change: { role?: string; access?: Access; alerts?: boolean; email?: string }) =>
+    call<Member[]>("update_member", { member, role: change.role ?? null, access: change.access ?? null, alerts: change.alerts ?? null, email: change.email ?? null }),
+  removeMember: (member: string) => call<Member[]>("remove_member", { member }),
+  newLink: (member: string) => call<Member[]>("new_link", { member }),
+  getMail: () => call<MailView | null>("get_mail"),
+  setMail: (settings: MailSettings | null) => call<MailView | null>("set_mail", { settings }),
+  testMail: (to: string) => call<string>("test_mail", { to }),
+  comments: (target?: string) => call<Comment[]>("comments", { target: target ?? null }),
+  commentCounts: () => call<Record<string, number>>("comment_counts"),
+  addComment: (target: string, author: string, text: string) => call<Comment[]>("add_comment", { target, author, text }),
+  resolveComment: (id: string, resolved: boolean) => call<Comment[]>("resolve_comment", { id, resolved }),
+  removeComment: (id: string) => call<Comment[]>("remove_comment", { id }),
 };
+
+/** Asks for a folder. Only works in the desktop app. */
+export async function pickFolder(): Promise<string | null> {
+  if (!inDesktopApp) return null;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ directory: true, multiple: false });
+  return typeof picked === "string" ? picked : null;
+}
 
 /**
  * Asks where to save, then writes the PDF there. Returns the path, or null if

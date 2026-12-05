@@ -311,8 +311,9 @@ impl Workspace {
             .stripboard
             .as_ref()
             .expect("a day exists, so the stripboard does");
+        let id = *id;
         set_day_fields(b.doc(), day, fields);
-        self.project.save_doc(*id, b.doc())?;
+        self.commit(id, crate::project::DocumentKind::Stripboard)?;
         self.call_sheet(day)
     }
 

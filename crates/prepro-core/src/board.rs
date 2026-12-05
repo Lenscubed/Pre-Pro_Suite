@@ -144,11 +144,14 @@ impl Workspace {
 
     /// The stripboard document, created on first use.
     fn stripboard_mut(&mut self) -> Result<&Stripboard> {
+        self.require(DocumentKind::Stripboard)?;
         if self.stripboard.is_none() {
-            let meta = self
-                .project
-                .add_document(DocumentKind::Stripboard, "Stripboard")?;
+            let id = self.project.stripboard_id();
+            let meta =
+                self.project
+                    .add_document_with_id(DocumentKind::Stripboard, "Stripboard", id)?;
             let board = Stripboard::new(crate::script::new_doc());
+            self.outbox.watch(meta.id, board.doc());
             self.project.save_doc(meta.id, board.doc())?;
             self.stripboard = Some((meta.id, board));
         }
@@ -157,8 +160,8 @@ impl Workspace {
 
     fn change_board(&mut self, f: impl FnOnce(&Stripboard) -> Result<()>) -> Result<Board> {
         f(self.stripboard_mut()?)?;
-        let (id, b) = self.stripboard.as_ref().expect("created above");
-        self.project.save_doc(*id, b.doc())?;
+        let (id, _) = self.stripboard.as_ref().expect("created above");
+        self.commit(*id, DocumentKind::Stripboard)?;
         Ok(self.board())
     }
 

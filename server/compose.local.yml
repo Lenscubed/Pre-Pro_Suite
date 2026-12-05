@@ -1,0 +1,23 @@
+# Pre-Pro Suite sync server on a computer at home or in the production
+# office, for crew on the same network (or on Tailscale). See server/README.md.
+#
+#   1. Put PREPRO_ADDRESS=http://192.168.1.20:7878 (this computer's address)
+#      in a file named .env next to this one.
+#   2. docker compose -f compose.local.yml up -d
+#   3. docker compose -f compose.local.yml logs prepro   (shows the setup code)
+services:
+  prepro:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "7878:7878"
+    environment:
+      PREPRO_PUBLIC_URL: ${PREPRO_ADDRESS:?set PREPRO_ADDRESS in .env}
+      PREPRO_NAME: ${PREPRO_NAME:-Our sync server}
+    volumes:
+      - prepro-data:/data
+
+volumes:
+  prepro-data:

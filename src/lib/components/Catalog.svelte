@@ -2,6 +2,7 @@
   // Hand editing for the shared catalog of elements. The script breakdown
   // (Phase 1) fills the same catalog automatically; people can always add,
   // fix or remove entries here.
+  import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import type { CategoryStyle, Element } from "$lib/types";
   import Mark from "./Mark.svelte";
@@ -27,6 +28,7 @@
 
   $effect(() => {
     void query;
+    void remote.settled; // reload after changes from another computer
     refresh();
   });
 

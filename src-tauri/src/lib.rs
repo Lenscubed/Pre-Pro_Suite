@@ -8,7 +8,7 @@ use base64::engine::general_purpose::STANDARD as B64;
 use prepro_core::Uuid;
 use prepro_core::catalog::ElementPatch;
 use prepro_core::{
-    Board, CallSheet, CallTimesPatch, CastCallPatch, CastMember, CastPatch, CategoryStyle,
+    Board, CallSheet, CallTimesPatch, CastCallPatch, CastMember, CastPatch, CategoryStyle, Comment,
     CrewMember, CrewPatch, DayPatch, DepartmentItem, DocumentKind, DocumentMeta, Element,
     EquipmentItem, EquipmentPatch, ImportResult, Location, LocationPatch, ProjectSummary, Scene,
     SceneShots, ShotPatch, Workspace,
@@ -16,20 +16,29 @@ use prepro_core::{
 use prepro_pdf::Paper;
 use tauri::State;
 
-/// The open project, if any. One project per window for now.
+mod remote;
+mod sync;
+
+/// The open project, if any, and how it syncs. One project per window for now.
+///
+/// Lock order: `folder` before `ws`, always, so the sync loop and commands
+/// never deadlock.
 #[derive(Default)]
-struct AppState(Mutex<Option<Workspace>>);
+pub(crate) struct AppState {
+    pub(crate) ws: Mutex<Option<Workspace>>,
+    pub(crate) folder: Mutex<sync::FolderState>,
+    pub(crate) remote: remote::RemoteState,
+}
 
 type CmdResult<T> = Result<T, String>;
+
+const UNAVAILABLE: &str = "the app state is unavailable";
 
 fn with_ws<T>(
     state: &State<AppState>,
     f: impl FnOnce(&mut Workspace) -> prepro_core::Result<T>,
 ) -> CmdResult<T> {
-    let mut guard = state
-        .0
-        .lock()
-        .map_err(|_| "the app state is unavailable".to_string())?;
+    let mut guard = state.ws.lock().map_err(|_| UNAVAILABLE.to_string())?;
     let ws = guard.as_mut().ok_or("no project is open")?;
     f(ws).map_err(|e| e.to_string())
 }
@@ -39,30 +48,52 @@ fn default_palette() -> Vec<CategoryStyle> {
     prepro_core::default_palette()
 }
 
+/// Makes `ws` the open project, stopping any sync of the previous one and
+/// resuming this one's.
+pub(crate) fn set_open(
+    app: &tauri::AppHandle,
+    state: &State<'_, AppState>,
+    ws: Option<Workspace>,
+) -> CmdResult<()> {
+    state.remote.stop();
+    let mut folder = state.folder.lock().map_err(|_| UNAVAILABLE)?;
+    let mut guard = state.ws.lock().map_err(|_| UNAVAILABLE)?;
+    folder.stop();
+    *guard = ws;
+    if let Some(ws) = guard.as_mut() {
+        folder.resume(ws);
+        state.remote.resume(app, ws);
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn create_project(
+    app: tauri::AppHandle,
     state: State<AppState>,
     path: String,
     title: String,
 ) -> CmdResult<ProjectSummary> {
     let ws = Workspace::create(&path, &title).map_err(|e| e.to_string())?;
     let summary = ws.summary().map_err(|e| e.to_string())?;
-    *state.0.lock().map_err(|_| "the app state is unavailable")? = Some(ws);
+    set_open(&app, &state, Some(ws))?;
     Ok(summary)
 }
 
 #[tauri::command]
-fn open_project(state: State<AppState>, path: String) -> CmdResult<ProjectSummary> {
+fn open_project(
+    app: tauri::AppHandle,
+    state: State<AppState>,
+    path: String,
+) -> CmdResult<ProjectSummary> {
     let ws = Workspace::open(&path).map_err(|e| e.to_string())?;
-    let summary = ws.summary().map_err(|e| e.to_string())?;
-    *state.0.lock().map_err(|_| "the app state is unavailable")? = Some(ws);
-    Ok(summary)
+    set_open(&app, &state, Some(ws))?;
+    with_ws(&state, |ws| ws.summary())
 }
 
 #[tauri::command]
-fn close_project(state: State<AppState>) -> CmdResult<()> {
-    *state.0.lock().map_err(|_| "the app state is unavailable")? = None;
-    Ok(())
+fn close_project(app: tauri::AppHandle, state: State<AppState>) -> CmdResult<()> {
+    set_open(&app, &state, None)
 }
 
 #[tauri::command]
@@ -502,6 +533,38 @@ fn write_pdf(path: &str, pdf: &[u8]) -> CmdResult<()> {
     std::fs::write(path, pdf).map_err(|e| format!("couldn't save the PDF to {path}: {e}"))
 }
 
+#[tauri::command]
+fn comments(state: State<AppState>, target: Option<String>) -> CmdResult<Vec<Comment>> {
+    with_ws(&state, |ws| Ok(ws.comments(target.as_deref())))
+}
+
+#[tauri::command]
+fn comment_counts(state: State<AppState>) -> CmdResult<std::collections::BTreeMap<String, usize>> {
+    with_ws(&state, |ws| Ok(ws.comment_counts()))
+}
+
+#[tauri::command]
+fn add_comment(
+    state: State<AppState>,
+    target: String,
+    author: String,
+    text: String,
+) -> CmdResult<Vec<Comment>> {
+    with_ws(&state, |ws| ws.add_comment(&target, &author, &text))
+}
+
+#[tauri::command]
+fn resolve_comment(state: State<AppState>, id: String, resolved: bool) -> CmdResult<Vec<Comment>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.resolve_comment(id, resolved))
+}
+
+#[tauri::command]
+fn remove_comment(state: State<AppState>, id: String) -> CmdResult<Vec<Comment>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_comment(id))
+}
+
 fn parse_id(id: &str) -> CmdResult<Uuid> {
     Uuid::parse_str(id).map_err(|_| format!("not a valid id: {id}"))
 }
@@ -511,6 +574,10 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
+        .setup(|app| {
+            sync::start_loop(app.handle().clone());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             default_palette,
             create_project,
@@ -567,6 +634,31 @@ pub fn run() {
             remove_equipment,
             equipment_from_breakdown,
             export_equipment_pdf,
+            sync::sync_status,
+            sync::share_to_folder,
+            sync::stop_folder_sync,
+            sync::find_shared_projects,
+            sync::join_shared_project,
+            remote::server_status,
+            remote::host_here,
+            remote::connect_server,
+            remote::stop_server_sync,
+            remote::check_invite,
+            remote::join_with_link,
+            remote::set_place,
+            remote::members,
+            remote::invite,
+            remote::update_member,
+            remote::remove_member,
+            remote::new_link,
+            remote::get_mail,
+            remote::set_mail,
+            remote::test_mail,
+            comments,
+            comment_counts,
+            add_comment,
+            resolve_comment,
+            remove_comment,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

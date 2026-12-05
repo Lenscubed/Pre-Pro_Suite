@@ -2,11 +2,13 @@
   // Call sheets: one per shoot day. Scenes, cast, locations and what each
   // department needs are filled in from the rest of the project; people type
   // the call times, weather and notes.
+  import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import { formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
   import type { BoardDay, CallSheet, CallTimes } from "$lib/types";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
+  import CommentButton from "./CommentButton.svelte";
 
   let { onback, onpeople, onstripboard }: {
     onback: () => void;
@@ -29,16 +31,18 @@
   }
 
   $effect(() => {
+    void remote.settled; // reload after changes from another computer
     api
       .board()
       .then((b) => {
         days = b.days;
-        if (!dayId && b.days.length) dayId = b.days[0].id;
+        if ((!dayId || !b.days.some((d) => d.id === dayId)) && b.days.length) dayId = b.days[0].id;
       })
       .catch((e) => (error = errorText(e)));
   });
 
   $effect(() => {
+    void remote.settled;
     if (dayId) void run(api.callSheet(dayId));
   });
 
@@ -69,6 +73,7 @@
     {#if sheet}
       <PdfButton name={`Call sheet - Day ${sheet.day_number}`} title="Save this day's call sheet as a PDF to send to cast and crew"
         write={(path, paper) => api.exportCallSheetPdf(sheet!.day, path, paper)} />
+      <CommentButton small={false} target="day:{sheet.day}" title="Day {sheet.day_number} call sheet" />
     {/if}
   </header>
   <p class="intro">A <b>call sheet</b> tells everyone where to be and when, for one shoot day. Most of it fills in from your stripboard, script and contacts; you add the times.</p>

@@ -1,11 +1,13 @@
 <script lang="ts">
   // The shot list: the shots you plan for each scene. You type every shot;
   // the app only numbers them (1A, 1B…) and keeps them with their scene.
+  import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import { STRIP_KINDS, stripKind } from "$lib/strips";
   import type { SceneShots, Shot, ShotPatch } from "$lib/types";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
+  import CommentButton from "./CommentButton.svelte";
 
   let { onback }: { onback: () => void } = $props();
 
@@ -23,6 +25,7 @@
   }
 
   $effect(() => {
+    void remote.settled; // reload after changes from another computer
     void run(api.shotList());
   });
 
@@ -66,6 +69,7 @@
     <section class="card scene">
       <h3 style:--strip={STRIP_KINDS[stripKind(s.scene.int_ext, s.scene.time)].color}>
         <span class="num">{s.scene.number}</span><span class="heading">{s.scene.heading}</span>
+        <span class="c"><CommentButton target="scene:{s.scene.sid}" title="Scene {s.scene.number}: {s.scene.set}" /></span>
       </h3>
       {#if s.shots.length}
         <table>
@@ -108,6 +112,8 @@
   .scene { max-width: 76rem; margin: 1rem auto 0; padding: 0.9rem; display: grid; gap: 0.4rem; overflow-x: auto; }
   h3 { display: flex; gap: 0.7rem; align-items: center; background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 6px; padding: 0.4rem 0.6rem; font-size: 0.92rem; }
   .heading { font-family: var(--font-script); font-weight: 700; }
+  h3 .c { margin-left: auto; }
+  h3 .c :global(.btn) { color: #1c2024; }
   .num { font-weight: 800; }
   table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
   th { text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.35rem; border-bottom: 2px solid var(--border); }
