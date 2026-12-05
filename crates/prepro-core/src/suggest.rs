@@ -202,7 +202,14 @@ pub fn suggest(
                         );
                     }
                 }
-                for (at, run) in caps_runs(&b.text) {
+                // A whole line in capitals is a shot ("CLOSE ON THE DOOR"),
+                // not a list of elements.
+                let runs = if is_shot(&b.text) {
+                    Vec::new()
+                } else {
+                    caps_runs(&b.text)
+                };
+                for (at, run) in runs {
                     let start = utf16_len(&b.text[..at]);
                     let first = strip_possessive(run.split(' ').next().unwrap_or(&run));
                     let category = if cast.contains(&run) || cast.contains(first) {
@@ -280,6 +287,13 @@ fn is_caps_word(w: &str) -> bool {
     letters >= 2
         && !core.chars().any(char::is_lowercase)
         && !NOT_ELEMENTS.contains(&core.trim_end_matches('.'))
+}
+
+/// A one-line action paragraph written entirely in capitals: a shot.
+fn is_shot(text: &str) -> bool {
+    !text.contains('\n')
+        && text.chars().any(char::is_alphabetic)
+        && !text.chars().any(char::is_lowercase)
 }
 
 /// Runs of consecutive ALL-CAPS words: (byte offset, text).
@@ -397,5 +411,13 @@ mod tests {
             .map(|r| r.1)
             .collect();
         assert_eq!(runs, vec!["SHINY KEY", "BANG"]);
+    }
+
+    #[test]
+    fn shots_are_not_elements() {
+        assert!(is_shot("CLOSE ON THE DOOR"));
+        assert!(is_shot("ANGLE ON MARA'S HANDS"));
+        assert!(!is_shot("Mara grabs the REVOLVER."));
+        assert!(!is_shot("BANG!\nShe ducks."));
     }
 }

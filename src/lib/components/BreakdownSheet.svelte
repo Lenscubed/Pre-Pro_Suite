@@ -5,6 +5,7 @@
   import { api, errorText } from "$lib/api";
   import type { CategoryStyle, DocumentMeta, Scene } from "$lib/types";
   import Mark from "./Mark.svelte";
+  import PdfButton from "./PdfButton.svelte";
 
   let { doc, palette, sid = null, onback }: {
     doc: DocumentMeta;
@@ -53,7 +54,10 @@
       {#each scenes as s, i}<option value={i}>Scene {s.number}: {s.set}</option>{/each}
     </select>
     <button class="btn" disabled={index >= scenes.length - 1} onclick={() => index++}>Next →</button>
-    <button class="btn primary" onclick={() => print()}>Print</button>
+    <PdfButton
+      name={`${doc.title} - Breakdown sheets`}
+      write={(path, paper) => api.exportBreakdownPdf(doc.id, path, showSuggested, paper)}
+    />
   </header>
   {#if error}<p class="error">{error}</p>{/if}
 

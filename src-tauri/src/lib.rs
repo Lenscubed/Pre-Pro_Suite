@@ -11,6 +11,7 @@ use prepro_core::{
     CategoryStyle, DepartmentItem, DocumentKind, DocumentMeta, Element, ImportResult,
     ProjectSummary, Scene, Workspace,
 };
+use prepro_pdf::Paper;
 use tauri::State;
 
 /// The open project, if any. One project per window for now.
@@ -177,6 +178,67 @@ fn department(state: State<AppState>, category: String) -> CmdResult<Vec<Departm
     with_ws(&state, |ws| ws.department(&category))
 }
 
+/// Saves breakdown sheets for every scene of a script as a PDF at `path`.
+#[tauri::command]
+fn export_breakdown_pdf(
+    state: State<AppState>,
+    id: String,
+    path: String,
+    include_suggested: bool,
+    paper: Paper,
+) -> CmdResult<()> {
+    let id = parse_id(&id)?;
+    let (production, script, scenes, palette) = with_ws(&state, |ws| {
+        let m = ws.project().manifest();
+        let script = m
+            .documents
+            .iter()
+            .find(|d| d.id == id)
+            .map(|d| d.title.clone())
+            .unwrap_or_default();
+        Ok((m.title.clone(), script, ws.scenes(id)?, m.palette.clone()))
+    })?;
+    let pdf = prepro_pdf::breakdown_sheets(
+        &production,
+        &script,
+        &scenes,
+        &palette,
+        include_suggested,
+        paper,
+    )
+    .map_err(|e| e.to_string())?;
+    write_pdf(&path, &pdf)
+}
+
+/// Saves one department's list as a PDF at `path`.
+#[tauri::command]
+fn export_department_pdf(
+    state: State<AppState>,
+    category: String,
+    path: String,
+    paper: Paper,
+) -> CmdResult<()> {
+    let (production, style, items) = with_ws(&state, |ws| {
+        let m = ws.project().manifest();
+        let style = m
+            .palette
+            .iter()
+            .find(|c| c.id == category)
+            .cloned()
+            .ok_or_else(|| {
+                prepro_core::Error::Invalid(format!("unknown breakdown category \"{category}\""))
+            })?;
+        Ok((m.title.clone(), style, ws.department(&category)?))
+    })?;
+    let pdf = prepro_pdf::department_list(&production, &style, &items, paper)
+        .map_err(|e| e.to_string())?;
+    write_pdf(&path, &pdf)
+}
+
+fn write_pdf(path: &str, pdf: &[u8]) -> CmdResult<()> {
+    std::fs::write(path, pdf).map_err(|e| format!("couldn't save the PDF to {path}: {e}"))
+}
+
 fn parse_id(id: &str) -> CmdResult<Uuid> {
     Uuid::parse_str(id).map_err(|_| format!("not a valid id: {id}"))
 }
@@ -206,6 +268,8 @@ pub fn run() {
             suggest_tags,
             list_scenes,
             department,
+            export_breakdown_pdf,
+            export_department_pdf,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

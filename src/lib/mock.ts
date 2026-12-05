@@ -155,6 +155,13 @@ export const mock = {
     const p = need();
     return script.department([...p.docs.values()], p.elements, category);
   },
+  // Saving files needs the desktop app; the browser prints instead (see savePdf).
+  export_breakdown_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
+  export_department_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
   set_palette({ palette }: { palette: CategoryStyle[] }): ProjectSummary {
     need().palette = palette;
     return summary();

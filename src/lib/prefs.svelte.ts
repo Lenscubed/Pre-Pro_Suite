@@ -1,5 +1,7 @@
 // Display preferences, kept in the browser's local storage.
 
+import type { Paper } from "./types";
+
 type Theme = "light" | "dark";
 
 function load<T>(key: string, fallback: T): T {
@@ -15,15 +17,23 @@ function systemTheme(): Theme {
   return typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+function defaultPaper(): Paper {
+  const region = typeof navigator !== "undefined" ? (navigator.language.split("-")[1] ?? "").toUpperCase() : "";
+  return ["US", "CA", "MX", "PH", "CL", "CO", "VE"].includes(region) ? "us-letter" : "a4";
+}
+
 class Prefs {
   theme = $state<Theme>(load("prepro.theme", systemTheme()));
   /** Pattern overlays on category colors, for colorblind users. */
   patterns = $state<boolean>(load("prepro.patterns", false));
+  /** Paper size for PDFs: US letter in North America, A4 almost everywhere else. */
+  paper = $state<Paper>(load("prepro.paper", defaultPaper()));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
     localStorage.setItem("prepro.theme", JSON.stringify(this.theme));
     localStorage.setItem("prepro.patterns", JSON.stringify(this.patterns));
+    localStorage.setItem("prepro.paper", JSON.stringify(this.paper));
   }
 
   toggleTheme() {

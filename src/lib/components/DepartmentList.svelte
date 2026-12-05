@@ -4,6 +4,7 @@
   import { api, errorText } from "$lib/api";
   import type { CategoryStyle, DepartmentItem } from "$lib/types";
   import Mark from "./Mark.svelte";
+  import PdfButton from "./PdfButton.svelte";
 
   let { palette, category = "props", onback }: { palette: CategoryStyle[]; category?: string; onback: () => void } = $props();
 
@@ -31,7 +32,10 @@
   <header class="bar no-print">
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Department lists</h2>
-    <button class="btn primary" onclick={() => print()}>Print</button>
+    <PdfButton
+      name={`${cat?.label ?? "Department"} list`}
+      write={(path, paper) => api.exportDepartmentPdf(selected, path, paper)}
+    />
   </header>
   <nav class="tabs no-print" aria-label="Departments">
     {#each palette as c}

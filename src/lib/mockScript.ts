@@ -137,7 +137,8 @@ export function suggest(doc: Y.Doc, catalog: Element[]): number {
       if (b.kind === "character") {
         const name = text.split("(")[0].trim();
         add(text.indexOf(name), name.length, "cast", name);
-      } else if (b.kind === "action") {
+      } else if (b.kind === "action" && !(text.includes("\n") === false && /[A-Z]/.test(text) && text === text.toUpperCase())) {
+        // (A whole line in capitals is a shot, skipped like the core does.)
         for (const m of text.matchAll(/\b[A-Z][A-Z'’-]+(?: [A-Z][A-Z'’-]+)*\b/g)) {
           const word = m[0].replace(/['’]S$/, "");
           if (word.length < 2) continue;

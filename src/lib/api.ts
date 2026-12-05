@@ -11,6 +11,7 @@ import type {
   Element,
   ElementPatch,
   ImportResult,
+  Paper,
   ProjectSummary,
   Scene,
 } from "./types";
@@ -48,7 +49,31 @@ export const api = {
   suggestTags: (id: string) => call<{ update: string; count: number }>("suggest_tags", { id }),
   scenes: (id: string) => call<Scene[]>("list_scenes", { id }),
   department: (category: string) => call<DepartmentItem[]>("department", { category }),
+  exportBreakdownPdf: (id: string, path: string, includeSuggested: boolean, paper: Paper) =>
+    call<void>("export_breakdown_pdf", { id, path, includeSuggested, paper }),
+  exportDepartmentPdf: (category: string, path: string, paper: Paper) =>
+    call<void>("export_department_pdf", { category, path, paper }),
 };
+
+/**
+ * Asks where to save, then writes the PDF there. Returns the path, or null if
+ * the person cancelled. In a plain browser there is no file system, so this
+ * opens the print dialog instead (which can also save as PDF).
+ */
+export async function savePdf(suggestedName: string, write: (path: string) => Promise<void>): Promise<string | null> {
+  if (!inDesktopApp) {
+    print();
+    return null;
+  }
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  const path = await save({
+    defaultPath: suggestedName.replace(/[\\/:*?"<>|]+/g, "-") + ".pdf",
+    filters: [{ name: "PDF", extensions: ["pdf"] }],
+  });
+  if (!path) return null;
+  await write(path);
+  return path;
+}
 
 /** Turns any thrown value into a sentence for the UI. */
 export function errorText(e: unknown): string {

@@ -83,3 +83,6 @@ export interface DepartmentItem {
   scenes: string[];
   eighths: number;
 }
+
+/** Paper size for PDFs (prepro_pdf::Paper). */
+export type Paper = "us-letter" | "a4";

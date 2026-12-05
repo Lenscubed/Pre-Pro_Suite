@@ -8,6 +8,7 @@
     // Re-run whenever a preference changes.
     void prefs.theme;
     void prefs.patterns;
+    void prefs.paper;
     prefs.apply();
   });
 </script>

@@ -1,0 +1,331 @@
+//! PDF output for Pre-Pro Suite paperwork, typeset with Typst.
+//!
+//! Each paperwork type has a Typst template in `templates/`. The data goes in
+//! as a JSON file the template reads, so nothing people typed is ever
+//! interpreted as markup. Fonts are bundled (both SIL Open Font License), so
+//! output looks the same on every computer and needs no network.
+
+use std::sync::LazyLock;
+
+use prepro_core::{CategoryStyle, DepartmentItem, Scene, TagStatus};
+use serde::Serialize;
+use typst::diag::{FileError, FileResult, SourceDiagnostic};
+use typst::foundations::{Bytes, Datetime, Duration};
+use typst::syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
+use typst::text::{Font, FontBook};
+use typst::utils::LazyHash;
+use typst::{Library, LibraryExt, World};
+use typst_layout::PagedDocument;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("couldn't lay out the PDF: {0}")]
+    Typeset(String),
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// Paper size for printed paperwork.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Paper {
+    #[default]
+    UsLetter,
+    A4,
+}
+
+/// Breakdown sheets for every scene of one script, one page per scene.
+pub fn breakdown_sheets(
+    production: &str,
+    script: &str,
+    scenes: &[Scene],
+    palette: &[CategoryStyle],
+    include_suggested: bool,
+    paper: Paper,
+) -> Result<Vec<u8>> {
+    #[derive(Serialize)]
+    struct Group<'a> {
+        label: &'a str,
+        color: &'a str,
+        items: Vec<&'a str>,
+    }
+    #[derive(Serialize)]
+    struct SheetScene<'a> {
+        number: &'a str,
+        heading: &'a str,
+        int_ext: &'a str,
+        set: &'a str,
+        time: &'a str,
+        pages: String,
+        speaking: &'a [String],
+        groups: Vec<Group<'a>>,
+    }
+    let sheets: Vec<SheetScene> = scenes
+        .iter()
+        .map(|s| SheetScene {
+            number: &s.number,
+            heading: &s.heading,
+            int_ext: s.int_ext.as_deref().unwrap_or(""),
+            set: &s.set,
+            time: s.time.as_deref().unwrap_or(""),
+            pages: pages(s.eighths),
+            speaking: &s.speaking,
+            groups: palette
+                .iter()
+                .map(|c| Group {
+                    label: &c.label,
+                    color: &c.color,
+                    items: s
+                        .tags
+                        .iter()
+                        .filter(|t| t.category == c.id)
+                        .filter(|t| include_suggested || t.status == TagStatus::Accepted)
+                        .map(|t| t.name.as_str())
+                        .collect(),
+                })
+                .collect(),
+        })
+        .collect();
+    let data = serde_json::json!({
+        "production": production,
+        "script": script,
+        "paper": paper,
+        "scenes": sheets,
+    });
+    render(include_str!("../templates/breakdown.typ"), &data)
+}
+
+/// One department's list: each element with its scenes and page count.
+pub fn department_list(
+    production: &str,
+    category: &CategoryStyle,
+    items: &[DepartmentItem],
+    paper: Paper,
+) -> Result<Vec<u8>> {
+    let rows: Vec<_> = items
+        .iter()
+        .map(|i| {
+            serde_json::json!({
+                "name": i.element.name,
+                "notes": i.element.notes,
+                "scenes": i.scenes.join(", "),
+                "pages": pages(i.eighths),
+            })
+        })
+        .collect();
+    let data = serde_json::json!({
+        "production": production,
+        "label": category.label,
+        "color": category.color,
+        "paper": paper,
+        "items": rows,
+    });
+    render(include_str!("../templates/department.typ"), &data)
+}
+
+/// Page length the way crews write it: "1 3/8", "4/8", "2".
+pub fn pages(eighths: u32) -> String {
+    match (eighths / 8, eighths % 8) {
+        (0, r) => format!("{r}/8"),
+        (w, 0) => w.to_string(),
+        (w, r) => format!("{w} {r}/8"),
+    }
+}
+
+static FONTS: LazyLock<(LazyHash<FontBook>, Vec<Font>)> = LazyLock::new(|| {
+    let files: [&'static [u8]; 4] = [
+        include_bytes!("../fonts/AtkinsonHyperlegible-Regular.ttf"),
+        include_bytes!("../fonts/AtkinsonHyperlegible-Bold.ttf"),
+        include_bytes!("../fonts/CourierPrime-Regular.ttf"),
+        include_bytes!("../fonts/CourierPrime-Bold.ttf"),
+    ];
+    let fonts: Vec<Font> = files
+        .into_iter()
+        .flat_map(|f| Font::iter(Bytes::new(f)))
+        .collect();
+    let book = FontBook::from_fonts(&fonts);
+    (LazyHash::new(book), fonts)
+});
+
+static LIBRARY: LazyLock<LazyHash<Library>> = LazyLock::new(|| LazyHash::new(Library::default()));
+
+/// A tiny Typst world: one template, one JSON data file, bundled fonts.
+struct Sheet {
+    main: Source,
+    data_id: FileId,
+    data: Bytes,
+}
+
+fn file_id(path: &str) -> FileId {
+    RootedPath::new(
+        VirtualRoot::Project,
+        VirtualPath::new(path).expect("static path is valid"),
+    )
+    .intern()
+}
+
+impl World for Sheet {
+    fn library(&self) -> &LazyHash<Library> {
+        &LIBRARY
+    }
+    fn book(&self) -> &LazyHash<FontBook> {
+        &FONTS.0
+    }
+    fn main(&self) -> FileId {
+        self.main.id()
+    }
+    fn source(&self, id: FileId) -> FileResult<Source> {
+        if id == self.main.id() {
+            Ok(self.main.clone())
+        } else {
+            Err(FileError::NotSource)
+        }
+    }
+    fn file(&self, id: FileId) -> FileResult<Bytes> {
+        if id == self.data_id {
+            Ok(self.data.clone())
+        } else if id == self.main.id() {
+            Ok(Bytes::from_string(self.main.text().to_owned()))
+        } else {
+            Err(FileError::AccessDenied)
+        }
+    }
+    fn font(&self, index: usize) -> Option<Font> {
+        FONTS.1.get(index).cloned()
+    }
+    fn today(&self, _offset: Option<Duration>) -> Option<Datetime> {
+        None
+    }
+}
+
+fn render(template: &str, data: &serde_json::Value) -> Result<Vec<u8>> {
+    let world = Sheet {
+        main: Source::new(file_id("/main.typ"), template.to_owned()),
+        data_id: file_id("/data.json"),
+        data: Bytes::new(serde_json::to_vec(data).expect("JSON values always serialize")),
+    };
+    let doc: PagedDocument = typst::compile(&world).output.map_err(diagnostics)?;
+    typst_pdf::pdf(&doc, &typst_pdf::PdfOptions::default()).map_err(diagnostics)
+}
+
+fn diagnostics(d: impl IntoIterator<Item = SourceDiagnostic>) -> Error {
+    Error::Typeset(
+        d.into_iter()
+            .map(|d| d.message.to_string())
+            .collect::<Vec<_>>()
+            .join("; "),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use prepro_core::{Element, SceneTag, Uuid, default_palette};
+
+    fn tag(category: &str, name: &str, status: TagStatus) -> SceneTag {
+        SceneTag {
+            category: category.into(),
+            name: name.into(),
+            element: None,
+            status,
+        }
+    }
+
+    fn scene() -> Scene {
+        Scene {
+            sid: "a".into(),
+            number: "1".into(),
+            heading: "INT. KITCHEN - NIGHT".into(),
+            int_ext: Some("INT.".into()),
+            set: "KITCHEN".into(),
+            time: Some("NIGHT".into()),
+            eighths: 11,
+            tags: vec![
+                tag("cast", "MARA", TagStatus::Accepted),
+                tag("props", "OLD REVOLVER", TagStatus::Accepted),
+                // Markup-looking text must come out as plain text.
+                tag(
+                    "props",
+                    "#set page(width: 1pt) *bold* $x$",
+                    TagStatus::Accepted,
+                ),
+                tag("props", "CHIPPED TEAPOT", TagStatus::Suggested),
+            ],
+            speaking: vec!["HALE".into(), "MARA".into()],
+        }
+    }
+
+    fn out(name: &str, pdf: &[u8]) {
+        if let Ok(dir) = std::env::var("PREPRO_PDF_OUT") {
+            std::fs::write(std::path::Path::new(&dir).join(name), pdf).unwrap();
+        }
+    }
+
+    #[test]
+    fn page_lengths() {
+        assert_eq!(pages(1), "1/8");
+        assert_eq!(pages(8), "1");
+        assert_eq!(pages(11), "1 3/8");
+    }
+
+    #[test]
+    fn renders_breakdown_sheets() {
+        let scenes = [
+            scene(),
+            Scene {
+                number: "2".into(),
+                tags: vec![],
+                ..scene()
+            },
+        ];
+        let pdf = breakdown_sheets(
+            "The Long Night",
+            "Draft 1",
+            &scenes,
+            &default_palette(),
+            false,
+            Paper::UsLetter,
+        )
+        .unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("breakdown.pdf", &pdf);
+        let with = breakdown_sheets(
+            "The Long Night",
+            "Draft 1",
+            &scenes,
+            &default_palette(),
+            true,
+            Paper::A4,
+        )
+        .unwrap();
+        assert!(with.starts_with(b"%PDF"));
+        let none = breakdown_sheets("X", "Y", &[], &default_palette(), false, Paper::A4).unwrap();
+        assert!(none.starts_with(b"%PDF"));
+    }
+
+    #[test]
+    fn renders_department_list() {
+        let props = default_palette()
+            .into_iter()
+            .find(|c| c.id == "props")
+            .unwrap();
+        let items = [DepartmentItem {
+            element: Element {
+                id: Uuid::new_v4(),
+                category: "props".into(),
+                name: "Old revolver".into(),
+                notes: "Rubber, no firing pin".into(),
+            },
+            scenes: vec!["1".into(), "4".into()],
+            eighths: 13,
+        }];
+        let pdf = department_list("The Long Night", &props, &items, Paper::UsLetter).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("department.pdf", &pdf);
+        assert!(
+            department_list("X", &props, &[], Paper::A4)
+                .unwrap()
+                .starts_with(b"%PDF")
+        );
+    }
+}
