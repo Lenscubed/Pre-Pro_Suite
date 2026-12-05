@@ -46,6 +46,8 @@ impl Access {
                 DocumentKind::Script => self.script,
                 DocumentKind::Catalog => self.breakdown,
                 DocumentKind::Stripboard | DocumentKind::CallSheet => self.schedule,
+                // Everyone may comment, even people who only view.
+                DocumentKind::Comments => true,
                 _ => false,
             }
     }
@@ -155,6 +157,7 @@ impl Workspace {
             DocumentKind::Script => {
                 self.scripts.insert(id, doc);
             }
+            DocumentKind::Comments => self.comments = Some((id, doc)),
             _ => {}
         }
         Err(refused(kind))
@@ -191,6 +194,7 @@ impl Workspace {
             DocumentKind::Script => {
                 self.scripts.insert(id, doc);
             }
+            DocumentKind::Comments => self.comments = Some((id, doc)),
             _ => {}
         }
         self.reindex_pub()
@@ -207,6 +211,7 @@ pub fn denied_kinds(access: &Access) -> HashSet<DocumentKind> {
         DocumentKind::Storyboard,
         DocumentKind::EquipmentList,
         DocumentKind::CallSheet,
+        DocumentKind::Comments,
     ]
     .into_iter()
     .filter(|k| !access.can_edit(*k))

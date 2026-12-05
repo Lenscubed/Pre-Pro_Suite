@@ -17,6 +17,7 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use axum::Router;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -28,6 +29,7 @@ use prepro_core::{Access, DocumentKind, Manifest, Uuid, Workspace};
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast;
 
+use crate::alerts::{MailSettings, Pending, compose};
 use crate::protocol::{self, ClientMsg, Member, PROTOCOL, Present, ServerMsg};
 
 /// How the server presents itself and where it keeps things.
@@ -42,6 +44,13 @@ pub struct ServerConfig {
     /// Needed to put a new project on the server. Read from
     /// `<data>/setup-code` (made on first start) when `None`.
     pub setup_code: Option<String>,
+    /// How long the schedule must stay unchanged before alerts go out.
+    pub alert_quiet: Duration,
+}
+
+impl ServerConfig {
+    /// Three quiet minutes before an alert, so a burst of edits sends one email.
+    pub const ALERT_QUIET: Duration = Duration::from_secs(180);
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -82,9 +91,27 @@ pub(crate) struct Room {
     members: Mutex<Members>,
     tx: broadcast::Sender<Envelope>,
     present: Mutex<BTreeMap<u64, Present>>,
+    mail: Mutex<Option<MailSettings>>,
+    pending: Mutex<Pending>,
 }
 
 impl Room {
+    fn save_mail(&self, m: &Option<MailSettings>) -> std::io::Result<()> {
+        let path = self.dir.join("mail.json");
+        match m {
+            None => match std::fs::remove_file(&path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+                _ => Ok(()),
+            },
+            Some(m) => {
+                let tmp = self.dir.join(".mail.json.tmp");
+                std::fs::write(&tmp, serde_json::to_vec_pretty(m)?)?;
+                restrict(&tmp);
+                std::fs::rename(&tmp, path)
+            }
+        }
+    }
+
     fn save_members(&self, m: &Members) -> std::io::Result<()> {
         let bytes = serde_json::to_vec_pretty(m)?;
         let tmp = self.dir.join(".members.json.tmp");
@@ -282,6 +309,8 @@ impl Server {
             members: Mutex::new(Members::default()),
             tx,
             present: Mutex::new(BTreeMap::new()),
+            mail: Mutex::new(None),
+            pending: Mutex::new(Pending::default()),
         };
         let members = Members {
             members: vec![owner],
@@ -308,6 +337,8 @@ impl Server {
         shutdown: impl std::future::Future<Output = ()> + Send + 'static,
     ) -> std::io::Result<()> {
         let app = self.router();
+        let alerts = tokio::spawn(alert_loop(self.clone()));
+        let _stop_alerts = AbortOnDrop(alerts);
         axum::serve(
             listener,
             app.into_make_service_with_connect_info::<SocketAddr>(),
@@ -323,6 +354,9 @@ fn open_room(dir: &Path) -> Result<Room, String> {
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
+    let mail = std::fs::read_to_string(dir.join("mail.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok());
     let (tx, _) = broadcast::channel(256);
     Ok(Room {
         dir: dir.to_path_buf(),
@@ -330,7 +364,74 @@ fn open_room(dir: &Path) -> Result<Room, String> {
         members: Mutex::new(members),
         tx,
         present: Mutex::new(BTreeMap::new()),
+        mail: Mutex::new(mail),
+        pending: Mutex::new(Pending::default()),
     })
+}
+
+/// Keeps a secrets file readable by its owner only, where the system allows.
+fn restrict(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+}
+
+/// Sends alerts for every project whose schedule has gone quiet.
+async fn alert_loop(server: Arc<Server>) {
+    let mut tick = tokio::time::interval(
+        Duration::from_secs(5).min(server.cfg.alert_quiet.max(Duration::from_millis(200))),
+    );
+    loop {
+        tick.tick().await;
+        let rooms: Vec<Arc<Room>> = server
+            .rooms
+            .lock()
+            .map(|r| r.values().cloned().collect())
+            .unwrap_or_default();
+        for room in rooms {
+            let Some(by) = room
+                .pending
+                .lock()
+                .ok()
+                .and_then(|mut p| p.take_if_ready(server.cfg.alert_quiet))
+            else {
+                continue;
+            };
+            let Some(mail) = room.mail.lock().ok().and_then(|m| m.clone()) else {
+                continue;
+            };
+            let recipients: Vec<StoredMember> = room
+                .members
+                .lock()
+                .map(|ms| {
+                    ms.members
+                        .iter()
+                        .filter(|m| m.alerts && m.email.contains('@') && !by.contains(&m.name))
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default();
+            let emails: Vec<(String, String, String, String)> = {
+                let Ok(ws) = room.ws.lock() else { continue };
+                recipients
+                    .iter()
+                    .map(|m| {
+                        let (subject, body) = compose(&ws, &m.name, &by, &server.link(&m.token));
+                        (m.email.clone(), m.name.clone(), subject, body)
+                    })
+                    .collect()
+            };
+            for (to, name, subject, body) in emails {
+                if let Err(e) = mail.send(&to, &name, &subject, &body).await {
+                    eprintln!("alert to {to} failed: {e}");
+                }
+            }
+        }
+    }
 }
 
 async fn home(State(server): State<Arc<Server>>) -> Html<String> {
@@ -481,6 +582,29 @@ async fn handle(server: Arc<Server>, mut socket: WebSocket) {
                     send(&mut socket, &fatal("you were removed from this production")).await;
                     break;
                 };
+                if let ClientMsg::TestMail { to } = &msg {
+                    if !member.access.producer {
+                        if !send(&mut socket, &err("only the producer can manage email alerts")).await { break; }
+                        continue;
+                    }
+                    let mail = room.mail.lock().ok().and_then(|m| m.clone());
+                    let (to, title) = (to.clone(), room.ws.lock().map(|w| w.project().manifest().title.clone()).unwrap_or_default());
+                    let room2 = room.clone();
+                    let me = member.id;
+                    tokio::spawn(async move {
+                        let result = match mail {
+                            None => Err("set up the email account first".to_string()),
+                            Some(m) => m.send(&to, "", &format!("{title}: test alert"),
+                                "This is a test from your production's Pre-Pro Suite sync server. Alerts work.\n").await,
+                        };
+                        let msg = match result {
+                            Ok(()) => ServerMsg::MailSent { ok: true, message: format!("Sent a test email to {to}.") },
+                            Err(e) => ServerMsg::MailSent { ok: false, message: e },
+                        };
+                        room2.send(0, Some(me), msg);
+                    });
+                    continue;
+                }
                 let replies = on_message(&server, &room, conn, &member, msg);
                 let mut ok = true;
                 for r in replies {
@@ -606,6 +730,11 @@ fn on_message(
             match ws.apply_remote(&[(doc, bytes.clone())]) {
                 Ok(applied) if !applied.changed.is_empty() => {
                     drop(ws);
+                    if kind == DocumentKind::Stripboard
+                        && let Ok(mut p) = room.pending.lock()
+                    {
+                        p.note(&member.name);
+                    }
                     room.send(conn, None, ServerMsg::Update { doc, data });
                     vec![]
                 }
@@ -622,7 +751,10 @@ fn on_message(
             room.send(0, None, room.presence());
             vec![]
         }
+        ClientMsg::TestMail { .. } => vec![],
         ClientMsg::Members
+        | ClientMsg::GetMail
+        | ClientMsg::SetMail { .. }
         | ClientMsg::Invite { .. }
         | ClientMsg::UpdateMember { .. }
         | ClientMsg::RemoveMember { .. }
@@ -632,6 +764,29 @@ fn on_message(
             vec![err("only the producer can manage the crew list")]
         }
         ClientMsg::Members => vec![members_msg(server, room)],
+        ClientMsg::GetMail => vec![mail_msg(room)],
+        ClientMsg::SetMail { settings } => {
+            let Ok(mut current) = room.mail.lock() else {
+                return vec![];
+            };
+            let next = settings.map(|mut s| {
+                if s.password.is_empty()
+                    && let Some(old) = current.as_ref()
+                {
+                    s.password = old.password.clone();
+                }
+                if s.port == 0 {
+                    s.port = if s.security == "tls" { 465 } else { 587 };
+                }
+                s
+            });
+            if let Err(e) = room.save_mail(&next) {
+                return vec![err(e.to_string())];
+            }
+            *current = next;
+            drop(current);
+            vec![mail_msg(room)]
+        }
         ClientMsg::Invite {
             name,
             email,
@@ -712,6 +867,24 @@ fn on_message(
             m.token = new_token();
             Ok(())
         }),
+    }
+}
+
+fn mail_msg(room: &Room) -> ServerMsg {
+    ServerMsg::Mail {
+        settings: room
+            .mail
+            .lock()
+            .ok()
+            .and_then(|m| m.as_ref().map(|m| m.view())),
+    }
+}
+
+struct AbortOnDrop(tokio::task::JoinHandle<()>);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
     }
 }
 

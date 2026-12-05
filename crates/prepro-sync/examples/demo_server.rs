@@ -16,6 +16,7 @@ async fn main() {
         public_url: url.clone(),
         name: "Demo".into(),
         setup_code: Some("demo".into()),
+        alert_quiet: ServerConfig::ALERT_QUIET,
     })
     .unwrap();
     tokio::spawn(server.clone().serve(listener, std::future::pending()));

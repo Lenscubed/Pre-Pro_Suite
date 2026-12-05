@@ -7,6 +7,8 @@ use std::collections::BTreeMap;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
 use prepro_core::{Access, Manifest, Uuid};
+
+use crate::alerts::{MailSettings, MailView};
 use serde::{Deserialize, Serialize};
 
 /// Bumped when the protocol changes in a way an older app can't follow.
@@ -105,6 +107,16 @@ pub enum ClientMsg {
     NewLink {
         member: Uuid,
     },
+    /// Producer only: the email account alerts go out from.
+    GetMail,
+    /// Producer only. An empty password keeps the saved one.
+    SetMail {
+        settings: Option<MailSettings>,
+    },
+    /// Producer only: sends a test email.
+    TestMail {
+        to: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -147,6 +159,13 @@ pub enum ServerMsg {
     },
     Members {
         members: Vec<Member>,
+    },
+    Mail {
+        settings: Option<MailView>,
+    },
+    MailSent {
+        ok: bool,
+        message: String,
     },
     /// Something went wrong; the connection closes after this if `fatal`.
     Error {

@@ -28,6 +28,8 @@ pub struct Workspace {
     pub(crate) stripboard: Option<(Uuid, Stripboard)>,
     /// Local changes waiting to be sent to other computers.
     pub(crate) outbox: crate::sync::Outbox,
+    /// Everyone's comments; created with the first comment.
+    pub(crate) comments: Option<(Uuid, Doc)>,
     /// What this computer may change; `None` means everything.
     pub(crate) access: Option<crate::access::Access>,
 }
@@ -101,9 +103,11 @@ impl Workspace {
             scripts: HashMap::new(),
             stripboard: None,
             outbox,
+            comments: None,
             access: None,
         };
         ws.adopt_canonical_stripboard()?;
+        ws.adopt_comments()?;
         let ids: Vec<Uuid> = ws.script_ids();
         for id in ids {
             let doc = ws.project.load_doc(id)?;

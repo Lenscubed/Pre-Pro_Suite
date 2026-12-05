@@ -36,6 +36,13 @@ pub enum ClientEvent {
     Access(Access),
     Presence(Vec<Present>),
     Members(Vec<Member>),
+    /// The email account alerts go out from (producer only).
+    Mail(Option<crate::alerts::MailView>),
+    /// How a test email went.
+    MailSent {
+        ok: bool,
+        message: String,
+    },
     /// A change was refused; the local copy was replaced with the server's.
     Denied(String),
     /// A problem worth showing; the client keeps trying.
@@ -405,6 +412,8 @@ async fn on_server_msg<H: Host>(host: &H, s: &mut Socket, msg: ServerMsg) -> Opt
         }
         ServerMsg::Presence { people } => host.event(ClientEvent::Presence(people)),
         ServerMsg::Members { members } => host.event(ClientEvent::Members(members)),
+        ServerMsg::Mail { settings } => host.event(ClientEvent::Mail(settings)),
+        ServerMsg::MailSent { ok, message } => host.event(ClientEvent::MailSent { ok, message }),
         ServerMsg::Error { reason, fatal } => {
             if reason == "resync" {
                 let svs = host.with_ws(|ws| svs(ws))?;

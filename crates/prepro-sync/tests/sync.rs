@@ -39,6 +39,61 @@ impl Host for TestHost {
     }
 }
 
+/// A tiny mail server that accepts everything and keeps what it got.
+async fn fake_smtp() -> (u16, Arc<Mutex<Vec<String>>>) {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let got = Arc::new(Mutex::new(Vec::new()));
+    let keep = got.clone();
+    tokio::spawn(async move {
+        loop {
+            let Ok((s, _)) = listener.accept().await else {
+                return;
+            };
+            let keep = keep.clone();
+            tokio::spawn(async move {
+                let (r, mut w) = s.into_split();
+                let mut lines = BufReader::new(r).lines();
+                w.write_all(b"220 fake ESMTP\r\n").await.unwrap();
+                let mut data = false;
+                let mut mail = String::new();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    if data {
+                        if line == "." {
+                            data = false;
+                            keep.lock().unwrap().push(std::mem::take(&mut mail));
+                            w.write_all(b"250 ok\r\n").await.unwrap();
+                        } else {
+                            mail.push_str(&line);
+                            mail.push('\n');
+                        }
+                        continue;
+                    }
+                    let up = line.to_uppercase();
+                    let reply: &[u8] = if up.starts_with("EHLO") {
+                        b"250-fake\r\n250 8BITMIME\r\n"
+                    } else if up.starts_with("DATA") {
+                        data = true;
+                        b"354 go\r\n"
+                    } else if up.starts_with("QUIT") {
+                        w.write_all(b"221 bye\r\n").await.unwrap();
+                        return;
+                    } else {
+                        if up.starts_with("RCPT") {
+                            mail.push_str(&line);
+                            mail.push('\n');
+                        }
+                        b"250 ok\r\n"
+                    };
+                    w.write_all(reply).await.unwrap();
+                }
+            });
+        }
+    });
+    (port, got)
+}
+
 async fn until(what: &str, mut f: impl FnMut() -> bool) {
     for _ in 0..200 {
         if f() {
@@ -70,6 +125,7 @@ async fn producer_and_crew_sync_through_a_server() {
         public_url: url.clone(),
         name: "Test server".into(),
         setup_code: Some("letmein".into()),
+        alert_quiet: std::time::Duration::from_millis(300),
     })
     .unwrap();
     tokio::spawn(server.clone().serve(listener, std::future::pending()));
@@ -136,6 +192,35 @@ async fn producer_and_crew_sync_through_a_server() {
     let (base, b_token) = parse_link(&link).unwrap();
     assert_eq!(base, url);
 
+    // Alerts go out through a mail server the production chooses.
+    let (smtp_port, mails) = fake_smtp().await;
+    a_client.send(ClientMsg::SetMail {
+        settings: Some(prepro_sync::MailSettings {
+            host: "127.0.0.1".into(),
+            port: smtp_port,
+            security: "none".into(),
+            username: String::new(),
+            password: String::new(),
+            from: "office@example.com".into(),
+        }),
+    });
+    until("mail saved", || {
+        a.events()
+            .iter()
+            .any(|e| matches!(e, ClientEvent::Mail(Some(m)) if m.port == smtp_port))
+    })
+    .await;
+    a_client.send(ClientMsg::TestMail {
+        to: "jo@example.com".into(),
+    });
+    until("test mail", || {
+        a.events()
+            .iter()
+            .any(|e| matches!(e, ClientEvent::MailSent { ok: true, .. }))
+    })
+    .await;
+    assert_eq!(mails.lock().unwrap().len(), 1);
+
     // Ana joins from the link.
     let (m, name, access, server_name) = client::peek(&base, &b_token).await.unwrap();
     assert_eq!(
@@ -162,6 +247,14 @@ async fn producer_and_crew_sync_through_a_server() {
         a.ws(|w| w.board().days.len() == 1)
     })
     .await;
+    // The producer gets one alert once things go quiet; Ana made the
+    // change, so she doesn't.
+    until("alert sent", || mails.lock().unwrap().len() == 2).await;
+    // Undo quoted-printable line wrapping.
+    let alert = mails.lock().unwrap()[1].replace("=\n", "");
+    assert!(alert.contains("RCPT TO:<jo@example.com>"), "{alert}");
+    assert!(alert.contains("the schedule changed"), "{alert}");
+    assert!(alert.contains("by Ana Ruiz"), "{alert}");
     let refused = b.ws(|w| w.add_element("props", "Teapot", ""));
     assert!(matches!(refused, Err(prepro_core::Error::ReadOnly(_))));
 

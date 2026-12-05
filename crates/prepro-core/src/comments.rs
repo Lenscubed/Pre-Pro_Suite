@@ -1,0 +1,261 @@
+//! Comments: short notes people leave on a scene, a shoot day, a shot or an
+//! element ("Can we get the red coat in a second size?"). They live in their
+//! own document so that everyone on a shared production can comment, even
+//! people who may only view the paperwork itself.
+//!
+//! A comment points at its subject with a target key such as `scene:<sid>`,
+//! `day:<id>`, `shot:<id>` or `element:<id>`. `@Name` in the text mentions
+//! someone; the app highlights it.
+
+use std::collections::BTreeMap;
+
+use chrono::Utc;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+use yrs::{Doc, Map, Transact};
+
+use crate::error::{Error, Result};
+use crate::people::{get, read, write};
+use crate::project::DocumentKind;
+use crate::workspace::Workspace;
+
+const COMMENTS: &str = "comments";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Comment {
+    pub id: Uuid,
+    /// What it's about, e.g. `scene:3f…` or `day:9a…`.
+    pub target: String,
+    /// Who wrote it, as they gave their name.
+    pub author: String,
+    pub text: String,
+    /// When, as an RFC 3339 time.
+    pub at: String,
+    pub resolved: bool,
+    /// Names mentioned with `@`, matched against the text as written.
+    pub mentions: Vec<String>,
+}
+
+fn valid_target(t: &str) -> bool {
+    let Some((kind, id)) = t.split_once(':') else {
+        return false;
+    };
+    matches!(
+        kind,
+        "scene" | "day" | "shot" | "element" | "location" | "general"
+    ) && !id.is_empty()
+        && id.len() <= 80
+}
+
+/// `@Ana` or `@Ana Ruiz` when that's a known name; the longest known name wins.
+fn mentions(text: &str, names: &[String]) -> Vec<String> {
+    let lower = text.to_lowercase();
+    let mut out: Vec<String> = Vec::new();
+    let mut sorted: Vec<&String> = names.iter().collect();
+    sorted.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    for n in sorted {
+        let needle = format!("@{}", n.to_lowercase());
+        if !n.trim().is_empty()
+            && lower.contains(&needle)
+            && !out
+                .iter()
+                .any(|o| o.to_lowercase().starts_with(&n.to_lowercase()))
+        {
+            out.push(n.clone());
+        }
+    }
+    out
+}
+
+fn all(doc: &Doc, names: &[String]) -> Vec<Comment> {
+    let map = doc.get_or_insert_map(COMMENTS);
+    let txn = doc.transact();
+    let mut out: Vec<Comment> = map
+        .keys(&txn)
+        .filter_map(|k| {
+            let id = Uuid::parse_str(k).ok()?;
+            let f = read(&txn, &map, k);
+            let text = get(&f, "text");
+            Some(Comment {
+                id,
+                target: get(&f, "target"),
+                author: get(&f, "author"),
+                mentions: mentions(&text, names),
+                text,
+                at: get(&f, "at"),
+                resolved: get(&f, "resolved") == "yes",
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| a.at.cmp(&b.at).then(a.id.cmp(&b.id)));
+    out
+}
+
+impl Workspace {
+    /// The comments document, made the first time someone comments. Its id
+    /// comes from the project id, so two computers commenting offline share it.
+    fn comments_doc(&mut self) -> Result<&Doc> {
+        if self.comments.is_none() {
+            let id = self.project.comments_id();
+            let meta = self
+                .project
+                .add_document_with_id(DocumentKind::Comments, "Comments", id)?;
+            let doc = crate::script::new_doc();
+            self.outbox.watch(meta.id, &doc);
+            self.project.save_doc(meta.id, &doc)?;
+            self.comments = Some((meta.id, doc));
+        }
+        Ok(&self.comments.as_ref().expect("just made").1)
+    }
+
+    /// Names people might @mention: crew, actors and the cast's characters.
+    fn mentionable(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.crew().into_iter().map(|c| c.name).collect();
+        if let Ok(cast) = self.cast_list() {
+            names.extend(cast.into_iter().map(|c| c.actor));
+        }
+        names.retain(|n| !n.trim().is_empty());
+        names.sort();
+        names.dedup();
+        names
+    }
+
+    /// Comments, oldest first; only those about `target` when given.
+    pub fn comments(&self, target: Option<&str>) -> Vec<Comment> {
+        let Some((_, doc)) = &self.comments else {
+            return Vec::new();
+        };
+        all(doc, &self.mentionable())
+            .into_iter()
+            .filter(|c| target.is_none_or(|t| c.target == t))
+            .collect()
+    }
+
+    /// How many open comments each target has, for the little badges.
+    pub fn comment_counts(&self) -> BTreeMap<String, usize> {
+        let mut out = BTreeMap::new();
+        for c in self.comments(None).into_iter().filter(|c| !c.resolved) {
+            *out.entry(c.target).or_insert(0) += 1;
+        }
+        out
+    }
+
+    pub fn add_comment(&mut self, target: &str, author: &str, text: &str) -> Result<Vec<Comment>> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err(Error::Invalid("the comment is empty".into()));
+        }
+        if text.chars().count() > 4000 {
+            return Err(Error::Invalid(
+                "keep comments under 4,000 characters".into(),
+            ));
+        }
+        if !valid_target(target) {
+            return Err(Error::Invalid(format!("can't comment on \"{target}\"")));
+        }
+        let author = author.trim();
+        let author = if author.is_empty() { "Someone" } else { author };
+        let doc = self.comments_doc()?.clone();
+        let map = doc.get_or_insert_map(COMMENTS);
+        let id = Uuid::new_v4().to_string();
+        write(
+            &doc,
+            &map,
+            &id,
+            &[
+                ("target", &Some(target.to_owned())),
+                ("author", &Some(author.to_owned())),
+                ("text", &Some(text.to_owned())),
+                ("at", &Some(Utc::now().to_rfc3339())),
+            ],
+        );
+        self.save_comments()?;
+        Ok(self.comments(Some(target)))
+    }
+
+    pub fn resolve_comment(&mut self, id: Uuid, resolved: bool) -> Result<Vec<Comment>> {
+        let target = self.comment_target(id)?;
+        let doc = self.comments_doc()?.clone();
+        let map = doc.get_or_insert_map(COMMENTS);
+        let v = Some(if resolved { "yes" } else { "" }.to_owned());
+        write(&doc, &map, &id.to_string(), &[("resolved", &v)]);
+        self.save_comments()?;
+        Ok(self.comments(Some(&target)))
+    }
+
+    pub fn remove_comment(&mut self, id: Uuid) -> Result<Vec<Comment>> {
+        let target = self.comment_target(id)?;
+        let doc = self.comments_doc()?.clone();
+        let map = doc.get_or_insert_map(COMMENTS);
+        map.remove(&mut doc.transact_mut(), &id.to_string());
+        self.save_comments()?;
+        Ok(self.comments(Some(&target)))
+    }
+
+    fn comment_target(&self, id: Uuid) -> Result<String> {
+        self.comments(None)
+            .into_iter()
+            .find(|c| c.id == id)
+            .map(|c| c.target)
+            .ok_or_else(|| Error::Invalid("that comment is gone".into()))
+    }
+
+    fn save_comments(&mut self) -> Result<()> {
+        let id = self
+            .comments
+            .as_ref()
+            .map(|(id, _)| *id)
+            .expect("made first");
+        self.commit(id, DocumentKind::Comments)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::people::CrewPatch;
+
+    #[test]
+    fn comment_resolve_and_remove() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("p"), "X").unwrap();
+        assert!(ws.comments(None).is_empty());
+        ws.add_crew(&CrewPatch {
+            name: Some("Ana Ruiz".into()),
+            ..Default::default()
+        })
+        .unwrap();
+        let list = ws
+            .add_comment("scene:abc", "Jo", "  @ana ruiz can we light this warmer?  ")
+            .unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].text, "@ana ruiz can we light this warmer?");
+        assert_eq!(list[0].mentions, vec!["Ana Ruiz"]);
+        ws.add_comment("day:1", "", "Rain plan?").unwrap();
+        assert_eq!(ws.comments(None)[1].author, "Someone");
+        assert_eq!(ws.comment_counts().get("scene:abc"), Some(&1));
+        let id = list[0].id;
+        ws.resolve_comment(id, true).unwrap();
+        assert_eq!(ws.comment_counts().get("scene:abc"), None);
+        assert!(ws.comments(Some("scene:abc"))[0].resolved);
+        ws.remove_comment(id).unwrap();
+        assert!(ws.comments(Some("scene:abc")).is_empty());
+        assert!(ws.add_comment("nonsense", "Jo", "x").is_err());
+        assert!(ws.add_comment("scene:abc", "Jo", "   ").is_err());
+
+        // Kept on disk.
+        let root = ws.project().root().to_path_buf();
+        drop(ws);
+        let ws = Workspace::open(&root).unwrap();
+        assert_eq!(ws.comments(None).len(), 1);
+    }
+
+    #[test]
+    fn view_only_people_can_still_comment() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("p"), "X").unwrap();
+        ws.set_access(Some(crate::Access::default()));
+        assert!(ws.add_element("props", "Hat", "").is_err());
+        ws.add_comment("general:all", "Sam", "Looks good").unwrap();
+    }
+}

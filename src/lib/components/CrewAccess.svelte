@@ -69,6 +69,10 @@
           {#if m.email}<span class="small muted">{m.email}</span>{/if}
         </div>
         <AccessPicker compact label="Access for {m.name}" value={m.access} onchange={(a) => run(api.updateMember(m.id, { access: a }))} />
+        <label class="small alerts">
+          <input type="checkbox" checked={m.alerts} disabled={!m.email} onchange={(e) => run(api.updateMember(m.id, { alerts: (e.currentTarget as HTMLInputElement).checked }))} />
+          {m.email ? "Email alerts when the schedule changes" : "Add an email address to send this person alerts"}
+        </label>
         <div class="row">
           <input class="field link" readonly value={m.link} aria-label="Invite link for {m.name}" onfocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
           <button class="btn small" onclick={() => copy(m)}>{copied === m.id ? "Copied" : "Copy link"}</button>
@@ -106,6 +110,7 @@
   .row { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
   .row .field { flex: 1 1 10rem; min-width: 0; }
   .link { font-size: 0.8rem; }
+  .alerts { display: flex; gap: 0.35rem; align-items: center; }
   .invite { display: grid; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.7rem; }
   .danger { color: var(--danger); }
   .error { color: var(--danger); font-weight: 600; }

@@ -28,12 +28,15 @@ class Prefs {
   patterns = $state<boolean>(load("prepro.patterns", false));
   /** Paper size for PDFs: US letter in North America, A4 almost everywhere else. */
   paper = $state<Paper>(load("prepro.paper", defaultPaper()));
+  /** The name comments are signed with, when no sync server says who you are. */
+  myName = $state<string>(load("prepro.myName", ""));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
     localStorage.setItem("prepro.theme", JSON.stringify(this.theme));
     localStorage.setItem("prepro.patterns", JSON.stringify(this.patterns));
     localStorage.setItem("prepro.paper", JSON.stringify(this.paper));
+    localStorage.setItem("prepro.myName", JSON.stringify(this.myName));
   }
 
   toggleTheme() {

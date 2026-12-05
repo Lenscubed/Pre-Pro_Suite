@@ -6,7 +6,9 @@ import * as Y from "yjs";
 import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
 import type {
+  Comment,
   InviteInfo,
+  MailView,
   Member,
   ServerStatus,
   SharedProject,
@@ -62,6 +64,8 @@ interface MockProject {
   shots: Record<string, Record<string, string>>;
   shotOrder: Record<string, string[]>;
   equipment: Record<string, Record<string, string>>;
+  /** Comments by id, like the core's comments document. */
+  comments: Record<string, Record<string, string>>;
 }
 
 let project: MockProject | null = null;
@@ -212,6 +216,36 @@ function locationList(): Location[] {
   });
 }
 
+const COMMENT_TARGET = /^(scene|day|shot|element|location|general):.{1,80}$/;
+
+/** Mirrors the core: `@Name` for a known crew member or actor, longest name first. */
+function commentMentions(text: string): string[] {
+  const names = [...new Set([...crewList().map((c) => c.name), ...castList().map((c) => c.actor)].filter((n) => n.trim()))]
+    .sort((a, b) => b.length - a.length);
+  const lower = text.toLowerCase();
+  const out: string[] = [];
+  for (const n of names) {
+    if (lower.includes("@" + n.toLowerCase()) && !out.some((o) => o.toLowerCase().startsWith(n.toLowerCase()))) out.push(n);
+  }
+  return out;
+}
+
+function commentList(target?: string | null): Comment[] {
+  return Object.entries(need().comments)
+    .map(([id, r]) => ({
+      id, target: r.target ?? "", author: r.author ?? "", text: r.text ?? "", at: r.at ?? "",
+      resolved: r.resolved === "yes", mentions: commentMentions(r.text ?? ""),
+    }))
+    .filter((c) => !target || c.target === target)
+    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+}
+
+function commentTarget(id: string): string {
+  const r = need().comments[id];
+  if (!r) throw new Error("that comment is gone");
+  return r.target;
+}
+
 function crewList(): CrewMember[] {
   return Object.entries(need().crew)
     .map(([id, r]) => ({ id, name: r.name ?? "", role: r.role ?? "", department: r.department ?? "", phone: r.phone ?? "", email: r.email ?? "" }))
@@ -311,6 +345,7 @@ export const mock = {
       shots: {},
       shotOrder: {},
       equipment: {},
+      comments: {},
     };
     return summary();
   },
@@ -575,7 +610,7 @@ export const mock = {
   server_status(): ServerStatus {
     return {
       url: null, connected: false, server_name: "", my_name: "", access: null, access_text: "",
-      people: [], members: [], problem: null, hosting: null,
+      people: [], members: [], problem: null, mail: null, mail_result: null, hosting: null,
     };
   },
   host_here(): ServerStatus {
@@ -608,6 +643,39 @@ export const mock = {
   },
   new_link(): Member[] {
     throw new Error("needs the desktop app");
+  },
+  comments: ({ target }: { target?: string | null }): Comment[] => commentList(target),
+  comment_counts(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const c of commentList()) if (!c.resolved) out[c.target] = (out[c.target] ?? 0) + 1;
+    return out;
+  },
+  add_comment({ target, author, text }: { target: string; author: string; text: string }): Comment[] {
+    const t = text.trim();
+    if (!t) throw new Error("the comment is empty");
+    if ([...t].length > 4000) throw new Error("keep comments under 4,000 characters");
+    if (!COMMENT_TARGET.test(target)) throw new Error(`can't comment on "${target}"`);
+    writeRecord(need().comments, uuid(), { target, author: author.trim() || "Someone", text: t, at: new Date().toISOString() });
+    return commentList(target);
+  },
+  resolve_comment({ id, resolved }: { id: string; resolved: boolean }): Comment[] {
+    const target = commentTarget(id);
+    need().comments[id].resolved = resolved ? "yes" : "";
+    return commentList(target);
+  },
+  remove_comment({ id }: { id: string }): Comment[] {
+    const target = commentTarget(id);
+    delete need().comments[id];
+    return commentList(target);
+  },
+  get_mail(): MailView | null {
+    return null;
+  },
+  set_mail(): MailView | null {
+    throw new Error("email alerts need the desktop app");
+  },
+  test_mail(): string {
+    throw new Error("email alerts need the desktop app");
   },
   export_call_sheet_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");

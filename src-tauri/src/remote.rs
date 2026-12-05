@@ -10,7 +10,8 @@ use prepro_core::{Access, ProjectSummary, ServerLink, Uuid, Workspace, device};
 use prepro_sync::client::{self, Host};
 use prepro_sync::net::{lan_ip, parse_link};
 use prepro_sync::{
-    ClientEvent, ClientHandle, ClientMsg, Connection, Member, Present, Server, ServerConfig,
+    ClientEvent, ClientHandle, ClientMsg, Connection, MailSettings, MailView, Member, Present,
+    Server, ServerConfig,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -34,6 +35,10 @@ pub(crate) struct ServerStatus {
     /// The crew list, for the producer.
     pub members: Vec<Member>,
     pub problem: Option<String>,
+    /// The email account alerts go out from, for the producer.
+    pub mail: Option<MailView>,
+    /// How the last test email went.
+    pub mail_result: Option<(bool, String)>,
     /// Set while this computer hosts the server.
     pub hosting: Option<Hosting>,
 }
@@ -116,6 +121,8 @@ impl Host for AppHost {
                 }
                 ClientEvent::Presence(p) => s.people = p,
                 ClientEvent::Members(m) => s.members = m,
+                ClientEvent::Mail(m) => s.mail = m,
+                ClientEvent::MailSent { ok, message } => s.mail_result = Some((ok, message)),
                 ClientEvent::Denied(reason) => s.problem = Some(reason),
                 ClientEvent::Error(reason) => {
                     if reason != "resync" {
@@ -168,6 +175,7 @@ impl RemoteState {
             public_url: address.clone(),
             name: "the producer's computer".into(),
             setup_code: None,
+            alert_quiet: ServerConfig::ALERT_QUIET,
         })
         .map_err(|e| e.to_string())?;
         let busy = |e: std::io::Error| {
@@ -554,4 +562,45 @@ pub(crate) async fn remove_member(
 pub(crate) async fn new_link(state: State<'_, AppState>, member: String) -> CmdResult<Vec<Member>> {
     let member = Uuid::parse_str(&member).map_err(|_| "not a valid id")?;
     members_after(&state, ClientMsg::NewLink { member }).await
+}
+
+#[tauri::command]
+pub(crate) async fn get_mail(state: State<'_, AppState>) -> CmdResult<Option<MailView>> {
+    state.remote.send(ClientMsg::GetMail)?;
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    Ok(status_now(&state.remote).mail)
+}
+
+/// Saves the email account alerts go out from. `None` turns alerts off.
+#[tauri::command]
+pub(crate) async fn set_mail(
+    state: State<'_, AppState>,
+    settings: Option<MailSettings>,
+) -> CmdResult<Option<MailView>> {
+    let before = status_now(&state.remote).mail;
+    state.remote.send(ClientMsg::SetMail { settings })?;
+    for _ in 0..40 {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let now = status_now(&state.remote).mail;
+        if now != before {
+            return Ok(now);
+        }
+    }
+    Ok(status_now(&state.remote).mail)
+}
+
+/// Sends a test email and waits up to half a minute for the result.
+#[tauri::command]
+pub(crate) async fn test_mail(state: State<'_, AppState>, to: String) -> CmdResult<String> {
+    if let Ok(mut s) = state.remote.status.lock() {
+        s.mail_result = None;
+    }
+    state.remote.send(ClientMsg::TestMail { to })?;
+    for _ in 0..300 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        if let Some((ok, message)) = status_now(&state.remote).mail_result {
+            return if ok { Ok(message) } else { Err(message) };
+        }
+    }
+    Err("the email server didn't answer in time".into())
 }

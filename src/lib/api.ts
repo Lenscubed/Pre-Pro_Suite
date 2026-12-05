@@ -35,6 +35,9 @@ import type {
   InviteInfo,
   Member,
   ServerStatus,
+  MailSettings,
+  MailView,
+  Comment,
 } from "./types";
 
 export const inDesktopApp = isTauri();
@@ -131,6 +134,14 @@ export const api = {
     call<Member[]>("update_member", { member, access: change.access ?? null, alerts: change.alerts ?? null, email: change.email ?? null }),
   removeMember: (member: string) => call<Member[]>("remove_member", { member }),
   newLink: (member: string) => call<Member[]>("new_link", { member }),
+  getMail: () => call<MailView | null>("get_mail"),
+  setMail: (settings: MailSettings | null) => call<MailView | null>("set_mail", { settings }),
+  testMail: (to: string) => call<string>("test_mail", { to }),
+  comments: (target?: string) => call<Comment[]>("comments", { target: target ?? null }),
+  commentCounts: () => call<Record<string, number>>("comment_counts"),
+  addComment: (target: string, author: string, text: string) => call<Comment[]>("add_comment", { target, author, text }),
+  resolveComment: (id: string, resolved: boolean) => call<Comment[]>("resolve_comment", { id, resolved }),
+  removeComment: (id: string) => call<Comment[]>("remove_comment", { id }),
 };
 
 /** Asks for a folder. Only works in the desktop app. */

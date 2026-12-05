@@ -35,6 +35,7 @@ async fn main() -> std::io::Result<()> {
         public_url: public_url.clone(),
         name: env("PREPRO_NAME").unwrap_or_else(|| "Sync server".into()),
         setup_code: env("PREPRO_SETUP_CODE"),
+        alert_quiet: ServerConfig::ALERT_QUIET,
     })?;
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     println!("Pre-Pro Suite sync server");

@@ -16,7 +16,8 @@ export type DocumentKind =
   | "shot_list"
   | "storyboard"
   | "equipment_list"
-  | "call_sheet";
+  | "call_sheet"
+  | "comments";
 
 export interface DocumentMeta {
   id: string;
@@ -329,6 +330,8 @@ export interface ServerStatus {
   people: Present[];
   members: Member[];
   problem: string | null;
+  mail: MailView | null;
+  mail_result: [boolean, string] | null;
   hosting: { address: string; setup_code: string } | null;
 }
 
@@ -338,4 +341,36 @@ export interface InviteInfo {
   name: string;
   access: string;
   server: string;
+}
+
+/** The email account alerts go out from. The password is never sent back. */
+export interface MailView {
+  host: string;
+  port: number;
+  security: string;
+  username: string;
+  has_password: boolean;
+  from: string;
+}
+
+/** What the producer types to set up alerts. An empty password keeps the saved one. */
+export interface MailSettings {
+  host: string;
+  port: number;
+  security: string;
+  username: string;
+  password: string;
+  from: string;
+}
+
+/** Mirrors prepro_core::Comment. */
+export interface Comment {
+  id: string;
+  /** What it's about: "scene:<sid>", "day:<id>", "shot:<id>", "element:<id>"… */
+  target: string;
+  author: string;
+  text: string;
+  at: string;
+  resolved: boolean;
+  mentions: string[];
 }

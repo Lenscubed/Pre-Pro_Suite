@@ -105,6 +105,9 @@ impl Workspace {
         if let Some((id, _)) = &self.stripboard {
             ids.push(*id);
         }
+        if let Some((id, _)) = &self.comments {
+            ids.push(*id);
+        }
         ids.extend(self.script_ids());
         ids
     }
@@ -117,6 +120,11 @@ impl Workspace {
             && *sid == id
         {
             return Some(b.doc());
+        }
+        if let Some((cid, doc)) = &self.comments
+            && *cid == id
+        {
+            return Some(doc);
         }
         self.scripts.get(&id)
     }
@@ -184,6 +192,7 @@ impl Workspace {
                     self.scripts.insert(meta.id, doc);
                 }
                 DocumentKind::Stripboard => self.adopt_canonical_stripboard()?,
+                DocumentKind::Comments => self.adopt_comments()?,
                 _ => {}
             }
         }
@@ -211,6 +220,27 @@ impl Workspace {
         let doc = self.project.load_doc(id)?;
         self.outbox.watch(id, &doc);
         self.stripboard = Some((id, Stripboard::new(doc)));
+        Ok(())
+    }
+
+    /// Loads the comments document, if the project has one (the earliest,
+    /// should two ever exist).
+    pub(crate) fn adopt_comments(&mut self) -> Result<()> {
+        let best = self
+            .project
+            .manifest()
+            .documents
+            .iter()
+            .filter(|d| d.kind == DocumentKind::Comments)
+            .min_by_key(|d| (d.created_at, d.id))
+            .map(|d| d.id);
+        let Some(id) = best else { return Ok(()) };
+        if self.comments.as_ref().map(|(c, _)| *c) == Some(id) {
+            return Ok(());
+        }
+        let doc = self.project.load_doc(id)?;
+        self.outbox.watch(id, &doc);
+        self.comments = Some((id, doc));
         Ok(())
     }
 
@@ -297,6 +327,12 @@ mod tests {
             n
         };
         assert_eq!(names(&a), vec!["Pocket watch", "Revolver"]);
+        b.add_comment("general:x", "Ana", "Rain plan?").unwrap();
+        a.add_comment("general:x", "Jo", "Tent.").unwrap();
+        exchange(&mut b, &mut a);
+        exchange(&mut a, &mut b);
+        assert_eq!(a.comments(None).len(), 2);
+        assert_eq!(b.comments(None).len(), 2);
         assert_eq!(names(&a), names(&b));
         assert_eq!(a.board().days.len(), 1);
         // Nothing echoes back: a's outbox holds no remote changes.

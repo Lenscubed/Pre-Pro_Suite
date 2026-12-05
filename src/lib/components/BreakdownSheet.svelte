@@ -8,6 +8,7 @@
   import type { CategoryStyle, DocumentMeta, Scene } from "$lib/types";
   import Mark from "./Mark.svelte";
   import PdfButton from "./PdfButton.svelte";
+  import CommentButton from "./CommentButton.svelte";
 
   let { doc, palette, sid = null, onback }: {
     doc: DocumentMeta;
@@ -59,6 +60,7 @@
       {#each scenes as s, i}<option value={i}>Scene {s.number}: {s.set}</option>{/each}
     </select>
     <button class="btn" disabled={index >= scenes.length - 1} onclick={() => index++}>Next →</button>
+    {#if scene}<CommentButton small={false} target="scene:{scene.sid}" title="Scene {scene.number}: {scene.set}" />{/if}
     <PdfButton
       name={`${doc.title} - Breakdown sheets`}
       write={(path, paper) => api.exportBreakdownPdf(doc.id, path, showSuggested, paper)}

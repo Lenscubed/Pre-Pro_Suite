@@ -8,6 +8,7 @@
   import type { BoardDay, CallSheet, CallTimes } from "$lib/types";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
+  import CommentButton from "./CommentButton.svelte";
 
   let { onback, onpeople, onstripboard }: {
     onback: () => void;
@@ -72,6 +73,7 @@
     {#if sheet}
       <PdfButton name={`Call sheet - Day ${sheet.day_number}`} title="Save this day's call sheet as a PDF to send to cast and crew"
         write={(path, paper) => api.exportCallSheetPdf(sheet!.day, path, paper)} />
+      <CommentButton small={false} target="day:{sheet.day}" title="Day {sheet.day_number} call sheet" />
     {/if}
   </header>
   <p class="intro">A <b>call sheet</b> tells everyone where to be and when, for one shoot day. Most of it fills in from your stripboard, script and contacts; you add the times.</p>

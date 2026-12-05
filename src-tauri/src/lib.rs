@@ -8,7 +8,7 @@ use base64::engine::general_purpose::STANDARD as B64;
 use prepro_core::Uuid;
 use prepro_core::catalog::ElementPatch;
 use prepro_core::{
-    Board, CallSheet, CallTimesPatch, CastCallPatch, CastMember, CastPatch, CategoryStyle,
+    Board, CallSheet, CallTimesPatch, CastCallPatch, CastMember, CastPatch, CategoryStyle, Comment,
     CrewMember, CrewPatch, DayPatch, DepartmentItem, DocumentKind, DocumentMeta, Element,
     EquipmentItem, EquipmentPatch, ImportResult, Location, LocationPatch, ProjectSummary, Scene,
     SceneShots, ShotPatch, Workspace,
@@ -533,6 +533,38 @@ fn write_pdf(path: &str, pdf: &[u8]) -> CmdResult<()> {
     std::fs::write(path, pdf).map_err(|e| format!("couldn't save the PDF to {path}: {e}"))
 }
 
+#[tauri::command]
+fn comments(state: State<AppState>, target: Option<String>) -> CmdResult<Vec<Comment>> {
+    with_ws(&state, |ws| Ok(ws.comments(target.as_deref())))
+}
+
+#[tauri::command]
+fn comment_counts(state: State<AppState>) -> CmdResult<std::collections::BTreeMap<String, usize>> {
+    with_ws(&state, |ws| Ok(ws.comment_counts()))
+}
+
+#[tauri::command]
+fn add_comment(
+    state: State<AppState>,
+    target: String,
+    author: String,
+    text: String,
+) -> CmdResult<Vec<Comment>> {
+    with_ws(&state, |ws| ws.add_comment(&target, &author, &text))
+}
+
+#[tauri::command]
+fn resolve_comment(state: State<AppState>, id: String, resolved: bool) -> CmdResult<Vec<Comment>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.resolve_comment(id, resolved))
+}
+
+#[tauri::command]
+fn remove_comment(state: State<AppState>, id: String) -> CmdResult<Vec<Comment>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_comment(id))
+}
+
 fn parse_id(id: &str) -> CmdResult<Uuid> {
     Uuid::parse_str(id).map_err(|_| format!("not a valid id: {id}"))
 }
@@ -619,6 +651,14 @@ pub fn run() {
             remote::update_member,
             remote::remove_member,
             remote::new_link,
+            remote::get_mail,
+            remote::set_mail,
+            remote::test_mail,
+            comments,
+            comment_counts,
+            add_comment,
+            resolve_comment,
+            remove_comment,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

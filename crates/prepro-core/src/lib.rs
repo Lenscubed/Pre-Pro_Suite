@@ -13,6 +13,7 @@ pub mod board;
 pub mod callsheet;
 pub mod catalog;
 pub mod categories;
+pub mod comments;
 pub mod device;
 pub mod equipment;
 pub mod error;
@@ -37,6 +38,7 @@ pub use callsheet::{
 };
 pub use catalog::{Catalog, Element};
 pub use categories::{CategoryStyle, Marking, default_palette};
+pub use comments::Comment;
 pub use device::{DeviceSettings, ServerLink};
 pub use equipment::{EquipmentItem, EquipmentPatch};
 pub use error::{Error, Result};

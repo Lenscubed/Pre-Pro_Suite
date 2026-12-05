@@ -42,6 +42,8 @@ pub enum DocumentKind {
     Storyboard,
     EquipmentList,
     CallSheet,
+    /// Everyone's comments. Anyone on a shared production may add to it.
+    Comments,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -203,6 +205,11 @@ impl Project {
     /// offline end up editing the same document.
     pub fn stripboard_id(&self) -> Uuid {
         Uuid::new_v5(&self.manifest.id, b"stripboard")
+    }
+
+    /// The id the comments document gets, derived like the stripboard's.
+    pub fn comments_id(&self) -> Uuid {
+        Uuid::new_v5(&self.manifest.id, b"comments")
     }
 
     pub(crate) fn add_document_with_id(

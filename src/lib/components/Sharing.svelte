@@ -3,6 +3,7 @@
   import { api, errorText, inDesktopApp, pickFolder } from "$lib/api";
   import type { ServerStatus, SyncStatus } from "$lib/types";
   import CrewAccess from "./CrewAccess.svelte";
+  import MailAlerts from "./MailAlerts.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -116,6 +117,7 @@
     </section>
     {#if server.access?.producer && server.connected}
       <CrewAccess people={server.people} />
+      <MailAlerts />
     {/if}
     <section>
       <div class="actions">
