@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SectionIcon from "./SectionIcon.svelte";
   // The screenplay editor with breakdown review. The writer's text is only
   // ever changed by the writer; the app adds and removes tag marks on it.
   import TaggingModel from "./TaggingModel.svelte";
@@ -399,6 +400,7 @@
 <div class="script-view">
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
+    <SectionIcon page="script" />
     <h2>{meta.title}</h2>
     <select class="field type" value={blockType} onchange={(e) => setType(e.currentTarget.value as BlockType)} aria-label="Paragraph type" title="Tab cycles paragraph types">
       {#each BLOCKS as b}<option value={b}>{BLOCK_LABELS[b]}</option>{/each}

@@ -5,16 +5,8 @@
   import type { Snippet } from "svelte";
 
   import { presence } from "$lib/remote.svelte";
-  import {
-    CalendarDays, ClipboardCheck, ClipboardList, Clapperboard, FileText, LayoutList, ListChecks, Megaphone,
-    PanelsTopLeft, Users, Wrench,
-  } from "@lucide/svelte";
-
-  const ICONS = {
-    script: FileText, breakdown: ClipboardList, departments: ListChecks, stripboard: LayoutList,
-    shot_list: Clapperboard, equipment: Wrench, call_sheets: Megaphone, people: Users,
-    day_out_of_days: CalendarDays, daily_report: ClipboardCheck, storyboards: PanelsTopLeft,
-  } as Record<string, typeof FileText>;
+  import { SECTION_ICONS as ICONS } from "$lib/sections";
+  import { FileText } from "@lucide/svelte";
 
   let { card, onopen, children, place }: { card: PaperworkCard; onopen?: () => void; children?: Snippet; place?: string } = $props();
   const Icon = $derived(ICONS[card.key] ?? FileText);

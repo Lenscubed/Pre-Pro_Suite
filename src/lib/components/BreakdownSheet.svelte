@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SectionIcon from "./SectionIcon.svelte";
   import SheetButton from "./SheetButton.svelte";
   // A breakdown sheet: one page per scene listing everything it needs, in the
   // industry layout with a colored box per category. Built entirely from the
@@ -66,6 +67,7 @@
 <div class="sheet-view">
   <header class="bar no-print">
     <button class="btn ghost" onclick={onback}>← {backTo}</button>
+    <SectionIcon page="breakdown" />
     <h2>Breakdown sheets · {doc.title}</h2>
     <label class="small muted"><input type="checkbox" bind:checked={showSuggested} /> Include unreviewed suggestions</label>
     <button class="btn" disabled={index <= 0} onclick={() => index--}>← Prev</button>

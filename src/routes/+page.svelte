@@ -22,10 +22,23 @@
   import { refreshCounts, thread } from "$lib/comments.svelte";
   import { pictures, refreshPictureCounts } from "$lib/pictures.svelte";
   import Pictures from "$lib/components/Pictures.svelte";
+  import { prefs } from "$lib/prefs.svelte";
+  import { sectionStyle } from "$lib/sections";
 
   let summary = $state<ProjectSummary | null>(null);
   let nav = $state<Nav | null>(null);
   let waiting = false;
+
+  // Each page takes its Home card's color, pop-ups included.
+  $effect(() => {
+    const root = document.documentElement.style;
+    for (const v of ["--accent", "--accent-ink", "--focus"]) root.removeProperty(v);
+    const style = sectionStyle(summary ? nav?.kind : undefined, prefs.theme);
+    for (const decl of style.split(";")) {
+      const [k, v] = decl.split(/:(.*)/s).map((x) => x?.trim());
+      if (k && v) root.setProperty(k, v);
+    }
+  });
 
   onMount(() => {
     listenForRemoteChanges();

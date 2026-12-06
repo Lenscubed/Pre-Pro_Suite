@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SectionIcon from "./SectionIcon.svelte";
   // A department list: every accepted element of one category with the
   // scenes it appears in. Updates itself as tags are accepted in the script.
   import { remote } from "$lib/remote.svelte";
@@ -33,6 +34,7 @@
 <div class="dept">
   <header class="bar no-print">
     <button class="btn ghost" onclick={onback}>← Home</button>
+    <SectionIcon page="department" />
     <h2>Department lists</h2>
     <PdfButton
       name={`${cat?.label ?? "Department"} list`}

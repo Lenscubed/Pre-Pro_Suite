@@ -1184,6 +1184,15 @@ fn parse_id(id: &str) -> CmdResult<Uuid> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Wayland finds a window's icon through the desktop file named after the
+    // window's app id, which GTK takes from the program name. Our packages
+    // install "Pre-Pro Suite.desktop" (Flatpak: its own id), so match that.
+    #[cfg(target_os = "linux")]
+    glib::set_prgname(Some(
+        std::env::var("FLATPAK_ID")
+            .unwrap_or_else(|_| "Pre-Pro Suite".to_owned())
+            .as_str(),
+    ));
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())

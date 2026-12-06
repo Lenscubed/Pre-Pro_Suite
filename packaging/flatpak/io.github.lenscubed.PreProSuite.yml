@@ -47,6 +47,7 @@ modules:
       - install -Dm755 deb/usr/bin/pre-pro-suite /app/bin/pre-pro-suite
       - cp -r "deb/usr/lib/Pre-Pro Suite" "/app/lib/Pre-Pro Suite"
       - sed -i 's/^Icon=.*/Icon=io.github.lenscubed.PreProSuite/' "deb/usr/share/applications/Pre-Pro Suite.desktop"
+      - sed -i 's/^StartupWMClass=.*/StartupWMClass=io.github.lenscubed.PreProSuite/' "deb/usr/share/applications/Pre-Pro Suite.desktop"
       - install -Dm644 "deb/usr/share/applications/Pre-Pro Suite.desktop" /app/share/applications/io.github.lenscubed.PreProSuite.desktop
       - install -Dm644 deb/usr/share/icons/hicolor/32x32/apps/pre-pro-suite.png /app/share/icons/hicolor/32x32/apps/io.github.lenscubed.PreProSuite.png
       - install -Dm644 deb/usr/share/icons/hicolor/128x128/apps/pre-pro-suite.png /app/share/icons/hicolor/128x128/apps/io.github.lenscubed.PreProSuite.png

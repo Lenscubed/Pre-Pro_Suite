@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SectionIcon from "./SectionIcon.svelte";
   import PageInfo from "./PageInfo.svelte";
   // Daily production reports (pro tool): the end-of-day record of one shoot
   // day. It starts from the day's call sheet; people fill in what actually
@@ -80,6 +81,7 @@
 <div class="view">
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
+    <SectionIcon page="daily_report" />
     <h2>Production reports</h2>
     <PageInfo title="What is a production report?"><p>The record of what really happened on a shoot day: what got shot, actual times, and any delays.</p><p>Fill it in at wrap. It starts from that day's call sheet.</p></PageInfo>
     {#if days.length}

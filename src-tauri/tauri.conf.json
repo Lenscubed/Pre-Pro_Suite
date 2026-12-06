@@ -52,6 +52,14 @@
     "macOS": {
       "signingIdentity": "-",
       "minimumSystemVersion": "11.0"
+    },
+    "linux": {
+      "deb": {
+        "desktopTemplate": "../packaging/linux/main.desktop"
+      },
+      "rpm": {
+        "desktopTemplate": "../packaging/linux/main.desktop"
+      }
     }
   },
   "mainBinaryName": "pre-pro-suite",

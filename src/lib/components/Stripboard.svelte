@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SectionIcon from "./SectionIcon.svelte";
   import SheetButton from "./SheetButton.svelte";
   import { Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
@@ -153,6 +154,7 @@
 <div class="view">
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
+    <SectionIcon page="stripboard" />
     <h2>Stripboard</h2>
     <PageInfo title="What is a stripboard?"><p>Your shooting schedule. Each strip is one scene, colored by inside or outside and day or night.</p><p>Drag strips onto <b>shoot days</b> (the days you film), in the order you'll film them.</p></PageInfo>
     <span class="small muted">{formatPages(scheduledEighths)} of {formatPages(totalEighths)} pages scheduled</span>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SectionIcon from "./SectionIcon.svelte";
   import PageInfo from "./PageInfo.svelte";
   import Checks from "./Checks.svelte";
   // Call sheets: one per shoot day. Scenes, cast, locations, and what each
@@ -68,6 +69,7 @@
 <div class="view">
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
+    <SectionIcon page="call_sheets" />
     <h2>Call sheets</h2>
     <PageInfo title="What is a call sheet?"><p>It tells everyone where to be and when, for one shoot day.</p><p>Scenes, cast, and locations fill in from your stripboard and contacts. You add the times.</p></PageInfo>
     {#if days.length}
