@@ -55,7 +55,7 @@
       <p class="muted">Nothing here yet. Accept {cat?.label.toLowerCase() ?? "tags"} in the script, or add them by hand in the catalog on Home.</p>
     {:else}
       <table>
-        <thead><tr><th>Item</th><th>Notes</th><th>Scenes</th><th>Pages</th></tr></thead>
+        <thead><tr><th>Item</th><th>Notes</th><th>Scenes</th><th title="One total for all its scenes, in eighths of a page: 1 3/8 is one and three-eighths pages">Total pages</th></tr></thead>
         <tbody>
           {#each items as it (it.element.id)}
             <tr>
@@ -82,7 +82,7 @@
   table { width: 100%; border-collapse: collapse; }
   th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.4rem; border-bottom: 2px solid var(--border); }
   td { padding: 0.55rem 0.4rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
-  .num { font-variant-numeric: tabular-nums; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .error { color: var(--danger); padding: 1rem; }
   @media print { .no-print { display: none; } .list { box-shadow: none; border: 0; } }
 </style>

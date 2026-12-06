@@ -23,12 +23,12 @@
   #text(fill: luma(120))[Nothing in this department yet. Accept tags in the script and they appear here.]
 ] else {
   table(
-    columns: (2fr, 2fr, 1.2fr, 0.7fr),
+    columns: (2fr, 2fr, 1.2fr, 0.9fr),
     stroke: (x, y) => (bottom: 0.5pt + luma(215)),
     inset: (x: 6pt, y: 7pt),
     fill: (x, y) => if y == 0 { c.lighten(85%) },
     table.header(
-      ..("Item", "Notes", "Scenes", "Pages").map(h => text(8pt, weight: "bold", tracking: 0.06em, upper(h))),
+      ..("Item", "Notes", "Scenes", "Total pages").map(h => text(8pt, weight: "bold", tracking: 0.06em, upper(h))),
     ),
     ..data.items.map(i => (text(weight: "bold", i.name), i.notes, i.scenes, i.pages)).flatten(),
   )
