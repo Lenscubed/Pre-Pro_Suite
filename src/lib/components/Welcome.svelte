@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, errorText, inDesktopApp } from "$lib/api";
+  import UpdateButton from "./UpdateButton.svelte";
   import type { InviteInfo, ProjectSummary, SharedProject } from "$lib/types";
   import { DEFAULT_PALETTE } from "$lib/mock";
 
@@ -116,6 +117,7 @@
 </script>
 
 <main class="welcome">
+  <div class="update"><UpdateButton /></div>
   <div class="strips" aria-hidden="true">
     {#each DEFAULT_PALETTE.slice(0, 8) as c, i}
       <span style:background={c.color} style:animation-delay="{i * 60}ms"></span>
@@ -218,8 +220,9 @@
 </main>
 
 <style>
+  .update { position: absolute; top: 1rem; right: 1rem; }
   .welcome {
-    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; position: relative; display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 1rem; padding: 2rem; text-align: center;
   }
   h1 { font-size: 2.8rem; }

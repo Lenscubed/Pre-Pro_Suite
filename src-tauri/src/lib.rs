@@ -981,6 +981,8 @@ fn parse_id(id: &str) -> CmdResult<Uuid> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(AppState::default())
         .setup(|app| {
             sync::start_loop(app.handle().clone());
