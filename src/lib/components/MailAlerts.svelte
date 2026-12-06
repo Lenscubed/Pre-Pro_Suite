@@ -66,11 +66,7 @@
 </script>
 
 <section class="mail">
-  <h3>Email alerts</h3>
-  <p class="small muted">
-    When the schedule or call sheets change, everyone with an email address gets a short note with their link, a few
-    minutes after the changes stop. Emails go out from your production's own email account.
-  </p>
+  <p class="small muted">When the schedule or call sheets change, crew with an email get a short note with their link. It's sent from your production's own email account.</p>
   {#if editing}
     <form class="grid" onsubmit={save}>
       <label>Email server <input class="field" bind:value={form.host} placeholder="e.g. smtp.gmail.com" /></label>
@@ -85,10 +81,7 @@
       <label>Sign-in name <input class="field" bind:value={form.username} placeholder="Usually your email address" /></label>
       <label>Password <input class="field" type="password" bind:value={form.password} placeholder={mail?.has_password ? "Saved; leave empty to keep it" : "App password"} /></label>
       <label>Send from <input class="field" bind:value={form.from} placeholder="office@myfilm.com" /></label>
-      <p class="small muted wide">
-        Gmail and Outlook need an "app password", made in your account's security settings, instead of your normal
-        password. The password is kept only on the sync server.
-      </p>
+      <p class="small muted wide">Gmail and Outlook need an app password from your account's security settings. It's stored only on the sync server.</p>
       <div class="wide actions">
         <button type="button" class="btn ghost" onclick={() => (editing = false)}>Cancel</button>
         <button class="btn primary" disabled={busy || !form.host.trim() || !form.from.trim()}>Save</button>
@@ -110,8 +103,8 @@
 </section>
 
 <style>
-  .mail { display: grid; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.8rem; }
-  h3 { font-size: 1rem; margin: 0; }
+  .mail { display: grid; gap: 0.5rem; }
+  .mail p { margin: 0; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 0.8rem; }
   .grid label { display: grid; gap: 0.2rem; font-size: 0.85rem; font-weight: 600; }
   .wide { grid-column: 1 / -1; }

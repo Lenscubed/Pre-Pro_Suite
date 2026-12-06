@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageInfo from "./PageInfo.svelte";
   // The shot list: the shots you plan for each scene. You type every shot;
   // the app only numbers them (1A, 1B…) and keeps them with their scene.
   import { remote } from "$lib/remote.svelte";
@@ -48,14 +49,11 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Shot list</h2>
+    <PageInfo title="What is a shot list?"><p>Every camera setup you plan to film, scene by scene.</p><p><b>Size</b> is how much of the frame the subject fills, <b>angle</b> is where the camera looks from, and <b>movement</b> is how it moves. Pick a suggestion or type your own.</p></PageInfo>
     <span class="small muted">{total} shot{total === 1 ? "" : "s"} planned{total ? ` · ${done} filmed` : ""}</span>
     <label class="small"><input type="checkbox" bind:checked={onlyPlanned} /> Only scenes with shots</label>
     <PdfButton name="Shot list" title="Save the shot list as a PDF for the camera team" write={(path, paper) => api.exportShotListPdf(path, paper)} />
   </header>
-  <p class="intro">
-    A <b>shot list</b> is every camera setup you plan to film, scene by scene. <b>Size</b> is how much of the frame the subject fills,
-    <b>angle</b> is where the camera looks from, and <b>movement</b> is how it moves. Pick from the suggestions or type your own.
-  </p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   <datalist id="shot-sizes">{#each SIZES as v}<option value={v}></option>{/each}</datalist>
@@ -106,9 +104,6 @@
 
 <style>
   .view { min-height: 100vh; padding-bottom: 3rem; }
-  .bar { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
-  .bar h2 { flex: 1; font-size: 1.05rem; }
-  .intro { max-width: 76rem; margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; line-height: 1.6; }
   .error { color: var(--danger); max-width: 76rem; margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 76rem; margin: 1rem auto; padding: 1.2rem; }
   .scene { max-width: 76rem; margin: 1rem auto 0; padding: 0.9rem; display: grid; gap: 0.4rem; overflow-x: auto; }

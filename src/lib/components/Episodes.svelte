@@ -36,10 +36,7 @@
   }
 </script>
 
-<p class="small muted explain">
-  Give each script its episode number. Scene numbers then show the episode, like <b>101/12</b>, and the stripboard can
-  mix scenes from several episodes (called cross-boarding).
-</p>
+<p class="small muted explain">Episode numbers show on scenes, like <b>101/12</b>.</p>
 <ul class="episodes">
   {#each episodes as ep (ep.script)}
     {@const doc = scripts.find((d) => d.id === ep.script)}

@@ -95,8 +95,7 @@
 {#if on && data && open}
   <section class="versions card" aria-label="Schedule versions">
     <p class="small muted">
-      Keep other versions of the schedule here, like a rain plan or a shorter shoot. Switching swaps them: the
-      schedule you leave is saved in this list, so nothing is lost. Call sheets stay with their shoot days.
+      Keep other schedules here, like a rain plan. Switching saves the one you leave, so nothing is lost.
     </p>
     <div class="row live">
       <label class="name">

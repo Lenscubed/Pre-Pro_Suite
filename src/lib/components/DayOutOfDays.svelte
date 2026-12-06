@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageInfo from "./PageInfo.svelte";
   // Day out of days: which shoot days each cast member works, worked out
   // from the stripboard. People can mark travel, hold and drop days.
   import { remote } from "$lib/remote.svelte";
@@ -64,14 +65,10 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Day out of days</h2>
+    <PageInfo title="What is a day out of days?"><p>Which shoot days each actor is needed, worked out from the stripboard. Use it to book actors and count paid days.</p><p>Click an empty or hold day to mark travel, a hold, or a drop (releasing someone between work days instead of paying them to wait).</p></PageInfo>
     <PdfButton name="Day out of days" title="Save the day out of days as a PDF" write={(path, paper) => api.exportDoodPdf(path, paper)} />
   </header>
 
-  <p class="muted small intro">
-    Which shoot days each actor is needed, worked out from the <button class="link-btn" onclick={onstripboard}>stripboard</button>.
-    Use it to book actors and count paid days. Click an empty or hold day to mark travel, a hold, or a drop (releasing
-    someone between work days instead of paying them to wait).
-  </p>
 
   <ul class="legend small" aria-label="What the codes mean">
     {#each Object.entries(CODE_NAMES) as [code, name] (code)}
@@ -153,10 +150,8 @@
 </div>
 
 <style>
-  .view { padding: 1.5rem 2rem 3rem; display: grid; gap: 0.9rem; max-width: 100%; }
-  .bar { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; }
-  .bar h2 { margin: 0; flex: 1; }
-  .intro { margin: 0; max-width: 60rem; }
+  .view { padding: 0 0 3rem; display: grid; gap: 0.9rem; max-width: 100%; }
+  .view > :global(:not(.bar)) { margin-inline: 2rem; }
   .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
   .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; }
   .legend li { display: flex; gap: 0.35rem; align-items: center; }

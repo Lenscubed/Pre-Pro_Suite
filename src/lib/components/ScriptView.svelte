@@ -514,8 +514,6 @@
   .editor-host :global(.revised)::after { content: "*"; position: absolute; right: -2.2rem; top: 0; font-weight: 800; font-size: 1.15em; color: var(--rev); }
   .script-view { height: 100vh; display: flex; flex-direction: column; }
   .script-view > .cols { flex: 1; min-height: 0; }
-  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); }
-  .bar h2 { flex: 1; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .type { padding: 0.35rem 0.5rem; }
   .status { min-width: 4.5rem; text-align: right; }
   .error { color: var(--danger); font-weight: 600; padding: 0.4rem 1.2rem; }

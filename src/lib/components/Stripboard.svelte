@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageInfo from "./PageInfo.svelte";
   // The stripboard: the shooting schedule built by dragging scene strips onto
   // shoot days. Strips come from the script; days, order and banners are typed
   // by people. Every drag has a keyboard/mouse alternative ("Move to…").
@@ -145,15 +146,14 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Stripboard</h2>
+    <PageInfo title="What is a stripboard?"><p>Your shooting schedule. Each strip is one scene, colored by inside or outside and day or night.</p><p>Drag strips onto <b>shoot days</b> (the days you film), in the order you'll film them.</p></PageInfo>
     <span class="small muted">{formatPages(scheduledEighths)} of {formatPages(totalEighths)} pages scheduled</span>
     <button class="btn" onclick={() => run(api.addShootDay())}>+ Shoot day</button>
-    <PdfButton name="Shooting schedule" title="Save the schedule as a PDF, one line per scene" write={(path, paper) => api.exportSchedulePdf(path, paper)} />
     <ScheduleVersions version={board} onboard={(b) => (board = b)} />
+    <PdfButton name="Shooting schedule" title="Save the schedule as a PDF, one line per scene" write={(path, paper) => api.exportSchedulePdf(path, paper)} />
   </header>
 
-  <p class="intro">
-    A <b>stripboard</b> is the shooting schedule. Each strip is one scene, colored by where and when it
-    happens. Drag strips onto <b>shoot days</b> (the days you film), in the order you'll film them.
+  <p class="intro legend-row">
     <span class="legend">
       {#each Object.values(STRIP_KINDS) as k}<span class="chip" style:--strip={k.color}>{k.label}</span>{/each}
     </span>
@@ -248,8 +248,6 @@
   .warn-wrap { padding: 0 1.2rem; margin-top: 0.6rem; }
   .warn-wrap:empty { display: none; }
   .view { min-height: 100vh; }
-  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
-  .bar h2 { flex: 1; font-size: 1.05rem; }
   .intro { max-width: 80rem; margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; line-height: 1.6; }
   .legend { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; margin-left: 0.4rem; }
   .chip { background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 6px; padding: 0 0.45rem; font-size: 0.78rem; font-weight: 600; }

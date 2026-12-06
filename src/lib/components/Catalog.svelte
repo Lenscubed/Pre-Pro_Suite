@@ -93,7 +93,7 @@
     <div class="empty">
       <p><strong>{query ? "Nothing matches that search." : "Your catalog is empty."}</strong></p>
       <p class="muted small">
-        {query ? "Try a shorter word." : "Add a few elements by hand above. Once script import arrives, they'll fill in from your script."}
+        {query ? "Try a shorter word." : "Add elements above, or import a script and they'll fill in."}
       </p>
     </div>
   {:else}

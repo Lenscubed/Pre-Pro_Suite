@@ -9,6 +9,7 @@ import { PRO_FEATURES } from "./pro";
 import { doodCodes, WORK_CODES } from "./dood";
 import { rowTotal } from "./money";
 import { castText, DEFAULT_RULES, scheduleWarnings } from "./rest";
+import { accessForRole } from "./roles";
 import { compareEpisodes, dayLabel, sceneNum } from "./strips";
 import type {
   Revision,
@@ -29,6 +30,7 @@ import type {
   InviteInfo,
   MailView,
   Member,
+  Access,
   ServerStatus,
   SharedProject,
   SyncStatus,
@@ -142,6 +144,8 @@ function summary(): ProjectSummary {
     pro: structuredClone(p.pro),
   };
 }
+
+let demoServer: { me: string; members: Member[] } | null = null;
 
 function episodeNumber(id: string): string {
   const n = doc(id).getMap("episode").get("number");
@@ -902,10 +906,23 @@ export const mock = {
     throw new Error("opening a shared project needs the desktop app");
   },
   server_status(): ServerStatus {
+    if (demoServer) {
+      const producer = { producer: true, script: true, breakdown: true, schedule: true };
+      return {
+        url: "http://192.168.1.20:7878", connected: true, server_name: "This computer", my_name: demoServer.me, access: producer,
+        access_text: "Producer", people: demoServer.members.slice(0, 1).map((m) => ({ member: m.id, name: m.name, place: "stripboard" })),
+        members: demoServer.members, problem: null, mail: null, mail_result: null,
+        hosting: { address: "http://192.168.1.20:7878", setup_code: "4821-7730" },
+      };
+    }
     return {
       url: null, connected: false, server_name: "", my_name: "", access: null, access_text: "",
       people: [], members: [], problem: null, mail: null, mail_result: null, hosting: null,
     };
+  },
+  /** Screenshots and tests only: pretend this browser is hosting, so the crew screens can be seen. */
+  demo_hosting({ me }: { me: string }): void {
+    demoServer = { me, members: [] };
   },
   host_here(): ServerStatus {
     throw new Error("hosting needs the desktop app");
@@ -924,19 +941,37 @@ export const mock = {
   },
   set_place(): void {},
   members(): Member[] {
-    return [];
+    return demoServer?.members ?? [];
   },
-  invite(): Member[] {
-    throw new Error("inviting needs the desktop app");
+  invite({ name, email, role, access }: { name: string; email: string; role: string; access: Access | null }): Member[] {
+    if (!demoServer) throw new Error("inviting needs the desktop app");
+    if (!name.trim()) throw new Error("the person needs a name");
+    demoServer.members.push({
+      id: uuid(), name: name.trim(), email: email.trim(), role, access: access ?? accessForRole(role),
+      link: `http://192.168.1.20:7878/join/${uuid().slice(0, 12)}`, alerts: !!email.trim(),
+    });
+    return demoServer.members;
   },
-  update_member(): Member[] {
-    throw new Error("needs the desktop app");
+  update_member({ member, role, access, alerts }: { member: string; role: string | null; access: Access | null; alerts: boolean | null }): Member[] {
+    if (!demoServer) throw new Error("needs the desktop app");
+    const m = demoServer.members.find((x) => x.id === member);
+    if (m) {
+      if (role !== null) { m.role = role; m.access = accessForRole(role); }
+      if (access) m.access = access;
+      if (alerts !== null) m.alerts = alerts;
+    }
+    return demoServer.members;
   },
-  remove_member(): Member[] {
-    throw new Error("needs the desktop app");
+  remove_member({ member }: { member: string }): Member[] {
+    if (!demoServer) throw new Error("needs the desktop app");
+    demoServer.members = demoServer.members.filter((m) => m.id !== member);
+    return demoServer.members;
   },
-  new_link(): Member[] {
-    throw new Error("needs the desktop app");
+  new_link({ member }: { member: string }): Member[] {
+    if (!demoServer) throw new Error("needs the desktop app");
+    const m = demoServer.members.find((x) => x.id === member);
+    if (m) m.link = `http://192.168.1.20:7878/join/${uuid().slice(0, 12)}`;
+    return demoServer.members;
   },
   comments: ({ target }: { target?: string | null }): Comment[] => commentList(target),
   comment_counts(): Record<string, number> {
@@ -1052,7 +1087,7 @@ export const mock = {
   set_pro_tools({ pro }: { pro: ProTools }): ProjectSummary {
     const features: string[] = [];
     for (const f of pro.features) {
-      if (!PRO_FEATURES.some((k) => k.key === f)) throw new Error(`there's no pro tool called "${f}"`);
+      if (!PRO_FEATURES.some((k) => k.key === f)) throw new Error(`there's no advanced production tool called "${f}"`);
       if (!features.includes(f)) features.push(f);
     }
     need().pro = { enabled: pro.enabled, features };

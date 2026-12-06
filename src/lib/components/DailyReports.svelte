@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageInfo from "./PageInfo.svelte";
   // Daily production reports (pro tool): the end-of-day record of one shoot
   // day. It starts from the day's call sheet; people fill in what actually
   // happened, and the app only adds up what they ticked.
@@ -80,6 +81,7 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Production reports</h2>
+    <PageInfo title="What is a production report?"><p>The record of what really happened on a shoot day: what got shot, actual times and any delays.</p><p>Fill it in at wrap. It starts from that day's call sheet.</p></PageInfo>
     {#if days.length}
       <select class="field day-pick" bind:value={dayId} aria-label="Shoot day">
         {#each days as d (d.id)}<option value={d.id}>{dayLabel(d)}{shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}</option>{/each}
@@ -90,10 +92,6 @@
         write={(path, paper) => api.exportDailyReportPdf(report!.day, path, paper)} />
     {/if}
   </header>
-  <p class="intro">
-    A <b>daily production report</b> is the record of what really happened on a shoot day: what got shot, when
-    things started and finished, and any delays. Fill it in at wrap. It starts from that day's call sheet.
-  </p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   {#if !days.length}
@@ -191,8 +189,6 @@
 
 <style>
   .view { min-height: 100vh; }
-  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
-  .bar h2 { flex: 1; font-size: 1.05rem; }
   .day-pick { width: auto; }
   .intro { max-width: 64rem; margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; }
   .error { color: var(--danger); max-width: 64rem; margin: 0.5rem auto; padding: 0 1.2rem; }

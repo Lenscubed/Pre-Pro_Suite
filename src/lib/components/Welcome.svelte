@@ -141,7 +141,7 @@
   {:else if mode === "invite"}
     <form class="card new" onsubmit={joinLink}>
       <h2>Join with an invite link</h2>
-      <p class="muted small">Paste the link your producer sent you. A copy of the production is made on this computer and kept in step with everyone else's, even when you work offline.</p>
+      <p class="muted small">Paste the link your producer sent you. You get your own copy that stays in step, even offline.</p>
       <label>
         <span>Invite link</span>
         <input class="field" bind:value={link} placeholder="http://…/join/…" onchange={checkLink} onpaste={() => setTimeout(checkLink, 0)} />
@@ -162,8 +162,7 @@
     <form class="card new" onsubmit={join}>
       <h2>Open a shared project</h2>
       <p class="muted small">
-        Pick the folder your crew shares through Syncthing, Dropbox, Google Drive or similar. A copy of the production is
-        made on this computer and kept in step with everyone else's.
+        Pick the folder your crew shares through Dropbox, Google Drive, Syncthing or similar.
       </p>
       <div class="where">
         <span>Shared folder</span>

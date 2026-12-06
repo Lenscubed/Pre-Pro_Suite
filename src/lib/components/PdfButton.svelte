@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Printer } from "@lucide/svelte";
   // "Save PDF" with a paper size picker. In a plain browser it prints instead.
   import { api, errorText, inDesktopApp, savePdf } from "$lib/api";
   import { proOn } from "$lib/pro";
@@ -55,11 +56,13 @@
     <option value="a4">A4</option>
   </select>
 {/if}
-<button class="btn" class:primary={!quiet} onclick={run} disabled={busy} {title}>
+<button class="btn pdf" class:primary={!quiet} onclick={run} disabled={busy} {title}>
+  <Printer size={15} aria-hidden="true" />
   {inDesktopApp ? (busy ? "Saving…" : what ? `Save ${what} as PDF` : "Save PDF") : what ? `Print ${what}` : "Print"}
 </button>
 
 <style>
+  .pdf { display: inline-flex; align-items: center; gap: 0.35rem; }
   .paper { width: auto; padding-block: 0.35rem; }
   .mark { width: 13rem; padding-block: 0.35rem; }
   .ok { color: var(--good); font-weight: 600; }

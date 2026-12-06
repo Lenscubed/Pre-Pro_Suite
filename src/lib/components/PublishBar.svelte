@@ -50,7 +50,7 @@
       <div class="status">
         {#if !latest}
           <strong>Not sent out yet.</strong>
-          <span class="small muted">Publishing freezes a copy of this call sheet as version 1. Crew phones show only what you publish, and everyone with email alerts gets it.</span>
+          <span class="small muted">Publishing sends out a frozen copy as version 1. Crew phones show only published copies.</span>
         {:else}
           <strong>Version {latest.version} sent {when(latest.published_at)}{latest.by ? ` by ${latest.by}` : ""}.</strong>
           {#if info.changed}

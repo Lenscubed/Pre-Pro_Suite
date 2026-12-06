@@ -1,15 +1,27 @@
 <script lang="ts">
-  // Pro tools for this production: off by default, one toggle per feature.
+  // Advanced production tools: off by default, one toggle per feature.
   // Saved in the project, so everyone it syncs with gets the same tools.
+  // (In code these are still called "pro" tools.)
+  import {
+    CalendarDays, Camera, ClipboardCheck, DollarSign, FileClock, GitBranch, Image, MapPinned, Moon,
+    Send, SlidersHorizontal, Stamp, Tv, Users,
+  } from "@lucide/svelte";
   import { api, errorText } from "$lib/api";
   import { PRO_FEATURES } from "$lib/pro";
   import type { ProjectSummary, ProTools } from "$lib/types";
+  import Modal from "./Modal.svelte";
 
   let { summary, onchange, onclose }: {
     summary: ProjectSummary;
     onchange: (s: ProjectSummary) => void;
     onclose: () => void;
   } = $props();
+
+  const ICONS = {
+    day_out_of_days: CalendarDays, revisions: FileClock, watermarks: Stamp, costs: DollarSign,
+    rest_warnings: Moon, schedule_versions: GitBranch, publish_call_sheets: Send, second_unit: Users,
+    daily_report: ClipboardCheck, reference_images: Image, location_packets: MapPinned, tv_episodes: Tv,
+  } as Record<string, typeof Camera>;
 
   let error = $state("");
   const pro = $derived(summary.pro);
@@ -28,40 +40,28 @@
     const features = on ? [...pro.features, key] : pro.features.filter((f) => f !== key);
     save({ enabled: pro.enabled, features });
   }
-
-  function onkey(e: KeyboardEvent) {
-    if (e.key === "Escape") onclose();
-  }
 </script>
 
-<svelte:window onkeydown={onkey} />
-
-<div class="backdrop" onclick={onclose} aria-hidden="true"></div>
-<div class="panel card" role="dialog" aria-modal="true" aria-labelledby="pro-title">
-  <header>
-    <h2 id="pro-title">Pro tools</h2>
-    <button class="btn ghost small" onclick={onclose} aria-label="Close">✕</button>
-  </header>
-  <p class="small muted">
-    Extra tools for bigger or more formal shoots. They're free, just hidden so the app stays simple. Turning them on
-    here turns them on for everyone working on this production.
-  </p>
+<Modal title="Advanced production tools" icon={SlidersHorizontal} wide {onclose}>
+  <p class="small muted">Free extras for bigger shoots, hidden to keep the app simple. They turn on for everyone on this production.</p>
   {#if locked}<p class="small note" role="note">Only the producer can change these.</p>{/if}
 
   <label class="master">
     <input type="checkbox" checked={pro.enabled} disabled={locked}
       onchange={(e) => save({ enabled: (e.currentTarget as HTMLInputElement).checked, features: pro.features })} />
-    <span><strong>Use pro tools in this production</strong></span>
+    <strong>Use advanced production tools</strong>
   </label>
 
   {#if pro.enabled}
     <ul>
       {#each PRO_FEATURES as f (f.key)}
+        {@const Icon = ICONS[f.key] ?? SlidersHorizontal}
         <li>
-          <label>
+          <label class:on={pro.features.includes(f.key)}>
             <input type="checkbox" checked={pro.features.includes(f.key)} disabled={locked}
               onchange={(e) => toggle(f.key, (e.currentTarget as HTMLInputElement).checked)} />
-            <span>
+            <span class="icon" aria-hidden="true"><Icon size={18} /></span>
+            <span class="text">
               <strong>{f.title}</strong>
               <span class="small muted">{f.explains}</span>
             </span>
@@ -70,26 +70,22 @@
       {/each}
     </ul>
   {:else if pro.features.length}
-    <p class="small muted">Your choices are kept for when you turn pro tools back on.</p>
+    <p class="small muted">Your choices are kept for when you turn them back on.</p>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-</div>
+</Modal>
 
 <style>
-  .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.25); z-index: 20; }
-  .panel {
-    position: fixed; top: 5vh; left: 50%; transform: translateX(-50%); z-index: 21;
-    width: min(36rem, calc(100vw - 2rem)); max-height: 90vh; overflow: auto;
-    padding: 1.4rem 1.5rem; display: grid; gap: 0.8rem;
-  }
-  header { display: flex; justify-content: space-between; align-items: center; }
-  h2 { margin: 0; font-size: 1.2rem; }
   p { margin: 0; }
   label { display: flex; gap: 0.6rem; align-items: flex-start; cursor: pointer; }
-  label input { margin-top: 0.2rem; }
-  label > span { display: grid; gap: 0.15rem; }
-  .master { padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
-  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
-  .note { color: var(--muted); font-weight: 600; }
+  label input { margin-top: 0.25rem; }
+  .master { padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); align-items: center; }
+  .master input { margin-top: 0; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.5rem; }
+  ul label { padding: 0.55rem 0.65rem; border: 1px solid var(--border); border-radius: var(--radius-sm); height: 100%; box-sizing: border-box; }
+  ul label.on { border-color: var(--accent); }
+  .icon { color: var(--accent); flex: none; margin-top: 0.1rem; }
+  .text { display: grid; gap: 0.15rem; }
+  .note { color: var(--ink-2); font-weight: 600; }
   .error { color: var(--danger); font-weight: 600; }
 </style>

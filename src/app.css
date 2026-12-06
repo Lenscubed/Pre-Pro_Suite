@@ -88,3 +88,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Every screen's top bar: back, title (with its (i) button), then actions. */
+.bar {
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+  padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface);
+}
+.bar > h2 { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bar > h2:not(:has(+ .info)), .bar > .info { margin-right: auto; }
+.bar > .btn, .bar .pdf { white-space: nowrap; }
