@@ -7,7 +7,7 @@
 </script>
 
 <section class="card palette">
-  <h2>Breakdown colors</h2>
+  <h2>Breakdown Colors</h2>
   <p class="muted small">How each kind of element is marked in the script. Industry standard, editable per production.</p>
   <ul>
     {#each categories as { category, count }, i (category.id)}

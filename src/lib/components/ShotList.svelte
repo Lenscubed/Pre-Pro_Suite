@@ -53,7 +53,7 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="shot_list" />
-    <h2>Shot list</h2>
+    <h2>Shot List</h2>
     <PageInfo title="What is a shot list?"><p>Every camera setup you plan to film, scene by scene.</p><p><b>Size</b> is how much of the frame the subject fills, <b>angle</b> is where the camera looks from, and <b>movement</b> is how it moves. Pick a suggestion or type your own.</p></PageInfo>
     <span class="small muted">{total} shot{total === 1 ? "" : "s"} planned{total ? ` · ${done} filmed` : ""}</span>
     <label class="small"><input type="checkbox" bind:checked={onlyPlanned} /> Only scenes with shots</label>

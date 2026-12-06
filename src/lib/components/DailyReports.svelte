@@ -83,7 +83,7 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="daily_report" />
-    <h2>Production reports</h2>
+    <h2>Production Reports</h2>
     <PageInfo title="What is a production report?"><p>The record of what really happened on a shoot day: what got shot, actual times, and any delays.</p><p>Fill it in at wrap. It starts from that day's call sheet.</p></PageInfo>
     {#if days.length}
       <select class="field day-pick" bind:value={dayId} aria-label="Shoot day">

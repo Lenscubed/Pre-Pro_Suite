@@ -201,7 +201,7 @@
     {/if}
   {:else if mode === "invite"}
     <form class="card new" onsubmit={joinLink}>
-      <h2>Join with an invite link</h2>
+      <h2>Join With an Invite Link</h2>
       <p class="muted small">Paste the link your producer sent you. You get your own copy that stays in step, even offline.</p>
       <label>
         <span>Invite link</span>
@@ -221,7 +221,7 @@
     </form>
   {:else if mode === "join"}
     <form class="card new" onsubmit={join}>
-      <h2>Open a shared project</h2>
+      <h2>Open a Shared Project</h2>
       <p class="muted small">
         Pick the folder your crew shares through Dropbox, Google Drive, Syncthing, or similar.
       </p>
@@ -255,7 +255,7 @@
     </form>
   {:else}
     <form class="card new" onsubmit={create}>
-      <h2>Start a new production</h2>
+      <h2>Start a New Production</h2>
       <label>
         <span>Title</span>
         <!-- svelte-ignore a11y_autofocus -->

@@ -1,14 +1,14 @@
 [
-  {"key": "revisions", "title": "Script revisions", "explains": "Colored revision drafts with changed lines starred.", "group": "Script"},
+  {"key": "revisions", "title": "Script Revisions", "explains": "Colored revision drafts with changed lines starred.", "group": "Script"},
   {"key": "watermarks", "title": "Watermarked PDFs", "explains": "A person's name across every page of their PDFs.", "group": "Script"},
-  {"key": "tv_episodes", "title": "TV episodes", "explains": "Number your scripts as episodes and schedule them together.", "group": "Script"},
-  {"key": "day_out_of_days", "title": "Day out of days", "explains": "Which shoot days each actor works, travels, or waits.", "group": "Scheduling"},
-  {"key": "rest_warnings", "title": "Rest and hours warnings", "explains": "Warns when rest between days is too short or a minor works too long.", "group": "Scheduling"},
-  {"key": "schedule_versions", "title": "Schedule versions", "explains": "Keep other schedules, like a rain plan, and switch between them.", "group": "Scheduling"},
-  {"key": "second_unit", "title": "Second unit", "explains": "Days for a second, smaller crew, numbered on their own.", "group": "Scheduling"},
-  {"key": "publish_call_sheets", "title": "Publish and track call sheets", "explains": "Send out a numbered call sheet and see who opened it.", "group": "Call sheets and reports"},
-  {"key": "daily_report", "title": "Daily production report", "explains": "End-of-day record: scenes shot, times, and notes.", "group": "Call sheets and reports"},
-  {"key": "costs", "title": "Equipment costs", "explains": "Rental rates on equipment, with totals per department.", "group": "Departments"},
-  {"key": "reference_images", "title": "Reference images", "explains": "Photos and sketches on shots, elements, and locations.", "group": "Departments"},
-  {"key": "location_packets", "title": "Location packets", "explains": "Permit, directions, map, and photos for each location, as one PDF.", "group": "Departments"}
+  {"key": "tv_episodes", "title": "TV Episodes", "explains": "Number your scripts as episodes and schedule them together.", "group": "Script"},
+  {"key": "day_out_of_days", "title": "Day Out of Days", "explains": "Which shoot days each actor works, travels, or waits.", "group": "Scheduling"},
+  {"key": "rest_warnings", "title": "Rest and Hours Warnings", "explains": "Warns when rest between days is too short or a minor works too long.", "group": "Scheduling"},
+  {"key": "schedule_versions", "title": "Schedule Versions", "explains": "Keep other schedules, like a rain plan, and switch between them.", "group": "Scheduling"},
+  {"key": "second_unit", "title": "Second Unit", "explains": "Days for a second, smaller crew, numbered on their own.", "group": "Scheduling"},
+  {"key": "publish_call_sheets", "title": "Publish and Track Call Sheets", "explains": "Send out a numbered call sheet and see who opened it.", "group": "Call Sheets and Reports"},
+  {"key": "daily_report", "title": "Daily Production Report", "explains": "End-of-day record: scenes shot, times, and notes.", "group": "Call Sheets and Reports"},
+  {"key": "costs", "title": "Equipment Costs", "explains": "Rental rates on equipment, with totals per department.", "group": "Departments"},
+  {"key": "reference_images", "title": "Reference Images", "explains": "Photos and sketches on shots, elements, and locations.", "group": "Departments"},
+  {"key": "location_packets", "title": "Location Packets", "explains": "Permit, directions, map, and photos for each location, as one PDF.", "group": "Departments"}
 ]

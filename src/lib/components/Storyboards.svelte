@@ -107,7 +107,7 @@
     <h2>Storyboards</h2>
     <PageInfo title="What are storyboards?"><p>A picture for each shot on your shot list, so the whole crew sees the same frame before you film.</p><p>Draw a frame here, or add a picture: a sketch, a photo of the location, or a phone snap of a drawing on paper. Stick figures are fine.</p></PageInfo>
     <span class="small muted">{count} frame{count === 1 ? "" : "s"}</span>
-    <button class="btn" onclick={onshotlist}><Clapperboard size={16} aria-hidden="true" /> Shot list</button>
+    <button class="btn" onclick={onshotlist}><Clapperboard size={16} aria-hidden="true" /> Shot List</button>
     <PdfButton name="Storyboards" title="Save the storyboards as a PDF, three frames across" write={(path, paper) => api.exportStoryboardPdf(path, paper)} />
   </header>
   {#if error}<p class="error" role="alert">{error}</p>{/if}

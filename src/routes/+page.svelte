@@ -35,10 +35,10 @@
   // Pages reached through a link on another page go back to that page.
   let trail = $state<Nav[]>([]);
   const TITLES: Record<string, string> = {
-    script: "Script", breakdown: "Breakdown", department: "Department lists", stripboard: "Stripboard",
-    people: "Cast, crew, and locations", call_sheets: "Call sheets", shot_list: "Shot list",
-    storyboards: "Storyboards", equipment: "Equipment", day_out_of_days: "Day out of days",
-    daily_report: "Production reports",
+    script: "Script", breakdown: "Breakdown", department: "Department Lists", stripboard: "Stripboard",
+    people: "Cast, Crew, and Locations", call_sheets: "Call Sheets", shot_list: "Shot List",
+    storyboards: "Storyboards", equipment: "Equipment", day_out_of_days: "Day Out of Days",
+    daily_report: "Production Reports",
   };
   /** Opens a page from another page, remembering where to come back to. */
   function follow(to: Nav) {

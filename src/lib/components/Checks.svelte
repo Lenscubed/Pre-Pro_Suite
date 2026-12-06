@@ -30,7 +30,7 @@
   const missing = $derived(shown.filter((c) => c.severity === "missing"));
   const where: Record<Clash["fix_in"], string> = {
     stripboard: "Stripboard",
-    people: "Cast, crew, and locations",
+    people: "Cast, Crew, and Locations",
     equipment: "Equipment",
   };
 </script>
@@ -44,7 +44,7 @@
 {/if}
 
 {#if open}
-  <Modal title="Things to check" icon={TriangleAlert} onclose={() => (open = false)}>
+  <Modal title="Things to Check" icon={TriangleAlert} onclose={() => (open = false)}>
     {#if error}<p class="small error" role="alert">{error}</p>{/if}
     {#if clashes.length}
       <h3>Clashes</h3>

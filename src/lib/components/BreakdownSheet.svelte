@@ -68,7 +68,7 @@
   <header class="bar no-print">
     <button class="btn ghost" onclick={onback}>← {backTo}</button>
     <SectionIcon page="breakdown" />
-    <h2>Breakdown sheets · {doc.title}</h2>
+    <h2>Breakdown Sheets · {doc.title}</h2>
     <label class="small muted"><input type="checkbox" bind:checked={showSuggested} /> Include unreviewed suggestions</label>
     <button class="btn" disabled={index <= 0} onclick={() => index--}>← Prev</button>
     <select class="field" bind:value={index} aria-label="Scene">

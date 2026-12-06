@@ -71,7 +71,7 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="call_sheets" />
-    <h2>Call sheets</h2>
+    <h2>Call Sheets</h2>
     <PageInfo title="What is a call sheet?"><p>It tells everyone where to be and when, for one shoot day.</p><p>Scenes, cast, and locations fill in from your stripboard and contacts. You add the times.</p></PageInfo>
     {#if days.length}
       <select class="field day-pick" bind:value={dayId} aria-label="Shoot day">

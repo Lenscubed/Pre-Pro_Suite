@@ -159,7 +159,7 @@
         <Users size={16} aria-hidden="true" /> {syncing ? "Shared" : "Work together"}{#if syncing}<span class="live" aria-hidden="true"></span>{/if}
       </button>
       <button class="btn" onclick={() => (proOpen = true)} title="Extra tools for bigger shoots, off unless you turn them on">
-        <SlidersHorizontal size={16} aria-hidden="true" /> Advanced production tools{#if s.pro.enabled}<span class="live" aria-hidden="true"></span>{/if}
+        <SlidersHorizontal size={16} aria-hidden="true" /> Advanced Production Tools{#if s.pro.enabled}<span class="live" aria-hidden="true"></span>{/if}
       </button>
       <button class="btn ghost" onclick={close} title="Close this production"><X size={16} aria-hidden="true" /> Close</button>
     </div>

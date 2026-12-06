@@ -79,7 +79,7 @@
 </button>
 
 {#if open}
-  <Modal title="Find more suggestions" icon={ScanSearch} onclose={() => (open = false)}>
+  <Modal title="Find More Suggestions" icon={ScanSearch} onclose={() => (open = false)}>
     <p class="small muted">An optional model on this computer reads each scene and suggests a category for things the word list misses, like “the glock” → Props. It only picks categories. It never writes anything, and you review every pick.</p>
 
     {#if status && !status.installed}

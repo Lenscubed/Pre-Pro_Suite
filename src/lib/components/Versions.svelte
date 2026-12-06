@@ -105,7 +105,7 @@
 </button>
 
 {#if open}
-  <Modal title="Saved versions" icon={History} onclose={() => (open = false)}>
+  <Modal title="Saved Versions" icon={History} onclose={() => (open = false)}>
     <p class="small muted">Save everything as it is now, like before a table read or a big schedule change. You can open any saved version later as a separate copy. Opening one saves where you are first.</p>
     <form class="save" onsubmit={save}>
       <input class="field" bind:value={name} placeholder="Name, like “Before table read”" aria-label="Version name" maxlength="80" />

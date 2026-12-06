@@ -36,7 +36,7 @@ describe("quick jump", () => {
 
   it("puts labels that start with the search first", () => {
     expect(searchJump(items, "props")[0]).toMatchObject({ label: "Props", kind: "Department list" });
-    expect(searchJump(items, "call")[0].label).toBe("Call sheets");
+    expect(searchJump(items, "call")[0].label).toBe("Call Sheets");
   });
 
   it("lists pages, not scenes, before anything is typed", () => {

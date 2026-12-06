@@ -56,7 +56,7 @@
 </button>
 
 {#if open}
-  <Modal title="Production details" icon={Building2} onclose={() => (open = false)}>
+  <Modal title="Production Details" icon={Building2} onclose={() => (open = false)}>
     <p class="small muted">Printed at the top of call sheets and the contact sheet. All optional.</p>
     <div class="form">
       {#each fields as f (f.key)}

@@ -124,7 +124,7 @@
 </section>
 
 {#if inviting}
-  <Modal title="Invite someone" icon={UserPlus} onclose={() => { inviting = false; error = ""; }}>
+  <Modal title="Invite Someone" icon={UserPlus} onclose={() => { inviting = false; error = ""; }}>
     <form class="invite" onsubmit={invite}>
       {#if notInvited.length}
         <select class="field" aria-label="Pick from your crew list" onchange={fromCrewList}>
@@ -179,7 +179,7 @@
 {/if}
 
 {#if mailOpen}
-  <Modal title="Email alerts" icon={Mail} onclose={() => (mailOpen = false)}>
+  <Modal title="Email Alerts" icon={Mail} onclose={() => (mailOpen = false)}>
     <MailAlerts />
   </Modal>
 {/if}

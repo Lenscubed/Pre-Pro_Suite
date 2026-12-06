@@ -72,7 +72,7 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="people" />
-    <h2>Cast, crew, and locations</h2>
+    <h2>Cast, Crew, and Locations</h2>
     <PageInfo title="About {tabs.find((t) => t.id === current)?.label.toLowerCase()}"><p>{tabs.find((t) => t.id === current)?.explain}</p></PageInfo>
     <ImportButton kind={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} ondone={reloadAll} />
     <SheetButton table={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} />

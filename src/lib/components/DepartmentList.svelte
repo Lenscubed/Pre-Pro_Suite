@@ -36,7 +36,7 @@
   <header class="bar no-print">
     <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="department" />
-    <h2>Department lists</h2>
+    <h2>Department Lists</h2>
     <PdfButton
       name={`${cat?.label ?? "Department"} list`}
       write={(path, paper) => api.exportDepartmentPdf(selected, path, paper)}

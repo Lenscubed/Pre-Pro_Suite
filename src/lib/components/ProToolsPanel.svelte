@@ -42,7 +42,7 @@
   }
 </script>
 
-<Modal title="Advanced production tools" icon={SlidersHorizontal} wide {onclose}>
+<Modal title="Advanced Production Tools" icon={SlidersHorizontal} wide {onclose}>
   <p class="small muted">Free extras for bigger shoots, hidden to keep the app simple. They turn on for everyone on this production.</p>
   {#if locked}<p class="small note" role="note">Only the producer can change these.</p>{/if}
 

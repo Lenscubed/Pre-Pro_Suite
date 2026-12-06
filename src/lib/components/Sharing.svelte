@@ -90,7 +90,7 @@
   };
 </script>
 
-<Modal title="Work together" icon={Users} wide {onclose}>
+<Modal title="Work Together" icon={Users} wide {onclose}>
   {#if onServer && server}
     <div class="status">
       <p class="state" class:bad={!server.connected}>
@@ -168,7 +168,7 @@
 </Modal>
 
 {#if choice === "host"}
-  <Modal title="Host from this computer" icon={Laptop} onclose={() => (choice = null)}>
+  <Modal title="Host From This Computer" icon={Laptop} onclose={() => (choice = null)}>
     <form class="form" onsubmit={(e) => { e.preventDefault(); act(() => api.hostHere(form.name, form.email)); }}>
       <input class="field" bind:value={form.name} placeholder="Your name" aria-label="Your name" />
       <input class="field" bind:value={form.email} type="email" placeholder="Your email (optional)" aria-label="Your email" />
@@ -178,7 +178,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </Modal>
 {:else if choice === "server"}
-  <Modal title="Use your own server" icon={Server} onclose={() => (choice = null)}>
+  <Modal title="Use Your Own Server" icon={Server} onclose={() => (choice = null)}>
     <form class="form" onsubmit={(e) => { e.preventDefault(); act(() => api.connectServer(form.url, form.code, form.name, form.email)); }}>
       <input class="field" bind:value={form.url} placeholder="Server address, like https://sync.myfilm.com" aria-label="Server address" />
       <input class="field" bind:value={form.code} placeholder="Setup code" aria-label="Setup code" />
@@ -190,7 +190,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </Modal>
 {:else if choice === "folder"}
-  <Modal title="Share through a folder" icon={Folder} onclose={() => (choice = null)}>
+  <Modal title="Share Through a Folder" icon={Folder} onclose={() => (choice = null)}>
     <p class="small">Pick a folder that your sync app (Dropbox, Google Drive, OneDrive, Nextcloud, or Syncthing) keeps on every computer. Changes arrive as fast as that app copies them, usually within a minute.</p>
     <p class="small muted">Everyone with the folder can change everything. On Linux, Google Drive needs a tool such as rclone.</p>
     <div><button class="btn primary" onclick={share} disabled={busy || !inDesktopApp} title={inDesktopApp ? "" : "Needs the desktop app"}>{busy ? "Connecting…" : "Choose a folder…"}</button></div>
@@ -199,7 +199,7 @@
 {/if}
 
 {#if elsewhere}
-  <Modal title="Crew in other places" icon={Info} onclose={() => (elsewhere = false)}>
+  <Modal title="Crew in Other Places" icon={Info} onclose={() => (elsewhere = false)}>
     <p class="small">The address above works on the same Wi-Fi. For crew elsewhere, install Tailscale (a free private network) on each computer, then invite links work from anywhere. The hosting guide walks through it.</p>
   </Modal>
 {/if}

@@ -45,7 +45,7 @@
   }
 </script>
 
-<Modal title="Jump to" icon={Search} {onclose}>
+<Modal title="Jump To" icon={Search} {onclose}>
   <input
     class="field"
     type="search"

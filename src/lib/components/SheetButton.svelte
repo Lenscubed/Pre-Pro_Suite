@@ -40,7 +40,7 @@
 {/if}
 
 {#if open}
-  <Modal title="Save as a spreadsheet" icon={FileSpreadsheet} onclose={() => (open = false)}>
+  <Modal title="Save as a Spreadsheet" icon={FileSpreadsheet} onclose={() => (open = false)}>
     <p class="small muted">Opens in Excel, Google Sheets, Numbers, and most scheduling tools.</p>
     <div class="choices">
       <button class="btn" onclick={() => save("csv", table, name)}>{name} as CSV</button>
