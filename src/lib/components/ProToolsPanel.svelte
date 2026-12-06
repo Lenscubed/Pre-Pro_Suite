@@ -7,7 +7,7 @@
     Send, SlidersHorizontal, Stamp, Tv, Users,
   } from "@lucide/svelte";
   import { api, errorText } from "$lib/api";
-  import { PRO_FEATURES } from "$lib/pro";
+  import { proGroups } from "$lib/pro";
   import type { ProjectSummary, ProTools } from "$lib/types";
   import Modal from "./Modal.svelte";
 
@@ -53,8 +53,10 @@
   </label>
 
   {#if pro.enabled}
+    {#each proGroups() as g (g.group)}
+    <h3 class="group">{g.group}</h3>
     <ul>
-      {#each PRO_FEATURES as f (f.key)}
+      {#each g.features as f (f.key)}
         {@const Icon = ICONS[f.key] ?? SlidersHorizontal}
         <li>
           <label class:on={pro.features.includes(f.key)}>
@@ -69,6 +71,7 @@
         </li>
       {/each}
     </ul>
+    {/each}
   {:else if pro.features.length}
     <p class="small muted">Your choices are kept for when you turn them back on.</p>
   {/if}
@@ -86,6 +89,7 @@
   ul label.on { border-color: var(--accent); }
   .icon { color: var(--accent); flex: none; margin-top: 0.1rem; }
   .text { display: grid; gap: 0.15rem; }
+  .group { margin: 0.4rem 0 -0.1rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
   .note { color: var(--ink-2); font-weight: 600; }
   .error { color: var(--danger); font-weight: 600; }
 </style>

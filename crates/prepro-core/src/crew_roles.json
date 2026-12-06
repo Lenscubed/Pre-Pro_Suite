@@ -1,7 +1,7 @@
 [
   { "role": "Producer", "department": "Production", "explains": "Runs the production; edits everything and manages who has access", "access": { "producer": true, "script": true, "breakdown": true, "schedule": true } },
-  { "role": "Production manager", "department": "Production", "explains": "Handles budget, crew and logistics day to day", "access": { "breakdown": true, "schedule": true } },
-  { "role": "Production coordinator", "department": "Production", "explains": "Keeps paperwork, travel and contact lists up to date", "access": { "breakdown": true, "schedule": true } },
+  { "role": "Production manager", "department": "Production", "explains": "Handles budget, crew, and logistics day to day", "access": { "breakdown": true, "schedule": true } },
+  { "role": "Production coordinator", "department": "Production", "explains": "Keeps paperwork, travel, and contact lists up to date", "access": { "breakdown": true, "schedule": true } },
   { "role": "Production assistant", "department": "Production", "explains": "Helps wherever needed on set (often called a PA)", "access": {} },
   { "role": "Director", "department": "Direction", "explains": "Leads the creative side; plans shots with the camera team", "access": { "script": true, "breakdown": true } },
   { "role": "1st assistant director", "department": "Direction", "explains": "Builds the schedule and runs the set (the 1st AD)", "access": { "breakdown": true, "schedule": true } },
@@ -18,7 +18,7 @@
   { "role": "Production designer", "department": "Art", "explains": "Designs the look of sets and locations", "access": { "breakdown": true } },
   { "role": "Props master", "department": "Art", "explains": "Finds and looks after every object actors handle", "access": { "breakdown": true } },
   { "role": "Costume designer", "department": "Costume", "explains": "Designs and sources what the cast wears", "access": { "breakdown": true } },
-  { "role": "Makeup and hair", "department": "Makeup", "explains": "Does makeup, hair and any special makeup effects", "access": { "breakdown": true } },
+  { "role": "Makeup and hair", "department": "Makeup", "explains": "Does makeup, hair, and any special makeup effects", "access": { "breakdown": true } },
   { "role": "Location manager", "department": "Locations", "explains": "Finds locations and arranges permission to film there", "access": { "breakdown": true } },
   { "role": "Casting director", "department": "Casting", "explains": "Finds and books the cast", "access": { "breakdown": true } },
   { "role": "Editor", "department": "Post-production", "explains": "Cuts the film together after the shoot", "access": {} },

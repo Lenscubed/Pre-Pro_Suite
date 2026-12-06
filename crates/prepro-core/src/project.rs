@@ -90,6 +90,9 @@ pub struct ProFeature {
     pub key: String,
     pub title: String,
     pub explains: String,
+    /// Which heading it sits under in the list: "Scheduling" and so on.
+    #[serde(default)]
+    pub group: String,
 }
 
 const PRO_FEATURES_JSON: &str = include_str!("pro_features.json");

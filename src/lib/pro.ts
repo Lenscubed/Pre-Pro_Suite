@@ -8,6 +8,19 @@ export interface ProFeature {
   key: string;
   title: string;
   explains: string;
+  /** Which heading it sits under in the list: "Scheduling" and so on. */
+  group: string;
+}
+
+/** The features under their headings, in list order. */
+export function proGroups(): { group: string; features: ProFeature[] }[] {
+  const out: { group: string; features: ProFeature[] }[] = [];
+  for (const f of PRO_FEATURES) {
+    const last = out.at(-1);
+    if (last?.group === f.group) last.features.push(f);
+    else out.push({ group: f.group, features: [f] });
+  }
+  return out;
 }
 
 export const PRO_FEATURES: ProFeature[] = list;
