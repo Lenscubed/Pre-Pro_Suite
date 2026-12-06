@@ -1,4 +1,8 @@
 <script lang="ts">
+  import ImportButton from "./ImportButton.svelte";
+  import SheetButton from "./SheetButton.svelte";
+  import { Trash2 } from "@lucide/svelte";
+  import PageInfo from "./PageInfo.svelte";
   // Equipment lists: the gear each department needs, with quantities, vendors
   // and rental dates. Start from the breakdown or type rows by hand.
   import { remote } from "$lib/remote.svelte";
@@ -83,12 +87,11 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Equipment</h2>
+    <PageInfo title="About the equipment list"><p>Everything each department brings or rents. Pickup and return are rental dates.</p>{#if costs}<p>Totals are rate × quantity × days needed: pickup to return, or every shoot day if those are empty.</p>{/if}</PageInfo>
+    <ImportButton kind="equipment" name="Equipment" ondone={() => run(api.equipment())} />
+    <SheetButton table="equipment" name="Equipment" />
     <PdfButton name="Equipment list" title="Save the equipment list as a PDF" write={(path, paper) => api.exportEquipmentPdf(path, paper)} />
   </header>
-  <p class="intro">
-    Everything each department needs to bring or rent. Pickup and return are rental dates.
-    {#if costs}Totals use the rate times the quantity and the days it's needed: pickup to return, or every shoot day if those are empty.{/if}
-  </p>
   {#if costs && items.length}<p class="grand"><span>Equipment total</span> <strong>{formatMoney(sum(items))}</strong></p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -140,7 +143,7 @@
                 <td><Cell value={i.cost} placeholder="Cost" label="Cost of {i.name}" width="5rem" onsave={(v) => save(i, { cost: v })} /></td>
               {/if}
               <td><Cell value={i.notes} placeholder="Notes" label="Notes for {i.name}" onsave={(v) => save(i, { notes: v })} /></td>
-              <td><button class="btn ghost small" aria-label="Remove {i.name}" onclick={() => run(api.removeEquipment(i.id))}>✕</button></td>
+              <td><button class="btn ghost small" aria-label="Remove {i.name}" onclick={() => run(api.removeEquipment(i.id))}><Trash2 size={15} /></button></td>
             </tr>
           {/each}
         </tbody>
@@ -151,9 +154,6 @@
 
 <style>
   .view { min-height: 100vh; padding-bottom: 3rem; }
-  .bar { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); }
-  .bar h2 { flex: 1; font-size: 1.05rem; }
-  .intro { max-width: 76rem; margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; }
   .error { color: var(--danger); max-width: 76rem; margin: 0.5rem auto; padding: 0 1.2rem; }
   .tools, .empty, .group { max-width: 76rem; margin: 1rem auto 0; padding: 0.9rem; }
   .tools { display: grid; gap: 0.7rem; }

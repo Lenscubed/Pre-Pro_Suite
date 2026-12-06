@@ -1,9 +1,12 @@
 <script lang="ts">
+  import SheetButton from "./SheetButton.svelte";
+  import { Trash2 } from "@lucide/svelte";
+  import PageInfo from "./PageInfo.svelte";
   // The shot list: the shots you plan for each scene. You type every shot;
   // the app only numbers them (1A, 1B…) and keeps them with their scene.
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
-  import { STRIP_KINDS, stripKind } from "$lib/strips";
+  import { STRIP_KINDS, sceneNum, stripKind } from "$lib/strips";
   import type { SceneShots, Shot, ShotPatch } from "$lib/types";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
@@ -48,14 +51,12 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Shot list</h2>
+    <PageInfo title="What is a shot list?"><p>Every camera setup you plan to film, scene by scene.</p><p><b>Size</b> is how much of the frame the subject fills, <b>angle</b> is where the camera looks from, and <b>movement</b> is how it moves. Pick a suggestion or type your own.</p></PageInfo>
     <span class="small muted">{total} shot{total === 1 ? "" : "s"} planned{total ? ` · ${done} filmed` : ""}</span>
     <label class="small"><input type="checkbox" bind:checked={onlyPlanned} /> Only scenes with shots</label>
+    <SheetButton table="shots" name="Shot list" />
     <PdfButton name="Shot list" title="Save the shot list as a PDF for the camera team" write={(path, paper) => api.exportShotListPdf(path, paper)} />
   </header>
-  <p class="intro">
-    A <b>shot list</b> is every camera setup you plan to film, scene by scene. <b>Size</b> is how much of the frame the subject fills,
-    <b>angle</b> is where the camera looks from, and <b>movement</b> is how it moves. Pick from the suggestions or type your own.
-  </p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   <datalist id="shot-sizes">{#each SIZES as v}<option value={v}></option>{/each}</datalist>
@@ -69,8 +70,8 @@
   {#each shown as s (s.scene.sid)}
     <section class="card scene">
       <h3 style:--strip={STRIP_KINDS[stripKind(s.scene.int_ext, s.scene.time)].color}>
-        <span class="num">{s.scene.number}</span><span class="heading">{s.scene.heading}</span>
-        <span class="c"><CommentButton target="scene:{s.scene.sid}" title="Scene {s.scene.number}: {s.scene.set}" /></span>
+        <span class="num">{sceneNum(s.scene)}</span><span class="heading">{s.scene.heading}</span>
+        <span class="c"><CommentButton target="scene:{s.scene.sid}" title="Scene {sceneNum(s.scene)}: {s.scene.set}" /></span>
       </h3>
       {#if s.shots.length}
         <table>
@@ -92,23 +93,20 @@
                   <PictureButton target="shot:{x.id}" title="Shot {x.number}" />
                   <button class="btn ghost small" disabled={i === 0} aria-label="Move shot {x.number} up" onclick={() => run(api.moveShot(x.id, i - 1))}>↑</button>
                   <button class="btn ghost small" disabled={i === s.shots.length - 1} aria-label="Move shot {x.number} down" onclick={() => run(api.moveShot(x.id, i + 1))}>↓</button>
-                  <button class="btn ghost small" aria-label="Remove shot {x.number}" onclick={() => run(api.removeShot(x.id))}>✕</button>
+                  <button class="btn ghost small" aria-label="Remove shot {x.number}" onclick={() => run(api.removeShot(x.id))}><Trash2 size={15} /></button>
                 </td>
               </tr>
             {/each}
           </tbody>
         </table>
       {/if}
-      <button class="btn ghost small add" onclick={() => run(api.addShot(s.scene.sid, {}))}>+ Add shot to scene {s.scene.number}</button>
+      <button class="btn ghost small add" onclick={() => run(api.addShot(s.scene.sid, {}))}>+ Add shot to scene {sceneNum(s.scene)}</button>
     </section>
   {/each}
 </div>
 
 <style>
   .view { min-height: 100vh; padding-bottom: 3rem; }
-  .bar { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
-  .bar h2 { flex: 1; font-size: 1.05rem; }
-  .intro { max-width: 76rem; margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; line-height: 1.6; }
   .error { color: var(--danger); max-width: 76rem; margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 76rem; margin: 1rem auto; padding: 1.2rem; }
   .scene { max-width: 76rem; margin: 1rem auto 0; padding: 0.9rem; display: grid; gap: 0.4rem; overflow-x: auto; }

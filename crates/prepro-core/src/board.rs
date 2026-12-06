@@ -25,6 +25,21 @@ pub struct SceneStrip {
     pub eighths: u32,
     /// Accepted cast, then anyone who speaks, without repeats.
     pub cast: Vec<String>,
+    /// The script's episode number, set only while the TV episodes pro
+    /// tool is on.
+    #[serde(default)]
+    pub episode: Option<String>,
+}
+
+impl SceneStrip {
+    /// The scene number as people should see it: "101/12" for scene 12 of
+    /// episode 101, or just "12".
+    pub fn shown_number(&self) -> String {
+        match &self.episode {
+            Some(e) => format!("{e}/{}", self.number),
+            None => self.number.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,7 +90,7 @@ pub struct Board {
     pub unscheduled: Vec<SceneStrip>,
 }
 
-fn strip_of(script: Uuid, s: &Scene) -> SceneStrip {
+fn strip_of(script: Uuid, episode: Option<String>, s: &Scene) -> SceneStrip {
     let mut seen = HashSet::new();
     let cast = s
         .tags
@@ -95,16 +110,30 @@ fn strip_of(script: Uuid, s: &Scene) -> SceneStrip {
         time: s.time.clone(),
         eighths: s.eighths,
         cast,
+        episode,
     }
 }
 
 impl Workspace {
-    /// Every scene of every script, in order.
+    /// Every scene of every script, in order: import order, or episode
+    /// order while the TV episodes tool is on.
     pub(crate) fn all_strips(&self) -> Vec<SceneStrip> {
-        self.script_ids()
-            .into_iter()
-            .filter_map(|id| self.scripts.get(&id).map(|d| (id, script::scenes(d))))
-            .flat_map(|(id, scenes)| scenes.iter().map(|s| strip_of(id, s)).collect::<Vec<_>>())
+        let ids: Vec<(Uuid, Option<String>)> = if self.episodes_on() {
+            self.episodes()
+                .into_iter()
+                .map(|e| (e.script, Some(e.number).filter(|n| !n.is_empty())))
+                .collect()
+        } else {
+            self.script_ids().into_iter().map(|id| (id, None)).collect()
+        };
+        ids.into_iter()
+            .filter_map(|(id, ep)| self.scripts.get(&id).map(|d| (id, ep, script::scenes(d))))
+            .flat_map(|(id, ep, scenes)| {
+                scenes
+                    .iter()
+                    .map(|s| strip_of(id, ep.clone(), s))
+                    .collect::<Vec<_>>()
+            })
             .collect()
     }
 

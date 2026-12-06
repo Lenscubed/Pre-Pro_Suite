@@ -199,6 +199,23 @@ fn import_script(
     with_ws(&state, |ws| ws.import_script(&source, &fallback))
 }
 
+/// Imports a PDF or Word script, sent as base64 bytes.
+#[tauri::command]
+fn import_script_file(
+    state: State<AppState>,
+    data: String,
+    file_name: String,
+) -> CmdResult<ImportResult> {
+    let bytes = B64
+        .decode(data)
+        .map_err(|_| "that file arrived damaged; try again".to_string())?;
+    let fallback = file_name
+        .rsplit_once('.')
+        .map_or(file_name.as_str(), |(stem, _)| stem)
+        .to_owned();
+    with_ws(&state, |ws| ws.import_script_file(&bytes, &fallback))
+}
+
 /// The script as one base64 Yjs update, for the editor to load.
 #[tauri::command]
 fn doc_state(state: State<AppState>, id: String) -> CmdResult<String> {
@@ -241,6 +258,21 @@ fn list_scenes(state: State<AppState>, id: String) -> CmdResult<Vec<Scene>> {
 fn script_revisions(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_core::Revision>> {
     let id = parse_id(&id)?;
     with_ws(&state, |ws| ws.revisions(id))
+}
+
+#[tauri::command]
+fn list_episodes(state: State<AppState>) -> CmdResult<Vec<prepro_core::Episode>> {
+    with_ws(&state, |ws| Ok(ws.episodes()))
+}
+
+#[tauri::command]
+fn set_episode(
+    state: State<AppState>,
+    id: String,
+    number: String,
+) -> CmdResult<Vec<prepro_core::Episode>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.set_episode(id, &number))
 }
 
 #[tauri::command]
@@ -851,6 +883,60 @@ fn export_equipment_pdf(state: State<AppState>, path: String, paper: Paper) -> C
     write_pdf(&path, &pdf)
 }
 
+/// Saves lists as a spreadsheet: every list as an Excel workbook (`.xlsx`),
+/// or one list (`table`) as CSV or a one-sheet workbook.
+#[tauri::command]
+fn export_spreadsheet(
+    state: State<AppState>,
+    path: String,
+    table: Option<String>,
+) -> CmdResult<()> {
+    let mut tables = with_ws(&state, |ws| ws.export_tables())?;
+    if let Some(key) = &table {
+        tables.retain(|t| &t.key == key);
+        if tables.is_empty() {
+            return Err(format!("there's no list called {key}"));
+        }
+    }
+    let bytes = if path.to_lowercase().ends_with(".csv") {
+        if tables.len() != 1 {
+            return Err("a CSV file holds one list; pick a list or save as Excel".into());
+        }
+        prepro_core::sheets::to_csv(&tables[0]).into_bytes()
+    } else {
+        prepro_core::sheets::to_xlsx(&tables).map_err(|e| e.to_string())?
+    };
+    std::fs::write(&path, bytes).map_err(|e| format!("couldn't save to {path}: {e}"))
+}
+
+/// Saves a script as a Final Draft file, accepted tags included.
+#[tauri::command]
+fn export_fdx(state: State<AppState>, id: String, path: String) -> CmdResult<()> {
+    let id = parse_id(&id)?;
+    let text = with_ws(&state, |ws| ws.export_fdx(id))?;
+    std::fs::write(&path, text).map_err(|e| format!("couldn't save to {path}: {e}"))
+}
+
+/// Reads a spreadsheet and guesses its columns for a list, to check first.
+#[tauri::command]
+fn prepare_list_import(
+    path: String,
+    kind: prepro_core::sheet_import::ListKind,
+) -> CmdResult<Vec<prepro_core::sheet_import::ImportSheet>> {
+    let bytes = std::fs::read(&path).map_err(|e| format!("couldn't open {path}: {e}"))?;
+    prepro_core::sheet_import::prepare_import(&bytes, &path, kind).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn import_list(
+    state: State<AppState>,
+    kind: prepro_core::sheet_import::ListKind,
+    fields: Vec<prepro_core::sheet_import::ImportField>,
+    rows: Vec<Vec<String>>,
+) -> CmdResult<prepro_core::sheet_import::ImportReport> {
+    with_ws(&state, |ws| ws.import_rows(kind, &fields, &rows))
+}
+
 fn write_pdf(path: &str, pdf: &[u8]) -> CmdResult<()> {
     std::fs::write(path, pdf).map_err(|e| format!("couldn't save the PDF to {path}: {e}"))
 }
@@ -915,6 +1001,8 @@ pub fn run() {
             set_pdf_watermark,
             script_revisions,
             start_revision,
+            list_episodes,
+            set_episode,
             day_out_of_days,
             set_dood_mark,
             export_dood_pdf,
@@ -987,6 +1075,11 @@ pub fn run() {
             remove_equipment,
             equipment_from_breakdown,
             export_equipment_pdf,
+            export_spreadsheet,
+            export_fdx,
+            import_script_file,
+            prepare_list_import,
+            import_list,
             sync::sync_status,
             sync::share_to_folder,
             sync::stop_folder_sync,

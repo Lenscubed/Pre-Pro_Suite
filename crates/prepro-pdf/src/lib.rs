@@ -145,7 +145,7 @@ pub fn schedule(production: &str, board: &Board, paper: Paper) -> Result<Vec<u8>
     let row = |s: &SceneStrip| {
         serde_json::json!({
             "kind": "scene",
-            "number": s.number,
+            "number": s.shown_number(),
             "int_ext": s.int_ext.as_deref().unwrap_or(""),
             "set": s.set,
             "time": s.time.as_deref().unwrap_or(""),
@@ -198,7 +198,7 @@ pub fn daily_report(report: &DailyReport, paper: Paper) -> Result<Vec<u8>> {
         .iter()
         .map(|s| {
             serde_json::json!({
-                "number": s.scene.number,
+                "number": s.scene.shown_number(),
                 "int_ext": s.scene.int_ext.as_deref().unwrap_or(""),
                 "set": s.scene.set,
                 "time": s.scene.time.as_deref().unwrap_or(""),
@@ -281,7 +281,7 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
         .iter()
         .map(|s| {
             serde_json::json!({
-                "number": s.number,
+                "number": s.shown_number(),
                 "int_ext": s.int_ext.as_deref().unwrap_or(""),
                 "set": s.set,
                 "time": s.time.as_deref().unwrap_or(""),
@@ -338,7 +338,7 @@ pub fn shot_list(production: &str, list: &[SceneShots], paper: Paper) -> Result<
         .map(|s| {
             serde_json::json!({
                 "heading": s.scene.heading,
-                "number": s.scene.number,
+                "number": s.scene.shown_number(),
                 "color": strip_color(s.scene.int_ext.as_deref(), s.scene.time.as_deref()),
                 "shots": s.shots,
             })
@@ -671,6 +671,7 @@ mod tests {
             time: Some("NIGHT".into()),
             eighths: 11,
             cast: vec!["MARA".into(), "HALE".into()],
+            episode: None,
         };
         let board = Board {
             days: vec![BoardDay {
@@ -728,6 +729,7 @@ mod tests {
             time: Some("NIGHT".into()),
             eighths: 11,
             cast: vec!["MARA".into(), "HALE".into()],
+            episode: None,
         };
         let sheet = CallSheet {
             day: Uuid::new_v4(),
@@ -809,6 +811,7 @@ mod tests {
             time: Some("NIGHT".into()),
             eighths: 11,
             cast: vec![],
+            episode: None,
         };
         let shot = |n: &str, d: &str| Shot {
             id: Uuid::new_v4(),
@@ -978,6 +981,7 @@ mod tests {
             time: Some("NIGHT".into()),
             eighths: 11,
             cast: vec!["MARA".into()],
+            episode: None,
         };
         let report = DailyReport {
             day: Uuid::new_v4(),

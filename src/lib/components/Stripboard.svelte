@@ -1,4 +1,7 @@
 <script lang="ts">
+  import SheetButton from "./SheetButton.svelte";
+  import { Trash2 } from "@lucide/svelte";
+  import PageInfo from "./PageInfo.svelte";
   // The stripboard: the shooting schedule built by dragging scene strips onto
   // shoot days. Strips come from the script; days, order and banners are typed
   // by people. Every drag has a keyboard/mouse alternative ("Move to…").
@@ -6,7 +9,7 @@
   import RestWarnings from "./RestWarnings.svelte";
   import ScheduleVersions from "./ScheduleVersions.svelte";
   import { api, errorText } from "$lib/api";
-  import { dayLabel, formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
+  import { dayLabel, formatPages, sceneNum, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
   import { proOn } from "$lib/pro";
   import { proState } from "$lib/proState.svelte";
   import type { Board, BoardDay, SceneStrip } from "$lib/types";
@@ -87,6 +90,12 @@
   }
 
   const secondUnit = $derived(proOn(proState.pro, "second_unit"));
+  // TV episodes: show one episode's unscheduled scenes at a time, if wanted.
+  let episodeFilter = $state("");
+  const episodeList = $derived([...new Set(board.unscheduled.map((s) => s.episode ?? ""))]);
+  const pool = $derived(
+    episodeFilter === "" ? board.unscheduled : board.unscheduled.filter((s) => (s.episode ?? "-") === episodeFilter),
+  );
 
   function removeDay(d: BoardDay) {
     const count = d.strips.filter((s) => s.kind === "scene").length;
@@ -116,7 +125,7 @@
     ondragover={(e) => dragOverRow(e, day, index)}
     ondrop={dropHere}
   >
-    <span class="num">{s.number}</span>
+    <span class="num">{#if s.episode}<span class="ep" title="Episode {s.episode}">{s.episode}/</span>{/if}{s.number}</span>
     <span class="ie">{s.int_ext ?? ""}</span>
     <span class="set">{s.set}{#if s.time}<span class="time">&nbsp;·&nbsp;{s.time}</span>{/if}</span>
     <span class="cast" title={s.cast.join(", ")}>{s.cast.join(", ")}</span>
@@ -124,7 +133,7 @@
     <span class="move" title="Move to…">
       ⋯
       <select
-        aria-label="Move scene {s.number} to"
+        aria-label="Move scene {sceneNum(s)} to"
         value={day}
         onchange={(e) => moveTo(s.sid, (e.currentTarget as HTMLSelectElement).value)}
       >
@@ -139,15 +148,15 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Stripboard</h2>
+    <PageInfo title="What is a stripboard?"><p>Your shooting schedule. Each strip is one scene, colored by inside or outside and day or night.</p><p>Drag strips onto <b>shoot days</b> (the days you film), in the order you'll film them.</p></PageInfo>
     <span class="small muted">{formatPages(scheduledEighths)} of {formatPages(totalEighths)} pages scheduled</span>
     <button class="btn" onclick={() => run(api.addShootDay())}>+ Shoot day</button>
-    <PdfButton name="Shooting schedule" title="Save the schedule as a PDF, one line per scene" write={(path, paper) => api.exportSchedulePdf(path, paper)} />
     <ScheduleVersions version={board} onboard={(b) => (board = b)} />
+    <SheetButton table="schedule" name="Schedule" />
+    <PdfButton name="Shooting schedule" title="Save the schedule as a PDF, one line per scene" write={(path, paper) => api.exportSchedulePdf(path, paper)} />
   </header>
 
-  <p class="intro">
-    A <b>stripboard</b> is the shooting schedule. Each strip is one scene, colored by where and when it
-    happens. Drag strips onto <b>shoot days</b> (the days you film), in the order you'll film them.
+  <p class="intro legend-row">
     <span class="legend">
       {#each Object.values(STRIP_KINDS) as k}<span class="chip" style:--strip={k.color}>{k.label}</span>{/each}
     </span>
@@ -157,12 +166,20 @@
 
   <div class="columns">
     <section class="card pool" aria-label="Not scheduled yet">
-      <h3>Not scheduled yet <span class="muted small">{board.unscheduled.length}</span></h3>
+      <h3>Not scheduled yet <span class="muted small">{pool.length}</span></h3>
+      {#if episodeList.some((e) => e)}
+        <label class="ep-filter small">Episode
+          <select class="field" bind:value={episodeFilter}>
+            <option value="">All episodes</option>
+            {#each episodeList as e (e)}<option value={e || "-"}>{e ? `Episode ${e}` : "No episode number"}</option>{/each}
+          </select>
+        </label>
+      {/if}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <ul class="strips" class:target={drop?.day === ""} ondragover={(e) => dragOverList(e, "", board.unscheduled.length)} ondrop={dropHere}>
-        {#each board.unscheduled as s, i (s.sid)}{@render strip(s, "", i)}{/each}
-        {#if board.unscheduled.length === 0}
-          <li class="empty muted small">{board.days.length ? "Every scene is on a day." : "Import a script to get strips."}</li>
+        {#each pool as s, i (s.sid)}{@render strip(s, "", i)}{/each}
+        {#if pool.length === 0}
+          <li class="empty muted small">{episodeFilter ? "Every scene of this episode is on a day." : board.days.length ? "Every scene is on a day." : "Import a script to get strips."}</li>
         {/if}
       </ul>
     </section>
@@ -185,7 +202,7 @@
             {/if}
             <button class="btn ghost small" disabled={n === 0} onclick={() => run(api.moveShootDay(d.id, n - 1))} aria-label="Move {dayLabel(d)} earlier">↑</button>
             <button class="btn ghost small" disabled={n === board.days.length - 1} onclick={() => run(api.moveShootDay(d.id, n + 1))} aria-label="Move {dayLabel(d)} later">↓</button>
-            <button class="btn ghost small" onclick={() => removeDay(d)} aria-label="Remove {dayLabel(d)}">✕</button>
+            <button class="btn ghost small" onclick={() => removeDay(d)} aria-label="Remove {dayLabel(d)}"><Trash2 size={15} /></button>
           </header>
           <input class="field notes" placeholder="Notes for this day (optional)" value={d.notes} aria-label="Notes for {dayLabel(d)}" onchange={(e) => setNotes(d, (e.currentTarget as HTMLInputElement).value)} />
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -198,7 +215,7 @@
                 <li class="banner" class:missing={s.kind === "missing"} class:gap-before={drop?.day === d.id && drop.index === i} ondragover={(e) => dragOverRow(e, d.id, i)} ondrop={dropHere}>
                   {#if s.kind === "banner"}
                     <span>{s.text}</span>
-                    <button class="btn ghost small" onclick={() => run(api.removeBanner(d.id, i))} aria-label="Remove banner {s.text}">✕</button>
+                    <button class="btn ghost small" onclick={() => run(api.removeBanner(d.id, i))} aria-label="Remove banner {s.text}"><Trash2 size={15} /></button>
                   {:else}
                     <span>A scene here was deleted from the script.</span>
                     <button class="btn ghost small" onclick={() => run(api.moveStrip(s.sid, null, 0))}>Clear</button>
@@ -234,8 +251,6 @@
   .warn-wrap { padding: 0 1.2rem; margin-top: 0.6rem; }
   .warn-wrap:empty { display: none; }
   .view { min-height: 100vh; }
-  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
-  .bar h2 { flex: 1; font-size: 1.05rem; }
   .intro { max-width: 80rem; margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; line-height: 1.6; }
   .legend { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; margin-left: 0.4rem; }
   .chip { background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 6px; padding: 0 0.45rem; font-size: 0.78rem; font-weight: 600; }
@@ -266,6 +281,9 @@
   .strip.dragging { opacity: 0.4; }
   .gap-before { box-shadow: 0 -3px 0 0 var(--accent); }
   .num { font-weight: 800; }
+  .num .ep { font-weight: 600; opacity: 0.65; }
+  .ep-filter { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; }
+  .ep-filter .field { padding: 0.2rem 0.4rem; }
   .ie { font-weight: 600; font-size: 0.75rem; }
   .set { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .time { font-weight: 400; }

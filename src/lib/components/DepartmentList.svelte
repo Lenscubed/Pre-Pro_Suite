@@ -69,8 +69,6 @@
 </div>
 
 <style>
-  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); }
-  .bar h2 { flex: 1; font-size: 1.05rem; }
   .tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 1rem 1.2rem 0; max-width: 64rem; margin: 0 auto; }
   .tabs button {
     border: 1.5px solid var(--c); background: transparent; color: var(--ink); border-radius: 999px;

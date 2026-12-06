@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SheetButton from "./SheetButton.svelte";
   // A breakdown sheet: one page per scene listing everything it needs, in the
   // industry layout with a colored box per category. Built entirely from the
   // tags people accepted in the script; nothing here is typed twice.
@@ -10,11 +11,12 @@
   import PdfButton from "./PdfButton.svelte";
   import CommentButton from "./CommentButton.svelte";
 
-  let { doc, palette, sid = null, onback }: {
+  let { doc, palette, sid = null, onback, backTo = "Home" }: {
     doc: DocumentMeta;
     palette: CategoryStyle[];
     sid?: string | null;
     onback: () => void;
+    backTo?: string;
   } = $props();
 
   let scenes = $state<Scene[]>([]);
@@ -52,7 +54,7 @@
 
 <div class="sheet-view">
   <header class="bar no-print">
-    <button class="btn ghost" onclick={onback}>← Back</button>
+    <button class="btn ghost" onclick={onback}>← {backTo}</button>
     <h2>Breakdown sheets · {doc.title}</h2>
     <label class="small muted"><input type="checkbox" bind:checked={showSuggested} /> Include unreviewed suggestions</label>
     <button class="btn" disabled={index <= 0} onclick={() => index--}>← Prev</button>
@@ -61,6 +63,7 @@
     </select>
     <button class="btn" disabled={index >= scenes.length - 1} onclick={() => index++}>Next →</button>
     {#if scene}<CommentButton small={false} target="scene:{scene.sid}" title="Scene {scene.number}: {scene.set}" />{/if}
+    <SheetButton table="breakdown" name="Breakdown" />
     <PdfButton
       name={`${doc.title} - Breakdown sheets`}
       write={(path, paper) => api.exportBreakdownPdf(doc.id, path, showSuggested, paper)}
@@ -110,8 +113,6 @@
 
 <style>
   .sheet-view { min-height: 100vh; }
-  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
-  .bar h2 { flex: 1; font-size: 1.05rem; }
   .sheet { max-width: 60rem; margin: 2rem auto; padding: 2rem; display: grid; gap: 1rem; }
   .title { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 3px solid var(--ink); padding-bottom: 0.5rem; }
   .title h1 { font-size: 1.4rem; text-transform: uppercase; letter-spacing: 0.06em; }

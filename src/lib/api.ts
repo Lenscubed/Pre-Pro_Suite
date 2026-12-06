@@ -14,6 +14,11 @@ import type {
   SceneStatus,
   ScheduleCompare,
   Revision,
+  ListKind,
+  ImportField,
+  ImportSheet,
+  ImportReport,
+  Episode,
   DayOutOfDays,
   DoodMark,
   ProTools,
@@ -97,12 +102,16 @@ export const api = {
   exportDoodPdf: (path: string, paper: Paper) => call<void>("export_dood_pdf", { path, paper }),
   resolveElement: (category: string, name: string) => call<Element>("resolve_element", { category, name }),
   importScript: (source: string, fileName: string) => call<ImportResult>("import_script", { source, fileName }),
+  /** A PDF or Word script, as base64 bytes. */
+  importScriptFile: (data: string, fileName: string) => call<ImportResult>("import_script_file", { data, fileName }),
   docState: (id: string) => call<string>("doc_state", { id }),
   applyUpdate: (id: string, update: string) => call<void>("apply_update", { id, update }),
   suggestTags: (id: string) => call<{ update: string; count: number }>("suggest_tags", { id }),
   scenes: (id: string) => call<Scene[]>("list_scenes", { id }),
   revisions: (id: string) => call<Revision[]>("script_revisions", { id }),
   startRevision: (id: string) => call<Revision[]>("start_revision", { id }),
+  episodes: () => call<Episode[]>("list_episodes"),
+  setEpisode: (id: string, number: string) => call<Episode[]>("set_episode", { id, number }),
   department: (category: string) => call<DepartmentItem[]>("department", { category }),
   board: () => call<Board>("board"),
   addShootDay: (date = "") => call<Board>("add_shoot_day", { date }),
@@ -185,6 +194,8 @@ export const api = {
     call<Member[]>("update_member", { member, role: change.role ?? null, access: change.access ?? null, alerts: change.alerts ?? null, email: change.email ?? null }),
   removeMember: (member: string) => call<Member[]>("remove_member", { member }),
   newLink: (member: string) => call<Member[]>("new_link", { member }),
+  prepareListImport: (path: string, kind: ListKind) => call<ImportSheet[]>("prepare_list_import", { path, kind }),
+  importList: (kind: ListKind, fields: ImportField[], rows: string[][]) => call<ImportReport>("import_list", { kind, fields, rows }),
   getMail: () => call<MailView | null>("get_mail"),
   setMail: (settings: MailSettings | null) => call<MailView | null>("set_mail", { settings }),
   testMail: (to: string) => call<string>("test_mail", { to }),
@@ -196,6 +207,17 @@ export const api = {
 };
 
 /** Asks for a folder. Only works in the desktop app. */
+/** Asks for a spreadsheet file to open. Desktop app only. */
+export async function pickSpreadsheet(): Promise<string | null> {
+  if (!inDesktopApp) throw new Error("importing a spreadsheet needs the desktop app");
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({
+    multiple: false,
+    filters: [{ name: "Spreadsheets", extensions: ["csv", "tsv", "txt", "xlsx", "xls", "ods"] }],
+  });
+  return typeof picked === "string" ? picked : null;
+}
+
 export async function pickFolder(): Promise<string | null> {
   if (!inDesktopApp) return null;
   const { open } = await import("@tauri-apps/plugin-dialog");
@@ -220,6 +242,35 @@ export async function savePdf(suggestedName: string, write: (path: string) => Pr
   });
   if (!path) return null;
   await write(path);
+  return path;
+}
+
+/**
+ * Asks where to save a spreadsheet, then writes it. `kind` picks the file type.
+ * Returns the path, or null if the person cancelled. Needs the desktop app.
+ */
+export async function saveSpreadsheet(suggestedName: string, kind: "csv" | "xlsx", table: string | null): Promise<string | null> {
+  if (!inDesktopApp) throw new Error("saving a spreadsheet needs the desktop app");
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  const path = await save({
+    defaultPath: suggestedName.replace(/[\\/:*?"<>|]+/g, "-") + "." + kind,
+    filters: [kind === "csv" ? { name: "CSV", extensions: ["csv"] } : { name: "Excel", extensions: ["xlsx"] }],
+  });
+  if (!path) return null;
+  await call<void>("export_spreadsheet", { path, table });
+  return path;
+}
+
+/** Asks where to save, then writes the script as a Final Draft file. */
+export async function saveFinalDraft(id: string, title: string): Promise<string | null> {
+  if (!inDesktopApp) throw new Error("saving a Final Draft file needs the desktop app");
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  const path = await save({
+    defaultPath: title.replace(/[\\/:*?"<>|]+/g, "-") + ".fdx",
+    filters: [{ name: "Final Draft", extensions: ["fdx"] }],
+  });
+  if (!path) return null;
+  await call<void>("export_fdx", { id, path });
   return path;
 }
 

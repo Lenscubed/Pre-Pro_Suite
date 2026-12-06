@@ -11,7 +11,8 @@
   import "@fontsource/courier-prime/400.css";
   import "@fontsource/courier-prime/700.css";
 
-  import { api, errorText } from "$lib/api";
+  import { api, errorText, inDesktopApp, saveFinalDraft } from "$lib/api";
+  import { FileDown } from "@lucide/svelte";
   import { fromBase64, toBase64 } from "$lib/base64";
   import { withAlpha } from "$lib/color";
   import { BLOCKS, BLOCK_LABELS, schema, type BlockType } from "$lib/screenplay";
@@ -357,6 +358,19 @@
       })
       .join("\n"),
   );
+
+  let savedFdx = $state("");
+  async function saveFdx() {
+    try {
+      const path = await saveFinalDraft(meta.id, meta.title);
+      if (path) {
+        savedFdx = `Saved ${path.split(/[\\/]/).pop()}`;
+        setTimeout(() => (savedFdx = ""), 4000);
+      }
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
 </script>
 
 <svelte:head>
@@ -370,7 +384,12 @@
     <select class="field type" value={blockType} onchange={(e) => setType(e.currentTarget.value as BlockType)} aria-label="Paragraph type" title="Tab cycles paragraph types">
       {#each BLOCKS as b}<option value={b}>{BLOCK_LABELS[b]}</option>{/each}
     </select>
-    <span class="muted small status">{saving ? "Saving…" : "Saved"}</span>
+    <span class="muted small status">{saving ? "Saving…" : savedFdx || "Saved"}</span>
+    {#if inDesktopApp}
+      <button class="btn ghost fdx" onclick={saveFdx} title="Save as a Final Draft file. Accepted tags carry over.">
+        <FileDown size={15} aria-hidden="true" /> Final Draft
+      </button>
+    {/if}
     <button class="btn" onclick={findSuggestions}>Find suggestions</button>
     <button class="btn primary" onclick={startReview} disabled={!suggestions.length}>Review {suggestions.length}</button>
   </header>
@@ -514,8 +533,6 @@
   .editor-host :global(.revised)::after { content: "*"; position: absolute; right: -2.2rem; top: 0; font-weight: 800; font-size: 1.15em; color: var(--rev); }
   .script-view { height: 100vh; display: flex; flex-direction: column; }
   .script-view > .cols { flex: 1; min-height: 0; }
-  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); }
-  .bar h2 { flex: 1; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .type { padding: 0.35rem 0.5rem; }
   .status { min-width: 4.5rem; text-align: right; }
   .error { color: var(--danger); font-weight: 600; padding: 0.4rem 1.2rem; }
@@ -523,6 +540,7 @@
   .scenes { border-right: 1px solid var(--border); overflow: auto; padding: 0.8rem 0.5rem; }
   .scenes h3 { padding: 0 0.6rem 0.4rem; text-transform: uppercase; letter-spacing: 0.05em; }
   .scenes ol { list-style: none; margin: 0; padding: 0; }
+  .fdx { display: inline-flex; align-items: center; gap: 0.35rem; }
   .scenes button {
     width: 100%; text-align: left; background: none; border: 0; border-radius: var(--radius-sm); padding: 0.45rem 0.6rem;
     display: grid; grid-template-columns: 2.4rem 1fr; gap: 0 0.3rem; cursor: pointer;

@@ -93,10 +93,10 @@
   <Welcome onopen={(s) => (summary = s)} />
 {:else if nav?.kind === "script"}
   {@const doc = nav.doc}
-  <ScriptView {doc} {palette} readOnly={summary.read_only.includes("script")} revisionsOn={proOn(summary.pro, "revisions")} onback={() => (nav = null)} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid })} />
+  <ScriptView {doc} {palette} readOnly={summary.read_only.includes("script")} revisionsOn={proOn(summary.pro, "revisions")} onback={() => (nav = null)} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid, fromScript: true })} />
 {:else if nav?.kind === "breakdown"}
   {@const doc = nav.doc}
-  <BreakdownSheet {doc} {palette} sid={nav.sid ?? null} onback={() => (nav = { kind: "script", doc })} />
+  <BreakdownSheet {doc} {palette} sid={nav.sid ?? null} backTo={nav.fromScript ? "Script" : "Home"} onback={() => (nav = nav?.kind === "breakdown" && nav.fromScript ? { kind: "script", doc } : null)} />
 {:else if nav?.kind === "shot_list"}
   <ShotList onback={() => (nav = null)} />
 {:else if nav?.kind === "equipment"}

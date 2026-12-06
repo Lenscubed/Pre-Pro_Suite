@@ -5,13 +5,24 @@
   import type { Snippet } from "svelte";
 
   import { presence } from "$lib/remote.svelte";
+  import {
+    CalendarDays, ClipboardCheck, ClipboardList, Clapperboard, FileText, LayoutList, ListChecks, Megaphone,
+    PanelsTopLeft, Users, Wrench,
+  } from "@lucide/svelte";
+
+  const ICONS = {
+    script: FileText, breakdown: ClipboardList, departments: ListChecks, stripboard: LayoutList,
+    shot_list: Clapperboard, equipment: Wrench, call_sheets: Megaphone, people: Users,
+    day_out_of_days: CalendarDays, daily_report: ClipboardCheck, storyboards: PanelsTopLeft,
+  } as Record<string, typeof FileText>;
 
   let { card, onopen, children, place }: { card: PaperworkCard; onopen?: () => void; children?: Snippet; place?: string } = $props();
+  const Icon = $derived(ICONS[card.key] ?? FileText);
   const here = $derived(place ? presence.people.filter((p) => p.place === place && p.name !== presence.me) : []);
 </script>
 
 <article class="card paper" style:--accent={card.accent} style:--tint={withAlpha(card.accent, 0.12)}>
-  <div class="blob" aria-hidden="true">{card.title.slice(0, 1)}</div>
+  <div class="blob" aria-hidden="true"><Icon size={20} /></div>
   <h3>{card.title}</h3>
   {#if here.length}
     <p class="here small" title="Working in this now">
@@ -24,8 +35,6 @@
     {@render children()}
   {:else if card.ready && onopen}
     <button class="btn open" onclick={onopen}>Open</button>
-  {:else}
-    <span class="badge">Arrives in phase {card.phase}</span>
   {/if}
 </article>
 
@@ -44,8 +53,4 @@
   .here { display: flex; align-items: center; gap: 0.25rem; margin: 0; color: var(--accent); font-weight: 600; }
   .avatar { width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 0.7rem; font-weight: 700; }
   .open { justify-self: start; margin-top: 0.2rem; padding: 0.3rem 0.9rem; border-color: var(--accent); color: var(--accent); }
-  .badge {
-    justify-self: start; font-size: 0.75rem; font-weight: 700; color: var(--accent);
-    background: var(--tint); border-radius: 999px; padding: 0.15rem 0.6rem; margin-top: 0.2rem;
-  }
 </style>

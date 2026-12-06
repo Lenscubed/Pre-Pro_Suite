@@ -1,4 +1,8 @@
 <script lang="ts">
+  import ImportButton from "./ImportButton.svelte";
+  import SheetButton from "./SheetButton.svelte";
+  import { Trash2 } from "@lucide/svelte";
+  import PageInfo from "./PageInfo.svelte";
   // Cast, crew and locations: the contact details and real places that call
   // sheets need. Characters and sets come from the script; people fill in the rest.
   import { remote } from "$lib/remote.svelte";
@@ -42,6 +46,12 @@
     void load(api.locations(), (v) => (locations = v));
   });
 
+  function reloadAll() {
+    void load(api.castList(), (v) => (cast = v));
+    void load(api.crew(), (v) => (crew = v));
+    void load(api.locations(), (v) => (locations = v));
+  }
+
   async function addCrew(e: SubmitEvent) {
     e.preventDefault();
     await load(api.addCrew(draft), (v) => (crew = v));
@@ -59,6 +69,9 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Cast, crew and locations</h2>
+    <PageInfo title="About {tabs.find((t) => t.id === current)?.label.toLowerCase()}"><p>{tabs.find((t) => t.id === current)?.explain}</p></PageInfo>
+    <ImportButton kind={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} ondone={reloadAll} />
+    <SheetButton table={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} />
     {#if packets && current === "locations"}
       <PdfButton name="Location packets" what="location packets" title="Every location's details and photos, one section each, to hand out"
         write={(path, paper) => api.exportLocationPacketsPdf(null, path, paper)} />
@@ -69,7 +82,6 @@
       <button class:on={current === t.id} onclick={() => (current = t.id)}>{t.label}</button>
     {/each}
   </nav>
-  <p class="intro">{tabs.find((t) => t.id === current)?.explain}</p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   <article class="card sheet" class:wide={packets && current === "locations"}>
@@ -120,7 +132,7 @@
                 <td><Cell value={c.department} placeholder="Department" label="Department of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { department: v }), (x) => (crew = x))} /></td>
                 <td><Cell value={c.phone} placeholder="Phone" label="Phone of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { phone: v }), (x) => (crew = x))} /></td>
                 <td><Cell value={c.email} placeholder="Email" label="Email of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { email: v }), (x) => (crew = x))} /></td>
-                <td><button class="btn ghost small" aria-label="Remove {c.name}" onclick={() => load(api.removeCrew(c.id), (x) => (crew = x))}>✕</button></td>
+                <td><button class="btn ghost small" aria-label="Remove {c.name}" onclick={() => load(api.removeCrew(c.id), (x) => (crew = x))}><Trash2 size={15} /></button></td>
               </tr>
             {/each}
           </tbody>
@@ -158,12 +170,9 @@
 
 <style>
   .view { min-height: 100vh; }
-  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); }
-  .bar h2 { flex: 1; font-size: 1.05rem; }
   .tabs { display: flex; gap: 0.35rem; max-width: 72rem; margin: 1rem auto 0; padding: 0 1.2rem; }
   .tabs button { border: 1.5px solid var(--border); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 0.3rem 0.9rem; font-weight: 600; cursor: pointer; }
   .tabs button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-  .intro { max-width: 72rem; margin: 0.7rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; }
   .error { color: var(--danger); max-width: 72rem; margin: 0.5rem auto; padding: 0 1.2rem; }
   .sheet { max-width: 72rem; margin: 1rem auto 3rem; padding: 1.2rem; overflow-x: auto; }
   .sheet.wide { max-width: min(110rem, calc(100vw - 2rem)); }

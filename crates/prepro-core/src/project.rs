@@ -297,7 +297,7 @@ impl Project {
         for f in pro.features {
             if !known.iter().any(|k| k.key == f) {
                 return Err(Error::Invalid(format!(
-                    "there's no pro tool called \"{f}\""
+                    "there's no advanced production tool called \"{f}\""
                 )));
             }
             if !features.contains(&f) {

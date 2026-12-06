@@ -3,7 +3,7 @@
 
   export type Nav =
     | { kind: "script"; doc: DocumentMeta }
-    | { kind: "breakdown"; doc: DocumentMeta; sid?: string | null }
+    | { kind: "breakdown"; doc: DocumentMeta; sid?: string | null; fromScript?: boolean }
     | { kind: "department"; category?: string }
     | { kind: "stripboard" }
     | { kind: "people"; tab?: "cast" | "crew" | "locations" }
@@ -18,6 +18,7 @@
   import { onMount, untrack } from "svelte";
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
+  import { toBase64 } from "$lib/base64";
   import { PAPERWORK, nextSteps } from "$lib/paperwork";
   import { proOn } from "$lib/pro";
   import { prefs } from "$lib/prefs.svelte";
@@ -28,6 +29,8 @@
   import Palette from "./Palette.svelte";
   import Sharing from "./Sharing.svelte";
   import ProToolsPanel from "./ProToolsPanel.svelte";
+  import Episodes from "./Episodes.svelte";
+  import { Grid3x3, Moon, SlidersHorizontal, Sun, Users, X } from "@lucide/svelte";
 
   let { summary, onclose, onnav, onsummary }: {
     summary: ProjectSummary;
@@ -59,7 +62,11 @@
     importing = true;
     error = "";
     try {
-      const r = await api.importScript(await file.text(), file.name);
+      const ext = file.name.toLowerCase().split(".").pop() ?? "";
+      if (ext === "doc") throw new Error("open it in Word and save it as .docx first");
+      const r = ext === "pdf" || ext === "docx"
+        ? await api.importScriptFile(toBase64(new Uint8Array(await file.arrayBuffer())), file.name)
+        : await api.importScript(await file.text(), file.name);
       await refresh();
       onnav({ kind: "script", doc: r.document });
     } catch (err) {
@@ -106,19 +113,20 @@
       <p class="muted small path" title={s.path}>{s.path}</p>
     </div>
     <div class="tools">
-      <label class="toggle small" title="Adds patterns to colors so categories don't rely on color alone">
-        <input type="checkbox" bind:checked={prefs.patterns} /> Color patterns
-      </label>
-      <button class="btn" onclick={() => prefs.toggleTheme()} aria-label="Switch theme">
-        {prefs.theme === "dark" ? "☀ Light" : "☾ Dark"}
+      <button class="btn icon-only" class:on={prefs.patterns} aria-pressed={prefs.patterns} onclick={() => (prefs.patterns = !prefs.patterns)}
+        title="Color patterns: adds patterns so categories don't rely on color alone" aria-label="Color patterns">
+        <Grid3x3 size={17} />
+      </button>
+      <button class="btn icon-only" onclick={() => prefs.toggleTheme()} aria-label="Switch to {prefs.theme === 'dark' ? 'light' : 'dark'} theme" title="Switch theme">
+        {#if prefs.theme === "dark"}<Sun size={17} />{:else}<Moon size={17} />{/if}
       </button>
       <button class="btn" onclick={() => (sharing = true)} title="Share this production with your crew">
-        {syncing ? "● Shared" : "Work together"}
+        <Users size={16} aria-hidden="true" /> {syncing ? "Shared" : "Work together"}{#if syncing}<span class="live" aria-hidden="true"></span>{/if}
       </button>
-      <button class="btn ghost" onclick={() => (proOpen = true)} title="Extra tools for bigger shoots, off unless you turn them on">
-        Pro tools{s.pro.enabled ? " ●" : ""}
+      <button class="btn" onclick={() => (proOpen = true)} title="Extra tools for bigger shoots, off unless you turn them on">
+        <SlidersHorizontal size={16} aria-hidden="true" /> Advanced production tools{#if s.pro.enabled}<span class="live" aria-hidden="true"></span>{/if}
       </button>
-      <button class="btn ghost" onclick={close}>Close</button>
+      <button class="btn ghost" onclick={close} title="Close this production"><X size={16} aria-hidden="true" /> Close</button>
     </div>
   </header>
 
@@ -139,21 +147,34 @@
 
   <div class="layout">
     <section class="papers" aria-label="Paperwork">
-      {#each PAPERWORK.filter((c) => !c.pro || proOn(s.pro, c.pro)) as card (card.key)}
+      {#each PAPERWORK.filter((c) => c.ready && (!c.pro || proOn(s.pro, c.pro))) as card (card.key)}
         {#if card.key === "script"}
           <PaperworkCard {card} place="script">
+            {#if proOn(s.pro, "tv_episodes") && scripts.length}
+              <Episodes {scripts} onopen={(d) => onnav({ kind: "script", doc: d })} />
+            {/if}
             <div class="script-actions">
-              {#each scripts as d (d.id)}
-                <button class="btn small doc" onclick={() => onnav({ kind: "script", doc: d })}>{d.title}</button>
-              {/each}
+              {#if !proOn(s.pro, "tv_episodes")}
+                {#each scripts as d (d.id)}
+                  <button class="btn small doc" onclick={() => onnav({ kind: "script", doc: d })}>{d.title}</button>
+                {/each}
+              {/if}
               <button class="btn small" onclick={() => fileInput?.click()} disabled={importing}>
                 {importing ? "Importing…" : scripts.length ? "Import another" : "Import a script…"}
               </button>
-              <input bind:this={fileInput} type="file" accept=".fountain,.spmd,.txt,.fdx,text/plain" onchange={importFile} hidden />
+              <input bind:this={fileInput} type="file" accept=".fountain,.spmd,.txt,.fdx,.pdf,.docx,.doc,text/plain" onchange={importFile} hidden />
             </div>
           </PaperworkCard>
         {:else if card.key === "breakdown"}
-          {#if scripts[0]}
+          {#if scripts.length > 1}
+            <PaperworkCard {card} place="breakdown">
+              <div class="script-actions">
+                {#each scripts as d (d.id)}
+                  <button class="btn small doc" onclick={() => onnav({ kind: "breakdown", doc: d })}>{d.title}</button>
+                {/each}
+              </div>
+            </PaperworkCard>
+          {:else if scripts[0]}
             <PaperworkCard {card} place="breakdown" onopen={() => onnav({ kind: "breakdown", doc: scripts[0] })} />
           {:else}
             <PaperworkCard {card}><span class="small muted">Import a script first.</span></PaperworkCard>
@@ -189,13 +210,16 @@
 </div>
 
 <style>
+  .tools .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .icon-only { padding: 0.45rem; }
+  .icon-only.on { border-color: var(--accent); color: var(--accent); }
+  .live { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }
   .home { max-width: 1240px; margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.5rem; }
   .access-note { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.8rem; margin: 0 0 1rem; }
   header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; }
   .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; font-weight: 700; color: var(--accent); }
   .path { max-width: 40rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tools { display: flex; gap: 0.5rem; align-items: center; }
-  .toggle { display: flex; gap: 0.35rem; align-items: center; color: var(--ink-2); cursor: pointer; margin-right: 0.4rem; }
   .layout { display: grid; grid-template-columns: 1fr 21rem; gap: 1.5rem; align-items: start; }
   @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
   .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 1rem; }

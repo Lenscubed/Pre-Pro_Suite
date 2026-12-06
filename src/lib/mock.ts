@@ -9,7 +9,8 @@ import { PRO_FEATURES } from "./pro";
 import { doodCodes, WORK_CODES } from "./dood";
 import { rowTotal } from "./money";
 import { castText, DEFAULT_RULES, scheduleWarnings } from "./rest";
-import { dayLabel } from "./strips";
+import { accessForRole } from "./roles";
+import { compareEpisodes, dayLabel, sceneNum } from "./strips";
 import type {
   Revision,
   RestRules,
@@ -29,6 +30,7 @@ import type {
   InviteInfo,
   MailView,
   Member,
+  Access,
   ServerStatus,
   SharedProject,
   SyncStatus,
@@ -53,6 +55,7 @@ import type {
   CategoryStyle,
   DayPatch,
   SceneStrip,
+  Episode,
   DepartmentItem,
   DocumentKind,
   DocumentMeta,
@@ -142,10 +145,27 @@ function summary(): ProjectSummary {
   };
 }
 
+let demoServer: { me: string; members: Member[] } | null = null;
+
+function episodeNumber(id: string): string {
+  const n = doc(id).getMap("episode").get("number");
+  return typeof n === "string" ? n.trim() : "";
+}
+
+function episodes(): Episode[] {
+  return need()
+    .documents.filter((d) => d.kind === "script")
+    .map((d) => ({ script: d.id, title: d.title, number: episodeNumber(d.id) }))
+    .sort((a, b) => compareEpisodes(a.number, b.number));
+}
+
 function allStrips(): SceneStrip[] {
   const p = need();
-  return p.documents
-    .filter((d) => d.kind === "script")
+  const epOn = p.pro.enabled && p.pro.features.includes("tv_episodes");
+  const list = epOn
+    ? episodes().map((e) => ({ id: e.script, episode: e.number || null }))
+    : p.documents.filter((d) => d.kind === "script").map((d) => ({ id: d.id, episode: null as string | null }));
+  return list
     .flatMap((d) =>
       script.scenes(doc(d.id)).map((s) => {
         const seen = new Set<string>();
@@ -153,7 +173,7 @@ function allStrips(): SceneStrip[] {
           ...s.tags.filter((t) => t.category === "cast" && t.status === "accepted").map((t) => t.name),
           ...s.speaking,
         ].filter((n) => !seen.has(n.toUpperCase()) && seen.add(n.toUpperCase()));
-        return { sid: s.sid, script: d.id, number: s.number, heading: s.heading, int_ext: s.int_ext, set: s.set, time: s.time, eighths: s.eighths, cast };
+        return { sid: s.sid, script: d.id, number: s.number, heading: s.heading, int_ext: s.int_ext, set: s.set, time: s.time, eighths: s.eighths, cast, episode: d.episode };
       }),
     );
 }
@@ -572,6 +592,9 @@ export const mock = {
     const found = need().elements.find((e) => e.category === category && e.name.toLowerCase() === name.trim().toLowerCase());
     return found ?? mock.add_element({ category, name, notes: "" });
   },
+  import_script_file(): ImportResult {
+    throw new Error("reading PDF and Word files needs the desktop app");
+  },
   import_script({ source, fileName }: { source: string; fileName: string }): ImportResult {
     const p = need();
     const fromFile = script.looksLikeFdx(source) ? script.parseFdx(source).title : /^Title:\s*(.+)$/im.exec(source)?.[1]?.trim();
@@ -600,11 +623,35 @@ export const mock = {
   },
   script_revisions: ({ id }: { id: string }): Revision[] => script.revisions(doc(id)),
   start_revision: ({ id }: { id: string }): Revision[] => script.startRevision(doc(id)),
+  list_episodes: (): Episode[] => episodes(),
+  set_episode({ id, number }: { id: string; number: string }): Episode[] {
+    const n = number.trim();
+    if ([...n].length > 12) throw new Error("keep the episode number short, like 101 or 3");
+    if (n && episodes().some((e) => e.script !== id && e.number.toLowerCase() === n.toLowerCase())) {
+      throw new Error(`another script is already episode ${n}`);
+    }
+    const m = doc(id).getMap("episode");
+    if (n) m.set("number", n);
+    else m.delete("number");
+    return episodes();
+  },
   department({ category }: { category: string }): DepartmentItem[] {
     const p = need();
     return script.department([...p.docs.values()], p.elements, category);
   },
   // Saving files needs the desktop app; the browser prints instead (see savePdf).
+  prepare_list_import(): never {
+    throw new Error("importing a spreadsheet needs the desktop app");
+  },
+  import_list(): never {
+    throw new Error("importing a spreadsheet needs the desktop app");
+  },
+  export_fdx(): void {
+    throw new Error("saving a Final Draft file needs the desktop app");
+  },
+  export_spreadsheet(): void {
+    throw new Error("saving a spreadsheet needs the desktop app");
+  },
   export_breakdown_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
   },
@@ -728,7 +775,7 @@ export const mock = {
       other_end: lastDate(other.days),
       changes: allStrips()
         .filter((s) => (here.get(s.sid) ?? null) !== (there.get(s.sid) ?? null))
-        .map((s) => ({ sid: s.sid, number: s.number, heading: s.heading, current_day: here.get(s.sid) ?? null, other_day: there.get(s.sid) ?? null })),
+        .map((s) => ({ sid: s.sid, number: sceneNum(s), heading: s.heading, current_day: here.get(s.sid) ?? null, other_day: there.get(s.sid) ?? null })),
     };
   },
   schedule_warnings(): ScheduleWarning[] {
@@ -874,10 +921,23 @@ export const mock = {
     throw new Error("opening a shared project needs the desktop app");
   },
   server_status(): ServerStatus {
+    if (demoServer) {
+      const producer = { producer: true, script: true, breakdown: true, schedule: true };
+      return {
+        url: "http://192.168.1.20:7878", connected: true, server_name: "This computer", my_name: demoServer.me, access: producer,
+        access_text: "Producer", people: demoServer.members.slice(0, 1).map((m) => ({ member: m.id, name: m.name, place: "stripboard" })),
+        members: demoServer.members, problem: null, mail: null, mail_result: null,
+        hosting: { address: "http://192.168.1.20:7878", setup_code: "4821-7730" },
+      };
+    }
     return {
       url: null, connected: false, server_name: "", my_name: "", access: null, access_text: "",
       people: [], members: [], problem: null, mail: null, mail_result: null, hosting: null,
     };
+  },
+  /** Screenshots and tests only: pretend this browser is hosting, so the crew screens can be seen. */
+  demo_hosting({ me }: { me: string }): void {
+    demoServer = { me, members: [] };
   },
   host_here(): ServerStatus {
     throw new Error("hosting needs the desktop app");
@@ -896,19 +956,37 @@ export const mock = {
   },
   set_place(): void {},
   members(): Member[] {
-    return [];
+    return demoServer?.members ?? [];
   },
-  invite(): Member[] {
-    throw new Error("inviting needs the desktop app");
+  invite({ name, email, role, access }: { name: string; email: string; role: string; access: Access | null }): Member[] {
+    if (!demoServer) throw new Error("inviting needs the desktop app");
+    if (!name.trim()) throw new Error("the person needs a name");
+    demoServer.members.push({
+      id: uuid(), name: name.trim(), email: email.trim(), role, access: access ?? accessForRole(role),
+      link: `http://192.168.1.20:7878/join/${uuid().slice(0, 12)}`, alerts: !!email.trim(),
+    });
+    return demoServer.members;
   },
-  update_member(): Member[] {
-    throw new Error("needs the desktop app");
+  update_member({ member, role, access, alerts }: { member: string; role: string | null; access: Access | null; alerts: boolean | null }): Member[] {
+    if (!demoServer) throw new Error("needs the desktop app");
+    const m = demoServer.members.find((x) => x.id === member);
+    if (m) {
+      if (role !== null) { m.role = role; m.access = accessForRole(role); }
+      if (access) m.access = access;
+      if (alerts !== null) m.alerts = alerts;
+    }
+    return demoServer.members;
   },
-  remove_member(): Member[] {
-    throw new Error("needs the desktop app");
+  remove_member({ member }: { member: string }): Member[] {
+    if (!demoServer) throw new Error("needs the desktop app");
+    demoServer.members = demoServer.members.filter((m) => m.id !== member);
+    return demoServer.members;
   },
-  new_link(): Member[] {
-    throw new Error("needs the desktop app");
+  new_link({ member }: { member: string }): Member[] {
+    if (!demoServer) throw new Error("needs the desktop app");
+    const m = demoServer.members.find((x) => x.id === member);
+    if (m) m.link = `http://192.168.1.20:7878/join/${uuid().slice(0, 12)}`;
+    return demoServer.members;
   },
   comments: ({ target }: { target?: string | null }): Comment[] => commentList(target),
   comment_counts(): Record<string, number> {
@@ -1024,7 +1102,7 @@ export const mock = {
   set_pro_tools({ pro }: { pro: ProTools }): ProjectSummary {
     const features: string[] = [];
     for (const f of pro.features) {
-      if (!PRO_FEATURES.some((k) => k.key === f)) throw new Error(`there's no pro tool called "${f}"`);
+      if (!PRO_FEATURES.some((k) => k.key === f)) throw new Error(`there's no advanced production tool called "${f}"`);
       if (!features.includes(f)) features.push(f);
     }
     need().pro = { enabled: pro.enabled, features };

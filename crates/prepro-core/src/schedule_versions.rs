@@ -283,9 +283,9 @@ impl Workspace {
                     here.get(s.sid.as_str()).copied(),
                     there.get(s.sid.as_str()).copied(),
                 );
-                (a != b).then_some(SceneChange {
+                (a != b).then(|| SceneChange {
+                    number: s.shown_number(),
                     sid: s.sid,
-                    number: s.number,
                     heading: s.heading,
                     current_day: a,
                     other_day: b,

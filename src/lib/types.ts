@@ -123,6 +123,15 @@ export interface SceneStrip {
   time: string | null;
   eighths: number;
   cast: string[];
+  /** The script's episode number, set only while the TV episodes pro tool is on. */
+  episode: string | null;
+}
+
+/** Mirrors prepro_core::Episode: a script and its episode number ("" when not set). */
+export interface Episode {
+  script: string;
+  title: string;
+  number: string;
 }
 
 export type BoardStrip =
@@ -581,4 +590,27 @@ export interface RefImage {
   at: string;
   /** The picture is on this computer (it may still be copying). */
   available: boolean;
+}
+
+/** Mirrors prepro_core::sheet_import: lists that can come in from a spreadsheet. */
+export type ListKind = "cast" | "crew" | "locations" | "equipment";
+
+export interface ImportField {
+  key: string;
+  label: string;
+  /** Column index, or null for "not in this file". */
+  column: number | null;
+}
+
+export interface ImportSheet {
+  name: string;
+  headers: string[];
+  fields: ImportField[];
+  rows: string[][];
+}
+
+export interface ImportReport {
+  added: number;
+  updated: number;
+  skipped: number;
 }

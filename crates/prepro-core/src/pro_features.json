@@ -1,13 +1,14 @@
 [
-  { "key": "day_out_of_days", "title": "Day out of days", "explains": "A chart of which shoot days each actor works, travels or is on hold, built from the stripboard." },
-  { "key": "revisions", "title": "Script revisions", "explains": "Colored revision drafts, stars on changed lines, and locked page and scene numbers (new ones become 12A, 12B)." },
-  { "key": "watermarks", "title": "Watermarked PDFs", "explains": "Puts a person's name across every page of a PDF, so a leaked copy can be traced." },
-  { "key": "costs", "title": "Equipment costs", "explains": "A rental rate on each equipment item, multiplied by the days it's needed, with totals per department." },
-  { "key": "rest_warnings", "title": "Rest and hours warnings", "explains": "Warns when someone's next call is too soon after their last wrap (turnaround), or a minor works past their hours." },
-  { "key": "schedule_versions", "title": "Schedule versions", "explains": "Keep several versions of the schedule, like a rain plan, compare them and pick the current one." },
-  { "key": "publish_call_sheets", "title": "Publish and track call sheets", "explains": "Publishing freezes a numbered copy of a call sheet for the crew's phones, emails it out if alerts are set up, and shows who has opened it." },
-  { "key": "second_unit", "title": "Second unit", "explains": "Mark shoot days for a second crew (a smaller team filming other scenes at the same time). Their days are numbered on their own." },
-  { "key": "daily_report", "title": "Daily production report", "explains": "The end-of-day record of what was shot: scenes and pages done, actual times, delays and notes, started from the day's call sheet." },
-  { "key": "reference_images", "title": "Reference images", "explains": "Attach photos, sketches or storyboard frames your team made to shots, breakdown elements and locations." },
-  { "key": "location_packets", "title": "Location packets", "explains": "Permit, directions, a map link and the team's photos for each location, bundled into one PDF to hand out." }
+  {"key": "day_out_of_days", "title": "Day out of days", "explains": "Which shoot days each actor works, travels or waits."},
+  {"key": "revisions", "title": "Script revisions", "explains": "Colored revision drafts with changed lines starred."},
+  {"key": "watermarks", "title": "Watermarked PDFs", "explains": "A person's name across every page of their PDFs."},
+  {"key": "costs", "title": "Equipment costs", "explains": "Rental rates on equipment, with totals per department."},
+  {"key": "rest_warnings", "title": "Rest and hours warnings", "explains": "Warns when rest between days is too short or a minor works too long."},
+  {"key": "schedule_versions", "title": "Schedule versions", "explains": "Keep other schedules, like a rain plan, and switch between them."},
+  {"key": "publish_call_sheets", "title": "Publish and track call sheets", "explains": "Send out a numbered call sheet and see who opened it."},
+  {"key": "second_unit", "title": "Second unit", "explains": "Days for a second, smaller crew, numbered on their own."},
+  {"key": "daily_report", "title": "Daily production report", "explains": "End-of-day record: scenes shot, times and notes."},
+  {"key": "reference_images", "title": "Reference images", "explains": "Photos and sketches on shots, elements and locations."},
+  {"key": "location_packets", "title": "Location packets", "explains": "Permit, directions, map and photos for each location, as one PDF."},
+  {"key": "tv_episodes", "title": "TV episodes", "explains": "Number your scripts as episodes and schedule them together."}
 ]

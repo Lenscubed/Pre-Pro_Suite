@@ -1,10 +1,11 @@
 <script lang="ts">
+  import PageInfo from "./PageInfo.svelte";
   // Call sheets: one per shoot day. Scenes, cast, locations and what each
   // department needs are filled in from the rest of the project; people type
   // the call times, weather and notes.
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
-  import { dayLabel, formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
+  import { STRIP_KINDS, dayLabel, formatPages, sceneNum, shortDate, stripKind } from "$lib/strips";
   import type { BoardDay, CallSheet, CallTimes } from "$lib/types";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
@@ -67,18 +68,18 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Call sheets</h2>
+    <PageInfo title="What is a call sheet?"><p>It tells everyone where to be and when, for one shoot day.</p><p>Scenes, cast and locations fill in from your stripboard and contacts. You add the times.</p></PageInfo>
     {#if days.length}
       <select class="field day-pick" bind:value={dayId} aria-label="Shoot day">
         {#each days as d (d.id)}<option value={d.id}>{dayLabel(d)}{shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}</option>{/each}
       </select>
     {/if}
     {#if sheet}
+      <CommentButton small={false} target="day:{sheet.day}" title="{dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })} call sheet" />
       <PdfButton name={`Call sheet - ${dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })}`} title="Save this day's call sheet as a PDF to send to cast and crew"
         write={(path, paper) => api.exportCallSheetPdf(sheet!.day, path, paper)} />
-      <CommentButton small={false} target="day:{sheet.day}" title="{dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })} call sheet" />
     {/if}
   </header>
-  <p class="intro">A <b>call sheet</b> tells everyone where to be and when, for one shoot day. Most of it fills in from your stripboard, script and contacts; you add the times.</p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   {#if !days.length}
@@ -137,7 +138,7 @@
         <ul class="scenes">
           {#each sheet.scenes as s (s.sid)}
             <li style:--strip={STRIP_KINDS[stripKind(s.int_ext, s.time)].color}>
-              <b>{s.number}</b><span>{s.int_ext}</span><span class="strong">{s.set}{s.time ? ` · ${s.time}` : ""}</span><span class="small">{s.cast.join(", ")}</span><span>{formatPages(s.eighths)}</span>
+              <b>{sceneNum(s)}</b><span>{s.int_ext}</span><span class="strong">{s.set}{s.time ? ` · ${s.time}` : ""}</span><span class="small">{s.cast.join(", ")}</span><span>{formatPages(s.eighths)}</span>
             </li>
           {/each}
         </ul>
@@ -207,10 +208,7 @@
   .warn-wrap { max-width: 64rem; margin: 1rem auto 0; }
   .warn-wrap:empty { display: none; }
   .view { min-height: 100vh; }
-  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
-  .bar h2 { flex: 1; font-size: 1.05rem; }
   .day-pick { width: auto; }
-  .intro { max-width: 64rem; margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; }
   .error { color: var(--danger); max-width: 64rem; margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }
   .sheet { max-width: 64rem; margin: 1rem auto 3rem; padding: 1.5rem; display: grid; gap: 1.2rem; }

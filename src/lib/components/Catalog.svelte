@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Trash2 } from "@lucide/svelte";
   // Hand editing for the shared catalog of elements. The script breakdown
   // (Phase 1) fills the same catalog automatically; people can always add,
   // fix or remove entries here.
@@ -93,7 +94,7 @@
     <div class="empty">
       <p><strong>{query ? "Nothing matches that search." : "Your catalog is empty."}</strong></p>
       <p class="muted small">
-        {query ? "Try a shorter word." : "Add a few elements by hand above. Once script import arrives, they'll fill in from your script."}
+        {query ? "Try a shorter word." : "Add elements above, or import a script and they'll fill in."}
       </p>
     </div>
   {:else}
@@ -108,7 +109,7 @@
                 {#if e.notes}<span class="muted small notes">{e.notes}</span>{/if}
                 <PictureButton target="element:{e.id}" title={e.name} />
                 <button class="btn ghost small remove" class:confirm={confirming === e.id} onclick={() => remove(e.id)} onblur={() => (confirming = null)}>
-                  {confirming === e.id ? "Remove?" : "×"}
+                  {#if confirming === e.id}Remove?{:else}<Trash2 size={14} />{/if}
                   <span class="sr-only">Remove {e.name}</span>
                 </button>
               </li>
