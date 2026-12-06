@@ -892,6 +892,14 @@ fn export_spreadsheet(
     std::fs::write(&path, bytes).map_err(|e| format!("couldn't save to {path}: {e}"))
 }
 
+/// Saves a script as a Final Draft file, accepted tags included.
+#[tauri::command]
+fn export_fdx(state: State<AppState>, id: String, path: String) -> CmdResult<()> {
+    let id = parse_id(&id)?;
+    let text = with_ws(&state, |ws| ws.export_fdx(id))?;
+    std::fs::write(&path, text).map_err(|e| format!("couldn't save to {path}: {e}"))
+}
+
 /// Reads a spreadsheet and guesses its columns for a list, to check first.
 #[tauri::command]
 fn prepare_list_import(
@@ -1051,6 +1059,7 @@ pub fn run() {
             equipment_from_breakdown,
             export_equipment_pdf,
             export_spreadsheet,
+            export_fdx,
             prepare_list_import,
             import_list,
             sync::sync_status,

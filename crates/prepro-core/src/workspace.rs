@@ -272,10 +272,40 @@ impl Workspace {
         let meta = self.project.add_document(DocumentKind::Script, title)?;
         let doc = script::new_doc();
         script::write(&doc, &parsed);
+        let palette = self.project.palette();
+        let imported: Vec<script::Placement> = parsed
+            .tags
+            .iter()
+            .map(|t| {
+                let own = palette
+                    .iter()
+                    .find(|c| c.label.eq_ignore_ascii_case(t.category.trim()));
+                let wanted = fdx::category_for(&t.category);
+                let category = match own {
+                    Some(c) => c.id.clone(),
+                    None if palette.iter().any(|c| c.id == wanted) => wanted.to_owned(),
+                    None => palette
+                        .last()
+                        .map_or_else(|| wanted.to_owned(), |c| c.id.clone()),
+                };
+                script::Placement {
+                    block: t.element,
+                    start: t.start,
+                    len: t.len,
+                    tag: script::Tag {
+                        category,
+                        name: t.label.trim().to_owned(),
+                        element: None,
+                        status: script::TagStatus::Suggested,
+                    },
+                }
+            })
+            .collect();
+        let imported = script::place_tags(&doc, &imported);
         self.outbox.watch(meta.id, &doc);
         self.outbox.announce(meta.id, &doc);
         self.scripts.insert(meta.id, doc);
-        let suggestions = self.suggest_in(meta.id)?;
+        let suggestions = self.suggest_in(meta.id)? + imported;
         self.save_script(meta.id)?;
         let scenes = script::scenes(&self.scripts[&meta.id]).len();
         Ok(ImportResult {
@@ -283,6 +313,24 @@ impl Workspace {
             scenes,
             suggestions,
         })
+    }
+
+    /// The script as a Final Draft file, with accepted tags in Final
+    /// Draft's tagger format so they carry over (and on to Movie Magic).
+    pub fn export_fdx(&self, id: Uuid) -> Result<String> {
+        let doc = self.script(id)?;
+        let title = self
+            .project
+            .manifest()
+            .documents
+            .iter()
+            .find(|d| d.id == id)
+            .map_or_else(|| "Script".to_owned(), |d| d.title.clone());
+        Ok(fdx::write(
+            &title,
+            &script::blocks(doc),
+            self.project.palette(),
+        ))
     }
 
     fn script(&self, id: Uuid) -> Result<&Doc> {
@@ -477,6 +525,26 @@ mod tests {
         let props = ws.department("props").unwrap();
         assert_eq!(props[0].element.name, "revolver");
         assert_eq!(props[0].scenes, vec!["1", "2"]);
+
+        // Accepted tags travel through Final Draft and come back as
+        // suggestions in the right category.
+        let fdx_text = ws.export_fdx(id).unwrap();
+        assert!(fdx_text.contains("TagNumber=\"1\""));
+        let back = ws.import_script(&fdx_text, "x").unwrap();
+        assert_eq!(back.document.title, "Short");
+        let blocks = script::blocks(ws.script(back.document.id).unwrap());
+        let tagged: Vec<_> = blocks
+            .iter()
+            .flat_map(|b| b.spans.iter())
+            .filter_map(|s| s.tag.as_ref().map(|t| (s.text.as_str(), t)))
+            .filter(|(text, _)| *text == "REVOLVER")
+            .collect();
+        assert_eq!(tagged.len(), 2);
+        assert!(
+            tagged
+                .iter()
+                .all(|(_, t)| t.category == "props" && t.status == script::TagStatus::Suggested)
+        );
 
         // Everything survives reopening.
         drop(ws);

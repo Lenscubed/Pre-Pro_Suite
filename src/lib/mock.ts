@@ -643,6 +643,9 @@ export const mock = {
   import_list(): never {
     throw new Error("importing a spreadsheet needs the desktop app");
   },
+  export_fdx(): void {
+    throw new Error("saving a Final Draft file needs the desktop app");
+  },
   export_spreadsheet(): void {
     throw new Error("saving a spreadsheet needs the desktop app");
   },

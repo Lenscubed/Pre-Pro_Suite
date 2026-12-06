@@ -259,6 +259,19 @@ export async function saveSpreadsheet(suggestedName: string, kind: "csv" | "xlsx
   return path;
 }
 
+/** Asks where to save, then writes the script as a Final Draft file. */
+export async function saveFinalDraft(id: string, title: string): Promise<string | null> {
+  if (!inDesktopApp) throw new Error("saving a Final Draft file needs the desktop app");
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  const path = await save({
+    defaultPath: title.replace(/[\\/:*?"<>|]+/g, "-") + ".fdx",
+    filters: [{ name: "Final Draft", extensions: ["fdx"] }],
+  });
+  if (!path) return null;
+  await call<void>("export_fdx", { id, path });
+  return path;
+}
+
 /** Turns any thrown value into a sentence for the UI. */
 export function errorText(e: unknown): string {
   const s = e instanceof Error ? e.message : String(e);

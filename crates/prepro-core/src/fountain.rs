@@ -60,6 +60,20 @@ pub struct ParsedScript {
     /// Title page fields in file order, such as ("Title", "The Long Night").
     pub title_page: Vec<(String, String)>,
     pub elements: Vec<ScriptElement>,
+    /// Breakdown tags people made in another app (Final Draft's tagger).
+    #[serde(default)]
+    pub tags: Vec<ImportedTag>,
+}
+
+/// A tag from another app: which element, where in its text (UTF-16 units),
+/// and the other app's category name and element label.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportedTag {
+    pub element: usize,
+    pub start: u32,
+    pub len: u32,
+    pub category: String,
+    pub label: String,
 }
 
 impl ParsedScript {
