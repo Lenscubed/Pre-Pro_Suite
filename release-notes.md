@@ -1,10 +1,13 @@
-- New: optional tagging model (Find more in the script) that suggests categories for words the word list misses. It's a one-time 2.1 GB download.
-- New: saved versions, clash checks, live cursors, storyboards, a contact sheet, and production details on call sheets.
-- Each page now takes the color and icon of its Home card.
-- Start a new script from the Script card, without importing one.
-- Saved files are named after the production, like "Night Shift – Call Sheet – Day 3 – 2027-03-01", and save dialogs open in the last folder you used.
-- Back buttons return to the page you came from.
-- Empty dates say "No date set".
-- Picking a scene brings its heading to the top, and review follows each suggestion.
-- Breakdown colors show an example for each category. Color patterns moved into Accessibility on Home.
-- The app icon shows in the window on Wayland. On Mac, the app now needs macOS 11 or newer.
+- New app icon: a script, a storyboard, and a call sheet with confetti.
+- New welcome screen with big tiles and your recent productions.
+- Give each production its own icon, color, and banner image.
+- Press Ctrl+K (⌘K on Mac) to jump to any page or scene.
+- Accepting a suggestion gives a little pop, and each scene shows a progress ring that turns into a check when it's done.
+- Dropdowns and date pickers now match the app, with a calendar for picking dates.
+- Hover over a column heading to see what the field means.
+- Number fields (quantities, rates, costs, and cast numbers) only take numbers.
+- Titles now use Title Case.
+- Advanced Production Tools are grouped, colored by section, and say where each one shows up, with a "Show me" button.
+- A word you reject is no longer suggested again in any category.
+- The schedule versions menu closes after you pick a version.
+- On Linux, middle-click to scroll by moving the mouse, like on Windows.
