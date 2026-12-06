@@ -1,6 +1,8 @@
 <script lang="ts">
   // A table cell you can type in. Saves when you leave it or press Enter.
-  let { value, label, placeholder = "", width = "", list, type = "text", onsave }: {
+  import { allowed, clean, type NumberKind } from "$lib/numeric";
+
+  let { value, label, placeholder = "", width = "", list, type = "text", numeric, onsave }: {
     value: string;
     label: string;
     placeholder?: string;
@@ -8,8 +10,28 @@
     /** Id of a <datalist> with suggestions. */
     list?: string;
     type?: "text" | "date";
+    /** Only takes numbers: whole numbers, or amounts of money. */
+    numeric?: NumberKind;
     onsave: (v: string) => void;
   } = $props();
+
+  let refused = $state(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function refuse(e: Event) {
+    e.preventDefault();
+    refused = true;
+    clearTimeout(timer);
+    timer = setTimeout(() => (refused = false), 1600);
+  }
+
+  function onbeforeinput(e: InputEvent) {
+    if (!numeric || !e.data || allowed(numeric, e.data)) return;
+    // A paste with some numbers in it keeps just the numbers.
+    const kept = e.inputType === "insertFromPaste" ? clean(numeric, e.data) : "";
+    refuse(e);
+    if (kept) document.execCommand("insertText", false, kept);
+  }
 
   function commit(e: Event) {
     const v = (e.currentTarget as HTMLInputElement).value;
@@ -24,14 +46,22 @@
   {placeholder}
   {list}
   {type}
+  inputmode={numeric === "whole" ? "numeric" : numeric ? "decimal" : undefined}
   aria-label={label}
+  aria-invalid={refused || undefined}
+  onbeforeinput={onbeforeinput}
   style:width={width || undefined}
   onchange={commit}
   onkeydown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
 />
 {/snippet}
 
-{#if type === "date"}
+{#if numeric}
+  <span class="numbox">
+    {@render field()}
+    {#if refused}<span class="hint" role="status">Numbers only</span>{/if}
+  </span>
+{:else if type === "date"}
   <span class="datebox" class:empty={!value} data-empty="Not set">{@render field()}</span>
 {:else}
   {@render field()}
@@ -44,5 +74,11 @@
   }
   .cell:hover { border-color: var(--border); }
   .cell:focus { outline: none; border-color: var(--accent); background: var(--surface); box-shadow: var(--focus); }
+  .numbox { position: relative; display: block; }
+  .hint {
+    position: absolute; left: 0; top: calc(100% + 2px); z-index: 3; white-space: nowrap;
+    font-size: 0.75rem; padding: 0.15rem 0.45rem; border-radius: 6px; background: var(--ink); color: var(--surface);
+  }
+  .cell[aria-invalid="true"] { border-color: var(--danger); }
   .cell::placeholder { color: var(--ink-3); }
 </style>

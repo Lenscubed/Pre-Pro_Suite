@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clean } from "$lib/numeric";
   import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import ImportButton from "./ImportButton.svelte";
@@ -102,7 +103,7 @@
     <form class="add" onsubmit={add}>
       <input class="field" bind:value={draft.department} placeholder="Department" aria-label="New item's department" list="departments" />
       <input class="field" bind:value={draft.name} placeholder="Item, e.g. Boom pole" aria-label="New item's name" />
-      <input class="field qty" bind:value={draft.quantity} placeholder="Qty" aria-label="New item's quantity" />
+      <input class="field qty" inputmode="numeric" bind:value={draft.quantity} oninput={(e) => (draft.quantity = clean("whole", e.currentTarget.value))} placeholder="Qty" aria-label="New item's quantity" />
       <button class="btn primary" type="submit" disabled={!draft.name?.trim()}>Add</button>
     </form>
     <div class="fill">
@@ -129,13 +130,13 @@
           {#each g.items as i (i.id)}
             <tr>
               <td class="strong"><Cell value={i.name} label="Item name" onsave={(v) => save(i, { name: v })} />{#if i.element}<span class="from" title="Added from the script breakdown">from script</span>{/if}</td>
-              <td><Cell value={i.quantity} label="Quantity of {i.name}" width="3.5rem" onsave={(v) => save(i, { quantity: v })} /></td>
+              <td><Cell value={i.quantity} numeric="whole" label="Quantity of {i.name}" width="3.5rem" onsave={(v) => save(i, { quantity: v })} /></td>
               <td><Cell value={i.vendor} placeholder="Where from" label="Vendor of {i.name}" onsave={(v) => save(i, { vendor: v })} /></td>
               <td><Cell type="date" value={i.pickup} label="Pickup date of {i.name}" onsave={(v) => save(i, { pickup: v })} /></td>
               <td><Cell type="date" value={i.return_date} label="Return date of {i.name}" onsave={(v) => save(i, { return_date: v })} /></td>
               {#if costs}
                 <td class="rate">
-                  <Cell value={i.rate} placeholder="Rate" label="Rate for {i.name}" width="4.5rem" onsave={(v) => save(i, { rate: v })} />
+                  <Cell value={i.rate} numeric="money" placeholder="Rate" label="Rate for {i.name}" width="4.5rem" onsave={(v) => save(i, { rate: v })} />
                   <select class="per" value={i.rate_per} aria-label="What the rate for {i.name} is per" onchange={(e) => save(i, { rate_per: e.currentTarget.value as EquipmentItem["rate_per"] })}>
                     <option value="day">/ day</option><option value="week">/ week</option><option value="flat">flat</option>
                   </select>
@@ -143,7 +144,7 @@
                 <td class="muted" title={i.pickup && i.return_date ? "Pickup to return" : "Every shoot day"}>{i.days ?? "–"}</td>
                 <td class="num strong-num" title={i.rate ? "" : "No rate: uses the cost you typed"}>{i.total_cents === null ? "" : formatMoney(i.total_cents)}</td>
               {:else}
-                <td><Cell value={i.cost} placeholder="Cost" label="Cost of {i.name}" width="5rem" onsave={(v) => save(i, { cost: v })} /></td>
+                <td><Cell value={i.cost} numeric="money" placeholder="Cost" label="Cost of {i.name}" width="5rem" onsave={(v) => save(i, { cost: v })} /></td>
               {/if}
               <td><Cell value={i.notes} placeholder="Notes" label="Notes for {i.name}" onsave={(v) => save(i, { notes: v })} /></td>
               <td><button class="btn ghost small" aria-label="Remove {i.name}" onclick={() => run(api.removeEquipment(i.id))}><Trash2 size={15} /></button></td>

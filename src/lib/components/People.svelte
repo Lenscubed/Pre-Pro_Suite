@@ -104,7 +104,7 @@
             {#each cast as c (c.element.id)}
               <tr>
                 <td class="n">
-                  <Cell value={c.number_fixed ? String(c.number) : ""} placeholder={String(c.number)} label="Cast number for {c.element.name}" width="3rem"
+                  <Cell numeric="whole" value={c.number_fixed ? String(c.number) : ""} placeholder={String(c.number)} label="Cast number for {c.element.name}" width="3rem"
                     onsave={(v) => load(api.updateCast(c.element.id, { number: v }), (x) => (cast = x))} />
                 </td>
                 <td class="strong">{c.element.name}</td>
