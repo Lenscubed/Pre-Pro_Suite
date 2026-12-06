@@ -16,6 +16,7 @@
 </script>
 
 <script lang="ts">
+  import AccessibilityButton from "./AccessibilityButton.svelte";
   import { onMount, untrack } from "svelte";
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
@@ -33,7 +34,7 @@
   import Sharing from "./Sharing.svelte";
   import ProToolsPanel from "./ProToolsPanel.svelte";
   import Episodes from "./Episodes.svelte";
-  import { Grid3x3, Moon, SlidersHorizontal, Sun, Users, X } from "@lucide/svelte";
+  import { Moon, SlidersHorizontal, Sun, Users, X } from "@lucide/svelte";
 
   let { summary, onclose, onnav, onsummary }: {
     summary: ProjectSummary;
@@ -132,10 +133,7 @@
     <div class="tools">
       <UpdateButton />
       <Versions onopen={(n) => { current = n; onsummary?.(n); }} />
-      <button class="btn icon-only" class:on={prefs.patterns} aria-pressed={prefs.patterns} onclick={() => (prefs.patterns = !prefs.patterns)}
-        title="Color patterns: adds patterns so categories don't rely on color alone" aria-label="Color patterns">
-        <Grid3x3 size={17} />
-      </button>
+      <AccessibilityButton palette={s.categories.map((c) => c.category)} />
       <button class="btn icon-only" onclick={() => prefs.toggleTheme()} aria-label="Switch to {prefs.theme === 'dark' ? 'light' : 'dark'} theme" title="Switch theme">
         {#if prefs.theme === "dark"}<Sun size={17} />{:else}<Moon size={17} />{/if}
       </button>
@@ -236,7 +234,6 @@
 <style>
   .tools .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
   .icon-only { padding: 0.45rem; }
-  .icon-only.on { border-color: var(--accent); color: var(--accent); }
   .live { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }
   .home { max-width: 1240px; margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.5rem; }
   .access-note { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.8rem; margin: 0 0 1rem; }

@@ -183,6 +183,8 @@
         // `this` is the view; y-prosemirror dispatches during construction,
         // before our `view` variable is assigned.
         const v = this;
+        // Collaboration plugins can still send a change while the page closes.
+        if (v.isDestroyed) return;
         v.updateState(v.state.apply(tr));
         blockType = currentBlockType(v.state);
         const { from, to } = v.state.selection;
@@ -601,10 +603,10 @@
     border-left: 1px solid var(--border); overflow-y: auto; overflow-x: hidden; padding: 1rem;
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start;
   }
-  .review, .scene-box { padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; overflow-wrap: anywhere; }
+  .review, .scene-box { padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; overflow-wrap: break-word; }
   .review:focus { outline: none; }
   .review.on { border-color: var(--accent); box-shadow: var(--focus); }
-  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+  .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.2rem 0.5rem; }
   h3 { font-size: 0.98rem; }
   .current { font-size: 1.1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
   .actions { display: flex; gap: 0.4rem; }

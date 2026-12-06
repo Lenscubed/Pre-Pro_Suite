@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { exampleFor } from "$lib/examples";
   import { Trash2 } from "@lucide/svelte";
   // Hand editing for the shared catalog of elements. The script breakdown
   // (Phase 1) fills the same catalog automatically; people can always add,
@@ -84,7 +85,7 @@
     <select class="field" bind:value={category} aria-label="Category">
       {#each palette as c}<option value={c.id}>{c.label}</option>{/each}
     </select>
-    <input class="field" bind:value={name} placeholder="Name, e.g. Mara's red coat" aria-label="Element name" required />
+    <input class="field" bind:value={name} placeholder={exampleFor(category) ? `Name, e.g. ${exampleFor(category)}` : "Name"} aria-label="Element name" required />
     <input class="field" bind:value={notes} placeholder="Notes (optional)" aria-label="Notes" />
     <button class="btn primary" disabled={!name.trim()}>Add</button>
   </form>
