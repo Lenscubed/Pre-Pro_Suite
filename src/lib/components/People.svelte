@@ -13,6 +13,7 @@
   import Cell from "./Cell.svelte";
   import PictureButton from "./PictureButton.svelte";
   import PdfButton from "./PdfButton.svelte";
+  import ProductionDetails from "./ProductionDetails.svelte";
 
   let { tab = "cast", onback }: { tab?: "cast" | "crew" | "locations"; onback: () => void } = $props();
   // Rest and hours warnings (pro tool) need to know who's a minor.
@@ -72,6 +73,11 @@
     <PageInfo title="About {tabs.find((t) => t.id === current)?.label.toLowerCase()}"><p>{tabs.find((t) => t.id === current)?.explain}</p></PageInfo>
     <ImportButton kind={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} ondone={reloadAll} />
     <SheetButton table={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} />
+    <ProductionDetails />
+    {#if current !== "locations"}
+      <PdfButton name="Contact sheet" what="contact sheet" title="Everyone's phone and email on one sheet, crew by department, then cast"
+        write={(path, paper) => api.exportContactsPdf(path, paper)} />
+    {/if}
     {#if packets && current === "locations"}
       <PdfButton name="Location packets" what="location packets" title="Every location's details and photos, one section each, to hand out"
         write={(path, paper) => api.exportLocationPacketsPdf(null, path, paper)} />

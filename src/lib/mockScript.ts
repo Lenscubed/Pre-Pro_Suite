@@ -202,6 +202,7 @@ export function scenes(doc: Y.Doc): Scene[] {
         tags: [],
         speaking: [],
         revised: [],
+        synopsis: "",
       });
     }
     const scene = out.at(-1);

@@ -4,6 +4,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { mock } from "./mock";
 import type {
+  ProductionInfo,
+  ProductionInfoPatch,
   RestRules,
   ScheduleWarning,
   ScheduleVersions,
@@ -139,6 +141,10 @@ export const api = {
   addCrew: (patch: CrewPatch) => call<CrewMember[]>("add_crew", { patch }),
   updateCrew: (id: string, patch: CrewPatch) => call<CrewMember[]>("update_crew", { id, patch }),
   removeCrew: (id: string) => call<CrewMember[]>("remove_crew", { id }),
+  productionInfo: () => call<ProductionInfo>("production_info"),
+  updateProductionInfo: (patch: ProductionInfoPatch) => call<ProductionInfo>("update_production_info", { patch }),
+  setSynopsis: (sid: string, text: string) => call<void>("set_synopsis", { sid, text }),
+  exportContactsPdf: (path: string, paper: Paper) => call<void>("export_contacts_pdf", { path, paper }),
   callSheet: (day: string) => call<CallSheet>("call_sheet", { day }),
   updateCallTimes: (day: string, patch: Partial<CallTimes>) => call<CallSheet>("update_call_times", { day, patch }),
   updateCastCall: (day: string, element: string | null, character: string, patch: CastCallPatch) =>

@@ -469,16 +469,18 @@ fn remove_banner(state: State<AppState>, day: String, index: u32) -> CmdResult<B
 /// Saves the shooting schedule (one line per scene, grouped by day) as a PDF.
 #[tauri::command]
 fn export_schedule_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
-    let (production, board) = with_ws(&state, |ws| {
+    let (production, board, cast) = with_ws(&state, |ws| {
         let mut title = ws.project().manifest().title.clone();
         // With several schedule versions, say which one is printed.
         let versions = ws.schedule_versions();
         if ws.pro_on("schedule_versions") && !versions.versions.is_empty() {
             title = format!("{title} ({})", versions.current);
         }
-        Ok((title, ws.board()))
+        Ok((title, ws.board(), ws.cast_list()?))
     })?;
-    let pdf = marked(&state, || prepro_pdf::schedule(&production, &board, paper))?;
+    let pdf = marked(&state, || {
+        prepro_pdf::schedule(&production, &board, &cast, paper)
+    })?;
     write_pdf(&path, &pdf)
 }
 
@@ -632,6 +634,32 @@ fn update_crew(state: State<AppState>, id: String, patch: CrewPatch) -> CmdResul
 fn remove_crew(state: State<AppState>, id: String) -> CmdResult<Vec<CrewMember>> {
     let id = parse_id(&id)?;
     with_ws(&state, |ws| ws.remove_crew(id))
+}
+
+#[tauri::command]
+fn production_info(state: State<AppState>) -> CmdResult<prepro_core::ProductionInfo> {
+    with_ws(&state, |ws| Ok(ws.production_info()))
+}
+
+#[tauri::command]
+fn update_production_info(
+    state: State<AppState>,
+    patch: prepro_core::ProductionInfoPatch,
+) -> CmdResult<prepro_core::ProductionInfo> {
+    with_ws(&state, |ws| ws.update_production_info(&patch))
+}
+
+#[tauri::command]
+fn set_synopsis(state: State<AppState>, sid: String, text: String) -> CmdResult<()> {
+    with_ws(&state, |ws| ws.set_synopsis(&sid, &text))
+}
+
+/// Saves everyone's phone and email as a PDF.
+#[tauri::command]
+fn export_contacts_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
+    let sheet = with_ws(&state, |ws| ws.contact_sheet())?;
+    let pdf = marked(&state, || prepro_pdf::contact_sheet(&sheet, paper))?;
+    write_pdf(&path, &pdf)
 }
 
 #[tauri::command]
@@ -1119,6 +1147,10 @@ pub fn run() {
             crew,
             add_crew,
             update_crew,
+            production_info,
+            update_production_info,
+            set_synopsis,
+            export_contacts_pdf,
             remove_crew,
             call_sheet,
             update_call_times,

@@ -39,6 +39,17 @@
   });
 
   const scene = $derived(scenes[index] ?? null);
+
+  async function saveSynopsis(sid: string, text: string) {
+    try {
+      await api.setSynopsis(sid, text);
+      const s = scenes.find((x) => x.sid === sid);
+      if (s) s.synopsis = text.split(/\s+/).filter(Boolean).join(" ");
+      error = "";
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
   const pages = $derived(scene ? `${Math.floor(scene.eighths / 8) || ""} ${scene.eighths % 8 ? `${scene.eighths % 8}/8` : ""}`.trim() : "");
   const groups = $derived(
     scene
@@ -75,7 +86,7 @@
     <article class="sheet card">
       <div class="title">
         <h1>Breakdown sheet</h1>
-        <span class="muted">{doc.title}</span>
+        <span class="muted">{doc.title} · <strong>Sheet {index + 1} of {scenes.length}</strong></span>
       </div>
       <dl class="facts">
         <div><dt>Scene</dt><dd class="big">{scene.number}</dd></div>
@@ -85,6 +96,13 @@
         <div><dt>Pages</dt><dd>{pages}</dd></div>
       </dl>
       <p class="heading">{scene.heading}</p>
+      <label class="synopsis">
+        <span>Synopsis</span>
+        <input class="field" value={scene.synopsis} maxlength="160" placeholder="One line on what happens, in your words"
+          title="A short description that shows on this sheet, the stripboard and call sheets"
+          onchange={(e) => saveSynopsis(scene.sid, e.currentTarget.value)}
+          onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+      </label>
 
       <div class="boxes">
         {#each groups as g (g.c.id)}
@@ -112,6 +130,9 @@
 </div>
 
 <style>
+  .synopsis { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.6rem; }
+  .synopsis span { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+  @media print { .synopsis .field { border: none; padding: 0; } }
   .sheet-view { min-height: 100vh; }
   .sheet { max-width: 60rem; margin: 2rem auto; padding: 2rem; display: grid; gap: 1rem; }
   .title { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 3px solid var(--ink); padding-bottom: 0.5rem; }

@@ -31,6 +31,7 @@ pub mod lexicon;
 pub mod packets;
 pub mod pdf;
 pub mod people;
+pub mod production;
 pub mod project;
 pub mod published;
 pub mod report;
@@ -65,6 +66,7 @@ pub use images::{RefImage, image_mime};
 pub use index::ElementUsage;
 pub use packets::{LocationPacket, PacketDay};
 pub use people::{CastMember, CastPatch, CrewMember, CrewPatch, Location, LocationPatch};
+pub use production::{ContactSheet, KeyContact, ProductionInfo, ProductionInfoPatch};
 pub use project::{
     DocumentKind, DocumentMeta, Manifest, ProFeature, ProTools, Project, pro_features,
 };

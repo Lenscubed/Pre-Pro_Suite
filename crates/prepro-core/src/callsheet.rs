@@ -16,6 +16,7 @@ use yrs::{Any, Doc, Map, MapPrelim, MapRef, Out, ReadTxn, Transact};
 use crate::board::{BoardStrip, SceneStrip};
 use crate::error::{Error, Result};
 use crate::people::{CastMember, CrewMember, Location, set_key};
+use crate::production::{KeyContact, ProductionInfo};
 use crate::script::TagStatus;
 use crate::workspace::Workspace;
 
@@ -108,6 +109,12 @@ pub struct CallSheet {
     pub cast: Vec<CastCall>,
     pub crew: Vec<CrewCall>,
     pub needs: Vec<DayNeeds>,
+    /// Company and production office, for the header.
+    #[serde(default)]
+    pub info: ProductionInfo,
+    /// Producer, director, 1st AD and so on, from the crew list.
+    #[serde(default)]
+    pub key_contacts: Vec<KeyContact>,
 }
 
 fn calls_map(doc: &Doc) -> MapRef {
@@ -323,6 +330,8 @@ impl Workspace {
             cast,
             crew,
             needs,
+            info: self.production_info(),
+            key_contacts: self.key_contacts(),
         })
     }
 

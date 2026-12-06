@@ -31,11 +31,16 @@
 #grid(
   columns: (1fr, auto),
   align: (left + bottom, right + bottom),
-  [#text(16pt, weight: "bold", tracking: 0.06em)[CALL SHEET] \ #text(10pt, fill: luma(80), data.production)],
+  [#text(16pt, weight: "bold", tracking: 0.06em)[CALL SHEET] \ #text(10pt, fill: luma(80), data.production)#if data.info.company != "" [ · #data.info.company]],
   [#text(12pt, weight: "bold")[#data.day_label] \ #date-label(data.date)],
 )
 #v(-2pt)
 #line(length: 100%, stroke: 1.6pt)
+#let office = (data.info.address, data.info.phone, data.info.email).filter(v => v != "")
+#if office.len() > 0 [
+  #v(-2pt)
+  #text(8pt)[#text(weight: "bold")[Production office:] #office.join(" · ")]
+]
 
 #block(stroke: 0.6pt + luma(200), radius: 4pt, clip: true, width: 100%)[
   #grid(
@@ -56,6 +61,13 @@
   [#label("Sunrise") \ #or-dash(t.sunrise)],
   [#label("Sunset") \ #or-dash(t.sunset)],
 )
+#if data.key_contacts.len() > 0 [
+  #v(4pt)
+  #block(stroke: 0.6pt + luma(200), radius: 4pt, inset: 6pt, width: 100%)[
+    #label("Key contacts") \
+    #data.key_contacts.map(k => [#text(weight: "bold", k.role): #k.name#if k.phone != "" [ #h(2pt) #k.phone]]).join(h(14pt))
+  ]
+]
 #if t.notes != "" [
   #block(above: 8pt, fill: rgb("#fff8db"), inset: 7pt, radius: 3pt, width: 100%)[#label("Notes") \ #t.notes]
 ]
@@ -88,7 +100,7 @@
       (
         table.cell(fill: c, text(weight: "bold", s.number)),
         table.cell(fill: c, s.int_ext),
-        table.cell(fill: c)[#s.set #if s.time != "" [— #s.time]],
+        table.cell(fill: c)[#s.set #if s.time != "" [— #s.time] #if s.synopsis != "" [\ #text(8pt, style: "italic", s.synopsis)]],
         table.cell(fill: c, s.cast),
         table.cell(fill: c, align(right, s.pages)),
       )

@@ -1,7 +1,7 @@
 //! The stripboard as the app shows it: shoot days with scene strips filled in
 //! from the scripts, plus the scenes not scheduled yet.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -29,6 +29,14 @@ pub struct SceneStrip {
     /// tool is on.
     #[serde(default)]
     pub episode: Option<String>,
+    /// Each person's cast ID number, side by side with `cast`; none for
+    /// characters not on the cast list. Cast with numbers come first, lowest
+    /// first, the way strips list them.
+    #[serde(default)]
+    pub cast_ids: Vec<Option<u32>>,
+    /// The scene's one-line synopsis, if someone typed one.
+    #[serde(default)]
+    pub synopsis: String,
 }
 
 impl SceneStrip {
@@ -44,6 +52,8 @@ impl SceneStrip {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+// Scenes are by far the common case, so boxing them would only add noise.
+#[allow(clippy::large_enum_variant)]
 pub enum BoardStrip {
     Scene {
         scene: SceneStrip,
@@ -111,6 +121,8 @@ fn strip_of(script: Uuid, episode: Option<String>, s: &Scene) -> SceneStrip {
         eighths: s.eighths,
         cast,
         episode,
+        cast_ids: Vec::new(),
+        synopsis: String::new(),
     }
 }
 
@@ -126,12 +138,31 @@ impl Workspace {
         } else {
             self.script_ids().into_iter().map(|id| (id, None)).collect()
         };
+        let numbers: HashMap<String, u32> = self
+            .cast_list()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|m| (m.element.name.to_uppercase(), m.number))
+            .collect();
+        let synopses = self.synopses();
         ids.into_iter()
             .filter_map(|(id, ep)| self.scripts.get(&id).map(|d| (id, ep, script::scenes(d))))
             .flat_map(|(id, ep, scenes)| {
                 scenes
                     .iter()
-                    .map(|s| strip_of(id, ep.clone(), s))
+                    .map(|s| {
+                        let mut strip = strip_of(id, ep.clone(), s);
+                        let mut people: Vec<(Option<u32>, String)> = strip
+                            .cast
+                            .drain(..)
+                            .map(|n| (numbers.get(&n.to_uppercase()).copied(), n))
+                            .collect();
+                        // Stable: unnumbered people keep their order, last.
+                        people.sort_by_key(|(id, _)| id.unwrap_or(u32::MAX));
+                        (strip.cast_ids, strip.cast) = people.into_iter().unzip();
+                        strip.synopsis = synopses.get(&s.sid).cloned().unwrap_or_default();
+                        strip
+                    })
                     .collect::<Vec<_>>()
             })
             .collect()

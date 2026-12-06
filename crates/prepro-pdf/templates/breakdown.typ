@@ -44,7 +44,7 @@
     columns: (1fr, auto),
     align: (left + bottom, right + bottom),
     text(16pt, weight: "bold", tracking: 0.06em)[BREAKDOWN SHEET],
-    text(10pt, fill: luma(90), data.production),
+    [#text(10pt, fill: luma(90), data.production) \ #text(9pt, weight: "bold")[Sheet #s.sheet of #data.count]],
   )
   v(-4pt)
   line(length: 100%, stroke: 1.6pt)
@@ -62,6 +62,10 @@
   ]
   v(4pt)
   text(font: "Courier Prime", weight: "bold", s.heading)
+  if s.synopsis != "" {
+    v(2pt)
+    block(width: 100%, inset: (x: 7pt, y: 5pt), fill: luma(245), radius: 3pt)[#label-text("Synopsis") \ #s.synopsis]
+  }
   v(6pt)
   grid(columns: (1fr, 1fr, 1fr), gutter: 8pt, ..s.groups.map(category))
   if s.speaking.len() > 0 {

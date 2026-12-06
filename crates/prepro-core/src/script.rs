@@ -134,6 +134,9 @@ pub struct Scene {
     /// Script revisions that changed this scene, oldest first.
     #[serde(default)]
     pub revised: Vec<String>,
+    /// One line on what happens, typed by a person for breakdown sheets.
+    #[serde(default)]
+    pub synopsis: String,
 }
 
 pub fn utf16_len(s: &str) -> u32 {
@@ -382,6 +385,7 @@ pub fn scenes(doc: &Doc) -> Vec<Scene> {
                 tags: Vec::new(),
                 speaking: Vec::new(),
                 revised: Vec::new(),
+                synopsis: String::new(),
             });
         }
         let Some(scene) = out.last_mut() else {

@@ -95,7 +95,7 @@
     <article class="card sheet">
       <header class="top">
         <div>
-          <p class="eyebrow">{sheet.production}</p>
+          <p class="eyebrow">{sheet.production}{sheet.info.company ? ` · ${sheet.info.company}` : ""}</p>
           <h1>{dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })} <span class="muted">of {sheet.day_count}</span></h1>
         </div>
         <p class="date">{shortDate(sheet.date) ?? "Date not set"} · {formatPages(sheet.eighths)} pages</p>
@@ -109,6 +109,11 @@
           </label>
         {/each}
       </div>
+      {#if sheet.key_contacts.length}
+        <p class="keys small" title="From the crew list, by role">
+          {#each sheet.key_contacts as k}<span><strong>{k.role}</strong> {k.name}{k.phone ? ` · ${k.phone}` : ""}</span>{/each}
+        </p>
+      {/if}
       <label class="notes">
         <span>Notes</span>
         <Cell value={sheet.times.notes} placeholder="Anything everyone should know: closed set, bring rain gear…" label="Notes" onsave={(v) => setTime("notes", v)} />
@@ -215,6 +220,7 @@
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }
   .sheet { max-width: 64rem; margin: 1rem auto 3rem; padding: 1.5rem; display: grid; gap: 1.2rem; }
   .top { display: flex; justify-content: space-between; align-items: end; border-bottom: 3px solid var(--ink); padding-bottom: 0.5rem; }
+  .keys { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0; }
   .eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
   h1 { font-size: 1.8rem; }
   .date { font-weight: 600; }

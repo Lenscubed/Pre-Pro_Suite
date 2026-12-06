@@ -98,6 +98,11 @@
     episodeFilter === "" ? board.unscheduled : board.unscheduled.filter((s) => (s.episode ?? "-") === episodeFilter),
   );
 
+  // "Cast ID 1: MARA, cast ID 2: HALE" for the tooltip.
+  function castTitle(s: SceneStrip) {
+    return s.cast.map((n, i) => (s.cast_ids[i] != null ? `Cast ID ${s.cast_ids[i]}: ${n}` : n)).join(", ");
+  }
+
   function removeDay(d: BoardDay) {
     const count = d.strips.filter((s) => s.kind === "scene").length;
     if (count && !confirm(`Remove ${dayLabel(d)}? Its ${count} scene${count === 1 ? "" : "s"} go back to "Not scheduled yet".`)) return;
@@ -128,8 +133,8 @@
   >
     <span class="num">{#if s.episode}<span class="ep" title="Episode {s.episode}">{s.episode}/</span>{/if}{s.number}</span>
     <span class="ie">{s.int_ext ?? ""}</span>
-    <span class="set">{s.set}{#if s.time}<span class="time">&nbsp;·&nbsp;{s.time}</span>{/if}</span>
-    <span class="cast" title={s.cast.join(", ")}>{s.cast.join(", ")}</span>
+    <span class="set">{s.set}{#if s.time}<span class="time">&nbsp;·&nbsp;{s.time}</span>{/if}{#if s.synopsis}<span class="syn" title={s.synopsis}>{s.synopsis}</span>{/if}</span>
+    <span class="cast" title={castTitle(s)}>{#each s.cast as name, i}{i ? ", " : ""}{#if s.cast_ids[i] != null}<b class="id">{s.cast_ids[i]}</b>{/if}{name}{/each}</span>
     <span class="pages">{formatPages(s.eighths)}</span>
     <span class="move" title="Move to…">
       ⋯
@@ -290,6 +295,8 @@
   .set { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .time { font-weight: 400; }
   .cast { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; }
+  .cast .id { display: inline-block; min-width: 1.1em; margin-right: 0.2em; padding: 0 0.2em; border-radius: 3px; background: color-mix(in srgb, var(--ink) 12%, transparent); text-align: center; font-weight: 700; }
+  .syn { display: block; font-size: 0.72rem; font-style: italic; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pages { text-align: right; font-variant-numeric: tabular-nums; }
   .move { position: relative; display: grid; place-items: center; width: 1.6rem; height: 1.4rem; border-radius: 4px; font-weight: 800; opacity: 0.55; }
   .move:hover, .move:focus-within { opacity: 1; background: rgb(0 0 0 / 0.08); }

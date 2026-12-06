@@ -25,7 +25,7 @@
   (
     table.cell(fill: c, text(weight: "bold", s.number)),
     table.cell(fill: c, s.int_ext),
-    table.cell(fill: c)[#s.set #if s.time != "" [— #s.time]],
+    table.cell(fill: c)[#s.set #if s.time != "" [— #s.time] #if s.synopsis != "" [\ #text(8pt, style: "italic", s.synopsis)]],
     table.cell(fill: c, s.cast),
     table.cell(fill: c, align(right, s.pages)),
   )
@@ -67,4 +67,16 @@
   #v(14pt)
   #text(11pt, weight: "bold")[Not scheduled yet]
   #strip-table(data.unscheduled)
+]
+
+#if data.cast_key.len() > 0 [
+  #v(14pt)
+  #text(11pt, weight: "bold")[Cast IDs]
+  #v(2pt)
+  #text(8.5pt, fill: luma(90))[The Cast column uses these numbers.]
+  #grid(
+    columns: (1fr, 1fr, 1fr),
+    gutter: 5pt,
+    ..data.cast_key.map(c => [#text(weight: "bold", c.number). #c.character#if c.actor != "" [ (#c.actor)]]),
+  )
 ]

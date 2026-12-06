@@ -87,6 +87,8 @@ export interface Scene {
   speaking: string[];
   /** Script revisions that changed this scene, oldest first. */
   revised: string[];
+  /** One line on what happens, typed by a person ("" when not set). */
+  synopsis: string;
 }
 
 /** Mirrors prepro_core::Revision: one round of script changes, by paper color. */
@@ -125,6 +127,10 @@ export interface SceneStrip {
   cast: string[];
   /** The script's episode number, set only while the TV episodes pro tool is on. */
   episode: string | null;
+  /** Cast ID number of each person in `cast`, side by side; null when not on the cast list. */
+  cast_ids: (number | null)[];
+  /** The scene's one-line synopsis ("" when not set). */
+  synopsis: string;
 }
 
 /** Mirrors prepro_core::Episode: a script and its episode number ("" when not set). */
@@ -287,6 +293,25 @@ export interface CallSheet {
   cast: CastCall[];
   crew: CrewCall[];
   needs: DayNeeds[];
+  info: ProductionInfo;
+  key_contacts: KeyContact[];
+}
+
+/** Mirrors prepro_core::ProductionInfo: who's making the film, for paperwork headers. */
+export interface ProductionInfo {
+  company: string;
+  address: string;
+  phone: string;
+  email: string;
+}
+
+export type ProductionInfoPatch = Partial<ProductionInfo>;
+
+/** Mirrors prepro_core::KeyContact: a key crew member everyone may need to reach. */
+export interface KeyContact {
+  role: string;
+  name: string;
+  phone: string;
 }
 
 export interface Shot {

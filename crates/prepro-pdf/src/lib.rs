@@ -8,8 +8,9 @@
 use std::sync::LazyLock;
 
 use prepro_core::{
-    Board, BoardStrip, CallSheet, CategoryStyle, DailyReport, DayOutOfDays, DepartmentItem,
-    EquipmentItem, LocationPacket, Scene, SceneShots, SceneStatus, SceneStrip, TagStatus,
+    Board, BoardStrip, CallSheet, CastMember, CategoryStyle, ContactSheet, DailyReport,
+    DayOutOfDays, DepartmentItem, EquipmentItem, LocationPacket, Scene, SceneShots, SceneStatus,
+    SceneStrip, TagStatus,
 };
 use serde::Serialize;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
@@ -60,12 +61,17 @@ pub fn breakdown_sheets(
         set: &'a str,
         time: &'a str,
         pages: String,
+        sheet: usize,
+        synopsis: &'a str,
         speaking: &'a [String],
         groups: Vec<Group<'a>>,
     }
     let sheets: Vec<SheetScene> = scenes
         .iter()
-        .map(|s| SheetScene {
+        .enumerate()
+        .map(|(i, s)| SheetScene {
+            sheet: i + 1,
+            synopsis: &s.synopsis,
             number: &s.number,
             heading: &s.heading,
             int_ext: s.int_ext.as_deref().unwrap_or(""),
@@ -93,6 +99,7 @@ pub fn breakdown_sheets(
         "production": production,
         "script": script,
         "paper": paper,
+        "count": scenes.len(),
         "scenes": sheets,
     });
     render(include_str!("../templates/breakdown.typ"), &data)
@@ -141,8 +148,37 @@ pub fn strip_color(int_ext: Option<&str>, time: Option<&str>) -> &'static str {
 }
 
 /// The shooting schedule: every day with its strips, then unscheduled scenes.
-pub fn schedule(production: &str, board: &Board, paper: Paper) -> Result<Vec<u8>> {
-    let row = |s: &SceneStrip| {
+///
+/// Cast show as their cast ID numbers, the way strips do, with a key at the
+/// end; characters not on the cast list keep their names.
+pub fn schedule(
+    production: &str,
+    board: &Board,
+    cast: &[CastMember],
+    paper: Paper,
+) -> Result<Vec<u8>> {
+    let mut used = std::collections::BTreeSet::new();
+    let mut cast_cell = |s: &SceneStrip| {
+        let mut ids = Vec::new();
+        let mut names = Vec::new();
+        for n in &s.cast {
+            match cast.iter().find(|m| m.element.name.eq_ignore_ascii_case(n)) {
+                Some(m) => {
+                    used.insert(m.number);
+                    ids.push(m.number);
+                }
+                None => names.push(n.clone()),
+            }
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        ids.into_iter()
+            .map(|i| i.to_string())
+            .chain(names)
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let mut row = |s: &SceneStrip| {
         serde_json::json!({
             "kind": "scene",
             "number": s.shown_number(),
@@ -150,7 +186,8 @@ pub fn schedule(production: &str, board: &Board, paper: Paper) -> Result<Vec<u8>
             "set": s.set,
             "time": s.time.as_deref().unwrap_or(""),
             "pages": pages(s.eighths),
-            "cast": s.cast.join(", "),
+            "cast": cast_cell(s),
+            "synopsis": s.synopsis,
             "color": strip_color(s.int_ext.as_deref(), s.time.as_deref()),
         })
     };
@@ -176,11 +213,24 @@ pub fn schedule(production: &str, board: &Board, paper: Paper) -> Result<Vec<u8>
             })
         })
         .collect();
+    let unscheduled: Vec<_> = board.unscheduled.iter().map(&mut row).collect();
+    let key: Vec<_> = cast
+        .iter()
+        .filter(|m| used.contains(&m.number))
+        .map(|m| {
+            serde_json::json!({
+                "number": m.number.to_string(),
+                "character": m.element.name,
+                "actor": m.actor,
+            })
+        })
+        .collect();
     let data = serde_json::json!({
         "production": production,
         "paper": paper,
         "days": days,
-        "unscheduled": board.unscheduled.iter().map(row).collect::<Vec<_>>(),
+        "unscheduled": unscheduled,
+        "cast_key": key,
     });
     render(include_str!("../templates/schedule.typ"), &data)
 }
@@ -274,6 +324,44 @@ pub fn location_packets(
     render_with(include_str!("../templates/packet.typ"), &data, files)
 }
 
+/// Everyone's phone and email on one sheet: crew by department, then cast.
+pub fn contact_sheet(sheet: &ContactSheet, paper: Paper) -> Result<Vec<u8>> {
+    let mut departments: Vec<(String, Vec<serde_json::Value>)> = Vec::new();
+    for m in &sheet.crew {
+        let dept = if m.department.trim().is_empty() {
+            "Other".to_owned()
+        } else {
+            m.department.clone()
+        };
+        let row = serde_json::json!({
+            "name": m.name, "role": m.role, "phone": m.phone, "email": m.email,
+        });
+        match departments.iter_mut().find(|(d, _)| *d == dept) {
+            Some((_, rows)) => rows.push(row),
+            None => departments.push((dept, vec![row])),
+        }
+    }
+    let mut cast: Vec<&CastMember> = sheet.cast.iter().collect();
+    cast.sort_by_key(|m| (m.number, m.element.name.clone()));
+    let data = serde_json::json!({
+        "production": sheet.production,
+        "paper": paper,
+        "info": sheet.info,
+        "departments": departments
+            .into_iter()
+            .map(|(name, people)| serde_json::json!({ "name": name, "people": people }))
+            .collect::<Vec<_>>(),
+        "cast": cast.iter().map(|m| serde_json::json!({
+            "number": m.number.to_string(),
+            "character": m.element.name,
+            "actor": m.actor,
+            "phone": m.phone,
+            "email": m.email,
+        })).collect::<Vec<_>>(),
+    });
+    render(include_str!("../templates/contacts.typ"), &data)
+}
+
 /// One day's call sheet.
 pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
     let scenes: Vec<_> = sheet
@@ -287,6 +375,7 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
                 "time": s.time.as_deref().unwrap_or(""),
                 "pages": pages(s.eighths),
                 "cast": s.cast.join(", "),
+                "synopsis": s.synopsis,
                 "color": strip_color(s.int_ext.as_deref(), s.time.as_deref()),
             })
         })
@@ -326,6 +415,8 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
             "call": if c.call.is_empty() { sheet.times.crew_call.clone() } else { c.call.clone() },
         })).collect::<Vec<_>>(),
         "needs": sheet.needs,
+        "info": sheet.info,
+        "key_contacts": sheet.key_contacts,
     });
     render(include_str!("../templates/callsheet.typ"), &data)
 }
@@ -631,6 +722,61 @@ mod tests {
         }
     }
 
+    fn cast_member(number: u32, character: &str, actor: &str) -> CastMember {
+        CastMember {
+            element: prepro_core::Element {
+                id: prepro_core::Uuid::new_v4(),
+                category: "cast".into(),
+                name: character.into(),
+                notes: String::new(),
+            },
+            number,
+            number_fixed: false,
+            actor: actor.into(),
+            phone: "555-0102".into(),
+            email: "ana@example.com".into(),
+            scenes: vec!["1".into()],
+            eighths: 11,
+            minor: false,
+        }
+    }
+
+    #[test]
+    fn renders_contact_sheet() {
+        let sheet = ContactSheet {
+            production: "The Long Night".into(),
+            info: prepro_core::ProductionInfo {
+                company: "Lantern Films".into(),
+                address: "12 Harbor St, Portland".into(),
+                phone: "555-0199".into(),
+                email: "office@example.com".into(),
+            },
+            crew: vec![prepro_core::CrewMember {
+                id: prepro_core::Uuid::new_v4(),
+                name: "Sam Lee".into(),
+                role: "Director".into(),
+                department: "Direction".into(),
+                phone: "555-0101".into(),
+                email: "sam@example.com".into(),
+            }],
+            cast: vec![cast_member(1, "MARA", "Ana Ruiz")],
+        };
+        let pdf = contact_sheet(&sheet, Paper::UsLetter).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("contacts.pdf", &pdf);
+        let empty = ContactSheet {
+            production: "X".into(),
+            info: Default::default(),
+            crew: vec![],
+            cast: vec![],
+        };
+        assert!(
+            contact_sheet(&empty, Paper::A4)
+                .unwrap()
+                .starts_with(b"%PDF")
+        );
+    }
+
     fn scene() -> Scene {
         Scene {
             sid: "a".into(),
@@ -648,6 +794,7 @@ mod tests {
                 tag("props", "CHIPPED TEAPOT", TagStatus::Suggested),
             ],
             speaking: vec!["HALE".into(), "MARA".into()],
+            synopsis: "Mara hides the revolver.".into(),
             revised: Vec::new(),
         }
     }
@@ -672,6 +819,8 @@ mod tests {
             eighths: 11,
             cast: vec!["MARA".into(), "HALE".into()],
             episode: None,
+            cast_ids: vec![],
+            synopsis: String::new(),
         };
         let board = Board {
             days: vec![BoardDay {
@@ -698,7 +847,8 @@ mod tests {
                 ..strip
             }],
         };
-        let pdf = schedule("The Long Night", &board, Paper::UsLetter).unwrap();
+        let cast = [cast_member(1, "MARA", "Ana Ruiz")];
+        let pdf = schedule("The Long Night", &board, &cast, Paper::UsLetter).unwrap();
         assert!(pdf.starts_with(b"%PDF"));
         out("schedule.pdf", &pdf);
         let empty = Board {
@@ -706,7 +856,7 @@ mod tests {
             unscheduled: vec![],
         };
         assert!(
-            schedule("X", &empty, Paper::A4)
+            schedule("X", &empty, &[], Paper::A4)
                 .unwrap()
                 .starts_with(b"%PDF")
         );
@@ -730,6 +880,8 @@ mod tests {
             eighths: 11,
             cast: vec!["MARA".into(), "HALE".into()],
             episode: None,
+            cast_ids: vec![],
+            synopsis: String::new(),
         };
         let sheet = CallSheet {
             day: Uuid::new_v4(),
@@ -792,6 +944,17 @@ mod tests {
                 color: "#8e4ec6".into(),
                 items: vec!["OLD REVOLVER".into(), "red coat".into()],
             }],
+            info: prepro_core::ProductionInfo {
+                company: "Lantern Films".into(),
+                address: "12 Harbor St, Portland".into(),
+                phone: "555-0199".into(),
+                email: "office@example.com".into(),
+            },
+            key_contacts: vec![prepro_core::KeyContact {
+                role: "Director".into(),
+                name: "Sam Lee".into(),
+                phone: "555-0101".into(),
+            }],
         };
         let pdf = call_sheet(&sheet, Paper::UsLetter).unwrap();
         assert!(pdf.starts_with(b"%PDF"));
@@ -812,6 +975,8 @@ mod tests {
             eighths: 11,
             cast: vec![],
             episode: None,
+            cast_ids: vec![],
+            synopsis: String::new(),
         };
         let shot = |n: &str, d: &str| Shot {
             id: Uuid::new_v4(),
@@ -982,6 +1147,8 @@ mod tests {
             eighths: 11,
             cast: vec!["MARA".into()],
             episode: None,
+            cast_ids: vec![],
+            synopsis: String::new(),
         };
         let report = DailyReport {
             day: Uuid::new_v4(),

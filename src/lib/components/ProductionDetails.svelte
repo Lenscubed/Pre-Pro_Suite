@@ -1,0 +1,89 @@
+<script lang="ts">
+  // Production details: the company and production office printed at the
+  // top of call sheets and the contact sheet. Key contacts aren't typed here;
+  // they come from the crew list by role.
+  import { Building2 } from "@lucide/svelte";
+  import { api, errorText } from "$lib/api";
+  import type { KeyContact, ProductionInfo } from "$lib/types";
+  import Modal from "./Modal.svelte";
+
+  let open = $state(false);
+  let info = $state<ProductionInfo>({ company: "", address: "", phone: "", email: "" });
+  let keys = $state<KeyContact[]>([]);
+  let error = $state("");
+
+  async function show() {
+    open = true;
+    error = "";
+    try {
+      info = await api.productionInfo();
+      keys = await keyContacts();
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  // The same picks the call sheet makes, so people see what will print.
+  const KEY_ROLES = ["Producer", "Director", "Production manager", "1st assistant director", "Location manager"];
+  async function keyContacts(): Promise<KeyContact[]> {
+    const crew = await api.crew();
+    return KEY_ROLES.flatMap((role) => {
+      const m = crew.find((c) => c.role.trim().toLowerCase() === role.toLowerCase() && c.name);
+      return m ? [{ role: m.role, name: m.name, phone: m.phone }] : [];
+    });
+  }
+
+  async function save(field: keyof ProductionInfo, value: string) {
+    if (value.trim() === info[field]) return;
+    try {
+      info = await api.updateProductionInfo({ [field]: value });
+      error = "";
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  const fields: { key: keyof ProductionInfo; label: string; placeholder: string }[] = [
+    { key: "company", label: "Company", placeholder: "Production company, school or crew name" },
+    { key: "address", label: "Office address", placeholder: "Where paperwork and questions go" },
+    { key: "phone", label: "Office phone", placeholder: "Phone" },
+    { key: "email", label: "Office email", placeholder: "Email" },
+  ];
+</script>
+
+<button class="btn" onclick={show} title="Company and production office, printed at the top of call sheets">
+  <Building2 size={16} aria-hidden="true" /> Production details
+</button>
+
+{#if open}
+  <Modal title="Production details" icon={Building2} onclose={() => (open = false)}>
+    <p class="small muted">Printed at the top of call sheets and the contact sheet. All optional.</p>
+    <div class="form">
+      {#each fields as f (f.key)}
+        <label>
+          <span>{f.label}</span>
+          <input class="field" value={info[f.key]} placeholder={f.placeholder} onchange={(e) => save(f.key, e.currentTarget.value)} />
+        </label>
+      {/each}
+    </div>
+    {#if error}<p class="small error" role="alert">{error}</p>{/if}
+    <h3>Key contacts</h3>
+    {#if keys.length}
+      <ul class="keys">
+        {#each keys as k}<li><strong>{k.role}</strong> {k.name}{k.phone ? ` · ${k.phone}` : ""}</li>{/each}
+      </ul>
+    {:else}
+      <p class="small muted">None yet.</p>
+    {/if}
+    <p class="small muted">Taken from the Crew list: producer, director, production manager, 1st AD and location manager.</p>
+  </Modal>
+{/if}
+
+<style>
+  .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .form { display: grid; gap: 0.6rem; margin: 0.75rem 0; }
+  label { display: grid; gap: 0.2rem; font-size: 0.85rem; font-weight: 600; }
+  h3 { font-size: 0.9rem; margin: 1rem 0 0.4rem; }
+  .keys { list-style: none; padding: 0; margin: 0 0 0.4rem; display: grid; gap: 0.25rem; font-size: 0.9rem; }
+  .error { color: var(--danger); }
+</style>

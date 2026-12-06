@@ -411,7 +411,12 @@ impl Workspace {
     }
 
     pub fn scenes(&self, id: Uuid) -> Result<Vec<Scene>> {
-        Ok(script::scenes(self.script(id)?))
+        let synopses = self.synopses();
+        let mut scenes = script::scenes(self.script(id)?);
+        for s in &mut scenes {
+            s.synopsis = synopses.get(&s.sid).cloned().unwrap_or_default();
+        }
+        Ok(scenes)
     }
 
     /// Accepted elements of a category, each with the scenes it appears in.

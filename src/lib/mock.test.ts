@@ -128,3 +128,25 @@ describe("saved versions", () => {
     expect(mock.list_versions()).toEqual([]);
   });
 });
+
+describe("production details", () => {
+  it("keeps details, key contacts, synopses and cast IDs", () => {
+    mock.close_project();
+    mock.create_project({ path: "/tmp/P", title: "P" });
+    mock.import_script({ source: "INT. BUS - NIGHT\n\nMARA\nHi.\n", fileName: "s.fountain" });
+    expect(mock.update_production_info({ patch: { company: " Lantern " } }).company).toBe("Lantern");
+    mock.add_crew({ patch: { name: "Sam", role: "Director", department: "Direction" } });
+    mock.add_crew({ patch: { name: "Ola", role: "Gaffer", department: "Lighting" } });
+    const sid = mock.board().unscheduled[0].sid;
+    mock.add_element({ category: "cast", name: "MARA", notes: "" });
+    expect(mock.board().unscheduled[0].cast_ids).toEqual([1]);
+    mock.set_synopsis({ sid, text: " Mara  boards. " });
+    expect(mock.board().unscheduled[0].synopsis).toBe("Mara boards.");
+    expect(() => mock.set_synopsis({ sid, text: "x".repeat(161) })).toThrow();
+    const day = mock.add_shoot_day({ date: "2027-01-04" }).days[0].id;
+    mock.move_strip({ sid, day, index: 0 });
+    const sheet = mock.call_sheet({ day });
+    expect(sheet.key_contacts.map((k) => k.name)).toEqual(["Sam"]);
+    expect(sheet.info.company).toBe("Lantern");
+  });
+});

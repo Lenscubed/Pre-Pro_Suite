@@ -12,6 +12,9 @@ import { castText, DEFAULT_RULES, scheduleWarnings } from "./rest";
 import { accessForRole } from "./roles";
 import { compareEpisodes, dayLabel, sceneNum } from "./strips";
 import type {
+  KeyContact,
+  ProductionInfo,
+  ProductionInfoPatch,
   Revision,
   RestRules,
   ScheduleWarning,
@@ -85,6 +88,9 @@ interface MockProject {
   cast: Record<string, Record<string, string>>;
   locations: Record<string, Record<string, string>>;
   crew: Record<string, Record<string, string>>;
+  /** Production details and per-scene synopses, like the core's catalog maps. */
+  production: Record<string, string>;
+  synopses: Record<string, string>;
   calls: Record<string, Record<string, string>>;
   /** Day out of days marks, keyed "<day>|<cast element id or name:NAME>" like the core. */
   dood: Record<string, DoodMark>;
@@ -168,6 +174,7 @@ function allStrips(): SceneStrip[] {
   const list = epOn
     ? episodes().map((e) => ({ id: e.script, episode: e.number || null }))
     : p.documents.filter((d) => d.kind === "script").map((d) => ({ id: d.id, episode: null as string | null }));
+  const numbers = new Map(castList().map((m) => [m.element.name.toUpperCase(), m.number]));
   return list
     .flatMap((d) =>
       script.scenes(doc(d.id)).map((s) => {
@@ -176,9 +183,31 @@ function allStrips(): SceneStrip[] {
           ...s.tags.filter((t) => t.category === "cast" && t.status === "accepted").map((t) => t.name),
           ...s.speaking,
         ].filter((n) => !seen.has(n.toUpperCase()) && seen.add(n.toUpperCase()));
-        return { sid: s.sid, script: d.id, number: s.number, heading: s.heading, int_ext: s.int_ext, set: s.set, time: s.time, eighths: s.eighths, cast, episode: d.episode };
+        // Numbered cast first, lowest first; the rest keep their order.
+        const people = cast
+          .map((n) => ({ n, id: numbers.get(n.toUpperCase()) ?? null }))
+          .sort((a, b) => (a.id ?? Infinity) - (b.id ?? Infinity));
+        return {
+          sid: s.sid, script: d.id, number: s.number, heading: s.heading, int_ext: s.int_ext, set: s.set, time: s.time, eighths: s.eighths,
+          cast: people.map((x) => x.n), cast_ids: people.map((x) => x.id), episode: d.episode, synopsis: p.synopses[s.sid] ?? "",
+        };
       }),
     );
+}
+
+function productionInfo(): ProductionInfo {
+  const r = need().production;
+  return { company: r.company ?? "", address: r.address ?? "", phone: r.phone ?? "", email: r.email ?? "" };
+}
+
+const KEY_ROLES = ["Producer", "Director", "Production manager", "1st assistant director", "Location manager"];
+
+function keyContacts(): KeyContact[] {
+  const crew = crewList();
+  return KEY_ROLES.flatMap((role) => {
+    const m = crew.find((c) => c.role.trim().toLowerCase() === role.toLowerCase() && c.name);
+    return m ? [{ role: m.role, name: m.name, phone: m.phone }] : [];
+  });
 }
 
 function board(): Board {
@@ -495,6 +524,7 @@ function callSheet(dayId: string): CallSheet {
     scenes, banners: d.strips.flatMap((s) => (s.kind === "banner" ? [s.text] : [])), eighths: d.eighths,
     locations: sets.flatMap((k) => allLocations.filter((l) => l.set === k)),
     cast, crew: crewList().map((member) => ({ member, call: get(`crew:${member.id}`) })), needs,
+    info: productionInfo(), key_contacts: keyContacts(),
   };
 }
 
@@ -538,6 +568,8 @@ export const mock = {
       cast: {},
       locations: {},
       crew: {},
+      production: {},
+      synopses: {},
       calls: {},
       dood: {},
       rules: { ...DEFAULT_RULES },
@@ -623,7 +655,24 @@ export const mock = {
     return { update: toBase64(Y.encodeStateAsUpdate(d, before)), count };
   },
   list_scenes({ id }: { id: string }): Scene[] {
-    return script.scenes(doc(id));
+    const synopses = need().synopses;
+    return script.scenes(doc(id)).map((s) => ({ ...s, synopsis: synopses[s.sid] ?? "" }));
+  },
+  production_info: (): ProductionInfo => productionInfo(),
+  update_production_info({ patch }: { patch: ProductionInfoPatch }): ProductionInfo {
+    const r = need().production;
+    for (const [k, v] of Object.entries(patch)) if (v !== undefined && v !== null) r[k] = String(v).trim();
+    return productionInfo();
+  },
+  set_synopsis({ sid, text }: { sid: string; text: string }): void {
+    const t = text.split(/\s+/).filter(Boolean).join(" ");
+    if ([...t].length > 160) throw new Error("keep the synopsis to one short line (160 characters at most)");
+    const p = need();
+    if (t) p.synopses[sid] = t;
+    else delete p.synopses[sid];
+  },
+  export_contacts_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
   },
   script_revisions: ({ id }: { id: string }): Revision[] => script.revisions(doc(id)),
   start_revision: ({ id }: { id: string }): Revision[] => script.startRevision(doc(id)),

@@ -87,13 +87,18 @@ pub struct CastPatch {
 }
 
 pub fn cast_list(doc: &Doc, elements: &[Element], usage: &[ElementUsage]) -> Vec<CastMember> {
-    let map = doc.get_or_insert_map(CAST);
+    // Read-only: strips are built while callers hold a read transaction, and
+    // creating the map would wait on it forever.
     let txn = doc.transact();
+    let map = txn.get_map(CAST);
     let mut out: Vec<CastMember> = elements
         .iter()
         .filter(|e| e.category == "cast")
         .map(|e| {
-            let f = read(&txn, &map, &e.id.to_string());
+            let f = map
+                .as_ref()
+                .map(|m| read(&txn, m, &e.id.to_string()))
+                .unwrap_or_default();
             let u = usage.iter().find(|u| u.element == e.id.to_string());
             let fixed = get(&f, "number").parse::<u32>().ok().filter(|n| *n > 0);
             CastMember {
@@ -520,6 +525,7 @@ mod tests {
             tags: vec![],
             speaking: vec![],
             revised: Vec::new(),
+            synopsis: String::new(),
         };
         let scenes = [
             scene("1", "Kitchen"),
