@@ -1,0 +1,4 @@
+# llama.cpp (the optional tagging model) needs macOS 11 or later; this keeps
+# plain cargo builds in step with tauri.conf.json's minimumSystemVersion.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "11.0"
