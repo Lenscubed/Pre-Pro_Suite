@@ -541,6 +541,7 @@ mod tests {
             name: name.into(),
             notes: String::new(),
             from_script: false,
+            in_post: false,
         }
     }
 

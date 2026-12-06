@@ -7,6 +7,7 @@ export const CATEGORY_EXAMPLES: Record<string, string> = {
   extras_silent: "Waitress who hands Mara a note",
   extras_atmosphere: "Diner customers",
   special_effects: "Rain on the windows",
+  visual_effects: "Neon sign replaced in post",
   props: "Old revolver",
   vehicles_animals: "Hale's pickup truck",
   sound_music: "Knock at the door",

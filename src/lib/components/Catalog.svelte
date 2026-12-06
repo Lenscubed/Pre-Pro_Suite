@@ -1,7 +1,7 @@
 <script lang="ts">
   import Select from "./Select.svelte";
   import { exampleFor } from "$lib/examples";
-  import { FileX2, Trash2 } from "@lucide/svelte";
+  import { FileX2, Trash2, WandSparkles } from "@lucide/svelte";
   // Hand editing for the shared catalog of elements. The script breakdown
   // (Phase 1) fills the same catalog automatically; people can always add,
   // fix or remove entries here.
@@ -47,6 +47,17 @@
       name = "";
       notes = "";
       justAdded = added.id;
+      await refresh();
+      onchange();
+    } catch (err) {
+      error = errorText(err);
+    }
+  }
+
+  /** Done in post: off on-set lists, equipment, and call sheets; on the visual effects list. */
+  async function togglePost(e: Element) {
+    try {
+      await api.updateElement(e.id, { in_post: !e.in_post });
       await refresh();
       onchange();
     } catch (err) {
@@ -132,6 +143,12 @@
                   <span class="gone small" title="No script tags this any more"><FileX2 size={13} aria-hidden="true" /> Not in script</span>
                   <button class="btn ghost small" onclick={() => keep(e.id)} title="Keep it anyway and stop flagging it">Keep</button>
                 {/if}
+                {#if e.in_post}<span class="post small" title="Done in post: on the visual effects list, off on-set lists and call sheets">Done in post</span>{/if}
+                {#if g.c.id !== "cast" && g.c.id !== "visual_effects"}
+                  <button class="btn ghost small post-btn" class:on={e.in_post} onclick={() => togglePost(e)}
+                    title={e.in_post ? "Back on set: show it on department lists and call sheets again" : "Done in post: move it to the visual effects list, off on-set lists and call sheets"}
+                    aria-label={e.in_post ? `${e.name} is done on set` : `${e.name} is done in post`} aria-pressed={!!e.in_post}><WandSparkles size={14} aria-hidden="true" /></button>
+                {/if}
                 <PictureButton target="element:{e.id}" title={e.name} />
                 <button class="btn ghost small remove" class:confirm={confirming === e.id} onclick={() => remove(e.id)} onblur={() => (confirming = null)}>
                   {#if confirming === e.id}Remove?{:else}<Trash2 size={14} />{/if}
@@ -147,6 +164,9 @@
 </section>
 
 <style>
+  .post { color: #00829f; font-weight: 600; white-space: nowrap; }
+  .post-btn { color: var(--ink-3); }
+  .post-btn.on { color: #00829f; }
   .catalog { padding: 1.2rem; display: grid; gap: 0.9rem; }
   .head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; flex-wrap: wrap; }
   .search { width: 14rem; }

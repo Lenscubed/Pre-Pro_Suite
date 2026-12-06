@@ -821,6 +821,7 @@ mod tests {
                 name: character.into(),
                 notes: String::new(),
                 from_script: false,
+                in_post: false,
             },
             number,
             number_fixed: false,
@@ -1094,6 +1095,12 @@ mod tests {
             description: d.into(),
             notes: String::new(),
             done: n == "1A",
+            vfx: n == "1B",
+            plate: if n == "1B" {
+                "Clean plate, no actors".into()
+            } else {
+                String::new()
+            },
         };
         let list = [SceneShots {
             scene,
@@ -1425,6 +1432,7 @@ mod tests {
                 name: "Old revolver".into(),
                 notes: "Rubber, no firing pin".into(),
                 from_script: false,
+                in_post: false,
             },
             scenes: vec!["1".into(), "4".into()],
             eighths: 13,

@@ -83,6 +83,9 @@ pub struct DepartmentItem {
     pub eighths: u32,
 }
 
+/// The visual effects category: work done in post, not on set.
+pub const VISUAL_EFFECTS: &str = "visual_effects";
+
 impl Workspace {
     pub fn create(root: impl AsRef<Path>, title: &str) -> Result<Self> {
         Self::load(Project::create(root, title)?)
@@ -541,6 +544,8 @@ impl Workspace {
     }
 
     /// Accepted elements of a category, each with the scenes it appears in.
+    /// Things done in post leave on-set lists; the visual effects list
+    /// gathers them from every category.
     pub fn department(&self, category: &str) -> Result<Vec<DepartmentItem>> {
         self.check_category(category)?;
         let usage = self.index.element_usage()?;
@@ -548,7 +553,13 @@ impl Workspace {
             .catalog
             .elements()
             .into_iter()
-            .filter(|e| e.category == category)
+            .filter(|e| {
+                if category == VISUAL_EFFECTS {
+                    e.category == category || e.in_post
+                } else {
+                    e.category == category && !e.in_post
+                }
+            })
             .map(|element| {
                 let u = usage.iter().find(|u| u.element == element.id.to_string());
                 DepartmentItem {
@@ -558,6 +569,17 @@ impl Workspace {
                 }
             })
             .collect())
+    }
+
+    /// Ids of elements done in post: marked so, or in the visual effects
+    /// category. They stay off on-set lists, equipment, and call sheet needs.
+    pub(crate) fn post_elements(&self) -> std::collections::HashSet<String> {
+        self.catalog
+            .elements()
+            .into_iter()
+            .filter(|e| e.in_post || e.category == VISUAL_EFFECTS)
+            .map(|e| e.id.to_string())
+            .collect()
     }
 
     pub(crate) fn script_doc(&self, id: Uuid) -> Result<&Doc> {
@@ -675,7 +697,7 @@ mod tests {
         let s = ws.summary().unwrap();
         assert_eq!(s.title, "Short");
         assert_eq!(s.element_total, 2);
-        assert_eq!(s.categories.len(), 12);
+        assert_eq!(s.categories.len(), 13);
         let props = s
             .categories
             .iter()

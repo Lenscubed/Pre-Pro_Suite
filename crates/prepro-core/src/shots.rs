@@ -35,6 +35,13 @@ pub struct Shot {
     pub notes: String,
     /// Ticked off once it's filmed.
     pub done: bool,
+    /// Has visual effects added in post.
+    #[serde(default)]
+    pub vfx: bool,
+    /// For the effects team: what to film for them, such as a clean
+    /// background or green screen.
+    #[serde(default)]
+    pub plate: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -46,6 +53,10 @@ pub struct ShotPatch {
     pub description: Option<String>,
     pub notes: Option<String>,
     pub done: Option<bool>,
+    #[serde(default)]
+    pub vfx: Option<bool>,
+    #[serde(default)]
+    pub plate: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,7 +65,6 @@ pub struct SceneShots {
     pub shots: Vec<Shot>,
 }
 
-/// A, B, … Z, AA, AB…
 /// Shot sizes as (short form, full name). The shot list shows the short form.
 pub const SHOT_SIZES: [(&str, &str); 11] = [
     ("EWS", "Extreme wide shot"),
@@ -84,6 +94,7 @@ pub fn short_size(v: &str) -> String {
         .map_or_else(|| v.trim().to_owned(), |(s, _)| (*s).to_owned())
 }
 
+/// A, B, … Z, AA, AB…
 fn letters(mut n: usize) -> String {
     let mut s = Vec::new();
     loop {
@@ -118,7 +129,7 @@ fn order_array(doc: &Doc, order: &MapRef, sid: &str) -> ArrayRef {
     }
 }
 
-fn shot_patch_fields(p: &ShotPatch) -> [(&'static str, Option<String>); 7] {
+fn shot_patch_fields(p: &ShotPatch) -> [(&'static str, Option<String>); 9] {
     [
         ("size", p.size.clone()),
         ("angle", p.angle.clone()),
@@ -130,6 +141,8 @@ fn shot_patch_fields(p: &ShotPatch) -> [(&'static str, Option<String>); 7] {
             "done",
             p.done.map(|d| if d { "yes" } else { "" }.to_owned()),
         ),
+        ("vfx", p.vfx.map(|d| if d { "yes" } else { "" }.to_owned())),
+        ("plate", p.plate.clone()),
     ]
 }
 
@@ -192,6 +205,8 @@ impl Workspace {
                         description: get(f, "description"),
                         notes: get(f, "notes"),
                         done: get(f, "done") == "yes",
+                        vfx: get(f, "vfx") == "yes",
+                        plate: get(f, "plate"),
                     })
                     .collect();
                 SceneShots { scene, shots }
@@ -227,6 +242,8 @@ impl Workspace {
                 description: get(&f, "description"),
                 notes: get(&f, "notes"),
                 done: get(&f, "done") == "yes",
+                vfx: get(&f, "vfx") == "yes",
+                plate: get(&f, "plate"),
             })
             .collect()
     }

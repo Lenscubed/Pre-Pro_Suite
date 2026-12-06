@@ -70,6 +70,37 @@ pub struct Manifest {
     /// everyone it syncs with gets the same tools.
     #[serde(default, skip_serializing_if = "ProTools::is_off")]
     pub pro: ProTools,
+    /// Which default categories added in later versions this project has
+    /// been offered, so one a production deleted doesn't come back.
+    /// 1 = Visual effects (0.4).
+    #[serde(default)]
+    pub palette_level: u32,
+}
+
+/// The latest `palette_level`.
+const PALETTE_LEVEL: u32 = 1;
+
+/// Adds default categories that came after this project was made, each
+/// placed after the category it sits beside in the default palette.
+fn upgrade_palette(m: &mut Manifest) -> bool {
+    if m.palette_level >= PALETTE_LEVEL {
+        return false;
+    }
+    if m.palette_level < 1
+        && !m.palette.iter().any(|c| c.id == "visual_effects")
+        && let Some(vfx) = default_palette()
+            .into_iter()
+            .find(|c| c.id == "visual_effects")
+    {
+        let at = m
+            .palette
+            .iter()
+            .position(|c| c.id == "special_effects")
+            .map_or(m.palette.len(), |i| i + 1);
+        m.palette.insert(at, vfx);
+    }
+    m.palette_level = PALETTE_LEVEL;
+    true
 }
 
 /// Features most student crews won't need, hidden until a production turns
@@ -161,6 +192,7 @@ impl Project {
                 documents: vec![catalog.clone()],
                 updated_at: None,
                 pro: ProTools::default(),
+                palette_level: PALETTE_LEVEL,
             },
             root,
         };
@@ -223,7 +255,13 @@ impl Project {
             ));
         }
         validate_palette(&manifest.palette).map_err(Error::Invalid)?;
-        Ok(Self { root, manifest })
+        let mut manifest = manifest;
+        let upgraded = upgrade_palette(&mut manifest);
+        let project = Self { root, manifest };
+        if upgraded {
+            project.write_manifest()?;
+        }
+        Ok(project)
     }
 
     pub fn root(&self) -> &Path {
@@ -429,6 +467,35 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 mod tests {
     use super::*;
     use yrs::{GetString, Text};
+
+    #[test]
+    fn older_projects_get_visual_effects_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = Project::create(dir.path().join("p"), "Short").unwrap();
+        // Make it look like a 0.3 project: no Visual effects, no level.
+        let mut m = p.manifest().clone();
+        m.palette.retain(|c| c.id != "visual_effects");
+        m.palette_level = 0;
+        std::fs::write(
+            dir.path().join("p").join(MANIFEST_FILE),
+            serde_json::to_string(&m).unwrap(),
+        )
+        .unwrap();
+        let p = Project::open(dir.path().join("p")).unwrap();
+        let ids: Vec<_> = p.palette().iter().map(|c| c.id.as_str()).collect();
+        let at = ids.iter().position(|i| *i == "visual_effects").unwrap();
+        assert_eq!(ids[at - 1], "special_effects");
+        // A production that deletes it doesn't get it back.
+        let mut m = p.manifest().clone();
+        m.palette.retain(|c| c.id != "visual_effects");
+        std::fs::write(
+            dir.path().join("p").join(MANIFEST_FILE),
+            serde_json::to_string(&m).unwrap(),
+        )
+        .unwrap();
+        let p = Project::open(dir.path().join("p")).unwrap();
+        assert!(!p.palette().iter().any(|c| c.id == "visual_effects"));
+    }
 
     #[test]
     fn create_then_open_round_trips() {

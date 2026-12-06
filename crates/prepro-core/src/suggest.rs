@@ -405,6 +405,7 @@ mod tests {
             name: "hands".into(),
             notes: String::new(),
             from_script: false,
+            in_post: false,
         };
         let p = suggest(&blocks(&d), std::slice::from_ref(&lantern), &rejected);
         assert!(!names(&p).contains(&("sound_music".into(), "BARKS".into())));

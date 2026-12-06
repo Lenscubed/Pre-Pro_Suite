@@ -26,6 +26,11 @@ pub struct Element {
     /// it any more (text deleted, scene cut). Kept elements clear this.
     #[serde(default)]
     pub from_script: bool,
+    /// Done in post (visual effects): stays on the breakdown and the visual
+    /// effects list, but leaves on-set department lists, equipment, and
+    /// call sheet needs.
+    #[serde(default)]
+    pub in_post: bool,
 }
 
 /// Fields to change on an element; `None` leaves a field as it is.
@@ -36,6 +41,8 @@ pub struct ElementPatch {
     pub notes: Option<String>,
     #[serde(default)]
     pub from_script: Option<bool>,
+    #[serde(default)]
+    pub in_post: Option<bool>,
 }
 
 pub struct Catalog {
@@ -62,6 +69,7 @@ impl Catalog {
             name,
             notes: notes.trim().to_owned(),
             from_script: false,
+            in_post: false,
         };
         let mut txn = self.doc.transact_mut();
         self.elements.insert(
@@ -95,6 +103,9 @@ impl Catalog {
             }
             if let Some(f) = patch.from_script {
                 fields.insert(&mut txn, "from_script", if f { "yes" } else { "" });
+            }
+            if let Some(f) = patch.in_post {
+                fields.insert(&mut txn, "in_post", if f { "yes" } else { "" });
             }
         }
         self.get(id)
@@ -154,6 +165,7 @@ fn read_element<T: ReadTxn>(txn: &T, elements: &MapRef, key: &str) -> Option<Ele
         name: field("name"),
         notes: field("notes"),
         from_script: field("from_script") == "yes",
+        in_post: field("in_post") == "yes",
     })
 }
 

@@ -238,7 +238,7 @@ impl Workspace {
             .catalog
             .elements()
             .into_iter()
-            .filter(|e| e.category == category && !linked.contains(&e.id))
+            .filter(|e| e.category == category && !linked.contains(&e.id) && !e.in_post)
             .collect();
         for e in &elements {
             let p = EquipmentPatch {

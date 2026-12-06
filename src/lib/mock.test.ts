@@ -10,7 +10,7 @@ describe("browser mock mirrors the core's rules", () => {
   it("creates a project with the full palette", () => {
     const s = mock.project_summary();
     expect(s.title).toBe("Short");
-    expect(s.categories).toHaveLength(12);
+    expect(s.categories).toHaveLength(13);
     expect(s.documents[0].kind).toBe("catalog");
   });
 

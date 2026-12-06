@@ -74,7 +74,7 @@ mod tests {
     #[test]
     fn default_palette_matches_convention() {
         let p = default_palette();
-        assert_eq!(p.len(), 12);
+        assert_eq!(p.len(), 13);
         assert!(validate_palette(&p).is_ok());
         let get = |id: &str| p.iter().find(|c| c.id == id).unwrap();
         assert_eq!(get("cast").color, "#e5484d");

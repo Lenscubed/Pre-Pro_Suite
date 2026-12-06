@@ -211,7 +211,9 @@ pub fn category_for(name: &str) -> &'static str {
         "extras_atmosphere"
     } else if has(&["extra", "silent"]) {
         "extras_silent"
-    } else if has(&["effect", "sfx", "vfx"]) {
+    } else if has(&["visual effect", "vfx", "cgi"]) {
+        "visual_effects"
+    } else if has(&["effect", "sfx"]) {
         "special_effects"
     } else if has(&["prop", "set dressing", "greenery"]) {
         "props"

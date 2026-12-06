@@ -76,6 +76,9 @@ pub fn hint_for(id: &str, label: &str) -> String {
         "special_effects" => {
             "a practical effect made on set (rain, smoke, fire, breaking glass, blood squibs)"
         }
+        "visual_effects" => {
+            "an effect added after the shoot on a computer (CG creatures, screen replacements, sky changes)"
+        }
         "props" => "an object an actor handles or uses",
         "vehicles_animals" => "a vehicle or an animal that appears",
         "sound_music" => "a sound or music that must be recorded or played on set",

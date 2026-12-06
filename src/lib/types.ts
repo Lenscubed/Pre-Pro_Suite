@@ -60,6 +60,8 @@ export interface Element {
   notes: string;
   /** Came from a script tag; flagged once no script tags it any more. */
   from_script?: boolean;
+  /** Done in post (visual effects): off on-set lists, equipment, and call sheet needs; on the visual effects list. */
+  in_post?: boolean;
 }
 
 export interface ElementPatch {
@@ -67,6 +69,7 @@ export interface ElementPatch {
   name?: string;
   notes?: string;
   from_script?: boolean;
+  in_post?: boolean;
 }
 
 export type TagStatus = "suggested" | "accepted";
@@ -407,6 +410,10 @@ export interface Shot {
   description: string;
   notes: string;
   done: boolean;
+  /** Has visual effects added in post. */
+  vfx?: boolean;
+  /** What to film for the effects team: a clean background, green screen… */
+  plate?: string;
 }
 
 export type ShotPatch = Partial<Omit<Shot, "id" | "sid" | "number">>;

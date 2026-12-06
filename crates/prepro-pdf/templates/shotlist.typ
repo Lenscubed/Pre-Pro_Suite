@@ -39,7 +39,9 @@
       table.header(..head("Done", "Shot", "Size", "Angle", "Movement", "Lens", "Description", "Notes")),
       ..s.shots.map(x => (
         align(center, tick(x.done)),
-        text(weight: "bold", x.number), x.size, x.angle, x.movement, x.lens, x.description, x.notes,
+        text(weight: "bold", x.number), x.size, x.angle, x.movement, x.lens,
+        [#x.description #if x.vfx [\ #text(7.5pt, weight: "bold", fill: rgb("#00829f"))[VFX] #if x.plate != "" [#text(7.5pt)[Plate: #x.plate]]]],
+        x.notes,
       )).flatten(),
     )
   ]

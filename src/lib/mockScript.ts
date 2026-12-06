@@ -296,8 +296,10 @@ export function scenes(doc: Y.Doc): Scene[] {
 }
 
 export function department(docs: Y.Doc[], elements: Element[], category: string): DepartmentItem[] {
+  // Like Workspace::department: things done in post leave on-set lists and
+  // gather on the visual effects list. Cast is never done in post.
   return elements
-    .filter((e) => e.category === category)
+    .filter((e) => (category === "visual_effects" ? e.category === category || e.in_post : e.category === category && (category === "cast" || !e.in_post)))
     .map((element) => {
       const nums: string[] = [];
       let eighths = 0;

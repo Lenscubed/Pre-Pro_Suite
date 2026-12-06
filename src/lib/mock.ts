@@ -278,13 +278,20 @@ function writeRecord(store: Record<string, Record<string, string>>, key: string,
   for (const [k, v] of Object.entries(patch)) if (typeof v === "string") r[k] = v.trim();
 }
 
+const VISUAL_EFFECTS = "visual_effects";
+
+/** Elements done in post, like Workspace::post_elements. */
+function postElements(): Set<string> {
+  return new Set(need().elements.filter((e) => e.in_post || e.category === VISUAL_EFFECTS).map((e) => e.id));
+}
+
 function scriptDocs(): Y.Doc[] {
   return need().documents.filter((d) => d.kind === "script").map((d) => doc(d.id));
 }
 
 function writeShot(id: string, patch: ShotPatch, sid?: string) {
-  const { done, ...text } = patch;
-  writeRecord(need().shots, id, { ...text, ...(sid ? { sid } : {}), ...(done === undefined ? {} : { done: done ? "yes" : "" }) });
+  const { done, vfx, ...text } = patch;
+  writeRecord(need().shots, id, { ...text, ...(sid ? { sid } : {}), ...(done === undefined ? {} : { done: done ? "yes" : "" }), ...(vfx === undefined ? {} : { vfx: vfx ? "yes" : "" }) });
 }
 
 function shotList(): SceneShots[] {
@@ -299,6 +306,7 @@ function shotList(): SceneShots[] {
       shots: mine.map(([id, f], i) => ({
         id, sid: scene.sid, number: `${scene.number}${letters(i)}`, size: f.size ?? "", angle: f.angle ?? "", movement: f.movement ?? "",
         lens: f.lens ?? "", description: f.description ?? "", notes: f.notes ?? "", done: f.done === "yes",
+        vfx: f.vfx === "yes", plate: f.plate ?? "",
       })),
     };
   });
@@ -312,6 +320,7 @@ function orphanShots(): Shot[] {
     .map(([id, f], i) => ({
       id, sid: f.sid, number: `X${i + 1}`, size: f.size ?? "", angle: f.angle ?? "", movement: f.movement ?? "",
       lens: f.lens ?? "", description: f.description ?? "", notes: f.notes ?? "", done: f.done === "yes",
+      vfx: f.vfx === "yes", plate: f.plate ?? "",
     }));
 }
 
@@ -570,13 +579,14 @@ function callSheet(dayId: string): CallSheet {
   cast.sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9) || a.character.localeCompare(b.character));
   const sids = new Set(scenes.map((s) => s.sid));
   const dayScenes = scriptDocs().flatMap((x) => script.scenes(x)).filter((s) => sids.has(s.sid));
+  const post = postElements();
   const needs: DayNeeds[] = need()
-    .palette.filter((c) => c.id !== "cast")
+    .palette.filter((c) => c.id !== "cast" && c.id !== VISUAL_EFFECTS)
     .map((c) => {
       const seen = new Set<string>();
       const items = dayScenes
         .flatMap((s) => s.tags)
-        .filter((t) => t.category === c.id && t.status === "accepted")
+        .filter((t) => t.category === c.id && t.status === "accepted" && !(t.element && post.has(t.element)))
         .map((t) => t.name)
         .filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
       return { category: c.id, label: c.label, color: c.color, items };
@@ -680,6 +690,7 @@ export const mock = {
     if (patch.name !== undefined) e.name = cleanName(patch.name);
     if (patch.notes !== undefined) e.notes = patch.notes.trim();
     if (patch.from_script !== undefined) e.from_script = patch.from_script;
+    if (patch.in_post !== undefined) e.in_post = patch.in_post;
     return { ...e };
   },
   remove_element({ id }: { id: string }) {
@@ -1175,7 +1186,7 @@ export const mock = {
   equipment_from_breakdown({ category, department }: { category: string; department: string }): { items: EquipmentItem[]; added: number } {
     checkCategory(category);
     const linked = new Set(equipmentList().map((e) => e.element));
-    const add = need().elements.filter((e) => e.category === category && !linked.has(e.id));
+    const add = need().elements.filter((e) => e.category === category && !linked.has(e.id) && !e.in_post);
     for (const e of add) writeRecord(need().equipment, uuid(), { department, name: e.name, quantity: "1", notes: e.notes || undefined, element: e.id });
     return { items: equipmentList(), added: add.length };
   },

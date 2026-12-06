@@ -403,11 +403,12 @@ impl Workspace {
             .flat_map(crate::script::scenes)
             .collect();
         let day_sids: HashSet<&str> = scenes.iter().map(|s| s.sid.as_str()).collect();
+        let post = self.post_elements();
         let needs = self
             .project
             .palette()
             .iter()
-            .filter(|c| c.id != "cast")
+            .filter(|c| c.id != "cast" && c.id != crate::workspace::VISUAL_EFFECTS)
             .filter_map(|c| {
                 let mut seen = HashSet::new();
                 let items: Vec<String> = all_scenes
@@ -415,6 +416,7 @@ impl Workspace {
                     .filter(|s| day_sids.contains(s.sid.as_str()))
                     .flat_map(|s| s.tags.iter())
                     .filter(|t| t.category == c.id && t.status == TagStatus::Accepted)
+                    .filter(|t| t.element.as_ref().is_none_or(|e| !post.contains(e)))
                     .map(|t| t.name.clone())
                     .filter(|n| seen.insert(n.to_lowercase()))
                     .collect();

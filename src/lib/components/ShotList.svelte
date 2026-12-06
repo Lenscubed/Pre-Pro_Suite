@@ -2,7 +2,7 @@
   import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import SheetButton from "./SheetButton.svelte";
-  import { FileX2, Trash2 } from "@lucide/svelte";
+  import { FileX2, Trash2, WandSparkles } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
   // The shot list: the shots you plan for each scene. You type every shot;
   // the app only numbers them (1A, 1B…) and keeps them with their scene.
@@ -117,9 +117,11 @@
                 <td><Cell value={x.angle} placeholder="Angle" label="Angle of shot {x.number}" list="shot-angles" onsave={(v) => save(x, { angle: v })} /></td>
                 <td><Cell value={x.movement} placeholder="Movement" label="Movement of shot {x.number}" list="shot-moves" onsave={(v) => save(x, { movement: v })} /></td>
                 <td><Cell value={x.lens} placeholder="e.g. 35mm" label="Lens of shot {x.number}" width="5.5rem" onsave={(v) => save(x, { lens: v })} /></td>
-                <td class="wide"><Cell value={x.description} placeholder="What we see" label="Description of shot {x.number}" onsave={(v) => save(x, { description: v })} /></td>
+                <td class="wide"><Cell value={x.description} placeholder="What we see" label="Description of shot {x.number}" onsave={(v) => save(x, { description: v })} />
+                  {#if x.vfx}<div class="plate" title="What to film for the effects team: a clean background, green screen, tracking markers…"><span>VFX plate</span><Cell value={x.plate ?? ""} placeholder="e.g. clean plate, green screen" label="Plate note for shot {x.number}" onsave={(v) => save(x, { plate: v })} /></div>{/if}</td>
                 <td><Cell value={x.notes} placeholder="Notes" label="Notes for shot {x.number}" onsave={(v) => save(x, { notes: v })} /></td>
                 <td class="tools">
+                  <button class="btn ghost small vfx" class:on={x.vfx} aria-pressed={!!x.vfx} aria-label="Shot {x.number} has visual effects" title={x.vfx ? "Has visual effects (on the Visual effects list)" : "Mark as a visual effects shot"} onclick={() => save(x, { vfx: !x.vfx })}><WandSparkles size={15} aria-hidden="true" /></button>
                   <PictureButton target="shot:{x.id}" title="Shot {x.number}" />
                   <button class="btn ghost small" disabled={i === 0} aria-label="Move shot {x.number} up" onclick={() => run(api.moveShot(x.id, i - 1))}>↑</button>
                   <button class="btn ghost small" disabled={i === s.shots.length - 1} aria-label="Move shot {x.number} down" onclick={() => run(api.moveShot(x.id, i + 1))}>↓</button>
@@ -149,7 +151,12 @@
   table { width: 100%; border-collapse: collapse; font-size: 0.88rem; table-layout: fixed; }
   .num-col { width: 3.4rem; }
   .lens { width: 6rem; }
-  .tools-col { width: 9.5rem; }
+  .tools-col { width: 11.5rem; }
+  .vfx { color: var(--ink-3); }
+  .vfx.on { color: #00829f; }
+  .plate { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.15rem; }
+  .plate span { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #00829f; white-space: nowrap; }
+  .plate > :global(:last-child) { flex: 1; }
   th { text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.35rem; border-bottom: 2px solid var(--border); }
   td { padding: 0.1rem 0.15rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
   .c { text-align: center; width: 3rem; }
