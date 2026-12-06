@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "./Select.svelte";
   import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import PageInfo from "./PageInfo.svelte";
@@ -74,9 +75,7 @@
     <h2>Call Sheets</h2>
     <PageInfo title="What is a call sheet?"><p>It tells everyone where to be and when, for one shoot day.</p><p>Scenes, cast, and locations fill in from your stripboard and contacts. You add the times.</p></PageInfo>
     {#if days.length}
-      <select class="field day-pick" bind:value={dayId} aria-label="Shoot day">
-        {#each days as d (d.id)}<option value={d.id}>{dayLabel(d)}{shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}</option>{/each}
-      </select>
+      <Select class="day-pick" bind:value={dayId} label="Shoot day" options={days.map((d) => ({ value: d.id, label: `${dayLabel(d)}${shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}` }))} />
     {/if}
     {#if sheet}
       <Checks day={sheet.day} version={sheet} />
@@ -218,7 +217,7 @@
   .warn-wrap { max-width: 64rem; margin: 1rem auto 0; }
   .warn-wrap:empty { display: none; }
   .view { min-height: 100vh; }
-  .day-pick { width: auto; }
+  :global(.select.day-pick) { width: auto; }
   .error { color: var(--danger); max-width: 64rem; margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }
   .sheet { max-width: 64rem; margin: 1rem auto 3rem; padding: 1.5rem; display: grid; gap: 1.2rem; }

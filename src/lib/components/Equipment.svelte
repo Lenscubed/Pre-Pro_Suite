@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "./Select.svelte";
   import { clean } from "$lib/numeric";
   import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
@@ -108,9 +109,7 @@
     </form>
     <div class="fill">
       <span class="small muted">Or start from your breakdown:</span>
-      <select class="field" bind:value={fromCategory} aria-label="Breakdown category to add">
-        {#each categories as c}<option value={c.id}>{c.label}</option>{/each}
-      </select>
+      <Select bind:value={fromCategory} label="Breakdown category to add" options={categories.map((c) => ({ value: c.id, label: c.label }))} />
       <button class="btn" onclick={fill} title="Adds a row for every accepted element of this category that isn't on the list yet">Add from breakdown</button>
       {#if notice}<span class="small ok" role="status">{notice}</span>{/if}
     </div>
@@ -137,9 +136,8 @@
               {#if costs}
                 <td class="rate">
                   <Cell value={i.rate} numeric="money" placeholder="Rate" label="Rate for {i.name}" width="4.5rem" onsave={(v) => save(i, { rate: v })} />
-                  <select class="per" value={i.rate_per} aria-label="What the rate for {i.name} is per" onchange={(e) => save(i, { rate_per: e.currentTarget.value as EquipmentItem["rate_per"] })}>
-                    <option value="day">/ day</option><option value="week">/ week</option><option value="flat">flat</option>
-                  </select>
+                  <Select class="per" value={i.rate_per} label="What the rate for {i.name} is per" onchange={(v) => save(i, { rate_per: v as EquipmentItem["rate_per"] })}
+                    options={[{ value: "day", label: "/ day" }, { value: "week", label: "/ week" }, { value: "flat", label: "flat" }]} />
                 </td>
                 <td class="muted" title={i.pickup && i.return_date ? "Pickup to return" : "Every shoot day"}>{i.days ?? "–"}</td>
                 <td class="num strong-num" title={i.rate ? "" : "No rate: uses the cost you typed"}>{i.total_cents === null ? "" : formatMoney(i.total_cents)}</td>
@@ -163,7 +161,7 @@
   .tools { display: grid; gap: 0.7rem; }
   .add { display: grid; grid-template-columns: 1fr 2fr 5rem auto; gap: 0.5rem; }
   .fill { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-  .fill select { width: auto; }
+  .fill :global(.select) { width: auto; }
   .ok { color: var(--good); font-weight: 600; }
   .group { overflow-x: auto; }
   h3 { font-size: 0.98rem; margin-bottom: 0.4rem; }
@@ -178,7 +176,7 @@
   .dept-total { float: right; font-weight: 700; }
   .grand { max-width: 76rem; margin: 0.6rem auto 0; padding: 0 1.2rem; display: flex; justify-content: flex-end; gap: 0.6rem; font-size: 1rem; }
   td.rate { display: flex; align-items: center; gap: 0.2rem; }
-  .per { border: 0; background: transparent; font: inherit; font-size: 0.8rem; color: var(--ink-2); }
+  .rate :global(.select.per) { border: 0; padding: 0.2rem 0.3rem; background: transparent; font: inherit; font-size: 0.8rem; color: var(--ink-2); }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .strong-num { font-weight: 700; padding-right: 0.5rem; }
 </style>

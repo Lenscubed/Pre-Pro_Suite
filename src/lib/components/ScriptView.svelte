@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "./Select.svelte";
   import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   // The screenplay editor with breakdown review. The writer's text is only
@@ -429,9 +430,8 @@
     <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="script" />
     <h2>{meta.title}</h2>
-    <select class="field type" value={blockType} onchange={(e) => setType(e.currentTarget.value as BlockType)} aria-label="Paragraph type" title="Tab cycles paragraph types">
-      {#each BLOCKS as b}<option value={b}>{BLOCK_LABELS[b]}</option>{/each}
-    </select>
+    <Select class="type" value={blockType} onchange={(v) => setType(v as BlockType)} label="Paragraph type" title="Tab cycles paragraph types"
+      options={BLOCKS.map((b) => ({ value: b, label: BLOCK_LABELS[b] }))} />
     <span class="muted small status">{saving ? "Saving…" : savedFdx || "Saved"}</span>
     {#if inDesktopApp}
       <button class="btn ghost fdx" onclick={saveFdx} title="Save as a Final Draft file. Accepted tags carry over.">
@@ -589,7 +589,7 @@
   .editor-host :global(.revised)::after { content: "*"; position: absolute; right: -2.2rem; top: 0; font-weight: 800; font-size: 1.15em; color: var(--rev); }
   .script-view { height: 100vh; display: flex; flex-direction: column; }
   .script-view > .cols { flex: 1; min-height: 0; }
-  .type { padding: 0.35rem 0.5rem; }
+  :global(.select.type) { padding: 0.35rem 0.5rem; }
   .status { min-width: 4.5rem; text-align: right; }
   .error { color: var(--danger); font-weight: 600; padding: 0.4rem 1.2rem; }
   .cols { display: grid; grid-template-columns: 15rem 1fr 20rem; min-height: 0; }

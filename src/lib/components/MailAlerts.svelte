@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "./Select.svelte";
   // The producer sets up change alerts once: emails go out from the
   // production's own account, never through an outside service.
   import { onMount } from "svelte";
@@ -71,11 +72,11 @@
     <form class="grid" onsubmit={save}>
       <label>Email server <input class="field" bind:value={form.host} placeholder="e.g. smtp.gmail.com" /></label>
       <label>Security
-        <select class="field" bind:value={form.security}>
-          <option value="starttls">STARTTLS, port 587 (most providers)</option>
-          <option value="tls">TLS, port 465</option>
-          <option value="none">None (a mail server on your own network)</option>
-        </select>
+        <Select bind:value={form.security} label="Security" options={[
+          { value: "starttls", label: "STARTTLS, port 587 (most providers)" },
+          { value: "tls", label: "TLS, port 465" },
+          { value: "none", label: "None (a mail server on your own network)" },
+        ]} />
       </label>
       <label>Port <input class="field" type="number" bind:value={form.port} /></label>
       <label>Sign-in name <input class="field" bind:value={form.username} placeholder="Usually your email address" /></label>

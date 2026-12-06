@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "./Select.svelte";
   // "Import": brings a list in from a CSV or Excel file. The app guesses
   // which column is which; the person checks it before anything is saved.
   import { FileUp } from "@lucide/svelte";
@@ -70,19 +71,16 @@
       <p class="small muted">From <b>{file}</b>. Check which column holds what. Rows that match someone already on the list update them.</p>
       {#if sheets.length > 1}
         <label class="small row">Sheet
-          <select class="field" bind:value={which}>
-            {#each sheets as s, i (i)}<option value={i}>{s.name}</option>{/each}
-          </select>
+          <Select value={String(which)} label="Sheet" options={sheets.map((s, i) => ({ value: String(i), label: s.name }))} onchange={(v) => (which = Number(v))} />
         </label>
       {/if}
       <div class="map">
         {#each sheet.fields as f, i (f.key)}
           <label class="small">
             <span>{f.label}{i === 0 ? " (needed)" : ""}</span>
-            <select class="field" value={f.column ?? ""} onchange={(e) => { const v = e.currentTarget.value; sheet.fields[i].column = v === "" ? null : Number(v); }}>
-              <option value="">Not in this file</option>
-              {#each sheet.headers as h, c (c)}<option value={c}>{h || `Column ${c + 1}`}</option>{/each}
-            </select>
+            <Select value={f.column === null ? "" : String(f.column)} label={f.label}
+              options={[{ value: "", label: "Not in this file" }, ...sheet.headers.map((h, c) => ({ value: String(c), label: h || `Column ${c + 1}` }))]}
+              onchange={(v) => (sheet.fields[i].column = v === "" ? null : Number(v))} />
           </label>
         {/each}
       </div>

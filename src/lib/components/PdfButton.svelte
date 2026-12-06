@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "./Select.svelte";
   import { Printer } from "@lucide/svelte";
   // "Save PDF" with a paper size picker. In a plain browser it prints instead.
   import { api, errorText, inDesktopApp, savePdf } from "$lib/api";
@@ -53,10 +54,7 @@
     title="Prints this person's name across every page, so a leaked copy can be traced" />
 {/if}
 {#if inDesktopApp}
-  <select class="field paper" bind:value={prefs.paper} aria-label="Paper size">
-    <option value="us-letter">US Letter</option>
-    <option value="a4">A4</option>
-  </select>
+  <Select class="paper" bind:value={prefs.paper} label="Paper size" options={[{ value: "us-letter", label: "US Letter" }, { value: "a4", label: "A4" }]} />
 {/if}
 <button class="btn pdf" class:primary={!quiet} onclick={run} disabled={busy} {title}>
   <Printer size={15} aria-hidden="true" />
@@ -65,7 +63,7 @@
 
 <style>
   .pdf { display: inline-flex; align-items: center; gap: 0.35rem; }
-  .paper { width: auto; padding-block: 0.35rem; }
+  :global(.select.paper) { width: auto; padding-block: 0.35rem; }
   .mark { width: 13rem; padding-block: 0.35rem; }
   .ok { color: var(--good); font-weight: 600; }
   .error { color: var(--danger); }

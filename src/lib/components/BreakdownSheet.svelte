@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "./Select.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import SheetButton from "./SheetButton.svelte";
   // A breakdown sheet: one page per scene listing everything it needs, in the
@@ -71,9 +72,7 @@
     <h2>Breakdown Sheets · {doc.title}</h2>
     <label class="small muted"><input type="checkbox" bind:checked={showSuggested} /> Include unreviewed suggestions</label>
     <button class="btn" disabled={index <= 0} onclick={() => index--}>← Prev</button>
-    <select class="field" bind:value={index} aria-label="Scene">
-      {#each scenes as s, i}<option value={i}>Scene {s.number}: {s.set}</option>{/each}
-    </select>
+    <Select value={String(index)} label="Scene" options={scenes.map((s, i) => ({ value: String(i), label: `Scene ${s.number}: ${s.set}` }))} onchange={(v) => (index = Number(v))} />
     <button class="btn" disabled={index >= scenes.length - 1} onclick={() => index++}>Next →</button>
     {#if scene}<CommentButton small={false} target="scene:{scene.sid}" title="Scene {scene.number}: {scene.set}" />{/if}
     <SheetButton table="breakdown" name="Breakdown" />

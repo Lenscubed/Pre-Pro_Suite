@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "./Select.svelte";
   // Picks a crew role from the built-in list, grouped by department, or
   // lets people type any other job title.
   import { untrack } from "svelte";
@@ -19,8 +20,7 @@
   // Svelte keeps the first value; later typing is ours.
   let text = $state(untrack(() => (findRole(value) ? "" : value)));
 
-  function pick(e: Event) {
-    const v = (e.currentTarget as HTMLSelectElement).value;
+  function pick(v: string) {
     if (v === OTHER) {
       typing = true;
       text = known ? "" : value;
@@ -38,17 +38,8 @@
 </script>
 
 <span class="role" class:compact>
-  <select class="field" aria-label={label} value={other ? OTHER : known ? (findRole(value)?.role ?? "") : ""} onchange={pick}>
-    <option value="" disabled>Choose a role…</option>
-    {#each ROLE_GROUPS as g (g.department)}
-      <optgroup label={g.department}>
-        {#each g.roles as r (r.role)}
-          <option value={r.role} title={r.explains}>{r.role}</option>
-        {/each}
-      </optgroup>
-    {/each}
-    <option value={OTHER}>Other role…</option>
-  </select>
+  <Select {label} placeholder="Choose a role…" value={other ? OTHER : known ? (findRole(value)?.role ?? "") : ""} onchange={pick}
+    options={[...ROLE_GROUPS.flatMap((g) => g.roles.map((r) => ({ value: r.role, label: r.role, group: g.department, title: r.explains }))), { value: OTHER, label: "Other role…" }]} />
   {#if other}
     <input class="field" aria-label="{label}, typed" placeholder="Job title, e.g. Drone pilot"
       value={text}

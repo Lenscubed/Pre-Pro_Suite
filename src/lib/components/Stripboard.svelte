@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "./Select.svelte";
   import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import SheetButton from "./SheetButton.svelte";
@@ -139,15 +140,10 @@
     <span class="cast" title={castTitle(s)}>{#each s.cast as name, i}{i ? ", " : ""}{#if s.cast_ids[i] != null}<b class="id">{s.cast_ids[i]}</b>{/if}{name}{/each}</span>
     <span class="pages">{formatPages(s.eighths)}</span>
     <span class="move" title="Move to…">
-      ⋯
-      <select
-        aria-label="Move scene {sceneNum(s)} to"
-        value={day}
-        onchange={(e) => moveTo(s.sid, (e.currentTarget as HTMLSelectElement).value)}
-      >
-        <option value="">Not scheduled</option>
-        {#each board.days as d (d.id)}<option value={d.id}>{dayLabel(d)}{shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}</option>{/each}
-      </select>
+      <Select class="move-menu" label="Move scene {sceneNum(s)} to" value={day} onchange={(v) => moveTo(s.sid, v)}
+        options={[{ value: "", label: "Not scheduled" }, ...board.days.map((d) => ({ value: d.id, label: `${dayLabel(d)}${shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}` }))]}>
+        {#snippet trigger()}⋯{/snippet}
+      </Select>
     </span>
   </li>
 {/snippet}
@@ -179,10 +175,7 @@
       <h3>Not scheduled yet <span class="muted small">{pool.length}</span></h3>
       {#if episodeList.some((e) => e)}
         <label class="ep-filter small">Episode
-          <select class="field" bind:value={episodeFilter}>
-            <option value="">All episodes</option>
-            {#each episodeList as e (e)}<option value={e || "-"}>{e ? `Episode ${e}` : "No episode number"}</option>{/each}
-          </select>
+          <Select bind:value={episodeFilter} label="Episode" options={[{ value: "", label: "All episodes" }, ...episodeList.map((e) => ({ value: e || "-", label: e ? `Episode ${e}` : "No episode number" }))]} />
         </label>
       {/if}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -203,12 +196,10 @@
             <span class="small muted">{formatPages(d.eighths)} pages</span>
             <span class="spacer"></span>
             {#if secondUnit || d.second_unit}
-              <select class="field unit" value={d.second_unit ? "2" : "1"} aria-label="Which unit shoots {dayLabel(d)}"
+              <Select class="unit" value={d.second_unit ? "2" : "1"} label="Which unit shoots {dayLabel(d)}"
                 title="The second unit is a smaller crew filming other scenes at the same time"
-                onchange={(e) => run(api.updateShootDay(d.id, { second_unit: e.currentTarget.value === "2" }))}>
-                <option value="1">Main unit</option>
-                <option value="2">2nd unit</option>
-              </select>
+                onchange={(v) => run(api.updateShootDay(d.id, { second_unit: v === "2" }))}
+                options={[{ value: "1", label: "Main unit" }, { value: "2", label: "2nd unit" }]} />
             {/if}
             <button class="btn ghost small" disabled={n === 0} onclick={() => run(api.moveShootDay(d.id, n - 1))} aria-label="Move {dayLabel(d)} earlier">↑</button>
             <button class="btn ghost small" disabled={n === board.days.length - 1} onclick={() => run(api.moveShootDay(d.id, n + 1))} aria-label="Move {dayLabel(d)} later">↓</button>
@@ -271,7 +262,7 @@
   .day { padding: 0.9rem; display: grid; gap: 0.5rem; }
   .day header { display: flex; align-items: center; gap: 0.5rem; }
   .day.unit2 { border-left: 4px solid #0090ff; background: color-mix(in srgb, #0090ff 4%, var(--surface)); }
-  .unit { width: auto; padding: 0.2rem 0.4rem; font-size: 0.85rem; }
+  :global(.select.unit) { width: auto; padding: 0.2rem 0.4rem; font-size: 0.85rem; }
   .day h3, .pool h3 { font-size: 1rem; }
   .pool h3 { margin-bottom: 0.5rem; }
   .spacer { flex: 1; }
@@ -293,7 +284,7 @@
   .num { font-weight: 800; }
   .num .ep { font-weight: 600; opacity: 0.65; }
   .ep-filter { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; }
-  .ep-filter .field { padding: 0.2rem 0.4rem; }
+  .ep-filter :global(.field) { padding: 0.2rem 0.4rem; }
   .ie { font-weight: 600; font-size: 0.75rem; }
   .set { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .time { font-weight: 400; }
@@ -304,7 +295,7 @@
   .move { position: relative; display: grid; place-items: center; width: 1.6rem; height: 1.4rem; border-radius: 4px; font-weight: 800; opacity: 0.55; }
   .move:hover, .move:focus-within { opacity: 1; background: rgb(0 0 0 / 0.08); }
   .move:focus-within { box-shadow: var(--focus); }
-  .move select { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+  .move :global(.move-menu) { position: absolute; inset: 0; width: 100%; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; color: inherit; font-weight: 800; display: grid; place-items: center; }
   .banner { display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: var(--surface-2); border: 1px dashed var(--border); border-radius: 5px; padding: 0.3rem; font-weight: 700; font-size: 0.8rem; }
   .banner.missing { color: var(--danger); border-color: var(--danger); font-weight: 600; }
   .drop-end { min-height: 0.6rem; display: grid; place-items: center; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "./Select.svelte";
   // The producer's crew list on the sync server. People are invited by
   // their crew role, which sets what they can change; the producer can
   // still adjust any one person's access.
@@ -59,9 +60,8 @@
     crewList.filter((c) => c.name.trim() && !members.some((m) => m.name.trim().toLowerCase() === c.name.trim().toLowerCase())),
   );
 
-  function fromCrewList(e: Event) {
-    const c = crewList.find((x) => x.id === (e.currentTarget as HTMLSelectElement).value);
-    (e.currentTarget as HTMLSelectElement).value = "";
+  function fromCrewList(id: string) {
+    const c = crewList.find((x) => x.id === id);
     if (!c) return;
     draft = { name: c.name, email: c.email, role: findRole(c.role)?.role ?? c.role };
     draftAccess = null;
@@ -127,12 +127,8 @@
   <Modal title="Invite Someone" icon={UserPlus} onclose={() => { inviting = false; error = ""; }}>
     <form class="invite" onsubmit={invite}>
       {#if notInvited.length}
-        <select class="field" aria-label="Pick from your crew list" onchange={fromCrewList}>
-          <option value="">From your crew list…</option>
-          {#each notInvited as c (c.id)}
-            <option value={c.id}>{c.name}{c.role ? ` (${c.role})` : ""}</option>
-          {/each}
-        </select>
+        <Select value="" label="Pick from your crew list" placeholder="From your crew list…"
+          options={notInvited.map((c) => ({ value: c.id, label: `${c.name}${c.role ? ` (${c.role})` : ""}` }))} onchange={fromCrewList} />
       {/if}
       <input class="field" bind:value={draft.name} placeholder="Name" aria-label="New person's name" />
       <RolePicker label="New person's role" value={draft.role} onchange={setDraftRole} />

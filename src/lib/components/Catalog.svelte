@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "./Select.svelte";
   import { exampleFor } from "$lib/examples";
   import { Trash2 } from "@lucide/svelte";
   // Hand editing for the shared catalog of elements. The script breakdown
@@ -82,9 +83,7 @@
   </div>
 
   <form class="add" onsubmit={add}>
-    <select class="field" bind:value={category} aria-label="Category">
-      {#each palette as c}<option value={c.id}>{c.label}</option>{/each}
-    </select>
+    <Select bind:value={category} label="Category" options={palette.map((c) => ({ value: c.id, label: c.label }))} />
     <input class="field" bind:value={name} placeholder={exampleFor(category) ? `Name, e.g. ${exampleFor(category)}` : "Name"} aria-label="Element name" required />
     <input class="field" bind:value={notes} placeholder="Notes (optional)" aria-label="Notes" />
     <button class="btn primary" disabled={!name.trim()}>Add</button>

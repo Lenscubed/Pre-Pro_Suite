@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "./Select.svelte";
   import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import PageInfo from "./PageInfo.svelte";
@@ -86,9 +87,7 @@
     <h2>Production Reports</h2>
     <PageInfo title="What is a production report?"><p>The record of what really happened on a shoot day: what got shot, actual times, and any delays.</p><p>Fill it in at wrap. It starts from that day's call sheet.</p></PageInfo>
     {#if days.length}
-      <select class="field day-pick" bind:value={dayId} aria-label="Shoot day">
-        {#each days as d (d.id)}<option value={d.id}>{dayLabel(d)}{shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}</option>{/each}
-      </select>
+      <Select class="day-pick" bind:value={dayId} label="Shoot day" options={days.map((d) => ({ value: d.id, label: `${dayLabel(d)}${shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}` }))} />
     {/if}
     {#if report}
       <PdfButton date={report.date} name={`Production report - ${label(report)}`} title="Save this day's production report as a PDF"
@@ -192,7 +191,7 @@
 
 <style>
   .view { min-height: 100vh; }
-  .day-pick { width: auto; }
+  :global(.select.day-pick) { width: auto; }
   .intro { max-width: 64rem; margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; }
   .error { color: var(--danger); max-width: 64rem; margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }
