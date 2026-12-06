@@ -11,6 +11,12 @@
   import { api, errorText } from "$lib/api";
   import { STRIP_KINDS, dayLabel, formatPages, sceneNum, shortDate, stripKind } from "$lib/strips";
   import type { BoardDay, CallSheet, CallTimes } from "$lib/types";
+  import DatePicker from "./DatePicker.svelte";
+  import Modal from "./Modal.svelte";
+  import OnlineConsent from "./OnlineConsent.svelte";
+  import { CloudSun } from "@lucide/svelte";
+  import { prefs } from "$lib/prefs.svelte";
+  import { deviceTimeZone, locationPosition } from "$lib/geo";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
   import CommentButton from "./CommentButton.svelte";
@@ -66,6 +72,57 @@
   function setTime(key: keyof CallTimes, v: string) {
     if (sheet) void run(api.updateCallTimes(sheet.day, { [key]: v }));
   }
+
+  /** What a time shows when nobody typed it: worked out from estimates or the location. */
+  function auto(s: CallSheet, key: keyof CallTimes): string {
+    if (key === "lunch" && s.plan?.lunch) return `About ${s.plan.lunch}`;
+    if (key === "wrap" && s.plan) return `About ${s.plan.wrap}`;
+    if (key === "sunrise" && s.sun) return s.sun.sunrise;
+    if (key === "sunset" && s.sun) return s.sun.sunset;
+    return "";
+  }
+
+  function setDate(date: string) {
+    if (!sheet) return;
+    const id = sheet.day;
+    void api.updateShootDay(id, { date }).then((b) => (days = b.days)).then(() => run(api.callSheet(id))).catch((e) => (error = errorText(e)));
+  }
+
+  // Sunrise and sunset need the shoot's time zone; the first time a location
+  // has a map position, take this computer's. It can be changed in Production details.
+  let zoneFilled = false;
+  $effect(() => {
+    const s = sheet;
+    if (!s || zoneFilled || s.info.time_zone || !s.locations.some((l) => locationPosition(l))) return;
+    zoneFilled = true;
+    const zone = deviceTimeZone();
+    if (zone) void api.updateProductionInfo({ time_zone: zone }).then(() => run(api.callSheet(s.day))).catch(() => {});
+  });
+
+  // US weather forecast, when online lookups are on.
+  const place = $derived(sheet?.locations.map((l) => locationPosition(l)).find((p) => p) ?? null);
+  let forecast = $state<{ key: string; text: string | null } | null>(null);
+  let forecastBusy = $state(false);
+  let askOnline = $state(false);
+  const forecastKey = $derived(sheet && place ? `${sheet.date}|${place.lat}|${place.lon}` : "");
+
+  async function getForecast() {
+    if (!sheet || !place) return;
+    if (!prefs.onlineLookups) {
+      askOnline = true;
+      return;
+    }
+    askOnline = false;
+    forecastBusy = true;
+    const key = forecastKey;
+    try {
+      forecast = { key, text: await api.fetchForecast(place.lat, place.lon, sheet.date) };
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      forecastBusy = false;
+    }
+  }
 </script>
 
 <div class="view">
@@ -94,6 +151,40 @@
   {:else if sheet}
     <div class="warn-wrap"><PublishBar {sheet} /></div>
     <div class="warn-wrap"><RestWarnings day={sheet.day} version={sheet} /></div>
+    <div class="layout">
+    <aside class="card panel" aria-label="This day's details">
+      <h3>This Day</h3>
+      <label class="field-row">
+        <span>Date</span>
+        <DatePicker value={sheet.date} label="Date of this shoot day" empty="No date set" onchange={setDate} />
+      </label>
+      {#each timeFields as f}
+        <label class="field-row" title={f.hint}>
+          <span>{f.label}</span>
+          <Cell value={sheet.times[f.key]} placeholder={auto(sheet, f.key) || f.placeholder} label={f.label} onsave={(v) => setTime(f.key, v)} />
+        </label>
+        {#if f.key === "weather" && !sheet.times.weather && place && sheet.date}
+          {#if forecast && forecast.key === forecastKey}
+            {#if forecast.text}
+              <button class="suggest small" onclick={() => setTime("weather", forecast!.text!)} title="Use this forecast">Use: {forecast.text}</button>
+            {:else}
+              <p class="hint">No US forecast for this place and date yet (forecasts reach about a week ahead).</p>
+            {/if}
+          {:else}
+            <button class="btn ghost small get-fc" disabled={forecastBusy} onclick={getForecast}><CloudSun size={14} aria-hidden={true} /> {forecastBusy ? "Getting forecast…" : "Get forecast"}</button>
+          {/if}
+        {/if}
+      {/each}
+      <label class="field-row">
+        <span>Notes</span>
+        <Cell value={sheet.times.notes} placeholder="Closed set, bring rain gear…" label="Notes" onsave={(v) => setTime("notes", v)} />
+      </label>
+      {#if sheet.sun}
+        <p class="hint">Sunrise and sunset worked out for {sheet.sun.set}{sheet.info.time_zone ? ` (${sheet.info.time_zone.replace(/_/g, " ")})` : ""}.</p>
+      {:else if sheet.locations.length}
+        <p class="hint">Set a location's map pin and the date to fill in sunrise and sunset. <button class="link" onclick={() => onpeople("locations")}>Locations</button></p>
+      {/if}
+    </aside>
     <article class="card sheet">
       <header class="top">
         <div>
@@ -105,15 +196,11 @@
 
       <div class="times">
         {#each timeFields as f}
-          <label class="time" class:main={f.key === "crew_call"} title={f.hint}>
+          {@const fill = auto(sheet, f.key)}
+          <div class="time" class:main={f.key === "crew_call"} title={f.hint}>
             <span>{f.label}</span>
-            <Cell
-              value={sheet.times[f.key]}
-              placeholder={f.key === "wrap" && sheet.plan ? `About ${sheet.plan.wrap}` : f.key === "lunch" && sheet.plan?.lunch ? `About ${sheet.plan.lunch}` : f.placeholder}
-              label={f.label}
-              onsave={(v) => setTime(f.key, v)}
-            />
-          </label>
+            {#if sheet.times[f.key]}<b>{sheet.times[f.key]}</b>{:else if fill}<b class="auto">{fill}</b>{:else}<b class="none">—</b>{/if}
+          </div>
         {/each}
       </div>
       {#if sheet.key_contacts.length}
@@ -121,10 +208,9 @@
           {#each sheet.key_contacts as k}<span><strong>{k.role}</strong> {k.name}{k.phone ? ` · ${k.phone}` : ""}</span>{/each}
         </p>
       {/if}
-      <label class="notes">
-        <span>Notes</span>
-        <Cell value={sheet.times.notes} placeholder="Anything everyone should know: closed set, bring rain gear…" label="Notes" onsave={(v) => setTime("notes", v)} />
-      </label>
+      {#if sheet.times.notes}
+        <div class="notes"><span>Notes</span><p>{sheet.times.notes}</p></div>
+      {/if}
 
       <section>
         <h3>Locations <button class="link" onclick={() => onpeople("locations")}>Edit addresses</button></h3>
@@ -219,27 +305,52 @@
         {/if}
       </section>
     </article>
+    </div>
   {/if}
 </div>
 
+{#if askOnline}
+  <Modal title="Weather Forecast" icon={CloudSun} onclose={() => (askOnline = false)}>
+    <p class="muted small">Forecasts come from the US National Weather Service, so they cover the US only, about a week ahead.</p>
+    <OnlineConsent />
+    <button class="btn" disabled={!prefs.onlineLookups} onclick={getForecast}>Get forecast</button>
+  </Modal>
+{/if}
+
 <style>
-  .warn-wrap { max-width: 64rem; margin: 1rem auto 0; }
+  .warn-wrap { max-width: 84rem; margin: 1rem auto 0; padding: 0 1rem; }
   .warn-wrap:empty { display: none; }
   .view { min-height: 100vh; }
   :global(.select.day-pick) { width: auto; }
   .error { color: var(--danger); max-width: 64rem; margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }
-  .sheet { max-width: 64rem; margin: 1rem auto 3rem; padding: 1.5rem; display: grid; gap: 1.2rem; }
+  .layout { max-width: 84rem; margin: 1rem auto 3rem; padding: 0 1rem; display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1rem; align-items: start; }
+  .sheet { padding: 1.5rem; display: grid; gap: 1.2rem; order: 1; min-width: 0; }
+  .panel { order: 2; position: sticky; top: 4.5rem; padding: 1rem; display: grid; gap: 0.5rem; }
+  .panel h3 { margin: 0 0 0.2rem; }
+  .field-row { display: grid; gap: 0.1rem; }
+  .field-row > span { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+  .hint { margin: 0; font-size: 0.76rem; color: var(--ink-3); }
+  .suggest { text-align: left; border: 1px dashed var(--ink-3); background: var(--surface-2); color: inherit; border-radius: 6px; padding: 0.3rem 0.5rem; cursor: pointer; font: inherit; font-size: 0.8rem; }
+  .get-fc { justify-self: start; display: inline-flex; gap: 0.3rem; align-items: center; }
+  @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } .panel { order: 0; position: static; } }
   .top { display: flex; justify-content: space-between; align-items: end; border-bottom: 3px solid var(--ink); padding-bottom: 0.5rem; }
   .keys { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0; }
   .eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
   h1 { font-size: 1.8rem; }
   .date { font-weight: 600; }
-  .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.4rem; }
+  .times { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr)); gap: 0.4rem; }
   .time, .notes { display: grid; gap: 0.1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.4rem 0.4rem 0.2rem; }
   .time span, .notes span { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding-left: 0.4rem; }
+  .time { padding: 0.4rem 0.8rem 0.45rem; }
+  .time b { font-size: 0.98rem; }
+  .time b.auto { font-weight: 600; color: var(--ink-2); font-style: italic; }
+  .time b.none { color: var(--ink-3); font-weight: 400; }
   .time.main { border-color: var(--accent); }
-  .time.main :global(input) { font-size: 1.3rem; font-weight: 800; }
+  .time.main b { font-size: 1.3rem; font-weight: 800; }
+  .time span, .notes span { padding-left: 0 !important; }
+  .notes { padding: 0.4rem 0.8rem; }
+  .notes p { margin: 0; white-space: pre-wrap; }
   h3 { font-size: 0.95rem; display: flex; gap: 0.8rem; align-items: baseline; margin-bottom: 0.4rem; }
   .link { border: 0; background: none; color: var(--accent); font-weight: 600; cursor: pointer; padding: 0; font-size: 0.82rem; }
   table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }

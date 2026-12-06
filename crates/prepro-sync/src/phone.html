@@ -122,8 +122,11 @@ function render(data, offline) {
       ));
     }
     const t = s.times;
-    const times = [["Crew call", t.crew_call], ["Shooting call", t.shoot_call], ["Lunch", t.lunch], ["Wrap", t.wrap],
-      ["Sunrise", t.sunrise], ["Sunset", t.sunset], ["Weather", t.weather]].filter(([, v]) => v);
+    // Lunch, wrap, sunrise, and sunset fall back to the ones worked out from estimates and the location.
+    const p = s.plan, sun = s.sun;
+    const times = [["Crew call", t.crew_call], ["Shooting call", t.shoot_call],
+      ["Lunch", t.lunch || (p && p.lunch ? `About ${p.lunch}` : "")], ["Wrap", t.wrap || (p ? `About ${p.wrap}` : "")],
+      ["Sunrise", t.sunrise || (sun ? sun.sunrise : "")], ["Sunset", t.sunset || (sun ? sun.sunset : "")], ["Weather", t.weather]].filter(([, v]) => v);
     if (times.length) {
       app.append(el("section", { class: "card" }, el("h2", {}, "Times"),
         el("div", { class: "grid" }, times.map(([k, v]) => el("div", {}, el("span", {}, k), el("b", {}, v))))));
@@ -131,8 +134,9 @@ function render(data, offline) {
     if (t.notes) app.append(el("section", { class: "card" }, el("h2", {}, "Notes"), el("p", { style: "margin:0;white-space:pre-wrap" }, t.notes)));
     if (s.banners.length) app.append(el("section", { class: "card" }, s.banners.map((b) => el("p", { style: "margin:0;font-weight:600" }, b))));
     app.append(el("section", { class: "card" }, el("h2", {}, `Scenes · ${eighths(s.eighths)} pages`),
-      s.scenes.length ? el("ul", {}, s.scenes.map((sc) =>
+      s.scenes.length ? el("ul", {}, s.scenes.map((sc, i) =>
         el("li", { class: "strip", style: `background:${stripColor(sc)}` },
+          p && p.starts[i] ? el("span", { class: "small", style: "margin-right:.4rem" }, p.starts[i]) : null,
           el("b", {}, sc.number), sc.heading,
           sc.cast.length ? el("div", { class: "small", style: "opacity:.75" }, sc.cast.join(", ")) : null)))
         : el("p", { class: "muted", style: "margin:0" }, "No scenes on this day yet.")));

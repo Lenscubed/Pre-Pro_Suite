@@ -5,6 +5,8 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { formalName, rememberFolder, suggestPath } from "./fileNames";
 import { mock } from "./mock";
 import type {
+  Hospital,
+  Place,
   TaggingModelStatus,
   TaggingResult,
   Frame,
@@ -164,6 +166,10 @@ export const api = {
   setEstimate: (sid: string, minutes: number | null) => call<void>("set_estimate", { sid, minutes }),
   exportContactsPdf: (path: string, paper: Paper) => call<void>("export_contacts_pdf", { path, paper }),
   callSheet: (day: string) => call<CallSheet>("call_sheet", { day }),
+  /** Online lookups, off until the person turns them on (prefs.onlineLookups). */
+  lookupAddress: (address: string) => call<Place[]>("lookup_address", { address }),
+  findHospitals: (lat: number, lon: number) => call<Hospital[]>("find_hospitals", { lat, lon }),
+  fetchForecast: (lat: number, lon: number, date: string) => call<string | null>("fetch_forecast", { lat, lon, date }),
   updateCallTimes: (day: string, patch: Partial<CallTimes>) => call<CallSheet>("update_call_times", { day, patch }),
   updateCastCall: (day: string, element: string | null, character: string, patch: CastCallPatch) =>
     call<CallSheet>("update_cast_call", { day, element, character, patch }),

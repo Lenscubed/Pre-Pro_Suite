@@ -4,6 +4,7 @@
 import palette from "../../crates/prepro-core/src/default_palette.json";
 import * as Y from "yjs";
 import { planDay } from "./dayPlan";
+import { sunTimes } from "./geo";
 import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
 import { PRO_FEATURES } from "./pro";
@@ -13,6 +14,8 @@ import { castText, DEFAULT_RULES, scheduleWarnings } from "./rest";
 import { accessForRole } from "./roles";
 import { compareEpisodes, dayLabel, sceneNum } from "./strips";
 import type {
+  Hospital,
+  Place,
   TaggingModelStatus,
   TaggingResult,
   Frame,
@@ -234,7 +237,7 @@ function productionInfo(): ProductionInfo {
   const r = need().production;
   return {
     company: r.company ?? "", address: r.address ?? "", phone: r.phone ?? "", email: r.email ?? "",
-    icon: r.icon ?? "", color: r.color ?? "", banner: r.banner ?? "",
+    icon: r.icon ?? "", color: r.color ?? "", banner: r.banner ?? "", time_zone: r.time_zone ?? "",
   };
 }
 
@@ -366,7 +369,7 @@ function locationList(): Location[] {
     }
   return order.map((set) => {
     const r = p.locations[set] ?? {};
-    return { set, scenes: scenesBySet[set], address: r.address ?? "", contact: r.contact ?? "", phone: r.phone ?? "", parking: r.parking ?? "", hospital: r.hospital ?? "", notes: r.notes ?? "", permit: r.permit ?? "", directions: r.directions ?? "", map_link: r.map_link ?? "" };
+    return { set, scenes: scenesBySet[set], address: r.address ?? "", contact: r.contact ?? "", phone: r.phone ?? "", parking: r.parking ?? "", hospital: r.hospital ?? "", notes: r.notes ?? "", permit: r.permit ?? "", directions: r.directions ?? "", map_link: r.map_link ?? "", position: r.position ?? "" };
   });
 }
 
@@ -575,6 +578,7 @@ function callSheet(dayId: string): CallSheet {
     cast, crew: crewList().map((member) => ({ member, call: get(`crew:${member.id}`) })), needs,
     info: productionInfo(), key_contacts: keyContacts(),
     plan: planDay({ crew_call: get("crew_call"), shoot_call: get("shoot_call"), lunch: get("lunch"), wrap: get("wrap"), weather: "", sunrise: "", sunset: "", notes: "" }, scenes),
+    sun: sunTimes(d.date, productionInfo().time_zone, sets.flatMap((k) => allLocations.filter((l) => l.set === k)), get("crew_call"), get("shoot_call")),
   };
 }
 
@@ -1065,6 +1069,14 @@ export const mock = {
     return crewList();
   },
   call_sheet: ({ day: d }: { day: string }): CallSheet => callSheet(d),
+  // Online lookups: canned answers, since the mock never goes online.
+  lookup_address: ({ address }: { address: string }): Place[] =>
+    address.trim() ? [{ label: `${address.trim()}, Portland, Oregon, United States`, position: { lat: 45.5231, lon: -122.6765 } }] : [],
+  find_hospitals: (): Hospital[] => [
+    { name: "Legacy Good Samaritan Medical Center", address: "1015 NW 22nd Ave, Portland", phone: "503-413-7711", km: 2.1, emergency: true },
+    { name: "OHSU Hospital", address: "3181 SW Sam Jackson Park Rd, Portland", phone: "", km: 3.4, emergency: true },
+  ],
+  fetch_forecast: ({ date }: { date: string }): string | null => (date ? "Chance Rain, high 48°F, low 39°F" : null),
   update_call_times({ day: d, patch }: { day: string; patch: Partial<CallTimes> }): CallSheet {
     day(d);
     writeRecord(need().calls, d, patch);

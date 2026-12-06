@@ -8,7 +8,7 @@
   import Modal from "./Modal.svelte";
 
   let open = $state(false);
-  let info = $state<ProductionInfo>({ company: "", address: "", phone: "", email: "", icon: "", color: "", banner: "" });
+  let info = $state<ProductionInfo>({ company: "", address: "", phone: "", email: "", icon: "", color: "", banner: "", time_zone: "" });
   let keys = $state<KeyContact[]>([]);
   let error = $state("");
 
@@ -48,6 +48,7 @@
     { key: "address", label: "Office address", placeholder: "Where paperwork and questions go" },
     { key: "phone", label: "Office phone", placeholder: "Phone" },
     { key: "email", label: "Office email", placeholder: "Email" },
+    { key: "time_zone", label: "Time zone", placeholder: "e.g. America/Los_Angeles (for sunrise and sunset)" },
   ];
 </script>
 

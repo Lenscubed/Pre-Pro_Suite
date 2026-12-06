@@ -240,6 +240,8 @@ export interface Location {
   permit: string;
   directions: string;
   map_link: string;
+  /** Where it is on the map ("45.52310, -122.67650"): typed, found by address lookup, or read from the map link. */
+  position: string;
 }
 
 export type LocationPatch = Partial<Omit<Location, "set" | "scenes">>;
@@ -313,6 +315,31 @@ export interface CallSheet {
   key_contacts: KeyContact[];
   /** Scene times, lunch, and wrap from time estimates, when every scene has one and a call time is set. */
   plan?: DayPlan | null;
+  /** Sunrise and sunset worked out from the first location with a map position and the date. */
+  sun?: SunTimes | null;
+}
+
+/** Mirrors prepro_core::SunTimes. */
+export interface SunTimes {
+  sunrise: string;
+  sunset: string;
+  /** The location they were worked out for. */
+  set: string;
+}
+
+/** Mirrors prepro_core::geo::Place: a match from the address lookup. */
+export interface Place {
+  label: string;
+  position: { lat: number; lon: number };
+}
+
+/** Mirrors prepro_core::geo::Hospital. */
+export interface Hospital {
+  name: string;
+  address: string;
+  phone: string;
+  km: number;
+  emergency: boolean | null;
 }
 
 /** Mirrors prepro_core::Frame: one storyboard picture for a shot, made by a person. */
@@ -355,6 +382,8 @@ export interface ProductionInfo {
   color: string;
   /** A banner picture across the top of Home: a blob hash, or empty. */
   banner: string;
+  /** The shoot's time zone ("America/Los_Angeles"), for sunrise and sunset. */
+  time_zone: string;
 }
 
 export type ProductionInfoPatch = Partial<ProductionInfo>;

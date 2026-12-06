@@ -379,6 +379,15 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
             times.wrap = format!("About {}", p.wrap);
         }
     }
+    // Sunrise and sunset fall back to the ones worked out from the location.
+    if let Some(sun) = &sheet.sun {
+        if times.sunrise.trim().is_empty() {
+            times.sunrise = sun.sunrise.clone();
+        }
+        if times.sunset.trim().is_empty() {
+            times.sunset = sun.sunset.clone();
+        }
+    }
     let scenes: Vec<_> = sheet
         .scenes
         .iter()
@@ -983,6 +992,7 @@ mod tests {
                 notes: "Closed set for scene 1.".into(),
             },
             scenes: vec![strip.clone(), strip],
+            sun: None,
             plan: Some(prepro_core::DayPlan {
                 starts: vec!["8:00 AM".into(), "1:30 PM".into()],
                 lunch: Some("1:00 PM".into()),
@@ -1003,6 +1013,7 @@ mod tests {
                 permit: "City permit 2027-114".into(),
                 directions: String::new(),
                 map_link: String::new(),
+                position: String::new(),
             }],
             cast: vec![CastCall {
                 element: None,
@@ -1220,6 +1231,7 @@ mod tests {
             permit: "City permit 2027-114".into(),
             directions: "Gate on the east side".into(),
             map_link: "https://www.openstreetmap.org/".into(),
+            position: String::new(),
         };
         let photo = prepro_core::RefImage {
             id: Uuid::new_v4(),

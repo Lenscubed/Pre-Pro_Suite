@@ -16,6 +16,7 @@ use prepro_core::{
 use prepro_pdf::Paper;
 use tauri::State;
 
+mod lookups;
 mod remote;
 mod sync;
 mod tagging;
@@ -1261,6 +1262,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            lookups::lookup_address,
+            lookups::find_hospitals,
+            lookups::fetch_forecast,
             default_palette,
             set_pro_tools,
             rest_rules,

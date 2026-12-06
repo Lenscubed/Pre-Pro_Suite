@@ -193,6 +193,11 @@ pub struct Location {
     pub directions: String,
     #[serde(default)]
     pub map_link: String,
+    /// Where it is on the map ("45.52310, -122.67650"), for sunrise, sunset,
+    /// and the optional lookups. Typed, found by address lookup, or read
+    /// from the map link.
+    #[serde(default)]
+    pub position: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -209,6 +214,16 @@ pub struct LocationPatch {
     pub directions: Option<String>,
     #[serde(default)]
     pub map_link: Option<String>,
+    #[serde(default)]
+    pub position: Option<String>,
+}
+
+impl Location {
+    /// Its position: the typed one, or else the one in its map link.
+    pub fn lat_lon(&self) -> Option<crate::geo::LatLon> {
+        crate::geo::parse_position(&self.position)
+            .or_else(|| crate::geo::position_from_link(&self.map_link))
+    }
 }
 
 pub fn set_key(set: &str) -> String {
@@ -246,6 +261,7 @@ pub fn locations(doc: &Doc, scenes: &[Scene]) -> Vec<Location> {
                 permit: get(&f, "permit"),
                 directions: get(&f, "directions"),
                 map_link: get(&f, "map_link"),
+                position: get(&f, "position"),
                 set,
             }
         })
@@ -272,6 +288,7 @@ pub fn update_location(doc: &Doc, set: &str, patch: &LocationPatch) -> Result<()
             ("permit", &patch.permit),
             ("directions", &patch.directions),
             ("map_link", &patch.map_link),
+            ("position", &patch.position),
         ],
     );
     Ok(())

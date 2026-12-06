@@ -4253,6 +4253,7 @@ dependencies = [
  "calamine",
  "chrono",
  "hex",
+ "jiff 1.1.0",
  "pdf-extract",
  "roxmltree",
  "rusqlite",

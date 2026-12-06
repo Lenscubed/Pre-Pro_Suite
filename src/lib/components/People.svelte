@@ -11,6 +11,7 @@
   import { proOn } from "$lib/pro";
   import { proState } from "$lib/proState.svelte";
   import { api, errorText } from "$lib/api";
+  import LocationLookup from "./LocationLookup.svelte";
   import type { CastMember, CrewMember, CrewPatch, Location } from "$lib/types";
   import Cell from "./Cell.svelte";
   import PictureButton from "./PictureButton.svelte";
@@ -157,11 +158,11 @@
             {#each locations as l (l.set)}
               <tr>
                 <td class="strong">{l.set} <PictureButton target="location:{l.set}" title={l.set} /></td>
-                <td><Cell value={l.address} placeholder="Where you'll film" label="Address of {l.set}" onsave={(v) => load(api.updateLocation(l.set, { address: v }), (x) => (locations = x))} /></td>
+                <td><div class="with-tool"><Cell value={l.address} placeholder="Where you'll film" label="Address of {l.set}" onsave={(v) => load(api.updateLocation(l.set, { address: v }), (x) => (locations = x))} /><LocationLookup kind="map" location={l} onchange={(x) => (locations = x)} /></div></td>
                 <td><Cell value={l.contact} placeholder="Who to ask" label="Contact for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { contact: v }), (x) => (locations = x))} /></td>
                 <td><Cell value={l.phone} placeholder="Phone" label="Phone for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { phone: v }), (x) => (locations = x))} /></td>
                 <td><Cell value={l.parking} placeholder="Parking" label="Parking at {l.set}" onsave={(v) => load(api.updateLocation(l.set, { parking: v }), (x) => (locations = x))} /></td>
-                <td><Cell value={l.hospital} placeholder="Name and address" label="Nearest hospital to {l.set}" onsave={(v) => load(api.updateLocation(l.set, { hospital: v }), (x) => (locations = x))} /></td>
+                <td><div class="with-tool"><Cell value={l.hospital} placeholder="Name and address" label="Nearest hospital to {l.set}" onsave={(v) => load(api.updateLocation(l.set, { hospital: v }), (x) => (locations = x))} /><LocationLookup kind="hospital" location={l} onchange={(x) => (locations = x)} /></div></td>
                 {#if packets}
                   <td><Cell value={l.permit} placeholder="Permit number" label="Permit for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { permit: v }), (x) => (locations = x))} /></td>
                   <td><Cell value={l.directions} placeholder="Gate, door, floor…" label="How to get into {l.set}" onsave={(v) => load(api.updateLocation(l.set, { directions: v }), (x) => (locations = x))} /></td>
@@ -192,4 +193,6 @@
   .n { width: 3.5rem; }
   .add { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 0.5rem; margin-bottom: 1rem; }
   .btn.small { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
+  .with-tool { display: flex; align-items: center; gap: 0.2rem; }
+  .with-tool > :global(:first-child) { flex: 1; min-width: 0; }
 </style>

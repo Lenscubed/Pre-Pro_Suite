@@ -69,6 +69,11 @@ fn fields(kind: ListKind) -> &'static [FieldDef] {
         f("parking", "Parking", &["parking"]),
         f("hospital", "Nearest hospital", &["hospital", "emergency"]),
         f("permit", "Permit", &["permit"]),
+        f(
+            "position",
+            "Map position",
+            &["position", "coordinates", "gps", "lat"],
+        ),
         f("map_link", "Map link", &["map", "link", "url"]),
         f("notes", "Notes", &["notes", "comments"]),
     ];
@@ -391,6 +396,7 @@ impl Workspace {
                             permit: get(row, "permit"),
                             directions: None,
                             map_link: get(row, "map_link"),
+                            position: get(row, "position"),
                         },
                     )?;
                     if existed {

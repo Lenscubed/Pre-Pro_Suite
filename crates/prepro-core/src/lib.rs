@@ -24,6 +24,7 @@ pub mod error;
 pub mod fdx;
 pub mod folder;
 pub mod fountain;
+pub mod geo;
 pub mod images;
 pub mod index;
 pub mod layout;
@@ -54,6 +55,7 @@ pub use access::{Access, CrewRole, crew_roles};
 pub use board::{Board, BoardDay, BoardStrip, SceneStrip};
 pub use callsheet::{
     CallSheet, CallTimes, CallTimesPatch, CastCall, CastCallPatch, CrewCall, DayNeeds, DayPlan,
+    SunTimes,
 };
 pub use catalog::{Catalog, Element};
 pub use categories::{CategoryStyle, Marking, default_palette};

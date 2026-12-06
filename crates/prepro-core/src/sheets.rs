@@ -209,6 +209,7 @@ impl Workspace {
                 "Permit",
                 "Directions",
                 "Map link",
+                "Map position",
                 "Notes",
                 "Scenes",
             ],
@@ -225,6 +226,7 @@ impl Workspace {
                         l.permit.clone(),
                         l.directions.clone(),
                         l.map_link.clone(),
+                        l.position.clone(),
                         l.notes.clone(),
                         l.scenes.join(", "),
                     ]

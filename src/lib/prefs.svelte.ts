@@ -36,6 +36,8 @@ class Prefs {
   modelOffered = $state<boolean>(load("prepro.modelOffered", false));
   /** Tint the script page in the color of the revision in progress. */
   revisionTint = $state<boolean>(load("prepro.revisionTint", true));
+  /** Address, hospital, and weather lookups online (OpenStreetMap, US weather). Off until turned on. */
+  onlineLookups = $state<boolean>(load("prepro.onlineLookups", false));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
@@ -46,6 +48,7 @@ class Prefs {
     localStorage.setItem("prepro.autoUpdate", JSON.stringify(this.autoUpdate));
     localStorage.setItem("prepro.modelOffered", JSON.stringify(this.modelOffered));
     localStorage.setItem("prepro.revisionTint", JSON.stringify(this.revisionTint));
+    localStorage.setItem("prepro.onlineLookups", JSON.stringify(this.onlineLookups));
   }
 
   toggleTheme() {

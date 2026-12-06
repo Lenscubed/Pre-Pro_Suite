@@ -119,6 +119,36 @@ pub struct CallSheet {
     /// estimates, when every scene of the day has one and a call time is set.
     #[serde(default)]
     pub plan: Option<DayPlan>,
+    /// Sunrise and sunset worked out from the first location with a map
+    /// position and the day's date, written like the call times.
+    #[serde(default)]
+    pub sun: Option<SunTimes>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SunTimes {
+    pub sunrise: String,
+    pub sunset: String,
+    /// The location they were worked out for.
+    pub set: String,
+}
+
+/// Sunrise and sunset for the day at the first location that has a position.
+pub fn sun_times(
+    date: &str,
+    zone: &str,
+    locations: &[Location],
+    twelve_hour: bool,
+) -> Option<SunTimes> {
+    let (l, at) = locations.iter().find_map(|l| l.lat_lon().map(|p| (l, p)))?;
+    let (rise, set) = crate::geo::sun_utc(date, at)?;
+    let off = crate::geo::utc_offset(date, zone, at) as f64;
+    let local = |m: f64| format_time((m + off).round().rem_euclid(1440.0) as u32, twelve_hour);
+    Some(SunTimes {
+        sunrise: local(rise),
+        sunset: local(set),
+        set: l.set.clone(),
+    })
 }
 
 /// The day worked out from scene time estimates.
@@ -316,7 +346,7 @@ impl Workspace {
                 .collect()
         };
         let all_locations = self.locations();
-        let locations = sets
+        let locations: Vec<Location> = sets
             .iter()
             .filter_map(|k| all_locations.iter().find(|l| &l.set == k).cloned())
             .collect();
@@ -408,8 +438,15 @@ impl Workspace {
             notes: f("notes"),
         };
         let plan = plan_day(&times, &scenes);
+        let info = self.production_info();
+        // Written like the call times; 12-hour unless they're typed as 24-hour.
+        let twelve = parse_time(&times.crew_call)
+            .or_else(|| parse_time(&times.shoot_call))
+            .is_none_or(|(_, ampm)| ampm);
+        let sun = sun_times(&d.date, &info.time_zone, &locations, twelve);
         Ok(CallSheet {
             plan,
+            sun,
             day,
             day_number: d.number,
             day_count: board
@@ -428,7 +465,7 @@ impl Workspace {
             cast,
             crew,
             needs,
-            info: self.production_info(),
+            info,
             key_contacts: self.key_contacts(),
         })
     }
@@ -595,6 +632,7 @@ mod tests {
             &LocationPatch {
                 address: Some("12 Elm St".into()),
                 hospital: Some("St. Mary's".into()),
+                map_link: Some("https://maps.google.com/?q=45.5231,-122.6765".into()),
                 ..Default::default()
             },
         )
@@ -660,6 +698,20 @@ mod tests {
         assert_eq!(sheet.crew[0].call, "6:00 AM");
         assert_eq!(sheet.needs.len(), 1);
         assert_eq!(sheet.needs[0].items, ["REVOLVER"]);
+        // Portland in January, from the map link, with no time zone set yet
+        // (a guess from the longitude): about 7:51 AM and 4:40 PM.
+        let sun = sheet.sun.clone().unwrap();
+        assert_eq!(sun.set, "KITCHEN");
+        assert!(
+            sun.sunrise.starts_with("7:5") && sun.sunrise.ends_with("AM"),
+            "{}",
+            sun.sunrise
+        );
+        assert!(
+            sun.sunset.starts_with("4:") && sun.sunset.ends_with("PM"),
+            "{}",
+            sun.sunset
+        );
 
         // Survives reopening.
         drop(ws);

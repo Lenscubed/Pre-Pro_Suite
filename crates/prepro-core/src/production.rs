@@ -42,6 +42,10 @@ pub struct ProductionInfo {
     /// A banner picture across the top of Home: a blob hash, or empty.
     #[serde(default)]
     pub banner: String,
+    /// Where the shoot happens, as a time zone name ("America/Los_Angeles"),
+    /// for sunrise and sunset. Filled from the computer when empty.
+    #[serde(default)]
+    pub time_zone: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -58,6 +62,8 @@ pub struct ProductionInfoPatch {
     /// set with `set_production_banner`.
     #[serde(default)]
     pub banner: Option<String>,
+    #[serde(default)]
+    pub time_zone: Option<String>,
 }
 
 /// Someone everyone may need to reach on a shoot day.
@@ -115,6 +121,7 @@ fn info(doc: &Doc) -> ProductionInfo {
         icon: get(&f, "icon"),
         color: get(&f, "color"),
         banner: get(&f, "banner"),
+        time_zone: get(&f, "time_zone"),
     }
 }
 
@@ -173,6 +180,7 @@ impl Workspace {
                 ("email", &patch.email),
                 ("icon", &patch.icon),
                 ("color", &patch.color),
+                ("time_zone", &patch.time_zone),
                 (
                     "banner",
                     &patch.banner.as_ref().filter(|b| b.is_empty()).cloned(),
