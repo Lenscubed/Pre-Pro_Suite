@@ -13,7 +13,7 @@
   import ScriptView from "$lib/components/ScriptView.svelte";
   import Welcome from "$lib/components/Welcome.svelte";
   import type { ProjectSummary } from "$lib/types";
-  import { api } from "$lib/api";
+  import { api, inDesktopApp } from "$lib/api";
   import { proOn } from "$lib/pro";
   import { proState } from "$lib/proState.svelte";
   import { isEditing, listenForRemoteChanges, remote } from "$lib/remote.svelte";
@@ -26,6 +26,7 @@
   import { sectionStyle } from "$lib/sections";
   import { back } from "$lib/nav.svelte";
   import { setProductionName } from "$lib/fileNames";
+  import { rememberProduction } from "$lib/recent";
 
   let summary = $state<ProjectSummary | null>(null);
   let nav = $state<Nav | null>(null);
@@ -53,6 +54,10 @@
   let waiting = false;
 
   $effect(() => setProductionName(summary?.title ?? ""));
+  // Remember it for the start screen (not the demo productions in a browser).
+  $effect(() => {
+    if (summary && inDesktopApp) rememberProduction(summary.path, summary.title);
+  });
 
   // Each page takes its Home card's color, pop-ups included.
   $effect(() => {
