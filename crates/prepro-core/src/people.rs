@@ -246,6 +246,14 @@ pub fn locations(doc: &Doc, scenes: &[Scene]) -> Vec<Location> {
         }
         by_set.entry(key).or_default().push(s.number.clone());
     }
+    // Sets people dragged into place come first, in that order; the rest
+    // follow in script order.
+    let placed = |set: &String| {
+        get(&read(&txn, &map, set), "order")
+            .parse::<u32>()
+            .unwrap_or(u32::MAX)
+    };
+    order.sort_by_key(|s| placed(s));
     order
         .into_iter()
         .map(|set| {
@@ -317,15 +325,20 @@ pub struct CrewPatch {
     pub email: Option<String>,
 }
 
-/// Crew sorted by department, then role, then name.
+/// Crew in the order people dragged them into; anyone not placed yet
+/// follows, sorted by department, then role, then name.
 pub fn crew(doc: &Doc) -> Vec<CrewMember> {
     let map = doc.get_or_insert_map(CREW);
     let txn = doc.transact();
+    let mut placed: HashMap<Uuid, u32> = HashMap::new();
     let mut out: Vec<CrewMember> = map
         .keys(&txn)
         .filter_map(|k| {
             let id = Uuid::parse_str(k).ok()?;
             let f = read(&txn, &map, k);
+            if let Ok(n) = get(&f, "order").parse::<u32>() {
+                placed.insert(id, n);
+            }
             Some(CrewMember {
                 id,
                 name: get(&f, "name"),
@@ -338,6 +351,7 @@ pub fn crew(doc: &Doc) -> Vec<CrewMember> {
         .collect();
     out.sort_by_key(|c| {
         (
+            placed.get(&c.id).copied().unwrap_or(u32::MAX),
             c.department.to_lowercase(),
             c.role.to_lowercase(),
             c.name.to_lowercase(),
@@ -390,7 +404,73 @@ pub fn remove_crew(doc: &Doc, id: Uuid) -> bool {
         .is_some()
 }
 
+/// Saves a dragged order: each key's position, counted from 1, under `field`.
+fn save_order(doc: &Doc, map: &MapRef, keys: &[String], field: &str) {
+    for (i, k) in keys.iter().enumerate() {
+        write(doc, map, k, &[(field, &Some((i + 1).to_string()))]);
+    }
+}
+
 impl crate::workspace::Workspace {
+    /// Puts the cast in this order, numbering them 1, 2, 3… (the cast ID
+    /// numbers on call sheets), and fixes those numbers.
+    pub fn reorder_cast(&mut self, elements: &[Uuid]) -> Result<Vec<CastMember>> {
+        let current = self.cast_list()?;
+        let mut keys: Vec<String> = elements
+            .iter()
+            .filter(|e| current.iter().any(|c| c.element.id == **e))
+            .map(Uuid::to_string)
+            .collect();
+        // Anyone left out keeps their place after the ones given.
+        for c in &current {
+            let k = c.element.id.to_string();
+            if !keys.contains(&k) {
+                keys.push(k);
+            }
+        }
+        let map = self.catalog.doc().get_or_insert_map(CAST);
+        save_order(self.catalog.doc(), &map, &keys, "number");
+        self.persist_catalog()?;
+        self.cast_list()
+    }
+
+    pub fn reorder_crew(&mut self, ids: &[Uuid]) -> Result<Vec<CrewMember>> {
+        let current = self.crew();
+        let mut keys: Vec<String> = ids
+            .iter()
+            .filter(|i| current.iter().any(|c| c.id == **i))
+            .map(Uuid::to_string)
+            .collect();
+        for c in &current {
+            let k = c.id.to_string();
+            if !keys.contains(&k) {
+                keys.push(k);
+            }
+        }
+        let map = self.catalog.doc().get_or_insert_map(CREW);
+        save_order(self.catalog.doc(), &map, &keys, "order");
+        self.persist_catalog()?;
+        Ok(self.crew())
+    }
+
+    pub fn reorder_locations(&mut self, sets: &[String]) -> Result<Vec<Location>> {
+        let current = self.locations();
+        let mut keys: Vec<String> = sets
+            .iter()
+            .map(|s| set_key(s))
+            .filter(|k| current.iter().any(|l| &l.set == k))
+            .collect();
+        for l in &current {
+            if !keys.contains(&l.set) {
+                keys.push(l.set.clone());
+            }
+        }
+        let map = self.catalog.doc().get_or_insert_map(LOCATIONS);
+        save_order(self.catalog.doc(), &map, &keys, "order");
+        self.persist_catalog()?;
+        Ok(self.locations())
+    }
+
     fn all_scenes(&self) -> Vec<Scene> {
         self.script_ids()
             .into_iter()
@@ -565,6 +645,52 @@ mod tests {
         assert_eq!(l[0].scenes, ["1", "3"]);
         assert_eq!(l[0].address, "12 Elm St");
         assert_eq!(l[1].address, "");
+
+        // Dragged order wins over script order.
+        let map = doc.get_or_insert_map(LOCATIONS);
+        save_order(&doc, &map, &["STREET".into()], "order");
+        let l = locations(&doc, &scenes);
+        assert_eq!(
+            (l[0].set.as_str(), l[1].set.as_str()),
+            ("STREET", "KITCHEN")
+        );
+        assert_eq!(l[1].address, "12 Elm St");
+    }
+
+    #[test]
+    fn dragged_order_for_crew_and_cast() {
+        let doc = Doc::new();
+        let p = |n: &str, d: &str| CrewPatch {
+            name: Some(n.into()),
+            department: Some(d.into()),
+            ..Default::default()
+        };
+        let a = add_crew(&doc, &p("Ana", "Camera")).unwrap();
+        let b = add_crew(&doc, &p("Bo", "Art")).unwrap();
+        let names = |doc: &Doc| crew(doc).iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&doc), ["Bo", "Ana"]);
+        let map = doc.get_or_insert_map(CREW);
+        save_order(&doc, &map, &[a.to_string(), b.to_string()], "order");
+        let c = add_crew(&doc, &p("Cy", "Art")).unwrap();
+        assert_eq!(names(&doc), ["Ana", "Bo", "Cy"]);
+        let _ = c;
+
+        let (m, h) = (el("MARA"), el("HALE"));
+        let els = [m.clone(), h.clone()];
+        let u = [usage(&m, &["1", "2"], 16), usage(&h, &["1"], 8)];
+        assert_eq!(cast_list(&doc, &els, &u)[0].element.name, "MARA");
+        let map = doc.get_or_insert_map(CAST);
+        save_order(&doc, &map, &[h.id.to_string(), m.id.to_string()], "number");
+        let list = cast_list(&doc, &els, &u);
+        assert_eq!(
+            (
+                list[0].element.name.as_str(),
+                list[0].number,
+                list[0].number_fixed
+            ),
+            ("HALE", 1, true)
+        );
+        assert_eq!(list[1].number, 2);
     }
 
     #[test]

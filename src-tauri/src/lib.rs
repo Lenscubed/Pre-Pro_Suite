@@ -682,6 +682,29 @@ fn remove_crew(state: State<AppState>, id: String) -> CmdResult<Vec<CrewMember>>
 }
 
 #[tauri::command]
+fn reorder_cast(state: State<AppState>, elements: Vec<String>) -> CmdResult<Vec<CastMember>> {
+    let ids = elements
+        .iter()
+        .map(|e| parse_id(e))
+        .collect::<CmdResult<Vec<_>>>()?;
+    with_ws(&state, |ws| ws.reorder_cast(&ids))
+}
+
+#[tauri::command]
+fn reorder_crew(state: State<AppState>, ids: Vec<String>) -> CmdResult<Vec<CrewMember>> {
+    let ids = ids
+        .iter()
+        .map(|e| parse_id(e))
+        .collect::<CmdResult<Vec<_>>>()?;
+    with_ws(&state, |ws| ws.reorder_crew(&ids))
+}
+
+#[tauri::command]
+fn reorder_locations(state: State<AppState>, sets: Vec<String>) -> CmdResult<Vec<Location>> {
+    with_ws(&state, |ws| ws.reorder_locations(&sets))
+}
+
+#[tauri::command]
 fn production_info(state: State<AppState>) -> CmdResult<prepro_core::ProductionInfo> {
     with_ws(&state, |ws| Ok(ws.production_info()))
 }
@@ -1262,6 +1285,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            reorder_cast,
+            reorder_crew,
+            reorder_locations,
             lookups::lookup_address,
             lookups::find_hospitals,
             lookups::fetch_forecast,

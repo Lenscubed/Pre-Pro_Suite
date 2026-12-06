@@ -27,7 +27,7 @@
   let error = $state("");
   let notice = $state("");
   let draft = $state<EquipmentPatch>({ department: "", name: "", quantity: "1" });
-  let fromCategory = $state("props");
+  let fromCategory = $state("*");
 
   const DEPARTMENTS = ["Camera", "Grip and electric", "Sound", "Art", "Wardrobe", "Makeup and hair", "Special effects", "Transport", "Production"];
   /** Which department usually supplies each breakdown category. */
@@ -74,6 +74,19 @@
 
   async function fill() {
     try {
+      if (fromCategory === "*") {
+        // Everything: each category under the department that usually supplies it.
+        let added = 0;
+        // People (extras, stunts) aren't equipment, so they're left out here.
+        for (const c of categories.filter((c) => SUPPLIER[c.id] && c.id !== "stunts")) {
+          const r = await api.equipmentFromBreakdown(c.id, SUPPLIER[c.id] ?? "Production");
+          items = r.items;
+          added += r.added;
+        }
+        notice = added ? `Added ${added} ${added === 1 ? "item" : "items"} from the breakdown, each under its usual department.` : "Everything accepted in the breakdown is already on the list.";
+        error = "";
+        return;
+      }
       const dept = SUPPLIER[fromCategory] ?? "Production";
       const r = await api.equipmentFromBreakdown(fromCategory, dept);
       items = r.items;
@@ -112,7 +125,7 @@
     </form>
     <div class="fill">
       <span class="small muted">Or start from your breakdown:</span>
-      <Select bind:value={fromCategory} label="Breakdown category to add" options={categories.map((c) => ({ value: c.id, label: c.label }))} />
+      <Select bind:value={fromCategory} label="Breakdown category to add" options={[{ value: "*", label: "Everything" }, ...categories.map((c) => ({ value: c.id, label: c.label }))]} />
       <button class="btn" onclick={fill} title="Adds a row for every accepted element of this category that isn't on the list yet">Add from breakdown</button>
       {#if notice}<span class="small ok" role="status">{notice}</span>{/if}
     </div>

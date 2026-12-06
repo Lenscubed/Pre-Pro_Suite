@@ -55,6 +55,35 @@ pub struct SceneShots {
 }
 
 /// A, B, … Z, AA, AB…
+/// Shot sizes as (short form, full name). The shot list shows the short form.
+pub const SHOT_SIZES: [(&str, &str); 11] = [
+    ("EWS", "Extreme wide shot"),
+    ("WS", "Wide shot"),
+    ("FS", "Full shot"),
+    ("MWS", "Medium wide shot"),
+    ("MS", "Medium shot"),
+    ("MCU", "Medium close-up"),
+    ("CU", "Close-up"),
+    ("ECU", "Extreme close-up"),
+    ("INS", "Insert"),
+    ("OTS", "Over the shoulder"),
+    ("2S", "Two shot"),
+];
+
+/// The short form of a size: "Close-up" and "cu" are both "CU". Anything
+/// else someone typed stays as written.
+pub fn short_size(v: &str) -> String {
+    let squash = |x: &str| {
+        let x = x.trim().to_lowercase();
+        x.strip_suffix(" shot").map(str::to_owned).unwrap_or(x)
+    };
+    let t = squash(v);
+    SHOT_SIZES
+        .iter()
+        .find(|(s, f)| s.to_lowercase() == t || squash(f) == t)
+        .map_or_else(|| v.trim().to_owned(), |(s, _)| (*s).to_owned())
+}
+
 fn letters(mut n: usize) -> String {
     let mut s = Vec::new();
     loop {
@@ -297,6 +326,16 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shot_sizes_shorten() {
+        assert_eq!(short_size("Close-up"), "CU");
+        assert_eq!(short_size("wide"), "WS");
+        assert_eq!(short_size("Wide shot"), "WS");
+        assert_eq!(short_size("mcu"), "MCU");
+        assert_eq!(short_size("Cowboy"), "Cowboy");
+        assert_eq!(short_size(""), "");
+    }
 
     #[test]
     fn letters_count_like_columns() {

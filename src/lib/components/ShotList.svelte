@@ -10,6 +10,8 @@
   import { api, errorText } from "$lib/api";
   import { STRIP_KINDS, sceneNum, stripKind } from "$lib/strips";
   import type { SceneShots, Shot, ShotPatch } from "$lib/types";
+  import Select from "./Select.svelte";
+  import { SHOT_SIZES, fullSize, shortSize } from "$lib/shotSizes";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
   import CommentButton from "./CommentButton.svelte";
@@ -44,7 +46,13 @@
   const shown = $derived(onlyPlanned ? list.filter((s) => s.shots.length) : list);
 
   // Common choices; any text can be typed instead.
-  const SIZES = ["Extreme wide", "Wide", "Full", "Medium wide", "Medium", "Medium close-up", "Close-up", "Extreme close-up", "Insert", "Over the shoulder", "Two shot"];
+  /** Full names in the menu, short forms in the box; a size typed in an older version stays as a choice. */
+  function sizeOptions(current: string) {
+    const opts = SHOT_SIZES.map(([s, f]) => ({ value: s, label: `${f} (${s})`, short: s }));
+    const v = shortSize(current);
+    const extra = v && !SHOT_SIZES.some(([s]) => s === v) ? [{ value: v, label: v }] : [];
+    return [{ value: "", label: "No size", short: "—" }, ...opts, ...extra];
+  }
   const ANGLES = ["Eye level", "Low angle", "High angle", "Overhead", "Dutch angle", "Point of view"];
   const MOVES = ["Static", "Pan", "Tilt", "Dolly", "Tracking", "Handheld", "Gimbal", "Crane", "Zoom"];
 
@@ -66,7 +74,6 @@
   </header>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-  <datalist id="shot-sizes">{#each SIZES as v}<option value={v}></option>{/each}</datalist>
   <datalist id="shot-angles">{#each ANGLES as v}<option value={v}></option>{/each}</datalist>
   <datalist id="shot-moves">{#each MOVES as v}<option value={v}></option>{/each}</datalist>
 
@@ -81,7 +88,7 @@
       <ul>
         {#each orphans as x (x.id)}
           <li>
-            <span class="strong">{[x.size, x.angle, x.movement].filter(Boolean).join(", ") || "Shot"}</span>
+            <span class="strong">{[shortSize(x.size), x.angle, x.movement].filter(Boolean).join(", ") || "Shot"}</span>
             {#if x.description}<span class="muted">· {x.description}</span>{/if}
             <button class="btn ghost small" aria-label="Remove this shot" onclick={() => run(api.removeShot(x.id))}><Trash2 size={15} /></button>
           </li>
@@ -106,7 +113,7 @@
               <tr class:filmed={x.done}>
                 <td class="c"><input type="checkbox" checked={x.done} aria-label="Shot {x.number} filmed" onchange={(e) => save(x, { done: (e.currentTarget as HTMLInputElement).checked })} /></td>
                 <td class="strong">{x.number}</td>
-                <td><Cell value={x.size} placeholder="Size" label="Size of shot {x.number}" list="shot-sizes" onsave={(v) => save(x, { size: v })} /></td>
+                <td title={x.size ? fullSize(x.size) : ""}><Select class="size-pick" value={shortSize(x.size)} placeholder="Size" label="Size of shot {x.number}" options={sizeOptions(x.size)} onchange={(v) => save(x, { size: v })} /></td>
                 <td><Cell value={x.angle} placeholder="Angle" label="Angle of shot {x.number}" list="shot-angles" onsave={(v) => save(x, { angle: v })} /></td>
                 <td><Cell value={x.movement} placeholder="Movement" label="Movement of shot {x.number}" list="shot-moves" onsave={(v) => save(x, { movement: v })} /></td>
                 <td><Cell value={x.lens} placeholder="e.g. 35mm" label="Lens of shot {x.number}" width="5.5rem" onsave={(v) => save(x, { lens: v })} /></td>

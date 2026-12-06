@@ -271,6 +271,8 @@ function board(): Board {
   return { days, unscheduled: all.filter((s) => !scheduled.has(s.sid)) };
 }
 
+const cmp = (a: number, b: number) => (a < b ? -1 : a > b ? 1 : 0);
+
 function writeRecord(store: Record<string, Record<string, string>>, key: string, patch: object) {
   const r = (store[key] ??= {});
   for (const [k, v] of Object.entries(patch)) if (typeof v === "string") r[k] = v.trim();
@@ -367,6 +369,8 @@ function locationList(): Location[] {
       if (!scenesBySet[key]) order.push(key);
       (scenesBySet[key] ??= []).push(s.number);
     }
+  const placed = (set: string) => (Number(p.locations[set]?.order) > 0 ? Number(p.locations[set].order) : Infinity);
+  order.sort((a, b) => cmp(placed(a), placed(b)));
   return order.map((set) => {
     const r = p.locations[set] ?? {};
     return { set, scenes: scenesBySet[set], address: r.address ?? "", contact: r.contact ?? "", phone: r.phone ?? "", parking: r.parking ?? "", hospital: r.hospital ?? "", notes: r.notes ?? "", permit: r.permit ?? "", directions: r.directions ?? "", map_link: r.map_link ?? "", position: r.position ?? "" };
@@ -404,9 +408,17 @@ function commentTarget(id: string): string {
 }
 
 function crewList(): CrewMember[] {
-  return Object.entries(need().crew)
+  const crew = need().crew;
+  const placed = (id: string) => (Number(crew[id]?.order) > 0 ? Number(crew[id].order) : Infinity);
+  return Object.entries(crew)
     .map(([id, r]) => ({ id, name: r.name ?? "", role: r.role ?? "", department: r.department ?? "", phone: r.phone ?? "", email: r.email ?? "" }))
-    .sort((a, b) => a.department.localeCompare(b.department) || a.role.localeCompare(b.role) || a.name.localeCompare(b.name));
+    .sort((a, b) => cmp(placed(a.id), placed(b.id)) || a.department.localeCompare(b.department) || a.role.localeCompare(b.role) || a.name.localeCompare(b.name));
+}
+
+/** Saves a dragged order like the core: positions from 1, anyone left out after. */
+function saveOrder(records: Record<string, Record<string, string>>, given: string[], all: string[], field: string) {
+  const keys = [...given.filter((k) => all.includes(k)), ...all.filter((k) => !given.includes(k))];
+  keys.forEach((k, i) => writeRecord(records, k, { [field]: String(i + 1) }));
 }
 
 function dayOutOfDays(): DayOutOfDays {
@@ -1063,6 +1075,18 @@ export const mock = {
     if (patch.name !== undefined && !patch.name.trim()) throw new Error("a crew member needs a name");
     writeRecord(need().crew, id, patch);
     return crewList();
+  },
+  reorder_cast({ elements }: { elements: string[] }): CastMember[] {
+    saveOrder(need().cast, elements, castList().map((c) => c.element.id), "number");
+    return castList();
+  },
+  reorder_crew({ ids }: { ids: string[] }): CrewMember[] {
+    saveOrder(need().crew, ids, crewList().map((c) => c.id), "order");
+    return crewList();
+  },
+  reorder_locations({ sets }: { sets: string[] }): Location[] {
+    saveOrder(need().locations, sets.map((s) => s.trim().toUpperCase()), locationList().map((l) => l.set), "order");
+    return locationList();
   },
   remove_crew({ id }: { id: string }): CrewMember[] {
     delete need().crew[id];

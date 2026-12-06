@@ -7,6 +7,8 @@
     disabled?: boolean;
     /** Hover help for this choice. */
     title?: string;
+    /** Shown in the closed box instead of the label ("CU" for "Close-up (CU)"). */
+    short?: string;
   }
 </script>
 
@@ -174,7 +176,7 @@
   {#if trigger}
     {@render trigger()}
   {:else}
-    <span class="value">{current?.label ?? placeholder}</span>
+    <span class="value">{current?.short ?? current?.label ?? placeholder}</span>
     <ChevronDown size={15} aria-hidden="true" />
   {/if}
 </button>

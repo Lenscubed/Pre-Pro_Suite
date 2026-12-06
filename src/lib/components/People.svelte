@@ -12,6 +12,8 @@
   import { proState } from "$lib/proState.svelte";
   import { api, errorText } from "$lib/api";
   import LocationLookup from "./LocationLookup.svelte";
+  import DragHandle from "./DragHandle.svelte";
+  import { RowDrag, moved } from "$lib/rowDrag.svelte";
   import type { CastMember, CrewMember, CrewPatch, Location } from "$lib/types";
   import Cell from "./Cell.svelte";
   import PictureButton from "./PictureButton.svelte";
@@ -50,6 +52,20 @@
     void load(api.locations(), (v) => (locations = v));
   });
 
+  // Drag to reorder. Cast order is the cast ID numbers, so dragging renumbers.
+  const castDrag = new RowDrag(() => cast.length, (a, b) => {
+    cast = moved(cast, a, b);
+    void load(api.reorderCast(cast.map((c) => c.element.id)), (x) => (cast = x));
+  });
+  const crewDrag = new RowDrag(() => crew.length, (a, b) => {
+    crew = moved(crew, a, b);
+    void load(api.reorderCrew(crew.map((c) => c.id)), (x) => (crew = x));
+  });
+  const locDrag = new RowDrag(() => locations.length, (a, b) => {
+    locations = moved(locations, a, b);
+    void load(api.reorderLocations(locations.map((l) => l.set)), (x) => (locations = x));
+  });
+
   function reloadAll() {
     void load(api.castList(), (v) => (cast = v));
     void load(api.crew(), (v) => (crew = v));
@@ -63,8 +79,8 @@
   }
 
   const tabs = [
-    { id: "cast", label: "Cast", explain: "Characters from your script and the actors playing them. The cast number is how call sheets refer to each character; the biggest part is 1." },
-    { id: "crew", label: "Crew", explain: "Everyone working behind the camera. Their department and role show on every call sheet." },
+    { id: "cast", label: "Cast", explain: "Characters from your script and the actors playing them. The cast number is how call sheets refer to each character; the biggest part is 1. Drag a row to renumber." },
+    { id: "crew", label: "Crew", explain: "Everyone working behind the camera. Their department and role show on every call sheet, in the order you drag them into." },
     { id: "locations", label: "Locations", explain: "Each set from your script and the real place you'll film it. Call sheets list the address, parking, and nearest hospital." },
   ] as const;
 </script>
@@ -100,10 +116,11 @@
         <p class="muted">No cast yet. Accept cast tags in your script (character names), and they appear here.</p>
       {:else}
         <table>
-          <thead><tr><th class="n">#</th><th>Character</th><th>Actor</th><th>Phone</th><th>Email</th>{#if minors}<th title="Under 18, for the rest and hours warnings">Minor</th>{/if}<th>Scenes</th></tr></thead>
+          <thead><tr><th class="g"></th><th class="n">#</th><th>Character</th><th>Actor</th><th>Phone</th><th>Email</th>{#if minors}<th title="Under 18, for the rest and hours warnings">Minor</th>{/if}<th>Scenes</th></tr></thead>
           <tbody>
-            {#each cast as c (c.element.id)}
-              <tr>
+            {#each cast as c, i (c.element.id)}
+              <tr {...castDrag.row(i)}>
+                <td class="g"><DragHandle drag={castDrag} index={i} label={c.element.name} /></td>
                 <td class="n">
                   <Cell numeric="whole" value={c.number_fixed ? String(c.number) : ""} placeholder={String(c.number)} label="Cast number for {c.element.name}" width="3rem"
                     onsave={(v) => load(api.updateCast(c.element.id, { number: v }), (x) => (cast = x))} />
@@ -133,10 +150,11 @@
         <p class="muted">No crew yet. Add people above.</p>
       {:else}
         <table>
-          <thead><tr><th>Name</th><th>Role</th><th>Department</th><th>Phone</th><th>Email</th><th></th></tr></thead>
+          <thead><tr><th class="g"></th><th>Name</th><th>Role</th><th>Department</th><th>Phone</th><th>Email</th><th></th></tr></thead>
           <tbody>
-            {#each crew as c (c.id)}
-              <tr>
+            {#each crew as c, i (c.id)}
+              <tr {...crewDrag.row(i)}>
+                <td class="g"><DragHandle drag={crewDrag} index={i} label={c.name} /></td>
                 <td class="strong"><Cell value={c.name} label="Name" onsave={(v) => load(api.updateCrew(c.id, { name: v }), (x) => (crew = x))} /></td>
                 <td><Cell value={c.role} placeholder="Role" label="Role of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { role: v }), (x) => (crew = x))} /></td>
                 <td><Cell value={c.department} placeholder="Department" label="Department of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { department: v }), (x) => (crew = x))} /></td>
@@ -153,10 +171,11 @@
         <p class="muted">No sets yet. Import a script; each set in its scene headings appears here.</p>
       {:else}
         <table>
-          <thead><tr><th>Set</th><th>Address</th><th>Contact</th><th>Phone</th><th>Parking</th><th>Nearest hospital</th>{#if packets}<th title="Your filming permit: number, status, or who issued it">Permit</th><th>Getting there</th><th>Map link</th>{/if}<th>Scenes</th></tr></thead>
+          <thead><tr><th class="g"></th><th>Set</th><th>Address</th><th>Contact</th><th>Phone</th><th>Parking</th><th>Nearest hospital</th>{#if packets}<th title="Your filming permit: number, status, or who issued it">Permit</th><th>Getting there</th><th>Map link</th>{/if}<th>Scenes</th></tr></thead>
           <tbody>
-            {#each locations as l (l.set)}
-              <tr>
+            {#each locations as l, i (l.set)}
+              <tr {...locDrag.row(i)}>
+                <td class="g"><DragHandle drag={locDrag} index={i} label={l.set} /></td>
                 <td class="strong">{l.set} <PictureButton target="location:{l.set}" title={l.set} /></td>
                 <td><div class="with-tool"><Cell value={l.address} placeholder="Where you'll film" label="Address of {l.set}" onsave={(v) => load(api.updateLocation(l.set, { address: v }), (x) => (locations = x))} /><LocationLookup kind="map" location={l} onchange={(x) => (locations = x)} /></div></td>
                 <td><Cell value={l.contact} placeholder="Who to ask" label="Contact for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { contact: v }), (x) => (locations = x))} /></td>
@@ -195,4 +214,8 @@
   .btn.small { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
   .with-tool { display: flex; align-items: center; gap: 0.2rem; }
   .with-tool > :global(:first-child) { flex: 1; min-width: 0; }
+  .g { width: 1.6rem; padding-left: 0; padding-right: 0; }
+  tr:global(.dragging) { opacity: 0.4; }
+  tr:global(.drop-before) td { box-shadow: inset 0 2px 0 var(--accent); }
+  tr:global(.drop-after) td { box-shadow: inset 0 -2px 0 var(--accent); }
 </style>

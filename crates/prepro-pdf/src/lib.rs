@@ -459,7 +459,11 @@ pub fn shot_list(production: &str, list: &[SceneShots], paper: Paper) -> Result<
                 "heading": s.scene.heading,
                 "number": s.scene.shown_number(),
                 "color": strip_color(s.scene.int_ext.as_deref(), s.scene.time.as_deref()),
-                "shots": s.shots,
+                "shots": s.shots.iter().map(|x| {
+                    let mut x = x.clone();
+                    x.size = prepro_core::shots::short_size(&x.size);
+                    x
+                }).collect::<Vec<_>>(),
             })
         })
         .collect();

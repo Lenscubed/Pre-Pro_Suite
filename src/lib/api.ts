@@ -159,6 +159,10 @@ export const api = {
   addCrew: (patch: CrewPatch) => call<CrewMember[]>("add_crew", { patch }),
   updateCrew: (id: string, patch: CrewPatch) => call<CrewMember[]>("update_crew", { id, patch }),
   removeCrew: (id: string) => call<CrewMember[]>("remove_crew", { id }),
+  /** Dragged order. Cast order also sets the cast ID numbers (1, 2, 3…). */
+  reorderCast: (elements: string[]) => call<CastMember[]>("reorder_cast", { elements }),
+  reorderCrew: (ids: string[]) => call<CrewMember[]>("reorder_crew", { ids }),
+  reorderLocations: (sets: string[]) => call<Location[]>("reorder_locations", { sets }),
   productionInfo: () => call<ProductionInfo>("production_info"),
   updateProductionInfo: (patch: ProductionInfoPatch) => call<ProductionInfo>("update_production_info", { patch }),
   setProductionBanner: (data: string) => call<ProductionInfo>("set_production_banner", { data }),
