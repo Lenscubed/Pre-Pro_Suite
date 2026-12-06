@@ -86,4 +86,6 @@ pub use storyboard::Frame;
 pub use stripboard::{DayPatch, ShootDay, Strip};
 pub use sync::Applied;
 pub use uuid::Uuid;
-pub use workspace::{CategoryCount, DepartmentItem, ImportResult, ProjectSummary, Workspace};
+pub use workspace::{
+    CategoryCount, DepartmentItem, ImportDraft, ImportResult, ProjectSummary, Workspace,
+};

@@ -173,6 +173,155 @@ pub fn write(doc: &Doc, parsed: &ParsedScript) {
     }
 }
 
+/// What changed when a new draft replaced a script.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraftChanges {
+    /// Paragraphs whose words changed or are new.
+    pub changed: usize,
+    /// Tags carried over from paragraphs that didn't change.
+    pub kept_tags: usize,
+    pub new_scenes: usize,
+    /// Scenes in the old draft with no match in the new one.
+    pub removed_scenes: usize,
+}
+
+fn squash(s: &str) -> String {
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_uppercase()
+}
+
+/// Replaces the script's text with a new draft of it. Paragraphs whose words
+/// didn't change keep their tags and revision star; scene headings that
+/// match (by scene number, else by wording) keep their scene id and number,
+/// so schedules, shot lists, and breakdowns stay linked. Changed paragraphs
+/// get `rev` when a revision is in progress. Never writes words itself.
+pub fn replace_draft(doc: &Doc, parsed: &ParsedScript, rev: Option<&str>) -> DraftChanges {
+    let old = blocks(doc);
+    let mut taken = vec![false; old.len()];
+    let mut out = DraftChanges::default();
+    // Match each new paragraph to an unused old one, searching forward from
+    // the last match first so repeated lines ("MARA") pair up in order.
+    let mut cursor = 0usize;
+    let mut matches: Vec<Option<usize>> = Vec::with_capacity(parsed.elements.len());
+    for e in &parsed.elements {
+        let fits = |b: &Block| {
+            b.kind == e.kind
+                && if e.kind == ElementKind::SceneHeading {
+                    (e.scene_number.is_some() && b.number == e.scene_number)
+                        || squash(&b.text) == squash(&e.text)
+                } else {
+                    b.text == e.text
+                }
+        };
+        let found = (cursor..old.len())
+            .chain(0..cursor.min(old.len()))
+            .find(|&j| !taken[j] && fits(&old[j]));
+        if let Some(j) = found {
+            taken[j] = true;
+            cursor = j + 1;
+        }
+        matches.push(found);
+    }
+    out.removed_scenes = old
+        .iter()
+        .zip(&taken)
+        .filter(|(b, t)| b.kind == ElementKind::SceneHeading && !**t)
+        .count();
+
+    let frag = doc.get_or_insert_xml_fragment(FRAGMENT);
+    let mut placements = Vec::new();
+    {
+        let mut txn = doc.transact_mut();
+        let len = frag.len(&txn);
+        if len > 0 {
+            frag.remove_range(&mut txn, 0, len);
+        }
+        // Every old number stays taken, even a cut scene's, so nothing
+        // renumbers; a new scene goes after the one before it: 12A, 12B.
+        let mut used: HashSet<String> = old
+            .iter()
+            .filter_map(|b| b.number.clone())
+            .chain(
+                parsed
+                    .elements
+                    .iter()
+                    .filter_map(|e| e.scene_number.clone()),
+            )
+            .collect();
+        let mut next = 1u32;
+        let mut prev_number: Option<String> = None;
+        for (i, (e, m)) in parsed.elements.iter().zip(&matches).enumerate() {
+            let el: XmlElementRef = frag.push_back(&mut txn, XmlElementPrelim::empty(e.kind.tag()));
+            let before = m.map(|j| &old[j]);
+            if e.kind == ElementKind::SceneHeading {
+                let (sid, number) = match before {
+                    Some(b) => (
+                        b.sid.clone().unwrap_or_else(|| Uuid::new_v4().to_string()),
+                        e.scene_number
+                            .clone()
+                            .or_else(|| b.number.clone())
+                            .unwrap_or_default(),
+                    ),
+                    None => {
+                        out.new_scenes += 1;
+                        let number = e.scene_number.clone().unwrap_or_else(|| {
+                            let pick = match &prev_number {
+                                Some(p) => (b'A'..=b'Z')
+                                    .map(|c| format!("{p}{}", c as char))
+                                    .find(|n| !used.contains(n)),
+                                None => None,
+                            };
+                            let n = pick.unwrap_or_else(|| {
+                                while used.contains(&next.to_string()) {
+                                    next += 1;
+                                }
+                                next.to_string()
+                            });
+                            used.insert(n.clone());
+                            n
+                        });
+                        (Uuid::new_v4().to_string(), number)
+                    }
+                };
+                el.insert_attribute(&mut txn, "sid", sid);
+                el.insert_attribute(&mut txn, "number", number.clone());
+                prev_number = Some(number);
+            }
+            let same_words = before.is_some_and(|b| b.text == e.text);
+            if let Some(r) = before.and_then(|b| b.rev.clone()) {
+                if same_words {
+                    el.insert_attribute(&mut txn, "rev", r);
+                }
+            }
+            if !same_words && !e.text.trim().is_empty() {
+                out.changed += 1;
+                if let Some(r) = rev {
+                    el.insert_attribute(&mut txn, "rev", r.to_owned());
+                }
+            }
+            if !e.text.is_empty() {
+                el.push_back(&mut txn, XmlTextPrelim::new(e.text.as_str()));
+            }
+            if let Some(b) = before.filter(|_| same_words) {
+                for sp in &b.spans {
+                    if let Some(tag) = &sp.tag {
+                        placements.push(Placement {
+                            block: i,
+                            start: sp.start,
+                            len: utf16_len(&sp.text),
+                            tag: tag.clone(),
+                        });
+                    }
+                }
+            }
+        }
+    }
+    out.kept_tags = place_tags(doc, &placements);
+    out
+}
+
 fn attr<T: ReadTxn>(txn: &T, el: &XmlElementRef, name: &str) -> Option<String> {
     match el.get_attribute(txn, name)? {
         Out::Any(Any::String(s)) => Some(s.to_string()),

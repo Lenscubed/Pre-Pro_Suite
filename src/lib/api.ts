@@ -53,6 +53,7 @@ import type {
   Element,
   ElementPatch,
   ImportResult,
+  ImportDraft,
   Paper,
   ProjectSummary,
   Scene,
@@ -116,6 +117,8 @@ export const api = {
   /** A PDF or Word script, as base64 bytes. */
   newScript: (title: string) => call<ImportResult>("new_script", { title }),
   importScriptFile: (data: string, fileName: string) => call<ImportResult>("import_script_file", { data, fileName }),
+  importDraft: (id: string, source: string) => call<ImportDraft>("import_draft", { id, source }),
+  importDraftFile: (id: string, data: string) => call<ImportDraft>("import_draft_file", { id, data }),
   docState: (id: string) => call<string>("doc_state", { id }),
   applyUpdate: (id: string, update: string) => call<void>("apply_update", { id, update }),
   taggingModelStatus: () => call<TaggingModelStatus>("tagging_model_status"),

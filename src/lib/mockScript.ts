@@ -3,7 +3,7 @@
 // suggester live in crates/prepro-core; this one only handles the basics.
 
 import * as Y from "yjs";
-import type { DepartmentItem, Element, Revision, Scene, SceneTag } from "./types";
+import type { DraftChanges, DepartmentItem, Element, Revision, Scene, SceneTag } from "./types";
 
 const HEADING = /^(INT|EXT|EST|INT\.\/EXT|I\/E)[. ]/i;
 
@@ -110,6 +110,75 @@ export function writeScript(doc: Y.Doc, src: string) {
       frag.push([el]);
     }
   });
+}
+
+/** A new draft over an old one, like script::replace_draft in the core. */
+export function replaceDraft(doc: Y.Doc, src: string, rev: string | null): DraftChanges {
+  const frag = doc.getXmlFragment("script");
+  const old = blocks(doc).map((b) => ({
+    kind: b.kind,
+    text: b.text ? plain(b.text) : "",
+    delta: (b.text?.toDelta() ?? []) as Array<{ insert: string; attributes?: Record<string, unknown> }>,
+    sid: b.el.getAttribute("sid") as string | undefined,
+    number: b.el.getAttribute("number") as string | undefined,
+    rev: b.el.getAttribute("rev") as string | undefined,
+  }));
+  const parsed = looksLikeFdx(src) ? parseFdx(src).blocks : parseFountain(src);
+  const squash = (t: string) => t.split(/\s+/).filter(Boolean).join(" ").toUpperCase();
+  const taken = old.map(() => false);
+  let cursor = 0;
+  const matches = parsed.map((e) => {
+    const fits = (b: (typeof old)[number]) =>
+      b.kind === e.kind && (e.kind === "scene_heading" ? squash(b.text) === squash(e.text) : b.text === e.text);
+    const order = [...old.keys()].slice(cursor).concat([...old.keys()].slice(0, cursor));
+    const j = order.find((k) => !taken[k] && fits(old[k]));
+    if (j === undefined) return null;
+    taken[j] = true;
+    cursor = j + 1;
+    return j;
+  });
+  const out: DraftChanges = { changed: 0, kept_tags: 0, new_scenes: 0, removed_scenes: old.filter((b, j) => b.kind === "scene_heading" && !taken[j]).length };
+  const used = new Set(old.map((b) => b.number).filter((n): n is string => !!n));
+  let next = 1;
+  let prev: string | null = null;
+  doc.transact(() => {
+    frag.delete(0, frag.length);
+    parsed.forEach((e, i) => {
+      const before = matches[i] === null ? null : old[matches[i]!];
+      const el = new Y.XmlElement(e.kind);
+      if (e.kind === "scene_heading") {
+        let number = before?.number;
+        if (!before) {
+          out.new_scenes++;
+          number = prev ? [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((c) => prev + c).find((n) => !used.has(n)) : undefined;
+          if (!number) {
+            while (used.has(String(next))) next++;
+            number = String(next);
+          }
+          used.add(number);
+        }
+        el.setAttribute("sid", before?.sid ?? crypto.randomUUID());
+        el.setAttribute("number", number ?? "");
+        prev = number ?? null;
+      }
+      const same = !!before && before.text === e.text;
+      if (same && before?.rev) el.setAttribute("rev", before.rev);
+      if (!same && e.text.trim()) {
+        out.changed++;
+        if (rev) el.setAttribute("rev", rev);
+      }
+      const t = new Y.XmlText();
+      if (same) {
+        for (const d of before!.delta) {
+          t.insert(t.length, d.insert, d.attributes ?? {});
+          if (d.attributes?.tag) out.kept_tags++;
+        }
+      } else t.insert(0, e.text);
+      el.insert(0, [t]);
+      frag.push([el]);
+    });
+  });
+  return out;
 }
 
 function blocks(doc: Y.Doc) {

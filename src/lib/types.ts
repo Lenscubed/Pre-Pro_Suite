@@ -102,6 +102,17 @@ export interface Revision {
   started: string;
 }
 
+export interface DraftChanges {
+  changed: number;
+  kept_tags: number;
+  new_scenes: number;
+  removed_scenes: number;
+}
+
+export interface ImportDraft extends ImportResult {
+  changes: DraftChanges;
+}
+
 export interface ImportResult {
   document: DocumentMeta;
   scenes: number;

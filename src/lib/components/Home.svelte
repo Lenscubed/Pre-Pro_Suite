@@ -27,6 +27,10 @@
   import { prefs } from "$lib/prefs.svelte";
   import type { ProductionInfo, ProjectSummary } from "$lib/types";
   import ProductionLook from "./ProductionLook.svelte";
+  import Modal from "./Modal.svelte";
+  import Select from "./Select.svelte";
+  import { FileUp } from "@lucide/svelte";
+  import type { ImportDraft } from "$lib/types";
   import { PRODUCTION_ICONS, lookOf } from "$lib/productionLook";
   import { pictureUrl } from "$lib/pictures.svelte";
   import { rememberProduction } from "$lib/recent";
@@ -67,25 +71,70 @@
   onMount(checkSync);
   let fileInput = $state<HTMLInputElement>();
 
+  // A script file waiting for "New draft of an episode, or a new episode?"
+  let pendingFile = $state<File | null>(null);
+  let draftOf = $state("");
+  let asNew = $state(false);
+  let draftNote = $state("");
+
+  /**
+   * Importing into a production that already has a script makes a new draft
+   * of it (tags stay where the words didn't change). With TV episodes on, or
+   * several scripts already, the person picks which, or a new episode.
+   */
   async function importFile(e: Event) {
     const file = (e.currentTarget as HTMLInputElement).files?.[0];
+    if (fileInput) fileInput.value = "";
     if (!file) return;
+    const ext = file.name.toLowerCase().split(".").pop() ?? "";
+    if (ext === "doc") {
+      error = "That's an old Word file: open it in Word and save it as .docx first.";
+      return;
+    }
+    if (!scripts.length) return runImport(file, null);
+    if (proOn(s.pro, "tv_episodes") || scripts.length > 1) {
+      pendingFile = file;
+      draftOf = scripts[0].id;
+      asNew = false;
+      return;
+    }
+    return runImport(file, scripts[0].id);
+  }
+
+  async function runImport(file: File, into: string | null) {
+    pendingFile = null;
     importing = true;
     error = "";
+    draftNote = "";
     try {
       const ext = file.name.toLowerCase().split(".").pop() ?? "";
-      if (ext === "doc") throw new Error("open it in Word and save it as .docx first");
-      const r = ext === "pdf" || ext === "docx"
-        ? await api.importScriptFile(toBase64(new Uint8Array(await file.arrayBuffer())), file.name)
-        : await api.importScript(await file.text(), file.name);
-      await refresh();
-      onnav({ kind: "script", doc: r.document });
+      const binary = ext === "pdf" || ext === "docx";
+      const bytes = async () => toBase64(new Uint8Array(await file.arrayBuffer()));
+      if (into) {
+        // Stay here and say what changed; the script is one click away.
+        const d: ImportDraft = binary ? await api.importDraftFile(into, await bytes()) : await api.importDraft(into, await file.text());
+        draftNote = draftSummary(d);
+        await refresh();
+      } else {
+        const r = binary ? await api.importScriptFile(await bytes(), file.name) : await api.importScript(await file.text(), file.name);
+        await refresh();
+        onnav({ kind: "script", doc: r.document });
+      }
     } catch (err) {
       error = errorText(err);
     } finally {
       importing = false;
-      if (fileInput) fileInput.value = "";
     }
+  }
+
+  function draftSummary(d: ImportDraft): string {
+    const c = d.changes;
+    const parts = [
+      `${c.changed} paragraph${c.changed === 1 ? "" : "s"} changed`,
+      c.new_scenes ? `${c.new_scenes} new scene${c.new_scenes === 1 ? "" : "s"}` : "",
+      c.removed_scenes ? `${c.removed_scenes} scene${c.removed_scenes === 1 ? "" : "s"} cut` : "",
+    ].filter(Boolean);
+    return `New draft: ${parts.join(", ")}. Tags stayed on the words that didn't change.`;
   }
 
   async function startScript() {
@@ -244,14 +293,15 @@
                   <button class="btn small doc" onclick={() => onnav({ kind: "script", doc: d })}>{d.title}</button>
                 {/each}
               {/if}
-              <button class="btn small" onclick={() => fileInput?.click()} disabled={importing}>
-                {importing ? "Importing…" : scripts.length ? "Import another" : "Import a script…"}
+              <button class="btn small" onclick={() => fileInput?.click()} disabled={importing} title={scripts.length ? "Bring in a newer version of the script. Your tags stay where the words didn't change." : undefined}>
+                {importing ? "Importing…" : !scripts.length ? "Import a script…" : proOn(s.pro, "tv_episodes") ? "Import…" : "Import a new draft…"}
               </button>
               {#if !scripts.length}
                 <button class="btn small" onclick={startScript} disabled={importing}>Start a new script</button>
               {/if}
               <input bind:this={fileInput} type="file" accept=".fountain,.spmd,.txt,.fdx,.pdf,.docx,.doc,text/plain" onchange={importFile} hidden />
             </div>
+            {#if draftNote}<p class="small muted" role="status">{draftNote}</p>{/if}
           </PaperworkCard>
         {:else if card.key === "breakdown"}
           {#if scripts.length > 1}
@@ -299,6 +349,32 @@
   <Catalog {palette} onchange={refresh} />
 </div>
 
+{#if pendingFile}
+  {@const file = pendingFile}
+  <Modal title="Import {file.name}" icon={FileUp} onclose={() => (pendingFile = null)}>
+    <div class="choose">
+      <label class="pick">
+        <input type="radio" name="import-as" checked={!asNew} onchange={() => (asNew = false)} />
+        <span>
+          <strong>A new draft of</strong>
+          <Select value={draftOf} label="Which script" options={scripts.map((d) => ({ value: d.id, label: d.title }))} onchange={(v) => { draftOf = v; asNew = false; }} />
+          <span class="small muted">Tags stay where the words didn't change.</span>
+        </span>
+      </label>
+      {#if proOn(s.pro, "tv_episodes")}
+        <label class="pick">
+          <input type="radio" name="import-as" checked={asNew} onchange={() => (asNew = true)} />
+          <span><strong>A new episode</strong> <span class="small muted">Its own script, scheduled with the others.</span></span>
+        </label>
+      {/if}
+    </div>
+    <div class="modal-actions">
+      <button class="btn primary" onclick={() => runImport(file, asNew ? null : draftOf)}>Import</button>
+      <button class="btn ghost" onclick={() => (pendingFile = null)}>Cancel</button>
+    </div>
+  </Modal>
+{/if}
+
 <style>
   .tools .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
   .icon-only { padding: 0.45rem; }
@@ -327,4 +403,8 @@
   .script-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.2rem; }
   .script-actions .btn { padding: 0.3rem 0.8rem; font-size: 0.85rem; }
   .script-actions .doc { border-color: #0090ff; color: #0090ff; }
+  .choose { display: grid; gap: 0.6rem; margin-bottom: 0.9rem; }
+  .pick { display: flex; gap: 0.6rem; align-items: start; padding: 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+  .pick > span { display: grid; gap: 0.35rem; flex: 1; }
+  .modal-actions { display: flex; gap: 0.5rem; }
 </style>

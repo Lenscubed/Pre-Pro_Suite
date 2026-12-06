@@ -67,6 +67,14 @@ pub struct ImportResult {
     pub suggestions: usize,
 }
 
+/// The result of importing a new draft of an existing script.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportDraft {
+    #[serde(flatten)]
+    pub result: ImportResult,
+    pub changes: script::DraftChanges,
+}
+
 /// One department list: elements of a category with where they appear.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DepartmentItem {
@@ -313,6 +321,69 @@ impl Workspace {
         self.import_script(&text, fallback_title)
     }
 
+    /// Imports a new draft of an existing script from a file of any kind we
+    /// read. Unchanged paragraphs keep their tags, matching scenes keep their
+    /// place in schedules and shot lists, and the new text gets suggestions.
+    pub fn import_draft_file(&mut self, id: Uuid, bytes: &[u8]) -> Result<ImportDraft> {
+        self.require(DocumentKind::Script)?;
+        let parsed = if pdf::looks_like_pdf(bytes) {
+            pdf::parse(bytes)?
+        } else if docx::looks_like_docx(bytes) {
+            docx::parse(bytes)?
+        } else {
+            let text =
+                match std::str::from_utf8(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)) {
+                    Ok(t) => t.to_owned(),
+                    Err(_) => bytes.iter().map(|&b| b as char).collect(),
+                };
+            if fdx::looks_like_fdx(&text) {
+                fdx::parse(&text)?
+            } else {
+                fountain::parse(&text)
+            }
+        };
+        self.import_draft(id, parsed)
+    }
+
+    /// Imports a new draft of an existing script from Fountain or .fdx text.
+    pub fn import_draft_text(&mut self, id: Uuid, source: &str) -> Result<ImportDraft> {
+        self.import_draft_file(id, source.as_bytes())
+    }
+
+    fn import_draft(&mut self, id: Uuid, parsed: fountain::ParsedScript) -> Result<ImportDraft> {
+        self.require(DocumentKind::Script)?;
+        if parsed.elements.is_empty() {
+            return Err(Error::Invalid(
+                "that file has no screenplay text in it".into(),
+            ));
+        }
+        let doc = self.script_doc(id)?;
+        let rev = if self.pro_on("revisions") {
+            crate::revisions::revisions(doc).pop().map(|r| r.id)
+        } else {
+            None
+        };
+        let changes = script::replace_draft(doc, &parsed, rev.as_deref());
+        let suggestions = self.suggest_in(id)?;
+        self.save_script(id)?;
+        let document = self
+            .project
+            .manifest()
+            .documents
+            .iter()
+            .find(|d| d.id == id)
+            .cloned()
+            .ok_or_else(|| Error::UnknownDocument(id.to_string()))?;
+        Ok(ImportDraft {
+            result: ImportResult {
+                document,
+                scenes: script::scenes(&self.scripts[&id]).len(),
+                suggestions,
+            },
+            changes,
+        })
+    }
+
     /// Starts an empty script to write from scratch: one blank scene heading
     /// for the writer to fill in.
     pub fn new_script(&mut self, title: &str) -> Result<ImportResult> {
@@ -525,6 +596,38 @@ impl Workspace {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_new_draft_keeps_unchanged_tags_and_scene_ids() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("D"), "D").unwrap();
+        let first = "INT. KITCHEN - NIGHT\n\nMara holds a REVOLVER.\n\nEXT. ROAD - DAY\n\nDust.\n\nINT. BARN - DAY\n\nHay.\n";
+        let id = ws.import_script(first, "s").unwrap().document.id;
+        let before = ws.scenes(id).unwrap();
+        let tagged_before = before[0].tags.len();
+        assert!(tagged_before > 0, "the word list tags the revolver");
+        // The road scene is cut, the barn line changes, a new scene arrives.
+        let second = "INT. KITCHEN - NIGHT\n\nMara holds a REVOLVER.\n\nINT. BARN - DAY\n\nHay and a pitchfork.\n\nEXT. FIELD - DAY\n\nWind.\n";
+        let d = ws.import_draft_text(id, second).unwrap();
+        assert_eq!(d.result.document.id, id);
+        assert_eq!(d.changes.removed_scenes, 1);
+        assert_eq!(d.changes.new_scenes, 1);
+        assert_eq!(
+            d.changes.changed, 3,
+            "barn line, field heading, field action"
+        );
+        let after = ws.scenes(id).unwrap();
+        assert_eq!(after.len(), 3);
+        assert_eq!(after[0].sid, before[0].sid, "kitchen keeps its id");
+        assert_eq!(after[1].sid, before[2].sid, "barn keeps its id");
+        assert_eq!(after[1].number, before[2].number, "and its number");
+        assert_eq!(
+            after[2].number,
+            format!("{}A", before[2].number),
+            "new scenes number after the one before"
+        );
+        assert_eq!(after[0].tags.len(), tagged_before, "unchanged tags stay");
+    }
+
     #[test]
     fn elements_from_tags_are_flagged_once_untagged() {
         let dir = tempfile::tempdir().unwrap();

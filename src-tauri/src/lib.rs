@@ -276,6 +276,31 @@ fn new_script(state: State<AppState>, title: String) -> CmdResult<ImportResult> 
     with_ws(&state, |ws| ws.new_script(&title))
 }
 
+/// Imports a new draft of a script from text (Fountain or .fdx).
+#[tauri::command]
+fn import_draft(
+    state: State<AppState>,
+    id: String,
+    source: String,
+) -> CmdResult<prepro_core::ImportDraft> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.import_draft_text(id, &source))
+}
+
+/// Imports a new draft of a script from a PDF or Word file, as base64 bytes.
+#[tauri::command]
+fn import_draft_file(
+    state: State<AppState>,
+    id: String,
+    data: String,
+) -> CmdResult<prepro_core::ImportDraft> {
+    let id = parse_id(&id)?;
+    let bytes = B64
+        .decode(data)
+        .map_err(|_| "that file arrived damaged; try again".to_string())?;
+    with_ws(&state, |ws| ws.import_draft_file(id, &bytes))
+}
+
 /// Imports a PDF or Word script, sent as base64 bytes.
 #[tauri::command]
 fn import_script_file(
@@ -1249,6 +1274,8 @@ pub fn run() {
             cancel_revision,
             unused_elements,
             orphan_shots,
+            import_draft,
+            import_draft_file,
             list_episodes,
             set_episode,
             day_out_of_days,

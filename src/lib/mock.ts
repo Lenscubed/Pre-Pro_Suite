@@ -71,6 +71,7 @@ import type {
   Element,
   ElementPatch,
   ImportResult,
+  ImportDraft,
   ProjectSummary,
   Scene,
 } from "./types";
@@ -709,6 +710,19 @@ export const mock = {
     const suggestions = script.suggest(doc, p.elements);
     p.docs.set(document.id, doc);
     return { document, scenes: script.scenes(doc).length, suggestions };
+  },
+  import_draft({ id, source }: { id: string; source: string }): ImportDraft {
+    const p = need();
+    const d = doc(id);
+    const document = p.documents.find((x) => x.id === id);
+    if (!document) throw new Error(`no document with id ${id}`);
+    const rev = p.pro.enabled && p.pro.features.includes("revisions") ? (script.revisions(d).at(-1)?.id ?? null) : null;
+    const changes = script.replaceDraft(d, source, rev);
+    const suggestions = script.suggest(d, p.elements);
+    return { document, scenes: script.scenes(d).length, suggestions, changes };
+  },
+  import_draft_file(): ImportDraft {
+    throw new Error("reading PDF and Word files needs the desktop app");
   },
   doc_state({ id }: { id: string }): string {
     return toBase64(Y.encodeStateAsUpdate(doc(id)));
