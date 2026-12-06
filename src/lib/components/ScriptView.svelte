@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   // The screenplay editor with breakdown review. The writer's text is only
   // ever changed by the writer; the app adds and removes tag marks on it.
@@ -222,8 +223,11 @@
   function show(hit: TagHit | null) {
     if (!view) return;
     const tr = view.state.tr.setMeta(focusKey, hit ? { from: hit.from, to: hit.to } : null);
-    if (hit) tr.setSelection(TextSelection.create(tr.doc, hit.from)).scrollIntoView();
+    if (hit) tr.setSelection(TextSelection.create(tr.doc, hit.from));
     view.dispatch(tr);
+    // The editor only scrolls itself while it has focus, and during review the
+    // keys go to the side panel, so bring the outlined suggestion into view here.
+    if (hit) requestAnimationFrame(() => view?.dom.querySelector(".tag-focus")?.scrollIntoView({ block: "center", behavior: "smooth" }));
   }
 
   // A stable key, so editor changes that don't move the current suggestion
@@ -357,8 +361,11 @@
       if (node.type === schema.nodes.scene_heading && ++n === i && target < 0) target = pos + 1;
     });
     if (target < 0) return;
-    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, target)).scrollIntoView());
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, target)));
     view.focus();
+    // Put the heading near the top of the page, every time (the editor's own
+    // scrolling only moves as little as needed, so it often stayed put).
+    (view.nodeDOM(target - 1) as HTMLElement | null)?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   // Tag colors and markings for the editor, from the project palette.
@@ -399,7 +406,7 @@
 
 <div class="script-view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← Home</button>
+    <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="script" />
     <h2>{meta.title}</h2>
     <select class="field type" value={blockType} onchange={(e) => setType(e.currentTarget.value as BlockType)} aria-label="Paragraph type" title="Tab cycles paragraph types">
@@ -532,7 +539,7 @@
                 {@const cat = catById.get(t.category)}
                 <li class:pending={t.status === "suggested"}>
                   {#if cat}<Mark category={cat.c} position={cat.i} text={t.name} />{/if}
-                  {#if t.status === "suggested"}<span class="small muted">suggested</span>{/if}
+                  <span class="small muted">{cat?.c.label ?? t.category}{t.status === "suggested" ? " · suggested" : ""}</span>
                 </li>
               {/each}
             </ul>
@@ -588,8 +595,13 @@
     border-radius: 999px; font-size: 0.75rem; font-weight: 650; padding: 0.1rem 0.55rem; cursor: pointer;
   }
 
-  .side { border-left: 1px solid var(--border); overflow: auto; padding: 1rem; display: grid; gap: 1rem; align-content: start; }
-  .review, .scene-box { padding: 1rem; display: grid; gap: 0.55rem; }
+  /* minmax(0, 1fr) lets long words wrap instead of widening the panel past its
+     column, which showed a sideways scroll bar next to a vertical one. */
+  .side {
+    border-left: 1px solid var(--border); overflow-y: auto; overflow-x: hidden; padding: 1rem;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start;
+  }
+  .review, .scene-box { padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; overflow-wrap: anywhere; }
   .review:focus { outline: none; }
   .review.on { border-color: var(--accent); box-shadow: var(--focus); }
   .row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
@@ -604,7 +616,7 @@
   .btn.primary kbd { background: rgb(255 255 255 / 0.2); border-color: rgb(255 255 255 / 0.45); color: inherit; }
   .notice { color: var(--good); font-weight: 600; }
   .scene-box ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
-  .scene-box li { display: flex; gap: 0.4rem; align-items: center; }
+  .scene-box li { display: flex; flex-wrap: wrap; gap: 0.15rem 0.4rem; align-items: center; }
   .scene-box li.pending { opacity: 0.7; }
 
   /* The page: standard screenplay layout in Courier. */
@@ -614,9 +626,9 @@
     font: 12pt/1.25 var(--font-script); outline: none; white-space: pre-wrap;
   }
   .editor-host :global(.sp) { margin: 0 0 1.25em; }
-  .editor-host :global(.sp-scene_heading) { text-transform: uppercase; font-weight: 700; margin-top: 2.2em; position: relative; }
+  .editor-host :global(.sp-scene_heading) { text-transform: uppercase; font-weight: 700; margin-top: 2.2em; position: relative; scroll-margin-top: 1.5rem; }
   .editor-host :global(.sp-scene_heading::before) {
-    content: attr(data-number); position: absolute; left: -4.5rem; width: 3.5rem; text-align: right; color: #6e56cf;
+    content: attr(data-number); position: absolute; left: -4.5rem; width: 3.5rem; text-align: right; color: var(--accent);
   }
   .editor-host :global(.sp-character) { margin: 0 0 0 22ch; text-transform: uppercase; }
   .editor-host :global(.sp-parenthetical) { margin: 0 0 0 16ch; max-width: 25ch; }
@@ -629,6 +641,6 @@
     background: color-mix(in srgb, var(--c) 10%, transparent);
     text-decoration: underline dotted 2px var(--c); text-underline-offset: 4px;
   }
-  .editor-host :global(.tag-focus) { outline: 3px solid #6e56cf; outline-offset: 2px; border-radius: 3px; }
+  .editor-host :global(.tag-focus) { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
   .reviewing .editor-host :global(.page) { caret-color: transparent; }
 </style>

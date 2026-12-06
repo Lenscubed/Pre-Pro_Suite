@@ -100,3 +100,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bar > .btn, .bar .pdf { white-space: nowrap; }
 
 .btn svg { vertical-align: -0.18em; flex: none; }
+
+/* An empty date field says so, instead of showing a gray date that looks
+   chosen. Wrap the input: <span class="datebox" class:empty data-empty="No date set">. */
+.datebox { position: relative; display: inline-block; }
+.datebox.empty:not(:focus-within) input,
+.datebox.empty:not(:focus-within) input::-webkit-datetime-edit { color: transparent; }
+.datebox.empty:not(:focus-within)::after {
+  content: attr(data-empty); position: absolute; left: 0.55rem; top: 50%; transform: translateY(-50%);
+  color: var(--ink-3); font-style: italic; pointer-events: none; white-space: nowrap;
+}

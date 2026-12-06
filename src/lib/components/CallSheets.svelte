@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import PageInfo from "./PageInfo.svelte";
   import Checks from "./Checks.svelte";
@@ -68,7 +69,7 @@
 
 <div class="view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← Home</button>
+    <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="call_sheets" />
     <h2>Call sheets</h2>
     <PageInfo title="What is a call sheet?"><p>It tells everyone where to be and when, for one shoot day.</p><p>Scenes, cast, and locations fill in from your stripboard and contacts. You add the times.</p></PageInfo>

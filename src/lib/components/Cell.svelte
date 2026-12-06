@@ -17,6 +17,7 @@
   }
 </script>
 
+{#snippet field()}
 <input
   class="cell"
   {value}
@@ -28,10 +29,17 @@
   onchange={commit}
   onkeydown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
 />
+{/snippet}
+
+{#if type === "date"}
+  <span class="datebox" class:empty={!value} data-empty="Not set">{@render field()}</span>
+{:else}
+  {@render field()}
+{/if}
 
 <style>
   .cell {
-    width: 100%; border: 1px solid transparent; background: transparent; color: inherit; font: inherit;
+    width: 100%; min-width: 0; border: 1px solid transparent; background: transparent; color: inherit; font: inherit;
     border-radius: 6px; padding: 0.3rem 0.4rem;
   }
   .cell:hover { border-color: var(--border); }

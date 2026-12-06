@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import PageInfo from "./PageInfo.svelte";
   // Day out of days: which shoot days each cast member works, worked out
@@ -64,7 +65,7 @@
 
 <div class="view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← Home</button>
+    <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="day_out_of_days" />
     <h2>Day out of days</h2>
     <PageInfo title="What is a day out of days?"><p>Which shoot days each actor is needed, worked out from the stripboard. Use it to book actors and count paid days.</p><p>Click an empty or hold day to mark travel, a hold, or a drop (releasing someone between work days instead of paying them to wait).</p></PageInfo>

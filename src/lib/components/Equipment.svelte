@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import ImportButton from "./ImportButton.svelte";
   import SheetButton from "./SheetButton.svelte";
@@ -86,7 +87,7 @@
 
 <div class="view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← Home</button>
+    <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="equipment" />
     <h2>Equipment</h2>
     <PageInfo title="About the equipment list"><p>Everything each department brings or rents. Pickup and return are rental dates.</p>{#if costs}<p>Totals are rate × quantity × days needed: pickup to return, or every shoot day if those are empty.</p>{/if}</PageInfo>

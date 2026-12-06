@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import SheetButton from "./SheetButton.svelte";
   import { Trash2 } from "@lucide/svelte";
@@ -50,7 +51,7 @@
 
 <div class="view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← Home</button>
+    <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="shot_list" />
     <h2>Shot list</h2>
     <PageInfo title="What is a shot list?"><p>Every camera setup you plan to film, scene by scene.</p><p><b>Size</b> is how much of the frame the subject fills, <b>angle</b> is where the camera looks from, and <b>movement</b> is how it moves. Pick a suggestion or type your own.</p></PageInfo>
@@ -78,7 +79,7 @@
       {#if s.shots.length}
         <table>
           <thead>
-            <tr><th class="c">Done</th><th>Shot</th><th>Size</th><th>Angle</th><th>Movement</th><th>Lens</th><th class="wide">Description</th><th>Notes</th><th></th></tr>
+            <tr><th class="c">Done</th><th class="num-col">Shot</th><th>Size</th><th>Angle</th><th>Movement</th><th class="lens">Lens</th><th class="wide">Description</th><th>Notes</th><th class="tools-col"></th></tr>
           </thead>
           <tbody>
             {#each s.shots as x, i (x.id)}
@@ -111,13 +112,17 @@
   .view { min-height: 100vh; padding-bottom: 3rem; }
   .error { color: var(--danger); max-width: 76rem; margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 76rem; margin: 1rem auto; padding: 1.2rem; }
-  .scene { max-width: 76rem; margin: 1rem auto 0; padding: 0.9rem; display: grid; gap: 0.4rem; overflow-x: auto; }
+  .scene { max-width: 76rem; margin: 1rem auto 0; padding: 0.9rem; display: grid; gap: 0.4rem; }
   h3 { display: flex; gap: 0.7rem; align-items: center; background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 6px; padding: 0.4rem 0.6rem; font-size: 0.92rem; }
   .heading { font-family: var(--font-script); font-weight: 700; }
   h3 .c { margin-left: auto; }
   h3 .c :global(.btn) { color: #1c2024; }
   .num { font-weight: 800; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  /* Fixed layout keeps the table inside its card, so no sideways scroll bar. */
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; table-layout: fixed; }
+  .num-col { width: 3.4rem; }
+  .lens { width: 6rem; }
+  .tools-col { width: 9.5rem; }
   th { text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.35rem; border-bottom: 2px solid var(--border); }
   td { padding: 0.1rem 0.15rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
   .c { text-align: center; width: 3rem; }

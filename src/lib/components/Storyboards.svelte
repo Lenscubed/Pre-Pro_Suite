@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   // Storyboards: a picture of each planned shot, so everyone sees the same
   // frame. Draw it here or add a picture (a sketch, a photo, a phone snap of
@@ -101,7 +102,7 @@
 
 <div class="view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← Home</button>
+    <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="storyboards" />
     <h2>Storyboards</h2>
     <PageInfo title="What are storyboards?"><p>A picture for each shot on your shot list, so the whole crew sees the same frame before you film.</p><p>Draw a frame here, or add a picture: a sketch, a photo of the location, or a phone snap of a drawing on paper. Stick figures are fine.</p></PageInfo>

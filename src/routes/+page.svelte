@@ -24,9 +24,31 @@
   import Pictures from "$lib/components/Pictures.svelte";
   import { prefs } from "$lib/prefs.svelte";
   import { sectionStyle } from "$lib/sections";
+  import { back } from "$lib/nav.svelte";
 
   let summary = $state<ProjectSummary | null>(null);
   let nav = $state<Nav | null>(null);
+  // Pages reached through a link on another page go back to that page.
+  let trail = $state<Nav[]>([]);
+  const TITLES: Record<string, string> = {
+    script: "Script", breakdown: "Breakdown", department: "Department lists", stripboard: "Stripboard",
+    people: "Cast, crew, and locations", call_sheets: "Call sheets", shot_list: "Shot list",
+    storyboards: "Storyboards", equipment: "Equipment", day_out_of_days: "Day out of days",
+    daily_report: "Production reports",
+  };
+  /** Opens a page from another page, remembering where to come back to. */
+  function follow(to: Nav) {
+    if (nav) trail = [...trail, nav];
+    nav = to;
+  }
+  function goBack() {
+    nav = trail.at(-1) ?? null;
+    trail = trail.slice(0, -1);
+  }
+  $effect(() => {
+    const prev = trail.at(-1);
+    back.label = prev ? TITLES[prev.kind] : "Home";
+  });
   let waiting = false;
 
   // Each page takes its Home card's color, pop-ups included.
@@ -107,28 +129,28 @@
   <Welcome onopen={(s) => (summary = s)} />
 {:else if nav?.kind === "script"}
   {@const doc = nav.doc}
-  <ScriptView {doc} {palette} readOnly={summary.read_only.includes("script")} revisionsOn={proOn(summary.pro, "revisions")} onback={() => (nav = null)} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid, fromScript: true })} />
+  <ScriptView {doc} {palette} readOnly={summary.read_only.includes("script")} revisionsOn={proOn(summary.pro, "revisions")} onback={goBack} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid, fromScript: true })} />
 {:else if nav?.kind === "breakdown"}
   {@const doc = nav.doc}
   <BreakdownSheet {doc} {palette} sid={nav.sid ?? null} backTo={nav.fromScript ? "Script" : "Home"} onback={() => (nav = nav?.kind === "breakdown" && nav.fromScript ? { kind: "script", doc } : null)} />
 {:else if nav?.kind === "shot_list"}
-  <ShotList onback={() => (nav = null)} />
+  <ShotList onback={goBack} />
 {:else if nav?.kind === "storyboards"}
-  <Storyboards onback={() => (nav = null)} onshotlist={() => (nav = { kind: "shot_list" })} />
+  <Storyboards onback={goBack} onshotlist={() => follow({ kind: "shot_list" })} />
 {:else if nav?.kind === "equipment"}
-  <Equipment {palette} costs={proOn(summary.pro, "costs")} onback={() => (nav = null)} />
+  <Equipment {palette} costs={proOn(summary.pro, "costs")} onback={goBack} />
 {:else if nav?.kind === "people"}
-  <People tab={nav.tab ?? "cast"} onback={() => (nav = null)} />
+  <People tab={nav.tab ?? "cast"} onback={goBack} />
 {:else if nav?.kind === "call_sheets"}
-  <CallSheets onback={() => (nav = null)} onpeople={(tab) => (nav = { kind: "people", tab })} onstripboard={() => (nav = { kind: "stripboard" })} />
+  <CallSheets onback={goBack} onpeople={(tab) => follow({ kind: "people", tab })} onstripboard={() => follow({ kind: "stripboard" })} />
 {:else if nav?.kind === "stripboard"}
-  <Stripboard onback={() => (nav = null)} />
+  <Stripboard onback={goBack} />
 {:else if nav?.kind === "daily_report"}
-  <DailyReports readOnly={summary.read_only.includes("stripboard")} onback={() => (nav = null)} onstripboard={() => (nav = { kind: "stripboard" })} />
+  <DailyReports readOnly={summary.read_only.includes("stripboard")} onback={goBack} onstripboard={() => follow({ kind: "stripboard" })} />
 {:else if nav?.kind === "day_out_of_days"}
-  <DayOutOfDays readOnly={summary.read_only.includes("stripboard")} onback={() => (nav = null)} onstripboard={() => (nav = { kind: "stripboard" })} />
+  <DayOutOfDays readOnly={summary.read_only.includes("stripboard")} onback={goBack} onstripboard={() => follow({ kind: "stripboard" })} />
 {:else if nav?.kind === "department"}
-  <DepartmentList {palette} category={nav.category} onback={() => (nav = null)} />
+  <DepartmentList {palette} category={nav.category} onback={goBack} />
 {:else}
-  <Home {summary} onsummary={(s) => (summary = s)} onclose={() => { summary = null; thread.open = null; pictures.open = null; }} onnav={(n) => (nav = n)} />
+  <Home {summary} onsummary={(s) => (summary = s)} onclose={() => { summary = null; thread.open = null; pictures.open = null; }} onnav={(n) => { trail = []; nav = n; }} />
 {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import SheetButton from "./SheetButton.svelte";
   import { Trash2 } from "@lucide/svelte";
@@ -153,7 +154,7 @@
 
 <div class="view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← Home</button>
+    <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="stripboard" />
     <h2>Stripboard</h2>
     <PageInfo title="What is a stripboard?"><p>Your shooting schedule. Each strip is one scene, colored by inside or outside and day or night.</p><p>Drag strips onto <b>shoot days</b> (the days you film), in the order you'll film them.</p></PageInfo>
@@ -198,7 +199,7 @@
         <article class="card day" class:unit2={d.second_unit}>
           <header>
             <h3>{dayLabel(d)}</h3>
-            <input class="field date" type="date" value={d.date} aria-label="Date of {dayLabel(d)}" onchange={(e) => setDate(d, (e.currentTarget as HTMLInputElement).value)} />
+            <span class="datebox" class:empty={!d.date} data-empty="No date set"><input class="field date" type="date" value={d.date} aria-label="Date of {dayLabel(d)}" onchange={(e) => setDate(d, (e.currentTarget as HTMLInputElement).value)} /></span>
             <span class="small muted">{formatPages(d.eighths)} pages</span>
             <span class="spacer"></span>
             {#if secondUnit || d.second_unit}
