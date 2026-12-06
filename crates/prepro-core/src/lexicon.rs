@@ -3,7 +3,7 @@
 //! `scripts/build-lexicon.py`. It lets suggestions find lowercase mentions.
 //! It only labels words the writer wrote.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 static LEXICON: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
@@ -13,6 +13,66 @@ static LEXICON: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(||
         .filter_map(|l| l.split_once('\t'))
         .collect()
 });
+
+/// Nouns whose usual meanings aren't things a crew supplies ("formation",
+/// "moment"), from `scripts/build-abstract-nouns.py`. Phrases ending in one
+/// aren't sent to the tagging model.
+static ABSTRACT: LazyLock<HashSet<&'static str>> =
+    LazyLock::new(|| include_str!("abstract_nouns.txt").lines().collect());
+
+/// Nouns ending in -ly, which otherwise read as adverbs ("suddenly").
+const LY_NOUNS: &[&str] = &[
+    "ally",
+    "anomaly",
+    "assembly",
+    "belly",
+    "bully",
+    "butterfly",
+    "dragonfly",
+    "family",
+    "firefly",
+    "fly",
+    "folly",
+    "gully",
+    "holly",
+    "homily",
+    "jelly",
+    "lily",
+    "melancholy",
+    "monopoly",
+    "rally",
+    "reply",
+    "supply",
+];
+
+/// Whether a phrase's last word names something a crew could supply.
+fn concrete_head(word: &str) -> bool {
+    let lower = word.to_lowercase();
+    let w = lower
+        .trim_end_matches("'s")
+        .trim_end_matches("’s")
+        .trim_end_matches(['\'', '’']);
+    let forms: Vec<String> = [
+        Some(w.to_owned()),
+        w.strip_suffix("ies").map(|s| format!("{s}y")),
+        w.strip_suffix("es").map(str::to_owned),
+        w.strip_suffix('s').map(str::to_owned),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    forms.iter().any(|f| LEXICON.contains_key(f.as_str()))
+        || !forms.iter().any(|f| ABSTRACT.contains(f.as_str()))
+}
+
+/// An adverb like "suddenly" that ends a phrase it doesn't belong to.
+fn adverb(word: &str) -> bool {
+    let w = word.to_lowercase();
+    w.len() > 4
+        && w.ends_with("ly")
+        && !LY_NOUNS.contains(&w.as_str())
+        && !LEXICON.contains_key(w.as_str())
+}
 
 /// Words that introduce a noun phrase: "the", "her", "two" and so on.
 const DETERMINERS: &[&str] = &[
@@ -206,6 +266,15 @@ pub fn phrases(text: &str) -> Vec<Phrase> {
             }
             last = Some(k);
         }
+        // "the foggy veil suddenly": drop trailing adverbs.
+        while let Some(l) = last.filter(|&l| l > i + 1 && adverb(ws[l].1)) {
+            last = Some(l - 1);
+        }
+        // "their original formation" describes, it isn't a thing to supply.
+        if last.is_some_and(|l| adverb(ws[l].1) || !concrete_head(ws[l].1)) {
+            i = last.map_or(i + 1, |l| l + 1);
+            continue;
+        }
         match last {
             Some(l) => {
                 let start = ws[i + 1].0;
@@ -235,6 +304,18 @@ mod tests {
                 .map(|p| p.name)
                 .collect();
         assert_eq!(names, ["stray dog", "glock", "trench coat", "hat"]);
+    }
+
+    #[test]
+    fn skips_descriptive_phrases() {
+        let names: Vec<String> = phrases(
+            "The ships' flight maneuvers appear to relax and regain their original formation. \
+             The foggy veil suddenly evaporates. A dense cloud of fog. A family waits.",
+        )
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
+        assert_eq!(names, ["foggy veil", "dense cloud", "family"]);
     }
 
     fn found(text: &str) -> Vec<(String, &'static str)> {

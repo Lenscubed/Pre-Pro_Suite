@@ -199,7 +199,10 @@ pub fn prompt(scene: &str, phrases: &[String], choices: &[Choice]) -> (String, S
         "You help a film crew break down a script. For each numbered phrase from the scene, \
          answer with the one department that must supply or arrange it, or none if it is \
          not something to supply (a body part, a feeling, a place, a time, an idea, or \
-         something already covered by the set).\nDepartments:\n",
+         something already covered by the set). Most phrases are none: descriptive writing \
+         about how things move, look, or are arranged is none, and so is scenery that is \
+         only described. Pick a department only when someone on the crew would have to \
+         bring, build, rent, cast, or perform it on the day. When unsure, answer none.\nDepartments:\n",
     );
     for c in choices {
         system.push_str(&format!("- {}: {}\n", c.id, c.hint));
@@ -325,5 +328,15 @@ mod tests {
         assert_eq!(got[0].as_deref(), Some("wardrobe"));
         assert_eq!(got[1].as_deref(), Some("props"));
         assert_eq!(got[2].as_deref(), Some("vehicles_animals"));
+
+        // Descriptive writing stays untagged.
+        let scene = "EXT. PLANET - HIGH ATMOSPHERE - DAY\nThe gunships carve through the air in a nosedive. The ships' flight maneuvers appear to relax and regain composure. The sky is a bright, endless blue.";
+        let phrases: Vec<String> = ["flight maneuvers", "air", "endless blue"]
+            .iter()
+            .map(|s| (*s).into())
+            .collect();
+        let got = t.label(scene, &phrases, &all).unwrap();
+        eprintln!("{got:?}");
+        assert!(got.iter().all(Option::is_none), "{got:?}");
     }
 }

@@ -178,7 +178,9 @@
         ],
       }),
       attributes: { class: "page", spellcheck: "true", "aria-label": "Screenplay" },
-      editable: () => !readOnly,
+      // Reviewing locks the text so a stray key can't change the script;
+      // leaving review mode unlocks it.
+      editable: () => !readOnly && !reviewMode,
       dispatchTransaction(this: EditorView, tr) {
         // `this` is the view; y-prosemirror dispatches during construction,
         // before our `view` variable is assigned.
@@ -304,12 +306,14 @@
 
   function startReview() {
     reviewMode = true;
+    view?.setProps({}); // re-reads `editable`
     reviewIndex = 0;
     reviewPanel?.focus();
   }
 
   function stopReview() {
     reviewMode = false;
+    view?.setProps({});
     show(null);
     view?.focus();
   }

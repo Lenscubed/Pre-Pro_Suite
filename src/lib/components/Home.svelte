@@ -17,6 +17,7 @@
 
 <script lang="ts">
   import AccessibilityButton from "./AccessibilityButton.svelte";
+  import { cameFrom } from "$lib/nav.svelte";
   import { onMount, untrack } from "svelte";
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
@@ -34,7 +35,7 @@
   import Sharing from "./Sharing.svelte";
   import ProToolsPanel from "./ProToolsPanel.svelte";
   import Episodes from "./Episodes.svelte";
-  import { Moon, SlidersHorizontal, Sun, Users, X } from "@lucide/svelte";
+  import { History, Moon, SlidersHorizontal, Sun, Users, X } from "@lucide/svelte";
 
   let { summary, onclose, onnav, onsummary }: {
     summary: ProjectSummary;
@@ -119,6 +120,17 @@
     onclose();
   }
 
+  async function goBack() {
+    try {
+      const n = await api.openProject(cameFrom.path);
+      Object.assign(cameFrom, { path: "", title: "", version: "" });
+      current = n;
+      onsummary?.(n);
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
   const palette = $derived(s.categories.map((c) => c.category));
   const scripts = $derived(s.documents.filter((d) => d.kind === "script"));
 </script>
@@ -132,7 +144,7 @@
     </div>
     <div class="tools">
       <UpdateButton />
-      <Versions onopen={(n) => { current = n; onsummary?.(n); }} />
+      <Versions current={s} onopen={(n) => { current = n; onsummary?.(n); }} />
       <AccessibilityButton palette={s.categories.map((c) => c.category)} />
       <button class="btn icon-only" onclick={() => prefs.toggleTheme()} aria-label="Switch to {prefs.theme === 'dark' ? 'light' : 'dark'} theme" title="Switch theme">
         {#if prefs.theme === "dark"}<Sun size={17} />{:else}<Moon size={17} />{/if}
@@ -146,6 +158,14 @@
       <button class="btn ghost" onclick={close} title="Close this production"><X size={16} aria-hidden="true" /> Close</button>
     </div>
   </header>
+
+  {#if cameFrom.path && cameFrom.path !== s.path}
+    <p class="copy-note card">
+      <History size={16} aria-hidden="true" />
+      <span>This is a copy of the saved version “{cameFrom.version}”. Your production was saved before opening it.</span>
+      <button class="btn small primary" onclick={goBack}>Back to {cameFrom.title}</button>
+    </p>
+  {/if}
 
   {#if proOpen}
     <ProToolsPanel summary={s} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (proOpen = false)} />
@@ -238,6 +258,8 @@
   .home { max-width: 1240px; margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.5rem; }
   .access-note { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.8rem; margin: 0 0 1rem; }
   header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; }
+  .copy-note { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.9rem; margin: 0 0 1rem; flex-wrap: wrap; }
+  .copy-note span { flex: 1; min-width: 14rem; }
   .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; font-weight: 700; color: var(--accent); }
   .path { max-width: 40rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tools { display: flex; gap: 0.5rem; align-items: center; }

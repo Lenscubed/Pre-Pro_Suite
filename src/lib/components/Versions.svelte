@@ -8,10 +8,13 @@
   import { presence } from "$lib/remote.svelte";
   import type { ProjectSummary, Version } from "$lib/types";
   import Modal from "./Modal.svelte";
+  import { cameFrom } from "$lib/nav.svelte";
 
-  let { onopen }: {
+  let { onopen, current }: {
     /** A copy was opened and is now the open production. */
     onopen: (s: ProjectSummary) => void;
+    /** The production open now, to come back to from the copy. */
+    current: ProjectSummary;
   } = $props();
 
   let open = $state(false);
@@ -76,7 +79,12 @@
     busy = true;
     error = "";
     try {
+      // Keep where you were: save it as a version first, so nothing is lost
+      // and the copy can link straight back.
+      await api.saveVersion(`Before opening “${v.name}”`.slice(0, 80), presence.me || prefs.myName);
+      const from = { path: current.path, title: current.title, version: v.name };
       const s = await api.openVersionAsCopy(v.id);
+      Object.assign(cameFrom, from);
       open = false;
       onopen(s);
     } catch (err) {
@@ -98,7 +106,7 @@
 
 {#if open}
   <Modal title="Saved versions" icon={History} onclose={() => (open = false)}>
-    <p class="small muted">Save everything as it is now, like before a table read or a big schedule change. You can open any saved version later as a separate copy.</p>
+    <p class="small muted">Save everything as it is now, like before a table read or a big schedule change. You can open any saved version later as a separate copy. Opening one saves where you are first.</p>
     <form class="save" onsubmit={save}>
       <input class="field" bind:value={name} placeholder="Name, like “Before table read”" aria-label="Version name" maxlength="80" />
       <button class="btn primary" disabled={busy || !name.trim()}>Save version</button>
