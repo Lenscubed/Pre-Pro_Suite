@@ -21,9 +21,10 @@
   import { fromBase64, toBase64 } from "$lib/base64";
   import { withAlpha } from "$lib/color";
   import { BLOCKS, BLOCK_LABELS, schema, type BlockType } from "$lib/screenplay";
-  import { currentBlockType, focusKey, revisionKey, revisionMarks, sceneNumbers, screenplayKeymap, tagFocus, tagsIn, type TagHit } from "$lib/editorPlugins";
+  import { currentBlockType, focusKey, popKey, revisionKey, revisionMarks, sceneNumbers, screenplayKeymap, tagFocus, tagPop, tagsIn, type TagHit } from "$lib/editorPlugins";
   import type { CategoryStyle, DocumentMeta, Revision, Scene } from "$lib/types";
   import Mark from "./Mark.svelte";
+  import ProgressRing from "./ProgressRing.svelte";
 
   let { doc: meta, palette, onback, onbreakdown, readOnly = false, revisionsOn = false, scene: startScene }: {
     doc: DocumentMeta;
@@ -175,7 +176,7 @@
       state: EditorState.create({
         schema,
         plugins: [
-          ySyncPlugin(fragment), cursors.plugin, yUndoPlugin(), ...screenplayKeymap(), sceneNumbers(), tagFocus(),
+          ySyncPlugin(fragment), cursors.plugin, yUndoPlugin(), ...screenplayKeymap(), sceneNumbers(), tagFocus(), tagPop(),
           revisionMarks({ current: () => revCurrent, colors: () => revColors }),
         ],
       }),
@@ -254,6 +255,14 @@
     return a.category === b.category && a.name.toLowerCase() === b.name.toLowerCase();
   }
 
+  const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /** How much of a scene's breakdown is reviewed: accepted out of all tags. */
+  function reviewed(s: Scene): { done: number; total: number } {
+    const done = s.tags.filter((t) => t.status === "accepted").length;
+    return { done, total: s.tags.length };
+  }
+
   /** Accepts one suggestion (or every matching one), as `category`. */
   async function accept(hit: TagHit, all = false, category = hit.category) {
     if (!view) return;
@@ -270,7 +279,9 @@
         tr.removeMark(t.from, t.to, schema.marks.tag);
         tr.addMark(t.from, t.to, schema.marks.tag.create({ category, name: hit.name || hit.text, element: element.id, status: "accepted" }));
       }
+      if (!reduceMotion()) tr.setMeta(popKey, targets.map((t) => ({ from: t.from, to: t.to })));
       view.dispatch(tr);
+      setTimeout(() => view && !view.isDestroyed && view.dispatch(view.state.tr.setMeta(popKey, [])), 500);
       notice = targets.length > 1 ? `Accepted ${targets.length} × ${hit.name}` : "";
     } catch (e) {
       error = errorText(e);
@@ -465,6 +476,10 @@
               <span class="num">{s.number}{#if revisionsOn && s.revised.length}{@const r = revisions.find((x) => x.id === s.revised.at(-1))}{#if r}<span class="star" style:color={r.color} title="Changed in the {r.name} revision">*</span>{/if}{/if}</span>
               <span class="head">{s.set || s.heading}</span>
               <span class="meta">{s.int_ext ?? ""} {s.time ?? ""} · {Math.floor(s.eighths / 8) ? `${Math.floor(s.eighths / 8)} ` : ""}{s.eighths % 8 ? `${s.eighths % 8}/8` : ""}</span>
+              {#if s.tags.length}
+                {@const r = reviewed(s)}
+                <ProgressRing done={r.done} total={r.total} label="Scene {s.number}: {r.done} of {r.total} tags reviewed" />
+              {/if}
               <span class="dots" aria-hidden="true">
                 {#each s.tags.filter((t) => t.status === "accepted").slice(0, 10) as t}
                   <i style:background={catById.get(t.category)?.c.color}></i>
@@ -584,13 +599,14 @@
   .fdx { display: inline-flex; align-items: center; gap: 0.35rem; }
   .scenes button {
     width: 100%; text-align: left; background: none; border: 0; border-radius: var(--radius-sm); padding: 0.45rem 0.6rem;
-    display: grid; grid-template-columns: 2.4rem 1fr; gap: 0 0.3rem; cursor: pointer;
+    display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) auto; gap: 0 0.3rem; cursor: pointer;
   }
   .scenes button:hover { background: var(--surface-2); }
   .scenes button.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .num { font-weight: 800; color: var(--accent); grid-row: span 3; }
   .head { font-weight: 600; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .meta { font-size: 0.75rem; color: var(--ink-3); }
+  .meta { font-size: 0.75rem; color: var(--ink-3); grid-column: 2; }
+  .dots { grid-column: 2; }
   .dots { display: flex; gap: 3px; margin-top: 3px; }
   .dots i { width: 7px; height: 7px; border-radius: 50%; }
 
@@ -649,6 +665,12 @@
   .editor-host :global(.tag-suggested) {
     background: color-mix(in srgb, var(--c) 10%, transparent);
     text-decoration: underline dotted 2px var(--c); text-underline-offset: 4px;
+  }
+  .editor-host :global(.tag-pop) { animation: tag-pop 0.45s ease-out; display: inline-block; }
+  @keyframes tag-pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.12); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); }
+    100% { transform: scale(1); }
   }
   .editor-host :global(.tag-focus) { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
   .reviewing .editor-host :global(.page) { caret-color: transparent; }

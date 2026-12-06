@@ -148,6 +148,33 @@ export function tagFocus(): Plugin {
   });
 }
 
+export const popKey = new PluginKey<Range[]>("tag-pop");
+
+/**
+ * A short "pop" on words just accepted, so the reviewer sees each yes land.
+ * Dispatch `tr.setMeta(popKey, ranges)` to start it and `[]` to clear it.
+ */
+export function tagPop(): Plugin {
+  return new Plugin<Range[]>({
+    key: popKey,
+    state: {
+      init: (): Range[] => [],
+      apply(tr, value: Range[]): Range[] {
+        const meta = tr.getMeta(popKey);
+        if (meta !== undefined) return meta;
+        return value.flatMap((r) => (r ? [{ from: tr.mapping.map(r.from), to: tr.mapping.map(r.to) }] : []));
+      },
+    },
+    props: {
+      decorations(state) {
+        const rs = (popKey.getState(state) ?? []).filter((r): r is NonNullable<Range> => !!r && r.from < r.to);
+        if (!rs.length) return null;
+        return DecorationSet.create(state.doc, rs.map((r) => Decoration.inline(r.from, r.to, { class: "tag-pop" })));
+      },
+    },
+  });
+}
+
 export const revisionKey = new PluginKey("revisions");
 
 /**
