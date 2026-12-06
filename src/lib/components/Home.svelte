@@ -168,6 +168,7 @@
     if (info && inDesktopApp) rememberProduction(s.path, s.title, look);
   });
   let shootDays = $state(0);
+  let sentDays = $state(0);
   // Counts may have changed while another screen was open.
   onMount(refresh);
   $effect(() => {
@@ -181,7 +182,10 @@
       // Keep the app's copy current too (quick jump, palette, titles).
       onsummary?.(current);
       info = await api.productionInfo().catch(() => info);
-      shootDays = (await api.board()).days.length;
+      const days = (await api.board()).days;
+      shootDays = days.length;
+      const sent = new Set(await api.sentCallSheets().catch(() => [] as string[]));
+      sentDays = days.filter((d) => sent.has(d.id)).length;
     } catch (e) {
       error = errorText(e);
     }
@@ -341,7 +345,7 @@
       {/each}
     </section>
     <aside>
-      <NextSteps steps={nextSteps(s.element_total, scripts.length, shootDays)} />
+      <NextSteps steps={nextSteps(s.element_total, scripts.length, shootDays, sentDays)} />
       <Palette categories={s.categories} />
     </aside>
   </div>

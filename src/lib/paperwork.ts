@@ -33,7 +33,7 @@ export interface NextStep {
   done: boolean;
 }
 
-export function nextSteps(elementTotal: number, scripts: number, shootDays = 0): NextStep[] {
+export function nextSteps(elementTotal: number, scripts: number, shootDays = 0, sentDays = 0): NextStep[] {
   return [
     { title: "Create your project", detail: "Done. Everything lives in one folder you can back up or copy.", done: true },
     {
@@ -63,10 +63,12 @@ export function nextSteps(elementTotal: number, scripts: number, shootDays = 0):
     },
     {
       title: "Send call sheets",
-      detail: shootDays
-        ? "Add call times on Call sheets, then save each day as a PDF to send."
-        : "Each shoot day gets a call sheet once it's on the Stripboard.",
-      done: false,
+      detail: !shootDays
+        ? "Each shoot day gets a call sheet once it's on the Stripboard."
+        : sentDays >= shootDays
+          ? "Every shoot day's call sheet is sent. Send again after changes."
+          : `${sentDays} of ${shootDays} sent. Add call times on Call Sheets, then press Send out.`,
+      done: shootDays > 0 && sentDays >= shootDays,
     },
   ];
 }

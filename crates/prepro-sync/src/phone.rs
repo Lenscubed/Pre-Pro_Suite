@@ -207,7 +207,7 @@ async fn data(State(server): ServerState, token: TokenPath, Query(q): Query<DayQ
                 .map(|d| d.id)
                 .or(Some(picked))
         });
-    let publishing = ws.pro_on("publish_call_sheets");
+    let publishing = true;
     let mut published = None;
     let sheet = match day {
         None => None,

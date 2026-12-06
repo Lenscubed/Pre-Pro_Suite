@@ -140,7 +140,7 @@
     <section class="card group">
       <h3>{g.department} <span class="muted small">{g.items.length}</span>{#if costs}<span class="dept-total">{formatMoney(sum(g.items))}</span>{/if}</h3>
       <table>
-        <thead><tr><th>Item</th><th>Qty</th><th>Vendor</th><th>Pickup</th><th>Return</th>{#if costs}<th>Rate</th><th>Days</th><th class="num">Total</th>{:else}<th>Cost</th>{/if}<th>Notes</th><th></th></tr></thead>
+        <thead><tr><th>Item</th><th>Qty</th><th>Vendor</th><th>Pickup</th><th>Return</th>{#if costs}<th>Rate</th><th>Days</th><th class="num">Total</th>{/if}<th>Notes</th><th></th></tr></thead>
         <tbody>
           {#each g.items as i (i.id)}
             <tr>
@@ -156,9 +156,11 @@
                     options={[{ value: "day", label: "/ day" }, { value: "week", label: "/ week" }, { value: "flat", label: "flat" }]} />
                 </td>
                 <td class="muted" title={i.pickup && i.return_date ? "Pickup to return" : "Every shoot day"}>{i.days ?? "–"}</td>
-                <td class="num strong-num" title={i.rate ? "" : "No rate: uses the cost you typed"}>{i.total_cents === null ? "" : formatMoney(i.total_cents)}</td>
-              {:else}
-                <td><Cell value={i.cost} numeric="money" placeholder="Cost" label="Cost of {i.name}" width="5rem" onsave={(v) => save(i, { cost: v })} /></td>
+                {#if i.rate}
+                  <td class="num strong-num">{i.total_cents === null ? "" : formatMoney(i.total_cents)}</td>
+                {:else}
+                  <td class="num" title="No rate: type the total cost instead"><Cell value={i.cost} numeric="money" placeholder="Cost" label="Cost of {i.name}" width="5rem" onsave={(v) => save(i, { cost: v })} /></td>
+                {/if}
               {/if}
               <td><Cell value={i.notes} placeholder="Notes" label="Notes for {i.name}" onsave={(v) => save(i, { notes: v })} /></td>
               <td><button class="btn ghost small" aria-label="Remove {i.name}" onclick={() => run(api.removeEquipment(i.id))}><Trash2 size={15} /></button></td>

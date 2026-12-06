@@ -815,6 +815,17 @@ fn publish_call_sheet(
 }
 
 #[tauri::command]
+fn sent_call_sheets(state: State<AppState>) -> CmdResult<Vec<String>> {
+    with_ws(&state, |ws| {
+        Ok(ws
+            .sent_call_sheets()
+            .iter()
+            .map(|d| d.to_string())
+            .collect())
+    })
+}
+
+#[tauri::command]
 fn call_sheet_publishing(
     state: State<AppState>,
     day: String,
@@ -1285,6 +1296,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            sent_call_sheets,
             reorder_cast,
             reorder_crew,
             reorder_locations,

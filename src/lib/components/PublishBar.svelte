@@ -1,18 +1,16 @@
 <script lang="ts">
-  // Publish and track call sheets (pro tool). Publishing freezes a numbered
-  // copy of the day's call sheet; crew phones show only published copies,
-  // and the sync server records who opened each one.
+  // Send out call sheets. Sending freezes a numbered copy of the day's call
+  // sheet; crew phones show only sent copies, and when the production is
+  // shared, the sync server records who opened each one.
   import { remote, presence } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
-  import { proOn } from "$lib/pro";
-  import { proState } from "$lib/proState.svelte";
   import { prefs } from "$lib/prefs.svelte";
   import type { CallSheet, Publishing } from "$lib/types";
   import PdfButton from "./PdfButton.svelte";
 
   let { sheet, readOnly = false }: { sheet: CallSheet; readOnly?: boolean } = $props();
 
-  const on = $derived(proOn(proState.pro, "publish_call_sheets"));
+  const on = true;
   let info = $state<Publishing | null>(null);
   let error = $state("");
   let busy = $state(false);
@@ -50,11 +48,11 @@
       <div class="status">
         {#if !latest}
           <strong>Not sent out yet.</strong>
-          <span class="small muted">Publishing sends out a frozen copy as version 1. Crew phones show only published copies.</span>
+          <span class="small muted">Sending freezes a copy as version 1. Crew phones show only sent copies.</span>
         {:else}
           <strong>Version {latest.version} sent {when(latest.published_at)}{latest.by ? ` by ${latest.by}` : ""}.</strong>
           {#if info.changed}
-            <span class="small">You've changed this call sheet since then. Crew still see version {latest.version} until you publish again.</span>
+            <span class="small">You've changed this call sheet since then. Crew still see version {latest.version} until you send it again.</span>
           {:else}
             <span class="small muted">Crew see this version.</span>
           {/if}
@@ -64,11 +62,11 @@
         <button class="btn ghost small" aria-expanded={showOpened} onclick={() => (showOpened = !showOpened)}>
           Opened by {latest.opened.length} of {people}
         </button>
-        <PdfButton quiet date={sheet.date} what={`version ${latest.version}`} name={`Call sheet - ${sheet.second_unit ? "2nd unit day" : "Day"} ${sheet.day_number} - version ${latest.version}`} title="Save the published copy as a PDF"
+        <PdfButton quiet date={sheet.date} what={`version ${latest.version}`} name={`Call sheet - ${sheet.second_unit ? "2nd unit day" : "Day"} ${sheet.day_number} - version ${latest.version}`} title="Save the sent copy as a PDF"
           write={(path, paper) => api.exportPublishedCallSheetPdf(sheet.day, latest!.version, path, paper)} />
       {/if}
       {#if !readOnly && (!latest || info.changed)}
-        <button class="btn primary" disabled={busy} onclick={publish}>{latest ? `Publish version ${latest.version + 1}` : "Publish"}</button>
+        <button class="btn primary" disabled={busy} onclick={publish}>{latest ? `Send out version ${latest.version + 1}` : "Send out"}</button>
       {/if}
     </div>
     {#if latest && showOpened}

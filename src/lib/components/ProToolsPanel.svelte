@@ -4,7 +4,7 @@
   // (In code these are still called "pro" tools.)
   import {
     CalendarDays, Camera, ClipboardCheck, DollarSign, FileClock, GitBranch, Image, MapPinned, Moon,
-    Send, SlidersHorizontal, Stamp, Tv, Users,
+    SlidersHorizontal, Stamp, Tv, Users,
   } from "@lucide/svelte";
   import { api, errorText } from "$lib/api";
   import { proGroups } from "$lib/pro";
@@ -30,7 +30,7 @@
 
   const ICONS = {
     day_out_of_days: CalendarDays, revisions: FileClock, watermarks: Stamp, costs: DollarSign,
-    rest_warnings: Moon, schedule_versions: GitBranch, publish_call_sheets: Send, second_unit: Users,
+    rest_warnings: Moon, schedule_versions: GitBranch, second_unit: Users,
     daily_report: ClipboardCheck, reference_images: Image, location_packets: MapPinned, tv_episodes: Tv,
   } as Record<string, typeof Camera>;
 

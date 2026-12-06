@@ -132,6 +132,13 @@ impl Workspace {
     }
 
     /// Every published version's day and number, to spot new ones.
+    /// Shoot days whose call sheet has been sent out at least once.
+    pub fn sent_call_sheets(&self) -> Vec<Uuid> {
+        let mut days: Vec<Uuid> = self.published_keys().into_iter().map(|(d, _)| d).collect();
+        days.dedup();
+        days
+    }
+
     pub fn published_keys(&self) -> BTreeSet<(Uuid, u32)> {
         self.stripboard
             .as_ref()

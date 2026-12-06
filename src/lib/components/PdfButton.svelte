@@ -1,6 +1,7 @@
 <script lang="ts">
   import Select from "./Select.svelte";
-  import { Printer } from "@lucide/svelte";
+  import { Printer, Stamp } from "@lucide/svelte";
+  import Modal from "./Modal.svelte";
   // "Save PDF" with a paper size picker. In a plain browser it prints instead.
   import { api, errorText, inDesktopApp, savePdf } from "$lib/api";
   import { proOn } from "$lib/pro";
@@ -25,6 +26,13 @@
   // Watermarked PDFs (pro tool): a name printed across every page.
   const watermarks = $derived(proOn(proState.pro, "watermarks"));
   let watermark = $state("");
+  let asking = $state(false);
+
+  /** With watermarks on, ask for the name in a pop-up first. */
+  function start() {
+    if (watermarks && inDesktopApp) asking = true;
+    else void run();
+  }
   let status = $state("");
   let failed = $state(false);
 
@@ -49,22 +57,29 @@
 </script>
 
 {#if status}<span class="small" class:error={failed} class:ok={!failed} role="status">{status}</span>{/if}
-{#if watermarks && inDesktopApp}
-  <input class="field mark" bind:value={watermark} placeholder="Watermark name (optional)" aria-label="Name to watermark this PDF with"
-    title="Prints this person's name across every page, so a leaked copy can be traced" />
-{/if}
 {#if inDesktopApp}
   <Select class="paper" bind:value={prefs.paper} label="Paper size" options={[{ value: "us-letter", label: "US Letter" }, { value: "a4", label: "A4" }]} />
 {/if}
-<button class="btn pdf" class:primary={!quiet} onclick={run} disabled={busy} {title}>
+<button class="btn pdf" class:primary={!quiet} onclick={start} disabled={busy} {title}>
   <Printer size={15} aria-hidden="true" />
   {inDesktopApp ? (busy ? "Saving…" : what ? `Save ${what} as PDF` : "Save PDF") : what ? `Print ${what}` : "Print"}
 </button>
 
+{#if asking}
+  <Modal title="Watermarked PDF" icon={Stamp} onclose={() => (asking = false)}>
+    <p class="small muted">Prints a name across every page, so a leaked copy can be traced back. Leave it empty for no watermark.</p>
+    <form class="wm" onsubmit={(e) => { e.preventDefault(); asking = false; void run(); }}>
+      <input class="field" bind:value={watermark} placeholder="Who it's for, e.g. Sam Lee" aria-label="Name to watermark this PDF with" />
+      <button class="btn primary" type="submit"><Printer size={15} aria-hidden="true" /> {watermark.trim() ? "Save watermarked PDF" : "Save PDF"}</button>
+    </form>
+  </Modal>
+{/if}
+
 <style>
+  .wm { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
+  .wm .field { flex: 1; }
   .pdf { display: inline-flex; align-items: center; gap: 0.35rem; }
   :global(.select.paper) { width: auto; padding-block: 0.35rem; }
-  .mark { width: 13rem; padding-block: 0.35rem; }
   .ok { color: var(--good); font-weight: 600; }
   .error { color: var(--danger); }
 </style>

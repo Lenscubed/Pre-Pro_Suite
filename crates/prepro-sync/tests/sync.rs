@@ -335,12 +335,14 @@ async fn producer_and_crew_sync_through_a_server() {
     assert!(page.contains("Content-Security-Policy") || page.contains("content-security-policy"));
     let data = http_get(addr, &format!("/api/phone/{b_token}")).await;
     assert!(data.contains("\"production\":\"The Long Night\""), "{data}");
-    assert!(data.contains("\"day_number\":1"), "{data}");
+    // Nothing sent out yet, so no call sheet shows.
+    assert!(data.contains("\"sheet\":null"), "{data}");
     let bad = http_get(addr, "/api/phone/nonsense").await;
     assert!(bad.starts_with("HTTP/1.1 404"));
 
-    // Publishing: the phone shows the frozen copy, not later edits, and
-    // the producer sees who opened it.
+    // Sending out: the phone shows the frozen copy, not later edits, and
+    // the producer sees who opened it. (Sending was an advanced tool before
+    // 0.4; an old setting naming it is dropped.)
     a.ws(|w| {
         w.set_pro(prepro_core::ProTools {
             enabled: true,
@@ -348,6 +350,7 @@ async fn producer_and_crew_sync_through_a_server() {
         })
     })
     .unwrap();
+    assert!(a.ws(|w| w.project().manifest().pro.features.is_empty()));
     let day = a.ws(|w| w.board().days[0].id);
     let times = |call: &str| prepro_core::CallTimesPatch {
         crew_call: Some(call.into()),
@@ -366,6 +369,7 @@ async fn producer_and_crew_sync_through_a_server() {
     }
     assert!(data.contains("\"published\":{\"version\":1"), "{data}");
     assert!(data.contains("\"crew_call\":\"7am\""), "{data}");
+    assert!(data.contains("\"day_number\":1"), "{data}");
     until("producer sees Ana opened it", || {
         a.ws(|w| {
             w.call_sheet_publishing(day).unwrap().versions[0]

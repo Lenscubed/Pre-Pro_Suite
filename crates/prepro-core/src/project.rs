@@ -132,6 +132,9 @@ pub struct ProFeature {
     pub where_: String,
 }
 
+/// Advanced tools that became standard features (sending call sheets, 0.4).
+pub const RETIRED_PRO: [&str; 1] = ["publish_call_sheets"];
+
 const PRO_FEATURES_JSON: &str = include_str!("pro_features.json");
 
 /// Every pro feature, in the order they're offered. Shared with the UI.
@@ -341,7 +344,12 @@ impl Project {
     pub fn set_pro(&mut self, pro: ProTools) -> Result<()> {
         let known = pro_features();
         let mut features = Vec::new();
-        for f in pro.features {
+        // Tools that became standard: an older copy may still list them.
+        for f in pro
+            .features
+            .into_iter()
+            .filter(|f| !RETIRED_PRO.contains(&f.as_str()))
+        {
             if !known.iter().any(|k| k.key == f) {
                 return Err(Error::Invalid(format!(
                     "there's no advanced production tool called \"{f}\""

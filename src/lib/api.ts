@@ -181,6 +181,8 @@ export const api = {
   exportCallSheetPdf: (day: string, path: string, paper: Paper) => call<void>("export_call_sheet_pdf", { day, path, paper }),
   publishCallSheet: (day: string, by: string) => call<Publishing>("publish_call_sheet", { day, by }),
   callSheetPublishing: (day: string) => call<Publishing>("call_sheet_publishing", { day }),
+  /** Shoot days whose call sheet was sent out at least once. */
+  sentCallSheets: () => call<string[]>("sent_call_sheets"),
   dailyReport: (day: string) => call<DailyReport>("daily_report", { day }),
   updateDailyReport: (day: string, patch: DailyReportPatch) => call<DailyReport>("update_daily_report", { day, patch }),
   setReportScene: (day: string, sid: string, status: SceneStatus) => call<DailyReport>("set_report_scene", { day, sid, status }),

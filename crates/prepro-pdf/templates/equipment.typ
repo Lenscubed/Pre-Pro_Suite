@@ -38,11 +38,11 @@
       )
     } else {
       table(
-        columns: (2fr, 0.5in, 1.4fr, 0.9in, 0.9in, 0.7in, 1.6fr),
+        columns: (2fr, 0.5in, 1.4fr, 0.9in, 0.9in, 1.8fr),
         stroke: 0.4pt + luma(200),
         inset: 4.5pt,
-        table.header(..head("Item", "Qty", "Vendor", "Pickup", "Return", "Cost", "Notes")),
-        ..g.items.map(i => (text(weight: "bold", i.name), i.quantity, i.vendor, i.pickup, i.return_date, i.cost, i.notes)).flatten(),
+        table.header(..head("Item", "Qty", "Vendor", "Pickup", "Return", "Notes")),
+        ..g.items.map(i => (text(weight: "bold", i.name), i.quantity, i.vendor, i.pickup, i.return_date, i.notes)).flatten(),
       )
     }
   ]

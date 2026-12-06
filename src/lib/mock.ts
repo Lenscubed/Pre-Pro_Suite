@@ -1328,6 +1328,7 @@ export const mock = {
     need().opened[k] = { name: name.trim(), at: new Date().toISOString() };
     return true;
   },
+  sent_call_sheets: (): string[] => [...new Set(Object.values(need().published).map((x) => x.day))],
   export_published_call_sheet_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
   },
@@ -1438,7 +1439,7 @@ export const mock = {
   },
   set_pro_tools({ pro }: { pro: ProTools }): ProjectSummary {
     const features: string[] = [];
-    for (const f of pro.features) {
+    for (const f of pro.features.filter((f) => f !== "publish_call_sheets")) {
       if (!PRO_FEATURES.some((k) => k.key === f)) throw new Error(`there's no advanced production tool called "${f}"`);
       if (!features.includes(f)) features.push(f);
     }

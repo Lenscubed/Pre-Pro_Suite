@@ -754,7 +754,7 @@ fn on_message(
             let before = ws.published_keys();
             match ws.apply_remote(&[(doc, bytes.clone())]) {
                 Ok(applied) if !applied.changed.is_empty() => {
-                    let published: Vec<(Uuid, u32)> = if ws.pro_on("publish_call_sheets") {
+                    let published: Vec<(Uuid, u32)> = if true {
                         ws.published_keys().difference(&before).copied().collect()
                     } else {
                         Vec::new()
