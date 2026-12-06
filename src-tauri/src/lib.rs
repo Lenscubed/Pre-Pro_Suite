@@ -866,6 +866,32 @@ fn export_equipment_pdf(state: State<AppState>, path: String, paper: Paper) -> C
     write_pdf(&path, &pdf)
 }
 
+/// Saves lists as a spreadsheet: every list as an Excel workbook (`.xlsx`),
+/// or one list (`table`) as CSV or a one-sheet workbook.
+#[tauri::command]
+fn export_spreadsheet(
+    state: State<AppState>,
+    path: String,
+    table: Option<String>,
+) -> CmdResult<()> {
+    let mut tables = with_ws(&state, |ws| ws.export_tables())?;
+    if let Some(key) = &table {
+        tables.retain(|t| &t.key == key);
+        if tables.is_empty() {
+            return Err(format!("there's no list called {key}"));
+        }
+    }
+    let bytes = if path.to_lowercase().ends_with(".csv") {
+        if tables.len() != 1 {
+            return Err("a CSV file holds one list; pick a list or save as Excel".into());
+        }
+        prepro_core::sheets::to_csv(&tables[0]).into_bytes()
+    } else {
+        prepro_core::sheets::to_xlsx(&tables).map_err(|e| e.to_string())?
+    };
+    std::fs::write(&path, bytes).map_err(|e| format!("couldn't save to {path}: {e}"))
+}
+
 fn write_pdf(path: &str, pdf: &[u8]) -> CmdResult<()> {
     std::fs::write(path, pdf).map_err(|e| format!("couldn't save the PDF to {path}: {e}"))
 }
@@ -1004,6 +1030,7 @@ pub fn run() {
             remove_equipment,
             equipment_from_breakdown,
             export_equipment_pdf,
+            export_spreadsheet,
             sync::sync_status,
             sync::share_to_folder,
             sync::stop_folder_sync,

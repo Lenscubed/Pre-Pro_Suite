@@ -34,6 +34,7 @@ pub mod rest;
 pub mod revisions;
 pub mod schedule_versions;
 pub mod script;
+pub mod sheets;
 pub mod shots;
 pub mod stripboard;
 pub mod suggest;

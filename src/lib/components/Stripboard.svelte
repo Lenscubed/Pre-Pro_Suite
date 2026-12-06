@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SheetButton from "./SheetButton.svelte";
   import { Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
   // The stripboard: the shooting schedule built by dragging scene strips onto
@@ -151,6 +152,7 @@
     <span class="small muted">{formatPages(scheduledEighths)} of {formatPages(totalEighths)} pages scheduled</span>
     <button class="btn" onclick={() => run(api.addShootDay())}>+ Shoot day</button>
     <ScheduleVersions version={board} onboard={(b) => (board = b)} />
+    <SheetButton table="schedule" name="Schedule" />
     <PdfButton name="Shooting schedule" title="Save the schedule as a PDF, one line per scene" write={(path, paper) => api.exportSchedulePdf(path, paper)} />
   </header>
 

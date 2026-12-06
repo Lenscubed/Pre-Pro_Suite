@@ -226,6 +226,22 @@ export async function savePdf(suggestedName: string, write: (path: string) => Pr
   return path;
 }
 
+/**
+ * Asks where to save a spreadsheet, then writes it. `kind` picks the file type.
+ * Returns the path, or null if the person cancelled. Needs the desktop app.
+ */
+export async function saveSpreadsheet(suggestedName: string, kind: "csv" | "xlsx", table: string | null): Promise<string | null> {
+  if (!inDesktopApp) throw new Error("saving a spreadsheet needs the desktop app");
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  const path = await save({
+    defaultPath: suggestedName.replace(/[\\/:*?"<>|]+/g, "-") + "." + kind,
+    filters: [kind === "csv" ? { name: "CSV", extensions: ["csv"] } : { name: "Excel", extensions: ["xlsx"] }],
+  });
+  if (!path) return null;
+  await call<void>("export_spreadsheet", { path, table });
+  return path;
+}
+
 /** Turns any thrown value into a sentence for the UI. */
 export function errorText(e: unknown): string {
   const s = e instanceof Error ? e.message : String(e);

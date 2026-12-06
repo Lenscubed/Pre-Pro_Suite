@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SheetButton from "./SheetButton.svelte";
   import { Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
   // Equipment lists: the gear each department needs, with quantities, vendors
@@ -86,6 +87,7 @@
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Equipment</h2>
     <PageInfo title="About the equipment list"><p>Everything each department brings or rents. Pickup and return are rental dates.</p>{#if costs}<p>Totals are rate × quantity × days needed: pickup to return, or every shoot day if those are empty.</p>{/if}</PageInfo>
+    <SheetButton table="equipment" name="Equipment" />
     <PdfButton name="Equipment list" title="Save the equipment list as a PDF" write={(path, paper) => api.exportEquipmentPdf(path, paper)} />
   </header>
   {#if costs && items.length}<p class="grand"><span>Equipment total</span> <strong>{formatMoney(sum(items))}</strong></p>{/if}

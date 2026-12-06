@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SheetButton from "./SheetButton.svelte";
   import { Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
   // Cast, crew and locations: the contact details and real places that call
@@ -62,6 +63,7 @@
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Cast, crew and locations</h2>
     <PageInfo title="About {tabs.find((t) => t.id === current)?.label.toLowerCase()}"><p>{tabs.find((t) => t.id === current)?.explain}</p></PageInfo>
+    <SheetButton table={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} />
     {#if packets && current === "locations"}
       <PdfButton name="Location packets" what="location packets" title="Every location's details and photos, one section each, to hand out"
         write={(path, paper) => api.exportLocationPacketsPdf(null, path, paper)} />

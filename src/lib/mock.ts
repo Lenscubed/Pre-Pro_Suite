@@ -637,6 +637,9 @@ export const mock = {
     return script.department([...p.docs.values()], p.elements, category);
   },
   // Saving files needs the desktop app; the browser prints instead (see savePdf).
+  export_spreadsheet(): void {
+    throw new Error("saving a spreadsheet needs the desktop app");
+  },
   export_breakdown_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
   },

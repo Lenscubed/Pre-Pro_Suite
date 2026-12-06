@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SheetButton from "./SheetButton.svelte";
   // A breakdown sheet: one page per scene listing everything it needs, in the
   // industry layout with a colored box per category. Built entirely from the
   // tags people accepted in the script; nothing here is typed twice.
@@ -62,6 +63,7 @@
     </select>
     <button class="btn" disabled={index >= scenes.length - 1} onclick={() => index++}>Next →</button>
     {#if scene}<CommentButton small={false} target="scene:{scene.sid}" title="Scene {scene.number}: {scene.set}" />{/if}
+    <SheetButton table="breakdown" name="Breakdown" />
     <PdfButton
       name={`${doc.title} - Breakdown sheets`}
       write={(path, paper) => api.exportBreakdownPdf(doc.id, path, showSuggested, paper)}
