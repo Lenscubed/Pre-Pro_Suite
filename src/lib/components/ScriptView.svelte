@@ -25,8 +25,10 @@
   import type { CategoryStyle, DocumentMeta, Revision, Scene } from "$lib/types";
   import Mark from "./Mark.svelte";
 
-  let { doc: meta, palette, onback, onbreakdown, readOnly = false, revisionsOn = false }: {
+  let { doc: meta, palette, onback, onbreakdown, readOnly = false, revisionsOn = false, scene: startScene }: {
     doc: DocumentMeta;
+    /** Scene to open at (by position), e.g. from the quick jump. */
+    scene?: number;
     palette: CategoryStyle[];
     /** The "Script revisions" pro tool is on for this production. */
     revisionsOn?: boolean;
@@ -207,6 +209,7 @@
     });
     version++;
     await refreshScenes();
+    if (startScene !== undefined) requestAnimationFrame(() => goToScene(startScene));
   });
 
   onDestroy(() => {

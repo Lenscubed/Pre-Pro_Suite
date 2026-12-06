@@ -2,7 +2,7 @@
   import type { DocumentMeta } from "$lib/types";
 
   export type Nav =
-    | { kind: "script"; doc: DocumentMeta }
+    | { kind: "script"; doc: DocumentMeta; scene?: number }
     | { kind: "breakdown"; doc: DocumentMeta; sid?: string | null; fromScript?: boolean }
     | { kind: "department"; category?: string }
     | { kind: "stripboard" }
@@ -17,7 +17,7 @@
 
 <script lang="ts">
   import AccessibilityButton from "./AccessibilityButton.svelte";
-  import { cameFrom } from "$lib/nav.svelte";
+  import { cameFrom, jump } from "$lib/nav.svelte";
   import { onMount, untrack } from "svelte";
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
@@ -35,7 +35,8 @@
   import Sharing from "./Sharing.svelte";
   import ProToolsPanel from "./ProToolsPanel.svelte";
   import Episodes from "./Episodes.svelte";
-  import { History, Moon, SlidersHorizontal, Sun, Users, X } from "@lucide/svelte";
+  import { History, Moon, Search, SlidersHorizontal, Sun, Users, X } from "@lucide/svelte";
+  const jumpKey = typeof navigator !== "undefined" && /Mac/.test(navigator.platform) ? "⌘K" : "Ctrl+K";
 
   let { summary, onclose, onnav, onsummary }: {
     summary: ProjectSummary;
@@ -109,6 +110,8 @@
   async function refresh() {
     try {
       current = await api.summary();
+      // Keep the app's copy current too (quick jump, palette, titles).
+      onsummary?.(current);
       shootDays = (await api.board()).days.length;
     } catch (e) {
       error = errorText(e);
@@ -144,6 +147,9 @@
     </div>
     <div class="tools">
       <UpdateButton />
+      <button class="btn icon-only" onclick={() => (jump.open = true)} aria-label="Jump to a page or scene" title="Jump to a page or scene ({jumpKey})">
+        <Search size={17} aria-hidden="true" />
+      </button>
       <Versions current={s} onopen={(n) => { current = n; onsummary?.(n); }} />
       <AccessibilityButton palette={s.categories.map((c) => c.category)} />
       <button class="btn icon-only" onclick={() => prefs.toggleTheme()} aria-label="Switch to {prefs.theme === 'dark' ? 'light' : 'dark'} theme" title="Switch theme">

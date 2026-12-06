@@ -295,7 +295,7 @@
   .actions { display: flex; gap: 0.6rem; justify-content: center; margin-top: 0.5rem; }
   .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 11.5rem)); gap: 0.8rem; margin-top: 0.8rem; }
   .tile {
-    display: grid; gap: 0.35rem; justify-items: start; text-align: left; padding: 1rem; cursor: pointer;
+    display: grid; gap: 0.35rem; align-content: start; justify-items: start; text-align: left; padding: 1rem; cursor: pointer;
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--ink);
     font: inherit; box-shadow: var(--shadow); transition: transform 0.15s ease, box-shadow 0.15s ease;
   }

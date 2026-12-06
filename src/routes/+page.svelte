@@ -24,7 +24,9 @@
   import Pictures from "$lib/components/Pictures.svelte";
   import { prefs } from "$lib/prefs.svelte";
   import { sectionStyle } from "$lib/sections";
-  import { back } from "$lib/nav.svelte";
+  import { back, jump } from "$lib/nav.svelte";
+  import QuickJump from "$lib/components/QuickJump.svelte";
+  import type { JumpItem } from "$lib/jump";
   import { setProductionName } from "$lib/fileNames";
   import { rememberProduction } from "$lib/recent";
 
@@ -52,6 +54,19 @@
     back.label = prev ? TITLES[prev.kind] : "Home";
   });
   let waiting = false;
+
+  // Ctrl+K (Cmd+K on a Mac) opens the quick jump from any page.
+  function onkey(e: KeyboardEvent) {
+    if (summary && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      jump.open = !jump.open;
+    }
+  }
+  function jumpTo(item: JumpItem) {
+    jump.open = false;
+    trail = [];
+    nav = item.to;
+  }
 
   $effect(() => setProductionName(summary?.title ?? ""));
   // Remember it for the start screen (not the demo productions in a browser).
@@ -121,6 +136,12 @@
   const palette = $derived(summary?.categories.map((c) => c.category) ?? []);
 </script>
 
+<svelte:window onkeydown={onkey} />
+
+{#if summary && jump.open}
+  <QuickJump {summary} onjump={jumpTo} onclose={() => (jump.open = false)} />
+{/if}
+
 {#if summary && pictures.open}
   {#key pictures.open.target}
     <Pictures target={pictures.open.target} title={pictures.open.title} onclose={() => (pictures.open = null)} onchange={refreshPictureCounts} />
@@ -137,7 +158,9 @@
   <Welcome onopen={(s) => (summary = s)} />
 {:else if nav?.kind === "script"}
   {@const doc = nav.doc}
-  <ScriptView {doc} {palette} readOnly={summary.read_only.includes("script")} revisionsOn={proOn(summary.pro, "revisions")} onback={goBack} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid, fromScript: true })} />
+  {#key nav}
+  <ScriptView {doc} {palette} scene={nav.scene} readOnly={summary.read_only.includes("script")} revisionsOn={proOn(summary.pro, "revisions")} onback={goBack} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid, fromScript: true })} />
+  {/key}
 {:else if nav?.kind === "breakdown"}
   {@const doc = nav.doc}
   <BreakdownSheet {doc} {palette} sid={nav.sid ?? null} backTo={nav.fromScript ? "Script" : "Home"} onback={() => (nav = nav?.kind === "breakdown" && nav.fromScript ? { kind: "script", doc } : null)} />
