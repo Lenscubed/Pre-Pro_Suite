@@ -170,6 +170,38 @@ impl Workspace {
             .collect()
     }
 
+    /// Shots whose scene is no longer in any script (its heading was deleted
+    /// or the scene cut), so people can review them instead of losing them.
+    /// Numbered "X1", "X2"… since their scene number is gone.
+    pub fn orphan_shots(&self) -> Vec<Shot> {
+        let live: std::collections::HashSet<String> =
+            self.all_strips().into_iter().map(|s| s.sid).collect();
+        let doc = self.catalog.doc();
+        let shots = doc.get_or_insert_map(SHOTS);
+        let txn = doc.transact();
+        let mut out: Vec<(Uuid, crate::people::Fields)> = shots
+            .keys(&txn)
+            .filter_map(|k| Some((Uuid::parse_str(k).ok()?, read(&txn, &shots, k))))
+            .filter(|(_, f)| !live.contains(&get(f, "sid")))
+            .collect();
+        out.sort_by_key(|(id, f)| (get(f, "sid"), *id));
+        out.into_iter()
+            .enumerate()
+            .map(|(i, (id, f))| Shot {
+                id,
+                sid: get(&f, "sid"),
+                number: format!("X{}", i + 1),
+                size: get(&f, "size"),
+                angle: get(&f, "angle"),
+                movement: get(&f, "movement"),
+                lens: get(&f, "lens"),
+                description: get(&f, "description"),
+                notes: get(&f, "notes"),
+                done: get(&f, "done") == "yes",
+            })
+            .collect()
+    }
+
     /// Adds a shot at the end of a scene's list.
     pub fn add_shot(&mut self, sid: &str, patch: &ShotPatch) -> Result<Vec<SceneShots>> {
         if !self.all_strips().iter().any(|s| s.sid == sid) {

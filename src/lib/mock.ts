@@ -44,6 +44,7 @@ import type {
   EquipmentItem,
   EquipmentPatch,
   SceneShots,
+  Shot,
   ShotPatch,
   CallSheet,
   CallTimes,
@@ -292,6 +293,17 @@ function shotList(): SceneShots[] {
       })),
     };
   });
+}
+
+function orphanShots(): Shot[] {
+  const live = new Set(allStrips().map((s) => s.sid));
+  return Object.entries(need().shots)
+    .filter(([, f]) => !live.has(f.sid))
+    .sort(([a, x], [b, y]) => (x.sid ?? "").localeCompare(y.sid ?? "") || a.localeCompare(b))
+    .map(([id, f], i) => ({
+      id, sid: f.sid, number: `X${i + 1}`, size: f.size ?? "", angle: f.angle ?? "", movement: f.movement ?? "",
+      lens: f.lens ?? "", description: f.description ?? "", notes: f.notes ?? "", done: f.done === "yes",
+    }));
 }
 
 function letters(n: number): string {
@@ -634,7 +646,7 @@ export const mock = {
     mock.list_elements().filter((e) => e.name.toLowerCase().includes(text.trim().toLowerCase())),
   add_element({ category, name, notes }: { category: string; name: string; notes: string }): Element {
     checkCategory(category);
-    const e = { id: uuid(), category, name: cleanName(name), notes: notes.trim() };
+    const e: Element = { id: uuid(), category, name: cleanName(name), notes: notes.trim(), from_script: false };
     need().elements.push(e);
     return e;
   },
@@ -645,6 +657,7 @@ export const mock = {
     if (patch.category !== undefined) e.category = patch.category;
     if (patch.name !== undefined) e.name = cleanName(patch.name);
     if (patch.notes !== undefined) e.notes = patch.notes.trim();
+    if (patch.from_script !== undefined) e.from_script = patch.from_script;
     return { ...e };
   },
   remove_element({ id }: { id: string }) {
@@ -660,7 +673,16 @@ export const mock = {
   },
   resolve_element({ category, name }: { category: string; name: string }): Element {
     const found = need().elements.find((e) => e.category === category && e.name.toLowerCase() === name.trim().toLowerCase());
-    return found ?? mock.add_element({ category, name, notes: "" });
+    const e = found ?? mock.add_element({ category, name, notes: "" });
+    e.from_script = true;
+    return { ...e };
+  },
+  unused_elements(): string[] {
+    const p = need();
+    const used = new Set<string>();
+    for (const c of new Set(p.elements.map((e) => e.category)))
+      for (const d of script.department(scriptDocs(), p.elements, c)) if (d.scenes.length) used.add(d.element.id);
+    return p.elements.filter((e) => e.from_script && !used.has(e.id)).map((e) => e.id);
   },
   new_script({ title }: { title: string }): ImportResult {
     const document = mock.add_document({ kind: "script", title: title.trim() || "Script" });
@@ -1035,6 +1057,7 @@ export const mock = {
     return callSheet(d);
   },
   shot_list: (): SceneShots[] => shotList(),
+  orphan_shots: (): Shot[] => orphanShots(),
   add_shot({ sid, patch }: { sid: string; patch: ShotPatch }): SceneShots[] {
     if (!allStrips().some((s) => s.sid === sid)) throw new Error("that scene isn't in any script");
     const id = uuid();

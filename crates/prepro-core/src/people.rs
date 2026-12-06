@@ -443,6 +443,7 @@ mod tests {
             category: "cast".into(),
             name: name.into(),
             notes: String::new(),
+            from_script: false,
         }
     }
 

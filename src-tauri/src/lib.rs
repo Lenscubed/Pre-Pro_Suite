@@ -359,6 +359,11 @@ fn start_revision(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_co
 }
 
 #[tauri::command]
+fn unused_elements(state: State<AppState>) -> CmdResult<Vec<Uuid>> {
+    with_ws(&state, |ws| ws.unused_elements())
+}
+
+#[tauri::command]
 fn cancel_revision(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_core::Revision>> {
     let id = parse_id(&id)?;
     with_ws(&state, |ws| ws.cancel_revision(id))
@@ -1015,6 +1020,11 @@ fn shot_list(state: State<AppState>) -> CmdResult<Vec<SceneShots>> {
 }
 
 #[tauri::command]
+fn orphan_shots(state: State<AppState>) -> CmdResult<Vec<prepro_core::Shot>> {
+    with_ws(&state, |ws| Ok(ws.orphan_shots()))
+}
+
+#[tauri::command]
 fn add_shot(state: State<AppState>, sid: String, patch: ShotPatch) -> CmdResult<Vec<SceneShots>> {
     with_ws(&state, |ws| ws.add_shot(&sid, &patch))
 }
@@ -1237,6 +1247,8 @@ pub fn run() {
             script_revisions,
             start_revision,
             cancel_revision,
+            unused_elements,
+            orphan_shots,
             list_episodes,
             set_episode,
             day_out_of_days,

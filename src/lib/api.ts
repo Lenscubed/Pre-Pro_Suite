@@ -34,6 +34,7 @@ import type {
   EquipmentItem,
   EquipmentPatch,
   SceneShots,
+  Shot,
   ShotPatch,
   CallSheet,
   CallTimes,
@@ -85,6 +86,7 @@ export const api = {
   closeProject: () => call<void>("close_project"),
   summary: () => call<ProjectSummary>("project_summary"),
   listElements: () => call<Element[]>("list_elements"),
+  unusedElements: () => call<string[]>("unused_elements"),
   searchElements: (text: string) => call<Element[]>("search_elements", { text }),
   addElement: (category: string, name: string, notes = "") =>
     call<Element>("add_element", { category, name, notes }),
@@ -189,6 +191,7 @@ export const api = {
   exportPublishedCallSheetPdf: (day: string, version: number, path: string, paper: Paper) =>
     call<void>("export_published_call_sheet_pdf", { day, version, path, paper }),
   shotList: () => call<SceneShots[]>("shot_list"),
+  orphanShots: () => call<Shot[]>("orphan_shots"),
   addShot: (sid: string, patch: ShotPatch) => call<SceneShots[]>("add_shot", { sid, patch }),
   updateShot: (id: string, patch: ShotPatch) => call<SceneShots[]>("update_shot", { id, patch }),
   removeShot: (id: string) => call<SceneShots[]>("remove_shot", { id }),

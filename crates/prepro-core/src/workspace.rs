@@ -197,15 +197,41 @@ impl Workspace {
     pub fn resolve_element(&mut self, category: &str, name: &str) -> Result<Element> {
         self.check_category(category)?;
         let wanted = name.trim();
-        if let Some(e) = self
+        let found = self
             .catalog
             .elements()
             .into_iter()
-            .find(|e| e.category == category && e.name.eq_ignore_ascii_case(wanted))
-        {
-            return Ok(e);
-        }
-        self.add_element(category, wanted, "")
+            .find(|e| e.category == category && e.name.eq_ignore_ascii_case(wanted));
+        let e = match found {
+            Some(e) if e.from_script => return Ok(e),
+            Some(e) => e,
+            None => self.add_element(category, wanted, "")?,
+        };
+        self.update_element(
+            e.id,
+            &ElementPatch {
+                from_script: Some(true),
+                ..Default::default()
+            },
+        )
+    }
+
+    /// Elements that came from script tags but no script tags any more, so
+    /// people can review them instead of losing track ("Not in the script").
+    pub fn unused_elements(&self) -> Result<Vec<Uuid>> {
+        let used: std::collections::HashSet<String> = self
+            .index
+            .element_usage()?
+            .into_iter()
+            .map(|u| u.element)
+            .collect();
+        Ok(self
+            .catalog
+            .elements()
+            .into_iter()
+            .filter(|e| e.from_script && !used.contains(&e.id.to_string()))
+            .map(|e| e.id)
+            .collect())
     }
 
     pub fn update_element(&mut self, id: Uuid, patch: &ElementPatch) -> Result<Element> {
@@ -499,6 +525,30 @@ impl Workspace {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn elements_from_tags_are_flagged_once_untagged() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("F"), "F").unwrap();
+        let by_hand = ws.add_element("props", "Teapot", "").unwrap();
+        // Accepting a tag resolves its element, which marks it as from the script.
+        let tagged = ws.resolve_element("props", "Revolver").unwrap();
+        assert!(tagged.from_script);
+        // No script tags it now (say the line was cut): it's flagged; the
+        // hand-made one never is.
+        assert_eq!(ws.unused_elements().unwrap(), [tagged.id]);
+        assert!(!ws.unused_elements().unwrap().contains(&by_hand.id));
+        // Keeping it clears the flag.
+        ws.update_element(
+            tagged.id,
+            &ElementPatch {
+                from_script: Some(false),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(ws.unused_elements().unwrap().is_empty());
+    }
+
     use super::*;
 
     #[test]

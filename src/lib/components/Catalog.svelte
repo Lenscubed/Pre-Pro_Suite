@@ -1,7 +1,7 @@
 <script lang="ts">
   import Select from "./Select.svelte";
   import { exampleFor } from "$lib/examples";
-  import { Trash2 } from "@lucide/svelte";
+  import { FileX2, Trash2 } from "@lucide/svelte";
   // Hand editing for the shared catalog of elements. The script breakdown
   // (Phase 1) fills the same catalog automatically; people can always add,
   // fix or remove entries here.
@@ -21,9 +21,12 @@
   let error = $state("");
   let confirming = $state<string | null>(null);
   let justAdded = $state<string | null>(null);
+  // Elements that came from script tags no script uses any more.
+  let unused = $state<Set<string>>(new Set());
 
   async function refresh() {
     try {
+      unused = new Set(await api.unusedElements());
       elements = query.trim() ? await api.searchElements(query) : await api.listElements();
     } catch (e) {
       error = errorText(e);
@@ -44,6 +47,17 @@
       name = "";
       notes = "";
       justAdded = added.id;
+      await refresh();
+      onchange();
+    } catch (err) {
+      error = errorText(err);
+    }
+  }
+
+  /** Keeps an element that's no longer in the script, and stops flagging it. */
+  async function keep(id: string) {
+    try {
+      await api.updateElement(id, { from_script: false });
       await refresh();
       onchange();
     } catch (err) {
@@ -89,6 +103,13 @@
     <button class="btn primary" disabled={!name.trim()}>Add</button>
   </form>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if unused.size}
+    <p class="flagged small" role="note">
+      <FileX2 size={16} aria-hidden="true" />
+      {unused.size === 1 ? "1 element is" : `${unused.size} elements are`} no longer in the script, because the words were
+      changed or the scene was cut. Keep or remove {unused.size === 1 ? "it" : "each one"} below.
+    </p>
+  {/if}
 
   {#if groups.length === 0}
     <div class="empty">
@@ -107,6 +128,10 @@
               <li class:pop={justAdded === e.id}>
                 <Mark category={g.c} position={g.position} text={e.name} />
                 {#if e.notes}<span class="muted small notes">{e.notes}</span>{/if}
+                {#if unused.has(e.id)}
+                  <span class="gone small" title="No script tags this any more"><FileX2 size={13} aria-hidden="true" /> Not in script</span>
+                  <button class="btn ghost small" onclick={() => keep(e.id)} title="Keep it anyway and stop flagging it">Keep</button>
+                {/if}
                 <PictureButton target="element:{e.id}" title={e.name} />
                 <button class="btn ghost small remove" class:confirm={confirming === e.id} onclick={() => remove(e.id)} onblur={() => (confirming = null)}>
                   {#if confirming === e.id}Remove?{:else}<Trash2 size={14} />{/if}
@@ -136,6 +161,8 @@
   .notes { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
   .remove { margin-left: auto; padding: 0.15rem 0.55rem; color: var(--ink-3); }
   .remove.confirm { color: var(--danger); }
+  .flagged { display: flex; gap: 0.45rem; align-items: center; padding: 0.55rem 0.75rem; border-radius: var(--radius); background: color-mix(in srgb, #e6a700 16%, transparent); }
+  .gone { display: inline-flex; align-items: center; gap: 0.2rem; color: color-mix(in srgb, #d18700 70%, var(--ink)); font-weight: 600; white-space: nowrap; }
   .pop { animation: pop 0.35s cubic-bezier(.2,.9,.3,1.5); }
   @keyframes pop { from { transform: scale(0.85); opacity: 0; } }
 </style>

@@ -22,6 +22,10 @@ pub struct Element {
     /// What it is, in the production's words: "Mara's red coat".
     pub name: String,
     pub notes: String,
+    /// It came from a tag in a script, so it's flagged once no script tags
+    /// it any more (text deleted, scene cut). Kept elements clear this.
+    #[serde(default)]
+    pub from_script: bool,
 }
 
 /// Fields to change on an element; `None` leaves a field as it is.
@@ -30,6 +34,8 @@ pub struct ElementPatch {
     pub category: Option<String>,
     pub name: Option<String>,
     pub notes: Option<String>,
+    #[serde(default)]
+    pub from_script: Option<bool>,
 }
 
 pub struct Catalog {
@@ -55,6 +61,7 @@ impl Catalog {
             category: category.to_owned(),
             name,
             notes: notes.trim().to_owned(),
+            from_script: false,
         };
         let mut txn = self.doc.transact_mut();
         self.elements.insert(
@@ -85,6 +92,9 @@ impl Catalog {
             }
             if let Some(n) = &patch.notes {
                 fields.insert(&mut txn, "notes", n.trim());
+            }
+            if let Some(f) = patch.from_script {
+                fields.insert(&mut txn, "from_script", if f { "yes" } else { "" });
             }
         }
         self.get(id)
@@ -143,6 +153,7 @@ fn read_element<T: ReadTxn>(txn: &T, elements: &MapRef, key: &str) -> Option<Ele
         category: field("category"),
         name: field("name"),
         notes: field("notes"),
+        from_script: field("from_script") == "yes",
     })
 }
 

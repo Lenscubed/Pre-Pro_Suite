@@ -2,7 +2,7 @@
   import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import SheetButton from "./SheetButton.svelte";
-  import { Trash2 } from "@lucide/svelte";
+  import { FileX2, Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
   // The shot list: the shots you plan for each scene. You type every shot;
   // the app only numbers them (1A, 1B…) and keeps them with their scene.
@@ -21,9 +21,13 @@
   let error = $state("");
   let onlyPlanned = $state(false);
 
+  // Shots whose scene was cut from the script, kept for review.
+  let orphans = $state<Shot[]>([]);
+
   async function run(p: Promise<SceneShots[]>) {
     try {
       list = await p;
+      orphans = await api.orphanShots();
       error = "";
     } catch (e) {
       error = errorText(e);
@@ -68,6 +72,22 @@
 
   {#if list.length === 0}
     <div class="card empty"><p>Import a script first; each scene gets its own shot list.</p></div>
+  {/if}
+
+  {#if orphans.length}
+    <section class="card scene orphans" aria-label="Shots whose scene is gone">
+      <h3><FileX2 size={16} aria-hidden="true" /> Scene no longer in the script</h3>
+      <p class="small muted">These shots belonged to a scene that was cut or whose heading was deleted. Remove the ones you don't need.</p>
+      <ul>
+        {#each orphans as x (x.id)}
+          <li>
+            <span class="strong">{[x.size, x.angle, x.movement].filter(Boolean).join(", ") || "Shot"}</span>
+            {#if x.description}<span class="muted">· {x.description}</span>{/if}
+            <button class="btn ghost small" aria-label="Remove this shot" onclick={() => run(api.removeShot(x.id))}><Trash2 size={15} /></button>
+          </li>
+        {/each}
+      </ul>
+    </section>
   {/if}
 
   {#each shown as s (s.scene.sid)}
@@ -133,4 +153,8 @@
   .add { justify-self: start; }
   .small { font-size: 0.8rem; }
   .btn.small { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
+  .orphans { border-color: #d18700; }
+  .orphans h3 { display: flex; align-items: center; gap: 0.4rem; color: color-mix(in srgb, #d18700 70%, var(--ink)); }
+  .orphans ul { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.3rem; }
+  .orphans li { display: flex; align-items: center; gap: 0.4rem; }
 </style>

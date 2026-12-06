@@ -58,12 +58,15 @@ export interface Element {
   category: string;
   name: string;
   notes: string;
+  /** Came from a script tag; flagged once no script tags it any more. */
+  from_script?: boolean;
 }
 
 export interface ElementPatch {
   category?: string;
   name?: string;
   notes?: string;
+  from_script?: boolean;
 }
 
 export type TagStatus = "suggested" | "accepted";

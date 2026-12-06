@@ -48,7 +48,10 @@
   $effect(() => {
     void remote.settled; // reload after changes from another computer
     void run(api.equipment());
+    api.unusedElements().then((u) => (unused = new Set(u)), () => {});
   });
+  // Rows whose breakdown element no script tags any more.
+  let unused = $state<Set<string>>(new Set());
 
   const groups = $derived.by(() => {
     const out: Array<{ department: string; items: EquipmentItem[] }> = [];
@@ -128,7 +131,7 @@
         <tbody>
           {#each g.items as i (i.id)}
             <tr>
-              <td class="strong"><Cell value={i.name} label="Item name" onsave={(v) => save(i, { name: v })} />{#if i.element}<span class="from" title="Added from the script breakdown">from script</span>{/if}</td>
+              <td class="strong"><Cell value={i.name} label="Item name" onsave={(v) => save(i, { name: v })} />{#if i.element && unused.has(i.element)}<span class="from gone" title="This is no longer in the script: the words were changed or the scene was cut. Check you still need it.">not in script</span>{:else if i.element}<span class="from" title="Added from the script breakdown">from script</span>{/if}</td>
               <td><Cell value={i.quantity} numeric="whole" label="Quantity of {i.name}" width="3.5rem" onsave={(v) => save(i, { quantity: v })} /></td>
               <td><Cell value={i.vendor} placeholder="Where from" label="Vendor of {i.name}" onsave={(v) => save(i, { vendor: v })} /></td>
               <td><Cell type="date" value={i.pickup} label="Pickup date of {i.name}" onsave={(v) => save(i, { pickup: v })} /></td>
@@ -170,6 +173,7 @@
   td { padding: 0.1rem 0.15rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
   .strong { font-weight: 700; }
   .from { font-size: 0.68rem; font-weight: 600; color: var(--ink-3); margin-left: 0.4rem; white-space: nowrap; }
+  .from.gone { color: color-mix(in srgb, #d18700 70%, var(--ink)); }
   td.strong { display: flex; align-items: center; }
   .small { font-size: 0.8rem; }
   .btn.small { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
