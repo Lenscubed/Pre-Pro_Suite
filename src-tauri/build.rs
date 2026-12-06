@@ -3,16 +3,15 @@ fn main() {
     // (`@available`), which needs clang's runtime library. Rust doesn't link
     // it on its own, so a build for older Macs (macOS 11, as the bundle
     // targets) fails with "___isPlatformVersionAtLeast" missing.
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
-        if let Ok(out) = std::process::Command::new("clang")
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos")
+        && let Ok(out) = std::process::Command::new("clang")
             .arg("--print-resource-dir")
             .output()
-        {
-            let dir = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-            if !dir.is_empty() {
-                println!("cargo:rustc-link-search=native={dir}/lib/darwin");
-                println!("cargo:rustc-link-lib=static=clang_rt.osx");
-            }
+    {
+        let dir = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+        if !dir.is_empty() {
+            println!("cargo:rustc-link-search=native={dir}/lib/darwin");
+            println!("cargo:rustc-link-lib=static=clang_rt.osx");
         }
     }
     tauri_build::build()
