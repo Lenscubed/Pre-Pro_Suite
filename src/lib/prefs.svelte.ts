@@ -34,6 +34,8 @@ class Prefs {
   autoUpdate = $state<boolean>(load("prepro.autoUpdate", true));
   /** The "smarter suggestions" card was shown and closed. */
   modelOffered = $state<boolean>(load("prepro.modelOffered", false));
+  /** Tint the script page in the color of the revision in progress. */
+  revisionTint = $state<boolean>(load("prepro.revisionTint", true));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
@@ -43,6 +45,7 @@ class Prefs {
     localStorage.setItem("prepro.myName", JSON.stringify(this.myName));
     localStorage.setItem("prepro.autoUpdate", JSON.stringify(this.autoUpdate));
     localStorage.setItem("prepro.modelOffered", JSON.stringify(this.modelOffered));
+    localStorage.setItem("prepro.revisionTint", JSON.stringify(this.revisionTint));
   }
 
   toggleTheme() {

@@ -125,6 +125,7 @@ export const api = {
   scenes: (id: string) => call<Scene[]>("list_scenes", { id }),
   revisions: (id: string) => call<Revision[]>("script_revisions", { id }),
   startRevision: (id: string) => call<Revision[]>("start_revision", { id }),
+  cancelRevision: (id: string) => call<Revision[]>("cancel_revision", { id }),
   episodes: () => call<Episode[]>("list_episodes"),
   versions: () => call<Version[]>("list_versions"),
   saveVersion: (name: string, by: string) => call<Version>("save_version", { name, by }),

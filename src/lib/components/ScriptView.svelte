@@ -142,6 +142,25 @@
     }
   }
 
+  /** Takes back the newest revision: its stars go, the words stay. */
+  async function cancelRevision() {
+    const r = currentRevision;
+    if (!view || !r) return;
+    let tr = view.state.tr;
+    view.state.doc.forEach((node, pos) => {
+      if (node.attrs.rev === r.id) tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, rev: null });
+    });
+    view.dispatch(tr.setMeta(revisionKey, true));
+    flush();
+    try {
+      revisions = await api.cancelRevision(meta.id);
+      redrawRevisions();
+      notice = `Cancelled the ${r.name} revision.`;
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
   function short(date: string): string {
     const [y, m, d] = date.split("-").map(Number);
     return y && m && d ? new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : date;
@@ -528,6 +547,12 @@
       {/if}
       {#if !readOnly}
         <button class="btn small" onclick={startRevision} title="Start the next round of changes">Start {nextRevisionName} revision</button>
+        {#if currentRevision}
+          <button class="btn ghost small" onclick={cancelRevision} title="Started it by mistake? This removes it and its stars. Your text stays.">Cancel this revision</button>
+        {/if}
+      {/if}
+      {#if currentRevision}
+        <label class="small tint"><input type="checkbox" bind:checked={prefs.revisionTint} onchange={() => prefs.apply()} /> Tint the page</label>
       {/if}
     </div>
   {/if}
@@ -560,7 +585,12 @@
       </ol>
     </nav>
 
-    <main class="paper-wrap" class:reviewing={reviewMode}>
+    <main
+      class="paper-wrap"
+      class:reviewing={reviewMode}
+      class:tinted={revisionsOn && prefs.revisionTint && !!currentRevision}
+      style:--rev-tint={currentRevision?.color}
+    >
       {#if tagHere}
         {@const here = tagHere}
         <div class="tagbar card" role="toolbar" aria-label="Change this tag">
@@ -758,6 +788,9 @@
     padding: 4rem 4rem 4rem 6rem; box-shadow: var(--shadow); border-radius: 4px;
     font: 12pt/1.25 var(--font-script); outline: none; white-space: pre-wrap;
   }
+  /* Revision pages are printed on colored paper; tint the page to match. */
+  .tinted .editor-host :global(.page) { background: color-mix(in srgb, var(--rev-tint) 14%, #fff); }
+  .revbar .tint { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; }
   .editor-host :global(.sp) { margin: 0 0 1.25em; }
   .editor-host :global(.sp-scene_heading) { text-transform: uppercase; font-weight: 700; margin-top: 2.2em; position: relative; scroll-margin-top: 1.5rem; }
   .editor-host :global(.sp-scene_heading::before) {

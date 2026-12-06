@@ -359,6 +359,12 @@ fn start_revision(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_co
 }
 
 #[tauri::command]
+fn cancel_revision(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_core::Revision>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.cancel_revision(id))
+}
+
+#[tauri::command]
 fn department(state: State<AppState>, category: String) -> CmdResult<Vec<DepartmentItem>> {
     with_ws(&state, |ws| ws.department(&category))
 }
@@ -1230,6 +1236,7 @@ pub fn run() {
             set_pdf_watermark,
             script_revisions,
             start_revision,
+            cancel_revision,
             list_episodes,
             set_episode,
             day_out_of_days,

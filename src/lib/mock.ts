@@ -737,6 +737,7 @@ export const mock = {
   },
   script_revisions: ({ id }: { id: string }): Revision[] => script.revisions(doc(id)),
   start_revision: ({ id }: { id: string }): Revision[] => script.startRevision(doc(id)),
+  cancel_revision: ({ id }: { id: string }): Revision[] => script.cancelRevision(doc(id)),
   list_episodes: (): Episode[] => episodes(),
   list_versions: (): Version[] => [...need().savedVersions].sort((a, b) => b.saved_at.localeCompare(a.saved_at)),
   save_version({ name, by }: { name: string; by: string }): Version {

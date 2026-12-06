@@ -126,6 +126,41 @@ impl Workspace {
         self.save_script_pub(script)?;
         self.revisions(script)
     }
+
+    /// Takes back the newest revision, for one started by mistake. The words
+    /// stay as they are; the editor clears that revision's stars first.
+    pub fn cancel_revision(&mut self, script: Uuid) -> Result<Vec<Revision>> {
+        self.require(DocumentKind::Script)?;
+        let doc = self.script_doc(script)?;
+        let arr = list(doc);
+        let Some(last) = revisions(doc).pop() else {
+            return Ok(Vec::new());
+        };
+        let frag = doc.get_or_insert_xml_fragment(crate::script::FRAGMENT);
+        {
+            use yrs::{Xml, XmlFragment};
+            let mut txn = doc.transact_mut();
+            let starred: Vec<yrs::XmlElementRef> = frag
+                .children(&txn)
+                .filter_map(|c| match c {
+                    yrs::XmlOut::Element(el)
+                        if el.get_attribute(&txn, "rev").map(|v| v.to_string(&txn))
+                            == Some(last.id.clone()) =>
+                    {
+                        Some(el)
+                    }
+                    _ => None,
+                })
+                .collect();
+            for el in starred {
+                el.remove_attribute(&mut txn, &"rev");
+            }
+            let len = arr.len(&txn);
+            arr.remove(&mut txn, len - 1);
+        }
+        self.save_script_pub(script)?;
+        self.revisions(script)
+    }
 }
 
 #[cfg(test)]
@@ -186,7 +221,15 @@ mod tests {
 
         // Survives reopening.
         drop(ws);
-        let ws = Workspace::open(dir.path().join("p")).unwrap();
+        let mut ws = Workspace::open(dir.path().join("p")).unwrap();
         assert_eq!(ws.revisions(id).unwrap().len(), 2);
+
+        // Cancelling the pink revision drops it and its stars, not the words.
+        let revs = ws.cancel_revision(id).unwrap();
+        assert_eq!(revs.len(), 1);
+        assert_eq!(revs[0].name, "Blue");
+        let scenes = ws.scenes(id).unwrap();
+        assert!(scenes[1].revised.is_empty());
+        assert!(scenes[1].heading.contains("ROAD"));
     }
 }

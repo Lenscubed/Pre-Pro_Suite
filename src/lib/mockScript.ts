@@ -268,3 +268,9 @@ export function startRevision(doc: Y.Doc): Revision[] {
   arr.push([m]);
   return revisions(doc);
 }
+
+export function cancelRevision(doc: Y.Doc): Revision[] {
+  const arr = doc.getArray<Y.Map<string>>("revisions");
+  if (arr.length) arr.delete(arr.length - 1, 1);
+  return revisions(doc);
+}
