@@ -659,6 +659,18 @@ export const mock = {
     const found = need().elements.find((e) => e.category === category && e.name.toLowerCase() === name.trim().toLowerCase());
     return found ?? mock.add_element({ category, name, notes: "" });
   },
+  new_script({ title }: { title: string }): ImportResult {
+    const document = mock.add_document({ kind: "script", title: title.trim() || "Script" });
+    const doc = new Y.Doc();
+    doc.transact(() => {
+      const el = new Y.XmlElement("scene_heading");
+      el.setAttribute("sid", crypto.randomUUID());
+      el.setAttribute("number", "1");
+      doc.getXmlFragment("script").push([el]);
+    });
+    need().docs.set(document.id, doc);
+    return { document, scenes: 1, suggestions: 0 };
+  },
   import_script_file(): ImportResult {
     throw new Error("reading PDF and Word files needs the desktop app");
   },

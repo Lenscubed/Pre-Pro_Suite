@@ -271,6 +271,11 @@ fn import_script(
     with_ws(&state, |ws| ws.import_script(&source, &fallback))
 }
 
+#[tauri::command]
+fn new_script(state: State<AppState>, title: String) -> CmdResult<ImportResult> {
+    with_ws(&state, |ws| ws.new_script(&title))
+}
+
 /// Imports a PDF or Word script, sent as base64 bytes.
 #[tauri::command]
 fn import_script_file(
@@ -1222,6 +1227,7 @@ pub fn run() {
             set_palette,
             resolve_element,
             import_script,
+            new_script,
             doc_state,
             apply_update,
             suggest_tags,

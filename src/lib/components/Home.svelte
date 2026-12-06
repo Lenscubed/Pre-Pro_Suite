@@ -80,6 +80,20 @@
     }
   }
 
+  async function startScript() {
+    importing = true;
+    error = "";
+    try {
+      const r = await api.newScript(s.title);
+      await refresh();
+      onnav({ kind: "script", doc: r.document });
+    } catch (err) {
+      error = errorText(err);
+    } finally {
+      importing = false;
+    }
+  }
+
   let current = $state<ProjectSummary | null>(null);
   let shootDays = $state(0);
   // Counts may have changed while another screen was open.
@@ -167,6 +181,9 @@
               <button class="btn small" onclick={() => fileInput?.click()} disabled={importing}>
                 {importing ? "Importing…" : scripts.length ? "Import another" : "Import a script…"}
               </button>
+              {#if !scripts.length}
+                <button class="btn small" onclick={startScript} disabled={importing}>Start a new script</button>
+              {/if}
               <input bind:this={fileInput} type="file" accept=".fountain,.spmd,.txt,.fdx,.pdf,.docx,.doc,text/plain" onchange={importFile} hidden />
             </div>
           </PaperworkCard>

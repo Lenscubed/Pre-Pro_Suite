@@ -111,6 +111,7 @@ export const api = {
   resolveElement: (category: string, name: string) => call<Element>("resolve_element", { category, name }),
   importScript: (source: string, fileName: string) => call<ImportResult>("import_script", { source, fileName }),
   /** A PDF or Word script, as base64 bytes. */
+  newScript: (title: string) => call<ImportResult>("new_script", { title }),
   importScriptFile: (data: string, fileName: string) => call<ImportResult>("import_script_file", { data, fileName }),
   docState: (id: string) => call<string>("doc_state", { id }),
   applyUpdate: (id: string, update: string) => call<void>("apply_update", { id, update }),

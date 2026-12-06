@@ -287,6 +287,22 @@ impl Workspace {
         self.import_script(&text, fallback_title)
     }
 
+    /// Starts an empty script to write from scratch: one blank scene heading
+    /// for the writer to fill in.
+    pub fn new_script(&mut self, title: &str) -> Result<ImportResult> {
+        self.require(DocumentKind::Script)?;
+        let parsed = fountain::ParsedScript {
+            elements: vec![fountain::ScriptElement {
+                kind: fountain::ElementKind::SceneHeading,
+                text: String::new(),
+                scene_number: None,
+            }],
+            ..Default::default()
+        };
+        let title = title.trim();
+        self.add_script(parsed, if title.is_empty() { "Script" } else { title })
+    }
+
     fn import_parsed(
         &mut self,
         parsed: fountain::ParsedScript,
@@ -297,6 +313,14 @@ impl Workspace {
                 "that file has no screenplay text in it".into(),
             ));
         }
+        self.add_script(parsed, fallback_title)
+    }
+
+    fn add_script(
+        &mut self,
+        parsed: fountain::ParsedScript,
+        fallback_title: &str,
+    ) -> Result<ImportResult> {
         let title = parsed.title().unwrap_or(fallback_title).trim();
         let title = if title.is_empty() { "Script" } else { title };
         let meta = self.project.add_document(DocumentKind::Script, title)?;
@@ -592,6 +616,19 @@ mod tests {
                 .iter()
                 .any(|t| t.name == "REVOLVER" && t.status == script::TagStatus::Accepted)
         );
+    }
+
+    #[test]
+    fn new_script_starts_with_one_blank_scene() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(&dir.path().join("Short"), "Short").unwrap();
+        let r = ws.new_script("  ").unwrap();
+        assert_eq!(r.document.title, "Script");
+        assert_eq!(r.scenes, 1);
+        assert_eq!(r.suggestions, 0);
+        let scenes = ws.scenes(r.document.id).unwrap();
+        assert_eq!(scenes.len(), 1);
+        assert_eq!(scenes[0].number, "1");
     }
 
     #[test]
