@@ -1,6 +1,7 @@
 <script lang="ts">
   // The screenplay editor with breakdown review. The writer's text is only
   // ever changed by the writer; the app adds and removes tag marks on it.
+  import TaggingModel from "./TaggingModel.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import { presence, remote } from "$lib/remote.svelte";
   import { liveCursors, type LiveCursors } from "$lib/cursors";
@@ -322,6 +323,13 @@
     e.preventDefault();
   }
 
+  async function modelResult(update: string, count: number) {
+    flush();
+    Y.applyUpdate(ydoc, fromBase64(update), "core");
+    notice = count ? `Found ${count} new suggestion${count === 1 ? "" : "s"}` : "No new suggestions";
+    await refreshScenes();
+  }
+
   async function findSuggestions() {
     flush();
     try {
@@ -402,6 +410,7 @@
       </button>
     {/if}
     <button class="btn" onclick={findSuggestions}>Find suggestions</button>
+    {#if inDesktopApp}<TaggingModel scriptId={meta.id} onresult={modelResult} />{/if}
     <button class="btn primary" onclick={startReview} disabled={!suggestions.length}>Review {suggestions.length}</button>
   </header>
 

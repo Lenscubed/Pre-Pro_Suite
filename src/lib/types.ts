@@ -309,6 +309,23 @@ export interface Frame {
   available: boolean;
 }
 
+/** The optional tagging model's state (src-tauri tagging.rs). */
+export interface TaggingModelStatus {
+  name: string;
+  license: string;
+  /** Approximate download size in bytes. */
+  bytes: number;
+  installed: boolean;
+  busy: boolean;
+}
+
+export interface TaggingResult {
+  /** Yjs update for the editor, base64. */
+  update: string;
+  count: number;
+  scenes: number;
+}
+
 /** Mirrors prepro_core::ProductionInfo: who's making the film, for paperwork headers. */
 export interface ProductionInfo {
   company: string;

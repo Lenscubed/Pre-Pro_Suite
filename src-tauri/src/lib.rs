@@ -18,6 +18,7 @@ use tauri::State;
 
 mod remote;
 mod sync;
+mod tagging;
 
 /// The open project, if any, and how it syncs. One project per window for now.
 ///
@@ -30,6 +31,8 @@ pub(crate) struct AppState {
     pub(crate) remote: remote::RemoteState,
     /// Name to watermark PDFs with (the "Watermarked PDFs" pro tool).
     pub(crate) watermark: Mutex<Option<String>>,
+    /// The optional tagging model.
+    pub(crate) tagging: tagging::TaggingState,
 }
 
 type CmdResult<T> = Result<T, String>;
@@ -1262,6 +1265,11 @@ pub fn run() {
             export_daily_report_pdf,
             reference_images,
             store_managed,
+            tagging::tagging_model_status,
+            tagging::download_tagging_model,
+            tagging::cancel_tagging_model,
+            tagging::remove_tagging_model,
+            tagging::run_tagging_model,
             storyboard_frames,
             add_frame,
             replace_frame,

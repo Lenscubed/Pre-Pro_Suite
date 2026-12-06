@@ -27,3 +27,7 @@ prepro-sync.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time"] }
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+prepro-model.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+sha2 = "0.11"

@@ -12,6 +12,8 @@ import { castText, DEFAULT_RULES, scheduleWarnings } from "./rest";
 import { accessForRole } from "./roles";
 import { compareEpisodes, dayLabel, sceneNum } from "./strips";
 import type {
+  TaggingModelStatus,
+  TaggingResult,
   Frame,
   KeyContact,
   ProductionInfo,
@@ -1246,6 +1248,15 @@ export const mock = {
     return refImages(i.target);
   },
   store_managed: (): boolean => false,
+  tagging_model_status: (): TaggingModelStatus => ({ name: "IBM Granite 4.1 3B", license: "Apache License 2.0", bytes: 2_100_000_000, installed: false, busy: false }),
+  download_tagging_model(): void {
+    throw new Error("the tagging model needs the desktop app");
+  },
+  cancel_tagging_model(): void {},
+  remove_tagging_model(): void {},
+  run_tagging_model(): TaggingResult {
+    throw new Error("the tagging model needs the desktop app");
+  },
   storyboard_frames: (): Frame[] => frameList(null),
   add_frame({ shot, data, drawn }: { shot: string; data: string; drawn: boolean }): Frame[] {
     const p = need();

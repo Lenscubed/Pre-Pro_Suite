@@ -363,7 +363,7 @@ impl Workspace {
         ))
     }
 
-    fn script(&self, id: Uuid) -> Result<&Doc> {
+    pub(crate) fn script(&self, id: Uuid) -> Result<&Doc> {
         self.scripts
             .get(&id)
             .ok_or_else(|| Error::UnknownDocument(id.to_string()))

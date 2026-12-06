@@ -1,0 +1,299 @@
+//! The optional tagging model: download it once, then use it to find more
+//! breakdown suggestions in a script. The model file lives in the app's data
+//! folder, not in any production, and is checked against a pinned checksum
+//! before it's ever loaded.
+
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as B64;
+use prepro_core::{ModelLabel, Uuid};
+use prepro_model::{Choice, MODEL, Tagger};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::{AppState, CmdResult, UNAVAILABLE, with_ws};
+
+/// Download sources, tried in order. The first is pinned to one upload; the
+/// checksum guards both.
+const URLS: [&str; 2] = [
+    "https://huggingface.co/unsloth/granite-4.1-3b-GGUF/resolve/2a1d477796614869e2912712b07c6929290ae83b/granite-4.1-3b-Q4_K_M.gguf",
+    MODEL.url,
+];
+
+#[derive(Default)]
+pub(crate) struct TaggingState {
+    tagger: Mutex<Option<Arc<Tagger>>>,
+    busy: AtomicBool,
+    cancel: AtomicBool,
+}
+
+#[derive(Serialize)]
+pub(crate) struct ModelStatus {
+    name: &'static str,
+    license: &'static str,
+    /// Approximate download size in bytes.
+    bytes: u64,
+    installed: bool,
+    /// A download or a run is going on.
+    busy: bool,
+}
+
+#[derive(Clone, Serialize)]
+struct Progress {
+    /// "download" or "tagging".
+    stage: &'static str,
+    done: u64,
+    total: u64,
+}
+
+#[derive(Serialize)]
+pub(crate) struct TaggingResult {
+    /// Yjs update for the open editor, base64.
+    update: String,
+    count: usize,
+    /// Scenes the model looked at.
+    scenes: usize,
+}
+
+fn dir(app: &AppHandle) -> CmdResult<PathBuf> {
+    let d = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("models");
+    std::fs::create_dir_all(&d).map_err(|e| format!("couldn't make the models folder: {e}"))?;
+    Ok(d)
+}
+
+fn model_path(app: &AppHandle) -> CmdResult<PathBuf> {
+    Ok(dir(app)?.join(MODEL.file))
+}
+
+/// Clears the busy flag however a task ends.
+struct Busy<'a>(&'a AtomicBool);
+impl Drop for Busy<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+fn start(state: &TaggingState) -> CmdResult<Busy<'_>> {
+    if state.busy.swap(true, Ordering::SeqCst) {
+        return Err("the tagging model is already busy".into());
+    }
+    state.cancel.store(false, Ordering::SeqCst);
+    Ok(Busy(&state.busy))
+}
+
+#[tauri::command]
+pub(crate) fn tagging_model_status(
+    app: AppHandle,
+    state: State<AppState>,
+) -> CmdResult<ModelStatus> {
+    Ok(ModelStatus {
+        name: MODEL.name,
+        license: MODEL.license,
+        bytes: MODEL.bytes,
+        installed: model_path(&app)?.is_file(),
+        busy: state.tagging.busy.load(Ordering::SeqCst),
+    })
+}
+
+#[tauri::command]
+pub(crate) fn cancel_tagging_model(state: State<AppState>) {
+    state.tagging.cancel.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+pub(crate) fn remove_tagging_model(app: AppHandle, state: State<AppState>) -> CmdResult<()> {
+    let _busy = start(&state.tagging)?;
+    if let Ok(mut t) = state.tagging.tagger.lock() {
+        *t = None;
+    }
+    let path = model_path(&app)?;
+    if path.exists() {
+        std::fs::remove_file(path).map_err(|e| format!("couldn't delete the model: {e}"))?;
+    }
+    Ok(())
+}
+
+/// Downloads the model, checking it against the pinned checksum.
+#[tauri::command]
+pub(crate) async fn download_tagging_model(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> CmdResult<()> {
+    let _busy = start(&state.tagging)?;
+    let path = model_path(&app)?;
+    if path.is_file() {
+        return Ok(());
+    }
+    // The same TLS provider as sync (ring keeps the license check clean).
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let client = reqwest::Client::builder()
+        .user_agent("Pre-Pro Suite")
+        .build()
+        .map_err(|e| e.to_string())?;
+    let part = path.with_extension("part");
+    let mut last_error = String::new();
+    for url in URLS {
+        match fetch(&app, &state.tagging.cancel, &client, url, &part).await {
+            Ok(()) => {
+                std::fs::rename(&part, &path)
+                    .map_err(|e| format!("couldn't save the model: {e}"))?;
+                return Ok(());
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&part);
+                if state.tagging.cancel.load(Ordering::SeqCst) {
+                    return Err("download stopped".into());
+                }
+                last_error = e;
+            }
+        }
+    }
+    Err(last_error)
+}
+
+async fn fetch(
+    app: &AppHandle,
+    cancel: &AtomicBool,
+    client: &reqwest::Client,
+    url: &str,
+    part: &PathBuf,
+) -> CmdResult<()> {
+    let offline = "couldn't download the model. Check your internet and try again.";
+    let mut res = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|_| offline.to_string())?;
+    if !res.status().is_success() {
+        return Err(format!("the download server said {}", res.status()));
+    }
+    let total = res.content_length().unwrap_or(MODEL.bytes);
+    let mut file =
+        std::fs::File::create(part).map_err(|e| format!("couldn't save the model: {e}"))?;
+    let mut hash = Sha256::new();
+    let mut done = 0u64;
+    let mut last_emit = 0u64;
+    while let Some(chunk) = res.chunk().await.map_err(|_| offline.to_string())? {
+        if cancel.load(Ordering::SeqCst) {
+            return Err("download stopped".into());
+        }
+        file.write_all(&chunk)
+            .map_err(|e| format!("couldn't save the model: {e}"))?;
+        hash.update(&chunk);
+        done += chunk.len() as u64;
+        if done - last_emit > 8 * 1024 * 1024 || done == total {
+            last_emit = done;
+            let _ = app.emit(
+                "tagging-progress",
+                Progress {
+                    stage: "download",
+                    done,
+                    total,
+                },
+            );
+        }
+    }
+    file.flush().map_err(|e| e.to_string())?;
+    let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    if got != MODEL.sha256 {
+        return Err(
+            "the downloaded model didn't match the expected file, so it wasn't kept".into(),
+        );
+    }
+    Ok(())
+}
+
+/// Asks the model about every untagged phrase in a script and adds its
+/// picks as suggestions.
+#[tauri::command]
+pub(crate) async fn run_tagging_model(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> CmdResult<TaggingResult> {
+    let id = Uuid::parse_str(&id).map_err(|_| "that script id isn't valid".to_string())?;
+    let _busy = start(&state.tagging)?;
+    let path = model_path(&app)?;
+    if !path.is_file() {
+        return Err("download the tagging model first".into());
+    }
+    let (work, categories) = with_ws(&state, |ws| Ok((ws.model_work(id)?, ws.model_categories())))?;
+    let choices: Vec<Choice> = categories
+        .iter()
+        .map(|c| Choice {
+            id: c.id.clone(),
+            hint: prepro_model::hint_for(&c.id, &c.label),
+        })
+        .collect();
+
+    let cached = state
+        .tagging
+        .tagger
+        .lock()
+        .map_err(|_| UNAVAILABLE)?
+        .clone();
+    let tagger = match cached {
+        Some(t) => t,
+        None => {
+            let t = Arc::new(
+                tauri::async_runtime::spawn_blocking(move || Tagger::load(&path))
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .map_err(|e| e.to_string())?,
+            );
+            *state.tagging.tagger.lock().map_err(|_| UNAVAILABLE)? = Some(t.clone());
+            t
+        }
+    };
+
+    let total = work.len() as u64;
+    let mut labels: Vec<ModelLabel> = Vec::new();
+    for (i, scene) in work.iter().enumerate() {
+        if state.tagging.cancel.load(Ordering::SeqCst) {
+            break;
+        }
+        let _ = app.emit(
+            "tagging-progress",
+            Progress {
+                stage: "tagging",
+                done: i as u64,
+                total,
+            },
+        );
+        let phrases: Vec<String> = scene
+            .phrases
+            .iter()
+            .take(prepro_model::MAX_PHRASES)
+            .map(|p| p.name.clone())
+            .collect();
+        let (t, text, ch) = (tagger.clone(), scene.text.clone(), choices.clone());
+        let picks = tauri::async_runtime::spawn_blocking(move || t.label(&text, &phrases, &ch))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+        for (phrase, pick) in scene.phrases.iter().zip(picks) {
+            if let Some(category) = pick {
+                labels.push(ModelLabel {
+                    phrase: phrase.clone(),
+                    category,
+                });
+            }
+        }
+    }
+    let (update, count) = with_ws(&state, |ws| ws.apply_model_labels(id, &labels))?;
+    Ok(TaggingResult {
+        update: B64.encode(update),
+        count,
+        scenes: work.len(),
+    })
+}

@@ -68,6 +68,33 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm tauri build --debug --no-bundle
 
+  tagging-model:
+    # The optional tagging model: the pinned download must match its
+    # checksum, and the real model must label a sample scene sensibly.
+    # The file (2.1 GB) is cached between runs.
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_INCREMENTAL: "0"
+      MODEL_URL: https://huggingface.co/unsloth/granite-4.1-3b-GGUF/resolve/2a1d477796614869e2912712b07c6929290ae83b/granite-4.1-3b-Q4_K_M.gguf
+      MODEL_SHA256: ac08a622126e1feec0e3ae6b08505c8ecdd90d9d4002f07ac8820fd6169eb979
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        with:
+          path: ~/models
+          key: granite-4.1-3b-q4km-${{ env.MODEL_SHA256 }}
+      - name: Download and check the model
+        run: |
+          mkdir -p ~/models
+          f=~/models/granite.gguf
+          [ -f "$f" ] || curl -fL --retry 3 -o "$f" "$MODEL_URL"
+          echo "$MODEL_SHA256  $f" | sha256sum -c -
+          grep -q "$MODEL_SHA256" crates/prepro-model/src/lib.rs
+      - name: Label a sample scene with the real model
+        run: PREPRO_MODEL=~/models/granite.gguf cargo test --release -p prepro-model -- --nocapture
+
   docker:
     # The self-hosted sync server image must keep building.
     needs: checks

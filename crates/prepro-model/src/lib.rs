@@ -1,0 +1,329 @@
+//! The optional tagging model: a small language model, run on this computer
+//! with llama.cpp, that picks a breakdown category for phrases the writer
+//! wrote ("the glock" → props, "heavy rain" → special effects).
+//!
+//! It never writes text. A grammar limits every answer to one line per
+//! phrase of the form `3: props`, where the category must be one of the
+//! production's own categories or `none`. The phrases themselves come from
+//! the script, so the model can only label what's there, and everything it
+//! picks lands as a suggestion a person accepts or rejects.
+//!
+//! The model file is an optional download (IBM Granite 4.1 3B, Apache 2.0);
+//! see [`MODEL`].
+
+use std::num::NonZeroU32;
+use std::path::Path;
+use std::sync::OnceLock;
+
+use llama_cpp_2::context::params::LlamaContextParams;
+use llama_cpp_2::llama_backend::LlamaBackend;
+use llama_cpp_2::llama_batch::LlamaBatch;
+use llama_cpp_2::model::params::LlamaModelParams;
+use llama_cpp_2::model::{LlamaChatMessage, LlamaModel};
+use llama_cpp_2::sampling::LlamaSampler;
+use serde::{Deserialize, Serialize};
+
+/// The model people can download, pinned by checksum so a changed or
+/// damaged file is never loaded.
+pub struct ModelFile {
+    pub name: &'static str,
+    pub file: &'static str,
+    pub url: &'static str,
+    pub sha256: &'static str,
+    pub bytes: u64,
+    pub license: &'static str,
+}
+
+pub const MODEL: ModelFile = ModelFile {
+    name: "IBM Granite 4.1 3B",
+    file: "granite-4.1-3b-Q4_K_M.gguf",
+    url: "https://huggingface.co/unsloth/granite-4.1-3b-GGUF/resolve/main/granite-4.1-3b-Q4_K_M.gguf",
+    sha256: "ac08a622126e1feec0e3ae6b08505c8ecdd90d9d4002f07ac8820fd6169eb979",
+    bytes: 2_100_000_000,
+    license: "Apache License 2.0",
+};
+
+/// Most phrases asked about in one scene; the rest wait for the next run.
+pub const MAX_PHRASES: usize = 16;
+/// Scene text beyond this many characters is cut, to keep each run quick.
+const MAX_SCENE_CHARS: usize = 6000;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("the tagging model couldn't be loaded: {0}")]
+    Load(String),
+    #[error("the tagging model stopped: {0}")]
+    Run(String),
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// A category the model may answer with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Choice {
+    /// The palette id, such as `props`.
+    pub id: String,
+    /// What belongs in it, in plain words, for the model.
+    pub hint: String,
+}
+
+/// What each built-in category covers. Custom categories use their label.
+pub fn hint_for(id: &str, label: &str) -> String {
+    match id {
+        "stunts" => "a dangerous action performed by a stunt person (falls, fights, crashes)",
+        "extras_silent" => "a non-speaking person with something specific to do",
+        "extras_atmosphere" => "background people filling a space (crowds, diners, passers-by)",
+        "special_effects" => {
+            "a practical effect made on set (rain, smoke, fire, breaking glass, blood squibs)"
+        }
+        "props" => "an object an actor handles or uses",
+        "vehicles_animals" => "a vehicle or an animal that appears",
+        "sound_music" => "a sound or music that must be recorded or played on set",
+        "wardrobe" => "clothing, shoes or accessories someone wears",
+        "makeup_hair" => "makeup, hair, wounds, scars, tattoos or aging on a person",
+        "special_equipment" => {
+            "camera or rigging gear the shot needs (crane, drone, underwater housing)"
+        }
+        _ => label,
+    }
+    .to_owned()
+}
+
+fn backend() -> Result<&'static LlamaBackend> {
+    static BACKEND: OnceLock<std::result::Result<LlamaBackend, String>> = OnceLock::new();
+    BACKEND
+        .get_or_init(|| {
+            let mut b = LlamaBackend::init().map_err(|e| e.to_string())?;
+            b.void_logs();
+            Ok(b)
+        })
+        .as_ref()
+        .map_err(|e| Error::Load(e.clone()))
+}
+
+/// A loaded model, kept for the whole app run.
+pub struct Tagger {
+    model: LlamaModel,
+}
+
+impl Tagger {
+    pub fn load(path: &Path) -> Result<Self> {
+        let model = LlamaModel::load_from_file(backend()?, path, &LlamaModelParams::default())
+            .map_err(|e| Error::Load(e.to_string()))?;
+        Ok(Self { model })
+    }
+
+    /// Picks a category (or none) for each phrase, in order.
+    pub fn label(
+        &self,
+        scene: &str,
+        phrases: &[String],
+        choices: &[Choice],
+    ) -> Result<Vec<Option<String>>> {
+        if phrases.is_empty() || choices.is_empty() {
+            return Ok(vec![None; phrases.len()]);
+        }
+        let phrases = &phrases[..phrases.len().min(MAX_PHRASES)];
+        let (system, user) = prompt(scene, phrases, choices);
+        let template = self
+            .model
+            .chat_template(None)
+            .map_err(|e| Error::Load(e.to_string()))?;
+        let chat = [
+            LlamaChatMessage::new("system".into(), system)
+                .map_err(|e| Error::Run(e.to_string()))?,
+            LlamaChatMessage::new("user".into(), user).map_err(|e| Error::Run(e.to_string()))?,
+        ];
+        let text = self
+            .model
+            .apply_chat_template(&template, &chat, true)
+            .map_err(|e| Error::Run(e.to_string()))?;
+        let out = self.generate(
+            &text,
+            &grammar(phrases.len(), choices),
+            12 * phrases.len() + 16,
+        )?;
+        Ok(parse(&out, phrases.len(), choices))
+    }
+
+    fn generate(&self, prompt: &str, grammar: &str, max_tokens: usize) -> Result<String> {
+        let run = |e: &dyn std::fmt::Display| Error::Run(e.to_string());
+        let vocab = self.model.vocab();
+        let tokens = vocab.tokenize(prompt.as_bytes(), false, true);
+        let n_ctx = (tokens.len() + max_tokens + 64)
+            .next_power_of_two()
+            .max(512) as u32;
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8)) as i32;
+        let params = LlamaContextParams::default()
+            .with_n_ctx(NonZeroU32::new(n_ctx))
+            .with_n_batch(512)
+            .with_n_threads(threads)
+            .with_n_threads_batch(threads);
+        let mut ctx = self
+            .model
+            .new_context(backend()?, params)
+            .map_err(|e| run(&e))?;
+
+        // Read the prompt in chunks, asking for output only after the last token.
+        let mut batch = LlamaBatch::new(512, 1);
+        let last = tokens.len() as i32 - 1;
+        for (chunk_start, chunk) in tokens.chunks(512).enumerate() {
+            batch.clear();
+            for (i, t) in chunk.iter().enumerate() {
+                let pos = (chunk_start * 512 + i) as i32;
+                batch.add(*t, pos, &[0], pos == last).map_err(|e| run(&e))?;
+            }
+            ctx.decode(&mut batch).map_err(|e| run(&e))?;
+        }
+
+        let grammar = LlamaSampler::grammar(&self.model, grammar, "root").map_err(|e| run(&e))?;
+        let mut sampler = LlamaSampler::chain_simple([grammar, LlamaSampler::greedy()]);
+        let mut out = Vec::new();
+        for pos in (tokens.len() as i32..).take(max_tokens) {
+            let token = sampler.sample(&ctx, batch.n_tokens() - 1);
+            if vocab.is_eog(token) {
+                break;
+            }
+            out.extend(vocab.token_to_piece(token, false, None));
+            batch.clear();
+            batch.add(token, pos, &[0], true).map_err(|e| run(&e))?;
+            ctx.decode(&mut batch).map_err(|e| run(&e))?;
+        }
+        Ok(String::from_utf8_lossy(&out).into_owned())
+    }
+}
+
+/// The instructions and the question for one scene.
+pub fn prompt(scene: &str, phrases: &[String], choices: &[Choice]) -> (String, String) {
+    let mut system = String::from(
+        "You help a film crew break down a script. For each numbered phrase from the scene, \
+         answer with the one department that must supply or arrange it, or none if it is \
+         not something to supply (a body part, a feeling, a place, a time, an idea, or \
+         something already covered by the set).\nDepartments:\n",
+    );
+    for c in choices {
+        system.push_str(&format!("- {}: {}\n", c.id, c.hint));
+    }
+    system.push_str("- none: nothing to supply\nAnswer one line per phrase, like `1: props`.");
+    let scene: String = scene.chars().take(MAX_SCENE_CHARS).collect();
+    let mut user = format!("Scene:\n{scene}\n\nPhrases:\n");
+    for (i, p) in phrases.iter().enumerate() {
+        user.push_str(&format!("{}. {p}\n", i + 1));
+    }
+    (system, user)
+}
+
+/// A GBNF grammar allowing exactly `n` lines, `1: <category>` and so on.
+pub fn grammar(n: usize, choices: &[Choice]) -> String {
+    let lines: Vec<String> = (1..=n).map(|i| format!("\"{i}: \" cat \"\\n\"")).collect();
+    let cats: Vec<String> = choices
+        .iter()
+        .map(|c| format!("\"{}\"", escape(&c.id)))
+        .chain(std::iter::once("\"none\"".to_owned()))
+        .collect();
+    format!(
+        "root ::= {}\ncat ::= {}\n",
+        lines.join(" "),
+        cats.join(" | ")
+    )
+}
+
+fn escape(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+/// Reads the model's lines back; anything unexpected counts as none.
+pub fn parse(out: &str, n: usize, choices: &[Choice]) -> Vec<Option<String>> {
+    let mut labels = vec![None; n];
+    for line in out.lines() {
+        let Some((num, cat)) = line.split_once(':') else {
+            continue;
+        };
+        let (Ok(i), cat) = (num.trim().parse::<usize>(), cat.trim()) else {
+            continue;
+        };
+        if (1..=n).contains(&i) && choices.iter().any(|c| c.id == cat) {
+            labels[i - 1] = Some(cat.to_owned());
+        }
+    }
+    labels
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn choices() -> Vec<Choice> {
+        ["props", "wardrobe"]
+            .iter()
+            .map(|id| Choice {
+                id: (*id).into(),
+                hint: hint_for(id, id),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn grammar_allows_only_numbered_category_lines() {
+        let g = grammar(2, &choices());
+        assert_eq!(
+            g,
+            "root ::= \"1: \" cat \"\\n\" \"2: \" cat \"\\n\"\ncat ::= \"props\" | \"wardrobe\" | \"none\"\n"
+        );
+    }
+
+    #[test]
+    fn answers_are_read_back_strictly() {
+        let got = parse("1: props\n2: none\n3: wardrobe\nx: props\n", 3, &choices());
+        assert_eq!(got, [Some("props".into()), None, Some("wardrobe".into())]);
+        assert_eq!(
+            parse("1: dialogue", 1, &choices()),
+            [None],
+            "unknown categories are dropped"
+        );
+    }
+
+    #[test]
+    fn prompt_lists_departments_and_phrases() {
+        let (system, user) = prompt(
+            "INT. BAR - NIGHT\nShe sets down the glock.",
+            &["glock".into()],
+            &choices(),
+        );
+        assert!(system.contains("- props: an object an actor handles"));
+        assert!(user.ends_with("Phrases:\n1. glock\n"));
+    }
+
+    /// Runs the real model when PREPRO_MODEL points at the file.
+    #[test]
+    fn labels_with_the_real_model() {
+        let Ok(path) = std::env::var("PREPRO_MODEL") else {
+            return;
+        };
+        let t = Tagger::load(Path::new(&path)).unwrap();
+        let mut all: Vec<Choice> = [
+            "props",
+            "wardrobe",
+            "special_effects",
+            "vehicles_animals",
+            "makeup_hair",
+        ]
+        .iter()
+        .map(|id| Choice {
+            id: (*id).into(),
+            hint: hint_for(id, id),
+        })
+        .collect();
+        all.sort_by(|a, b| a.id.cmp(&b.id));
+        let scene = "EXT. ALLEY - NIGHT\nHeavy rain. Mara pulls her trench coat tight and checks the glock. A stray dog barks. Blood trickles from her lip.";
+        let phrases: Vec<String> = ["trench coat", "glock", "stray dog", "lip", "heavy rain"]
+            .iter()
+            .map(|s| (*s).into())
+            .collect();
+        let got = t.label(scene, &phrases, &all).unwrap();
+        eprintln!("{got:?}");
+        assert_eq!(got[0].as_deref(), Some("wardrobe"));
+        assert_eq!(got[1].as_deref(), Some("props"));
+        assert_eq!(got[2].as_deref(), Some("vehicles_animals"));
+    }
+}

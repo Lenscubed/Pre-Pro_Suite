@@ -157,9 +157,85 @@ pub fn mentions(text: &str) -> Vec<Mention> {
     out
 }
 
+/// A noun phrase after a determiner, whether or not the word list knows it:
+/// what the optional tagging model is asked about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Phrase {
+    /// Byte offset and length in the text.
+    pub start: usize,
+    pub len: usize,
+    pub name: String,
+}
+
+/// Most words kept in a phrase for the tagging model.
+const MAX_PHRASE_WORDS: usize = 3;
+
+/// Finds lowercase noun phrases like "the glock" or "a stray dog". Words in
+/// capitals are left to the ALL-CAPS rule.
+pub fn phrases(text: &str) -> Vec<Phrase> {
+    let ws = words(text);
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < ws.len() {
+        if !is_determiner(ws[i].1) {
+            i += 1;
+            continue;
+        }
+        let singular = matches!(
+            ws[i].1.to_lowercase().as_str(),
+            "a" | "an" | "another" | "each" | "every"
+        );
+        let mut last = None;
+        for k in i + 1..(i + 1 + MAX_PHRASE_WORDS).min(ws.len()) {
+            let gap = &text[ws[k - 1].0 + ws[k - 1].1.len()..ws[k].0];
+            if gap != " " {
+                break;
+            }
+            let w = ws[k].1;
+            let lower = w.to_lowercase();
+            if w.chars().any(char::is_uppercase)
+                || is_determiner(w)
+                || BREAKS.contains(&lower.as_str())
+                || !w.chars().any(char::is_alphabetic)
+            {
+                break;
+            }
+            // "a dog barks": after a singular, a word ending in s is a verb.
+            if singular && last.is_some() && lower.ends_with('s') && !lower.ends_with("ss") {
+                break;
+            }
+            last = Some(k);
+        }
+        match last {
+            Some(l) => {
+                let start = ws[i + 1].0;
+                let end = ws[l].0 + ws[l].1.len();
+                out.push(Phrase {
+                    start,
+                    len: end - start,
+                    name: text[start..end].to_owned(),
+                });
+                i = l + 1;
+            }
+            None => i += 1,
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_phrases_for_the_model() {
+        let names: Vec<String> =
+            phrases("A stray dog barks. She checks the glock, then her trench coat and BOB's hat.")
+                .into_iter()
+                .map(|p| p.name)
+                .collect();
+        assert_eq!(names, ["stray dog", "glock", "trench coat", "hat"]);
+    }
 
     fn found(text: &str) -> Vec<(String, &'static str)> {
         mentions(text)

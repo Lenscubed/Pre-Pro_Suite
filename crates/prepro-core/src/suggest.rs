@@ -256,7 +256,7 @@ fn strip_possessive(w: &str) -> &str {
         .unwrap_or(w)
 }
 
-fn catalog_match(catalog: &[Element], category: &str, name: &str) -> Option<String> {
+pub(crate) fn catalog_match(catalog: &[Element], category: &str, name: &str) -> Option<String> {
     catalog
         .iter()
         .find(|e| e.category == category && e.name.eq_ignore_ascii_case(name))

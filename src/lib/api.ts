@@ -4,6 +4,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { mock } from "./mock";
 import type {
+  TaggingModelStatus,
+  TaggingResult,
   Frame,
   ProductionInfo,
   ProductionInfoPatch,
@@ -112,6 +114,11 @@ export const api = {
   importScriptFile: (data: string, fileName: string) => call<ImportResult>("import_script_file", { data, fileName }),
   docState: (id: string) => call<string>("doc_state", { id }),
   applyUpdate: (id: string, update: string) => call<void>("apply_update", { id, update }),
+  taggingModelStatus: () => call<TaggingModelStatus>("tagging_model_status"),
+  downloadTaggingModel: () => call<void>("download_tagging_model"),
+  cancelTaggingModel: () => call<void>("cancel_tagging_model"),
+  removeTaggingModel: () => call<void>("remove_tagging_model"),
+  runTaggingModel: (id: string) => call<TaggingResult>("run_tagging_model", { id }),
   suggestTags: (id: string) => call<{ update: string; count: number }>("suggest_tags", { id }),
   scenes: (id: string) => call<Scene[]>("list_scenes", { id }),
   revisions: (id: string) => call<Revision[]>("script_revisions", { id }),
