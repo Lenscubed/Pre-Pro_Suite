@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ImportButton from "./ImportButton.svelte";
   import SheetButton from "./SheetButton.svelte";
   import { Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
@@ -87,6 +88,7 @@
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Equipment</h2>
     <PageInfo title="About the equipment list"><p>Everything each department brings or rents. Pickup and return are rental dates.</p>{#if costs}<p>Totals are rate × quantity × days needed: pickup to return, or every shoot day if those are empty.</p>{/if}</PageInfo>
+    <ImportButton kind="equipment" name="Equipment" ondone={() => run(api.equipment())} />
     <SheetButton table="equipment" name="Equipment" />
     <PdfButton name="Equipment list" title="Save the equipment list as a PDF" write={(path, paper) => api.exportEquipmentPdf(path, paper)} />
   </header>

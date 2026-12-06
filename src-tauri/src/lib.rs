@@ -892,6 +892,26 @@ fn export_spreadsheet(
     std::fs::write(&path, bytes).map_err(|e| format!("couldn't save to {path}: {e}"))
 }
 
+/// Reads a spreadsheet and guesses its columns for a list, to check first.
+#[tauri::command]
+fn prepare_list_import(
+    path: String,
+    kind: prepro_core::sheet_import::ListKind,
+) -> CmdResult<Vec<prepro_core::sheet_import::ImportSheet>> {
+    let bytes = std::fs::read(&path).map_err(|e| format!("couldn't open {path}: {e}"))?;
+    prepro_core::sheet_import::prepare_import(&bytes, &path, kind).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn import_list(
+    state: State<AppState>,
+    kind: prepro_core::sheet_import::ListKind,
+    fields: Vec<prepro_core::sheet_import::ImportField>,
+    rows: Vec<Vec<String>>,
+) -> CmdResult<prepro_core::sheet_import::ImportReport> {
+    with_ws(&state, |ws| ws.import_rows(kind, &fields, &rows))
+}
+
 fn write_pdf(path: &str, pdf: &[u8]) -> CmdResult<()> {
     std::fs::write(path, pdf).map_err(|e| format!("couldn't save the PDF to {path}: {e}"))
 }
@@ -1031,6 +1051,8 @@ pub fn run() {
             equipment_from_breakdown,
             export_equipment_pdf,
             export_spreadsheet,
+            prepare_list_import,
+            import_list,
             sync::sync_status,
             sync::share_to_folder,
             sync::stop_folder_sync,

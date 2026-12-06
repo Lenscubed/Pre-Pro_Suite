@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ImportButton from "./ImportButton.svelte";
   import SheetButton from "./SheetButton.svelte";
   import { Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
@@ -45,6 +46,12 @@
     void load(api.locations(), (v) => (locations = v));
   });
 
+  function reloadAll() {
+    void load(api.castList(), (v) => (cast = v));
+    void load(api.crew(), (v) => (crew = v));
+    void load(api.locations(), (v) => (locations = v));
+  }
+
   async function addCrew(e: SubmitEvent) {
     e.preventDefault();
     await load(api.addCrew(draft), (v) => (crew = v));
@@ -63,6 +70,7 @@
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Cast, crew and locations</h2>
     <PageInfo title="About {tabs.find((t) => t.id === current)?.label.toLowerCase()}"><p>{tabs.find((t) => t.id === current)?.explain}</p></PageInfo>
+    <ImportButton kind={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} ondone={reloadAll} />
     <SheetButton table={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} />
     {#if packets && current === "locations"}
       <PdfButton name="Location packets" what="location packets" title="Every location's details and photos, one section each, to hand out"

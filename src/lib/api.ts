@@ -14,6 +14,10 @@ import type {
   SceneStatus,
   ScheduleCompare,
   Revision,
+  ListKind,
+  ImportField,
+  ImportSheet,
+  ImportReport,
   Episode,
   DayOutOfDays,
   DoodMark,
@@ -188,6 +192,8 @@ export const api = {
     call<Member[]>("update_member", { member, role: change.role ?? null, access: change.access ?? null, alerts: change.alerts ?? null, email: change.email ?? null }),
   removeMember: (member: string) => call<Member[]>("remove_member", { member }),
   newLink: (member: string) => call<Member[]>("new_link", { member }),
+  prepareListImport: (path: string, kind: ListKind) => call<ImportSheet[]>("prepare_list_import", { path, kind }),
+  importList: (kind: ListKind, fields: ImportField[], rows: string[][]) => call<ImportReport>("import_list", { kind, fields, rows }),
   getMail: () => call<MailView | null>("get_mail"),
   setMail: (settings: MailSettings | null) => call<MailView | null>("set_mail", { settings }),
   testMail: (to: string) => call<string>("test_mail", { to }),
@@ -199,6 +205,17 @@ export const api = {
 };
 
 /** Asks for a folder. Only works in the desktop app. */
+/** Asks for a spreadsheet file to open. Desktop app only. */
+export async function pickSpreadsheet(): Promise<string | null> {
+  if (!inDesktopApp) throw new Error("importing a spreadsheet needs the desktop app");
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({
+    multiple: false,
+    filters: [{ name: "Spreadsheets", extensions: ["csv", "tsv", "txt", "xlsx", "xls", "ods"] }],
+  });
+  return typeof picked === "string" ? picked : null;
+}
+
 export async function pickFolder(): Promise<string | null> {
   if (!inDesktopApp) return null;
   const { open } = await import("@tauri-apps/plugin-dialog");

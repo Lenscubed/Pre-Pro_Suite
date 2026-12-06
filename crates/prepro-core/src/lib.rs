@@ -34,6 +34,7 @@ pub mod rest;
 pub mod revisions;
 pub mod schedule_versions;
 pub mod script;
+pub mod sheet_import;
 pub mod sheets;
 pub mod shots;
 pub mod stripboard;

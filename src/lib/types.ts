@@ -591,3 +591,26 @@ export interface RefImage {
   /** The picture is on this computer (it may still be copying). */
   available: boolean;
 }
+
+/** Mirrors prepro_core::sheet_import: lists that can come in from a spreadsheet. */
+export type ListKind = "cast" | "crew" | "locations" | "equipment";
+
+export interface ImportField {
+  key: string;
+  label: string;
+  /** Column index, or null for "not in this file". */
+  column: number | null;
+}
+
+export interface ImportSheet {
+  name: string;
+  headers: string[];
+  fields: ImportField[];
+  rows: string[][];
+}
+
+export interface ImportReport {
+  added: number;
+  updated: number;
+  skipped: number;
+}
