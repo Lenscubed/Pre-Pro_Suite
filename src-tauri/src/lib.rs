@@ -676,6 +676,63 @@ fn export_daily_report_pdf(
 }
 
 #[tauri::command]
+fn reference_images(
+    state: State<AppState>,
+    target: Option<String>,
+) -> CmdResult<Vec<prepro_core::RefImage>> {
+    with_ws(&state, |ws| Ok(ws.reference_images(target.as_deref())))
+}
+
+#[tauri::command]
+fn reference_image_counts(
+    state: State<AppState>,
+) -> CmdResult<std::collections::BTreeMap<String, usize>> {
+    with_ws(&state, |ws| Ok(ws.reference_image_counts()))
+}
+
+#[tauri::command]
+fn add_reference_image(
+    state: State<AppState>,
+    target: String,
+    data: String,
+    name: String,
+    by: String,
+) -> CmdResult<Vec<prepro_core::RefImage>> {
+    let bytes = B64
+        .decode(data.as_bytes())
+        .map_err(|_| "the picture arrived damaged".to_string())?;
+    with_ws(&state, |ws| {
+        ws.add_reference_image(&target, &bytes, &name, &by)
+    })
+}
+
+#[tauri::command]
+fn set_reference_caption(
+    state: State<AppState>,
+    id: String,
+    caption: String,
+) -> CmdResult<Vec<prepro_core::RefImage>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.set_reference_caption(id, &caption))
+}
+
+#[tauri::command]
+fn remove_reference_image(
+    state: State<AppState>,
+    id: String,
+) -> CmdResult<Vec<prepro_core::RefImage>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_reference_image(id))
+}
+
+/// A picture as a data URL the page can show.
+#[tauri::command]
+fn image_data(state: State<AppState>, blob: String) -> CmdResult<String> {
+    let (bytes, mime) = with_ws(&state, |ws| ws.image(&blob))?;
+    Ok(format!("data:{mime};base64,{}", B64.encode(bytes)))
+}
+
+#[tauri::command]
 fn shot_list(state: State<AppState>) -> CmdResult<Vec<SceneShots>> {
     with_ws(&state, |ws| Ok(ws.shot_list()))
 }
@@ -889,6 +946,12 @@ pub fn run() {
             set_report_scene,
             set_report_cast,
             export_daily_report_pdf,
+            reference_images,
+            reference_image_counts,
+            add_reference_image,
+            set_reference_caption,
+            remove_reference_image,
+            image_data,
             shot_list,
             add_shot,
             update_shot,

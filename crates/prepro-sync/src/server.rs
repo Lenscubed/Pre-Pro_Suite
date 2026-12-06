@@ -788,6 +788,54 @@ fn on_message(
             vec![]
         }
         ClientMsg::TestMail { .. } => vec![],
+        ClientMsg::HaveBlobs { hashes } => {
+            let Ok(ws) = room.ws.lock() else {
+                return vec![];
+            };
+            let want: Vec<String> = hashes
+                .into_iter()
+                .take(500)
+                .filter(|h| !ws.has_blob(h))
+                .collect();
+            if want.is_empty() {
+                vec![]
+            } else {
+                vec![ServerMsg::WantBlobs { hashes: want }]
+            }
+        }
+        ClientMsg::PutBlob { hash, data } => {
+            let Some(bytes) = protocol::decode(&data) else {
+                return vec![err("a picture arrived damaged")];
+            };
+            let Ok(mut ws) = room.ws.lock() else {
+                return vec![];
+            };
+            match ws.receive_blob(&hash, &bytes) {
+                Ok(true) => {
+                    drop(ws);
+                    room.send(conn, None, ServerMsg::BlobReady { hash });
+                    vec![]
+                }
+                Ok(false) => vec![err("a picture arrived damaged or too big")],
+                Err(e) => vec![err(e.to_string())],
+            }
+        }
+        ClientMsg::GetBlobs { hashes } => {
+            let Ok(ws) = room.ws.lock() else {
+                return vec![];
+            };
+            hashes
+                .into_iter()
+                .take(50)
+                .filter_map(|hash| {
+                    let bytes = ws.blob_bytes(&hash).ok()?;
+                    Some(ServerMsg::Blob {
+                        data: protocol::encode(&bytes),
+                        hash,
+                    })
+                })
+                .collect()
+        }
         ClientMsg::Members
         | ClientMsg::GetMail
         | ClientMsg::SetMail { .. }

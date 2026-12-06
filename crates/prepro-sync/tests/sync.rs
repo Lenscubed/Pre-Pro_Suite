@@ -355,4 +355,19 @@ async fn producer_and_crew_sync_through_a_server() {
         })
     })
     .await;
+
+    // Ana attaches a reference picture; the producer gets the list and,
+    // through the server, the picture itself.
+    let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+    b.ws(|w| w.add_reference_image("location:KITCHEN", &png, "k.png", "Ana Ruiz"))
+        .unwrap();
+    until("producer gets the picture", || {
+        a.ws(|w| {
+            let pics = w.reference_images(None);
+            pics.len() == 1 && pics[0].available
+        })
+    })
+    .await;
+    let blob = a.ws(|w| w.reference_images(None)[0].blob.clone());
+    assert_eq!(a.ws(|w| w.image(&blob).unwrap().0), png);
 }

@@ -9,6 +9,7 @@ import type {
   ScheduleVersions,
   Publishing,
   DailyReport,
+  RefImage,
   DailyReportPatch,
   SceneStatus,
   ScheduleCompare,
@@ -135,6 +136,12 @@ export const api = {
   setReportCast: (day: string, element: string | null, character: string, arrived: string | null, wrapped: string | null) =>
     call<DailyReport>("set_report_cast", { day, element, character, arrived, wrapped }),
   exportDailyReportPdf: (day: string, path: string, paper: Paper) => call<void>("export_daily_report_pdf", { day, path, paper }),
+  referenceImages: (target: string | null) => call<RefImage[]>("reference_images", { target }),
+  referenceImageCounts: () => call<Record<string, number>>("reference_image_counts"),
+  addReferenceImage: (target: string, data: string, name: string, by: string) => call<RefImage[]>("add_reference_image", { target, data, name, by }),
+  setReferenceCaption: (id: string, caption: string) => call<RefImage[]>("set_reference_caption", { id, caption }),
+  removeReferenceImage: (id: string) => call<RefImage[]>("remove_reference_image", { id }),
+  imageData: (blob: string) => call<string>("image_data", { blob }),
   exportPublishedCallSheetPdf: (day: string, version: number, path: string, paper: Paper) =>
     call<void>("export_published_call_sheet_pdf", { day, version, path, paper }),
   shotList: () => call<SceneShots[]>("shot_list"),

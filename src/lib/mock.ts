@@ -20,6 +20,7 @@ import type {
   DailyReport,
   DailyReportPatch,
   SceneStatus,
+  RefImage,
   ScheduleCompare,
   DayOutOfDays,
   DoodMark,
@@ -96,6 +97,9 @@ interface MockProject {
   equipment: Record<string, Record<string, string>>;
   /** Comments by id, like the core's comments document. */
   comments: Record<string, Record<string, string>>;
+  /** Reference pictures by id, and blobs as data URLs by hash. */
+  images: Record<string, Omit<RefImage, "available">>;
+  blobs: Record<string, string>;
 }
 
 let project: MockProject | null = null;
@@ -378,6 +382,22 @@ function changeReport(day: string, patch: Record<string, string | null | undefin
   return dailyReport(day);
 }
 
+function imageMime(bytes: Uint8Array): string | null {
+  const starts = (sig: number[]) => sig.every((b, i) => bytes[i] === b);
+  if (starts([0x89, 0x50, 0x4e, 0x47])) return "image/png";
+  if (starts([0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (starts([0x47, 0x49, 0x46, 0x38])) return "image/gif";
+  if (starts([0x52, 0x49, 0x46, 0x46]) && String.fromCharCode(...bytes.subarray(8, 12)) === "WEBP") return "image/webp";
+  return null;
+}
+
+function refImages(target: string | null): RefImage[] {
+  return Object.values(need().images)
+    .filter((i) => target === null || i.target === target)
+    .map((i) => ({ ...i, available: i.blob in need().blobs }))
+    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+}
+
 function publishing(day: string): Publishing {
   const live = callSheet(day);
   const p = need();
@@ -506,6 +526,8 @@ export const mock = {
       shotOrder: {},
       equipment: {},
       comments: {},
+      images: {},
+      blobs: {},
     };
     return summary();
   },
@@ -949,6 +971,42 @@ export const mock = {
   },
   export_daily_report_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
+  },
+  reference_images: ({ target }: { target: string | null }): RefImage[] => refImages(target),
+  reference_image_counts(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const i of refImages(null)) out[i.target] = (out[i.target] ?? 0) + 1;
+    return out;
+  },
+  add_reference_image({ target, data, name, by }: { target: string; data: string; name: string; by: string }): RefImage[] {
+    const [kind, id] = target.split(/:(.*)/s);
+    if (!["shot", "element", "location"].includes(kind) || !id) throw new Error(`can't attach a picture to "${target}"`);
+    const bytes = fromBase64(data);
+    if (bytes.length > 12 * 1024 * 1024) throw new Error("that picture is too big (over 12 MB)");
+    const mime = imageMime(bytes);
+    if (!mime) throw new Error("that file isn't a picture the app can show (use JPEG, PNG, WebP or GIF)");
+    const blob = `mock-${data.length}-${data.slice(-24)}`;
+    need().blobs[blob] = `data:${mime};base64,${data}`;
+    const key = uuid();
+    need().images[key] = { id: key, target, blob, mime, name: name.trim().slice(0, 120), caption: "", added_by: by.trim() || "Someone", at: new Date().toISOString() };
+    return refImages(target);
+  },
+  set_reference_caption({ id, caption }: { id: string; caption: string }): RefImage[] {
+    const i = need().images[id];
+    if (!i) throw new Error("that picture is gone");
+    i.caption = caption.trim().slice(0, 500);
+    return refImages(i.target);
+  },
+  remove_reference_image({ id }: { id: string }): RefImage[] {
+    const i = need().images[id];
+    if (!i) throw new Error("that picture is gone");
+    delete need().images[id];
+    return refImages(i.target);
+  },
+  image_data({ blob }: { blob: string }): string {
+    const url = need().blobs[blob];
+    if (!url) throw new Error("that picture isn't on this computer yet");
+    return url;
   },
   export_call_sheet_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");

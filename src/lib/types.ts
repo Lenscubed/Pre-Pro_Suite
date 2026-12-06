@@ -564,3 +564,17 @@ export interface DailyReport {
 }
 
 export type DailyReportPatch = Partial<ActualTimes & { delays: string; incidents: string; notes: string }>;
+
+export interface RefImage {
+  id: string;
+  /** shot:<id>, element:<id> or location:<SET>. */
+  target: string;
+  blob: string;
+  mime: string;
+  name: string;
+  caption: string;
+  added_by: string;
+  at: string;
+  /** The picture is on this computer (it may still be copying). */
+  available: boolean;
+}

@@ -7,6 +7,7 @@
   import { api, errorText } from "$lib/api";
   import type { CastMember, CrewMember, CrewPatch, Location } from "$lib/types";
   import Cell from "./Cell.svelte";
+  import PictureButton from "./PictureButton.svelte";
 
   let { tab = "cast", onback }: { tab?: "cast" | "crew" | "locations"; onback: () => void } = $props();
   // Rest and hours warnings (pro tool) need to know who's a minor.
@@ -128,7 +129,7 @@
           <tbody>
             {#each locations as l (l.set)}
               <tr>
-                <td class="strong">{l.set}</td>
+                <td class="strong">{l.set} <PictureButton target="location:{l.set}" title={l.set} /></td>
                 <td><Cell value={l.address} placeholder="Where you'll film" label="Address of {l.set}" onsave={(v) => load(api.updateLocation(l.set, { address: v }), (x) => (locations = x))} /></td>
                 <td><Cell value={l.contact} placeholder="Who to ask" label="Contact for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { contact: v }), (x) => (locations = x))} /></td>
                 <td><Cell value={l.phone} placeholder="Phone" label="Phone for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { phone: v }), (x) => (locations = x))} /></td>

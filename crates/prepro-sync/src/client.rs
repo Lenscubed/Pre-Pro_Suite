@@ -316,8 +316,18 @@ async fn session<H: Host>(
 
     let mut tick = tokio::time::interval(Duration::from_millis(250));
     let mut ping = tokio::time::interval(Duration::from_secs(20));
+    let mut pictures = tokio::time::interval(Duration::from_secs(2));
+    let mut blobs = BlobState::default();
     loop {
         tokio::select! {
+            _ = pictures.tick() => {
+                let Some(msgs) = host.with_ws(|ws| blobs.next(ws)) else { return End::Stop };
+                for m in &msgs {
+                    if let Err(e) = send(&mut s, m).await {
+                        return End::Retry(e);
+                    }
+                }
+            }
             _ = tick.tick() => {
                 let Some((manifest, updates)) = host.with_ws(|ws| {
                     let m = ws.project().manifest().clone();
@@ -352,11 +362,43 @@ async fn session<H: Host>(
                 let Some(msg) = msg else {
                     return End::Retry("lost the connection to the sync server".into());
                 };
-                if let Some(end) = on_server_msg(host, &mut s, msg).await {
+                if let Some(end) = on_server_msg(host, &mut s, &mut blobs, msg).await {
                     return end;
                 }
             }
         }
+    }
+}
+
+/// Which pictures this connection has offered and asked for.
+#[derive(Default)]
+struct BlobState {
+    announced: std::collections::HashSet<String>,
+    requested: std::collections::HashSet<String>,
+}
+
+impl BlobState {
+    /// What to send this round: pictures to offer and pictures to ask for.
+    fn next(&mut self, ws: &Workspace) -> Vec<ClientMsg> {
+        let mut have = Vec::new();
+        let mut get = Vec::new();
+        for hash in ws.referenced_blobs() {
+            if ws.has_blob(&hash) {
+                if self.announced.insert(hash.clone()) {
+                    have.push(hash);
+                }
+            } else if self.requested.insert(hash.clone()) {
+                get.push(hash);
+            }
+        }
+        let mut out = Vec::new();
+        if !have.is_empty() {
+            out.push(ClientMsg::HaveBlobs { hashes: have });
+        }
+        if !get.is_empty() {
+            out.push(ClientMsg::GetBlobs { hashes: get });
+        }
+        out
     }
 }
 
@@ -370,8 +412,47 @@ fn kind(ws: &Workspace, doc: Uuid) -> prepro_core::DocumentKind {
         .unwrap_or(prepro_core::DocumentKind::Catalog)
 }
 
-async fn on_server_msg<H: Host>(host: &H, s: &mut Socket, msg: ServerMsg) -> Option<End> {
+async fn on_server_msg<H: Host>(
+    host: &H,
+    s: &mut Socket,
+    blobs: &mut BlobState,
+    msg: ServerMsg,
+) -> Option<End> {
     match msg {
+        ServerMsg::WantBlobs { hashes } => {
+            for hash in hashes {
+                let Some(Ok(bytes)) = host.with_ws(|ws| ws.blob_bytes(&hash)) else {
+                    continue;
+                };
+                let msg = ClientMsg::PutBlob {
+                    hash,
+                    data: protocol::encode(&bytes),
+                };
+                if send(s, &msg).await.is_err() {
+                    return Some(End::Retry("lost the connection".into()));
+                }
+            }
+        }
+        ServerMsg::Blob { hash, data } => {
+            blobs.requested.remove(&hash);
+            let bytes = protocol::decode(&data)?;
+            let kept = host.with_ws(|ws| {
+                ws.receive_blob(&hash, &bytes)
+                    .map(|k| k.then(|| ws.project().comments_id()))
+            })?;
+            match kept {
+                Ok(Some(comments)) => host.event(ClientEvent::Applied(Applied {
+                    changed: vec![comments],
+                    manifest: false,
+                })),
+                Ok(None) => {}
+                Err(e) => host.event(ClientEvent::Error(e.to_string())),
+            }
+        }
+        ServerMsg::BlobReady { hash } => {
+            // Ask again on the next round if it's still missing here.
+            blobs.requested.remove(&hash);
+        }
         ServerMsg::Update { doc, data } => {
             let bytes = protocol::decode(&data)?;
             let applied = host.with_ws(|ws| ws.apply_remote(&[(doc, bytes)]))?;
