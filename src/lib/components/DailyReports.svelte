@@ -4,7 +4,7 @@
   // happened, and the app only adds up what they ticked.
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
-  import { dayLabel, formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
+  import { STRIP_KINDS, dayLabel, formatPages, sceneNum, shortDate, stripKind } from "$lib/strips";
   import type { ActualTimes, BoardDay, DailyReport, ReportCast, SceneStatus } from "$lib/types";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
@@ -141,11 +141,11 @@
           <ul class="scenes">
             {#each report.scenes as s (s.scene.sid)}
               <li style:--strip={STRIP_KINDS[stripKind(s.scene.int_ext, s.scene.time)].color}>
-                <b>{s.scene.number}</b>
+                <b>{sceneNum(s.scene)}</b>
                 <span>{s.scene.int_ext} <b>{s.scene.set}</b>{s.scene.time ? ` · ${s.scene.time}` : ""}</span>
                 <span class="small">{formatPages(s.scene.eighths)} pages</span>
                 <span class="small">{s.shots_total ? `${s.shots_done} of ${s.shots_total} shots` : ""}</span>
-                <span class="status" role="group" aria-label="What happened to scene {s.scene.number}">
+                <span class="status" role="group" aria-label="What happened to scene {sceneNum(s.scene)}">
                   {#each STATUS as o (o.value)}
                     <button class="pill {o.value}" class:on={s.status === o.value} aria-pressed={s.status === o.value} disabled={readOnly}
                       onclick={() => setStatus(s.scene.sid, s.status, o.value)}>{o.label}</button>

@@ -244,6 +244,21 @@ fn script_revisions(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_
 }
 
 #[tauri::command]
+fn list_episodes(state: State<AppState>) -> CmdResult<Vec<prepro_core::Episode>> {
+    with_ws(&state, |ws| Ok(ws.episodes()))
+}
+
+#[tauri::command]
+fn set_episode(
+    state: State<AppState>,
+    id: String,
+    number: String,
+) -> CmdResult<Vec<prepro_core::Episode>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.set_episode(id, &number))
+}
+
+#[tauri::command]
 fn start_revision(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_core::Revision>> {
     let id = parse_id(&id)?;
     with_ws(&state, |ws| ws.start_revision(id))
@@ -915,6 +930,8 @@ pub fn run() {
             set_pdf_watermark,
             script_revisions,
             start_revision,
+            list_episodes,
+            set_episode,
             day_out_of_days,
             set_dood_mark,
             export_dood_pdf,

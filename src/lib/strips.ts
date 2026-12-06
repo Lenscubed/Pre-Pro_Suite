@@ -37,3 +37,24 @@ export function shortDate(date: string): string | null {
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
+
+/** A scene number as people should see it: "101/12" for scene 12 of episode 101, like SceneStrip::shown_number. */
+export function sceneNum(s: { number: string; episode?: string | null }): string {
+  return s.episode ? `${s.episode}/${s.number}` : s.number;
+}
+
+/** Orders episode numbers the way people read them ("2" before "10", unnumbered last), like episodes::compare_numbers. */
+export function compareEpisodes(a: string, b: string): number {
+  if (!a || !b) return (a ? 0 : 1) - (b ? 0 : 1);
+  const lead = (s: string): [number | null, string] => {
+    const d = /^\d*/.exec(s)![0];
+    return [d ? Number(d) : null, s.slice(d.length).toLowerCase()];
+  };
+  const [na, ra] = lead(a);
+  const [nb, rb] = lead(b);
+  const cmp = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+  if (na !== null && nb !== null) return na - nb || cmp(ra, rb);
+  if (na !== null) return -1;
+  if (nb !== null) return 1;
+  return cmp(a.toLowerCase(), b.toLowerCase());
+}

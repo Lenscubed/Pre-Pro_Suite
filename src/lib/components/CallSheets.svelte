@@ -4,7 +4,7 @@
   // the call times, weather and notes.
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
-  import { dayLabel, formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
+  import { STRIP_KINDS, dayLabel, formatPages, sceneNum, shortDate, stripKind } from "$lib/strips";
   import type { BoardDay, CallSheet, CallTimes } from "$lib/types";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
@@ -137,7 +137,7 @@
         <ul class="scenes">
           {#each sheet.scenes as s (s.sid)}
             <li style:--strip={STRIP_KINDS[stripKind(s.int_ext, s.time)].color}>
-              <b>{s.number}</b><span>{s.int_ext}</span><span class="strong">{s.set}{s.time ? ` · ${s.time}` : ""}</span><span class="small">{s.cast.join(", ")}</span><span>{formatPages(s.eighths)}</span>
+              <b>{sceneNum(s)}</b><span>{s.int_ext}</span><span class="strong">{s.set}{s.time ? ` · ${s.time}` : ""}</span><span class="small">{s.cast.join(", ")}</span><span>{formatPages(s.eighths)}</span>
             </li>
           {/each}
         </ul>

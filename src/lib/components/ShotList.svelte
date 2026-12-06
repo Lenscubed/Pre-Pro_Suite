@@ -3,7 +3,7 @@
   // the app only numbers them (1A, 1B…) and keeps them with their scene.
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
-  import { STRIP_KINDS, stripKind } from "$lib/strips";
+  import { STRIP_KINDS, sceneNum, stripKind } from "$lib/strips";
   import type { SceneShots, Shot, ShotPatch } from "$lib/types";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
@@ -69,8 +69,8 @@
   {#each shown as s (s.scene.sid)}
     <section class="card scene">
       <h3 style:--strip={STRIP_KINDS[stripKind(s.scene.int_ext, s.scene.time)].color}>
-        <span class="num">{s.scene.number}</span><span class="heading">{s.scene.heading}</span>
-        <span class="c"><CommentButton target="scene:{s.scene.sid}" title="Scene {s.scene.number}: {s.scene.set}" /></span>
+        <span class="num">{sceneNum(s.scene)}</span><span class="heading">{s.scene.heading}</span>
+        <span class="c"><CommentButton target="scene:{s.scene.sid}" title="Scene {sceneNum(s.scene)}: {s.scene.set}" /></span>
       </h3>
       {#if s.shots.length}
         <table>
@@ -99,7 +99,7 @@
           </tbody>
         </table>
       {/if}
-      <button class="btn ghost small add" onclick={() => run(api.addShot(s.scene.sid, {}))}>+ Add shot to scene {s.scene.number}</button>
+      <button class="btn ghost small add" onclick={() => run(api.addShot(s.scene.sid, {}))}>+ Add shot to scene {sceneNum(s.scene)}</button>
     </section>
   {/each}
 </div>

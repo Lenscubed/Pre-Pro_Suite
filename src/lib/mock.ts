@@ -9,7 +9,7 @@ import { PRO_FEATURES } from "./pro";
 import { doodCodes, WORK_CODES } from "./dood";
 import { rowTotal } from "./money";
 import { castText, DEFAULT_RULES, scheduleWarnings } from "./rest";
-import { dayLabel } from "./strips";
+import { compareEpisodes, dayLabel, sceneNum } from "./strips";
 import type {
   Revision,
   RestRules,
@@ -53,6 +53,7 @@ import type {
   CategoryStyle,
   DayPatch,
   SceneStrip,
+  Episode,
   DepartmentItem,
   DocumentKind,
   DocumentMeta,
@@ -142,10 +143,25 @@ function summary(): ProjectSummary {
   };
 }
 
+function episodeNumber(id: string): string {
+  const n = doc(id).getMap("episode").get("number");
+  return typeof n === "string" ? n.trim() : "";
+}
+
+function episodes(): Episode[] {
+  return need()
+    .documents.filter((d) => d.kind === "script")
+    .map((d) => ({ script: d.id, title: d.title, number: episodeNumber(d.id) }))
+    .sort((a, b) => compareEpisodes(a.number, b.number));
+}
+
 function allStrips(): SceneStrip[] {
   const p = need();
-  return p.documents
-    .filter((d) => d.kind === "script")
+  const epOn = p.pro.enabled && p.pro.features.includes("tv_episodes");
+  const list = epOn
+    ? episodes().map((e) => ({ id: e.script, episode: e.number || null }))
+    : p.documents.filter((d) => d.kind === "script").map((d) => ({ id: d.id, episode: null as string | null }));
+  return list
     .flatMap((d) =>
       script.scenes(doc(d.id)).map((s) => {
         const seen = new Set<string>();
@@ -153,7 +169,7 @@ function allStrips(): SceneStrip[] {
           ...s.tags.filter((t) => t.category === "cast" && t.status === "accepted").map((t) => t.name),
           ...s.speaking,
         ].filter((n) => !seen.has(n.toUpperCase()) && seen.add(n.toUpperCase()));
-        return { sid: s.sid, script: d.id, number: s.number, heading: s.heading, int_ext: s.int_ext, set: s.set, time: s.time, eighths: s.eighths, cast };
+        return { sid: s.sid, script: d.id, number: s.number, heading: s.heading, int_ext: s.int_ext, set: s.set, time: s.time, eighths: s.eighths, cast, episode: d.episode };
       }),
     );
 }
@@ -600,6 +616,18 @@ export const mock = {
   },
   script_revisions: ({ id }: { id: string }): Revision[] => script.revisions(doc(id)),
   start_revision: ({ id }: { id: string }): Revision[] => script.startRevision(doc(id)),
+  list_episodes: (): Episode[] => episodes(),
+  set_episode({ id, number }: { id: string; number: string }): Episode[] {
+    const n = number.trim();
+    if ([...n].length > 12) throw new Error("keep the episode number short, like 101 or 3");
+    if (n && episodes().some((e) => e.script !== id && e.number.toLowerCase() === n.toLowerCase())) {
+      throw new Error(`another script is already episode ${n}`);
+    }
+    const m = doc(id).getMap("episode");
+    if (n) m.set("number", n);
+    else m.delete("number");
+    return episodes();
+  },
   department({ category }: { category: string }): DepartmentItem[] {
     const p = need();
     return script.department([...p.docs.values()], p.elements, category);
@@ -728,7 +756,7 @@ export const mock = {
       other_end: lastDate(other.days),
       changes: allStrips()
         .filter((s) => (here.get(s.sid) ?? null) !== (there.get(s.sid) ?? null))
-        .map((s) => ({ sid: s.sid, number: s.number, heading: s.heading, current_day: here.get(s.sid) ?? null, other_day: there.get(s.sid) ?? null })),
+        .map((s) => ({ sid: s.sid, number: sceneNum(s), heading: s.heading, current_day: here.get(s.sid) ?? null, other_day: there.get(s.sid) ?? null })),
     };
   },
   schedule_warnings(): ScheduleWarning[] {

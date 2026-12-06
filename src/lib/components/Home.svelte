@@ -28,6 +28,7 @@
   import Palette from "./Palette.svelte";
   import Sharing from "./Sharing.svelte";
   import ProToolsPanel from "./ProToolsPanel.svelte";
+  import Episodes from "./Episodes.svelte";
 
   let { summary, onclose, onnav, onsummary }: {
     summary: ProjectSummary;
@@ -142,10 +143,15 @@
       {#each PAPERWORK.filter((c) => !c.pro || proOn(s.pro, c.pro)) as card (card.key)}
         {#if card.key === "script"}
           <PaperworkCard {card} place="script">
+            {#if proOn(s.pro, "tv_episodes") && scripts.length}
+              <Episodes {scripts} onopen={(d) => onnav({ kind: "script", doc: d })} />
+            {/if}
             <div class="script-actions">
-              {#each scripts as d (d.id)}
-                <button class="btn small doc" onclick={() => onnav({ kind: "script", doc: d })}>{d.title}</button>
-              {/each}
+              {#if !proOn(s.pro, "tv_episodes")}
+                {#each scripts as d (d.id)}
+                  <button class="btn small doc" onclick={() => onnav({ kind: "script", doc: d })}>{d.title}</button>
+                {/each}
+              {/if}
               <button class="btn small" onclick={() => fileInput?.click()} disabled={importing}>
                 {importing ? "Importing…" : scripts.length ? "Import another" : "Import a script…"}
               </button>
@@ -153,7 +159,15 @@
             </div>
           </PaperworkCard>
         {:else if card.key === "breakdown"}
-          {#if scripts[0]}
+          {#if scripts.length > 1}
+            <PaperworkCard {card} place="breakdown">
+              <div class="script-actions">
+                {#each scripts as d (d.id)}
+                  <button class="btn small doc" onclick={() => onnav({ kind: "breakdown", doc: d })}>{d.title}</button>
+                {/each}
+              </div>
+            </PaperworkCard>
+          {:else if scripts[0]}
             <PaperworkCard {card} place="breakdown" onopen={() => onnav({ kind: "breakdown", doc: scripts[0] })} />
           {:else}
             <PaperworkCard {card}><span class="small muted">Import a script first.</span></PaperworkCard>

@@ -123,6 +123,15 @@ export interface SceneStrip {
   time: string | null;
   eighths: number;
   cast: string[];
+  /** The script's episode number, set only while the TV episodes pro tool is on. */
+  episode: string | null;
+}
+
+/** Mirrors prepro_core::Episode: a script and its episode number ("" when not set). */
+export interface Episode {
+  script: string;
+  title: string;
+  number: string;
 }
 
 export type BoardStrip =

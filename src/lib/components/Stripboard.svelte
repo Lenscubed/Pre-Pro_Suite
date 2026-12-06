@@ -6,7 +6,7 @@
   import RestWarnings from "./RestWarnings.svelte";
   import ScheduleVersions from "./ScheduleVersions.svelte";
   import { api, errorText } from "$lib/api";
-  import { dayLabel, formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
+  import { dayLabel, formatPages, sceneNum, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
   import { proOn } from "$lib/pro";
   import { proState } from "$lib/proState.svelte";
   import type { Board, BoardDay, SceneStrip } from "$lib/types";
@@ -87,6 +87,12 @@
   }
 
   const secondUnit = $derived(proOn(proState.pro, "second_unit"));
+  // TV episodes: show one episode's unscheduled scenes at a time, if wanted.
+  let episodeFilter = $state("");
+  const episodeList = $derived([...new Set(board.unscheduled.map((s) => s.episode ?? ""))]);
+  const pool = $derived(
+    episodeFilter === "" ? board.unscheduled : board.unscheduled.filter((s) => (s.episode ?? "-") === episodeFilter),
+  );
 
   function removeDay(d: BoardDay) {
     const count = d.strips.filter((s) => s.kind === "scene").length;
@@ -116,7 +122,7 @@
     ondragover={(e) => dragOverRow(e, day, index)}
     ondrop={dropHere}
   >
-    <span class="num">{s.number}</span>
+    <span class="num">{#if s.episode}<span class="ep" title="Episode {s.episode}">{s.episode}/</span>{/if}{s.number}</span>
     <span class="ie">{s.int_ext ?? ""}</span>
     <span class="set">{s.set}{#if s.time}<span class="time">&nbsp;·&nbsp;{s.time}</span>{/if}</span>
     <span class="cast" title={s.cast.join(", ")}>{s.cast.join(", ")}</span>
@@ -124,7 +130,7 @@
     <span class="move" title="Move to…">
       ⋯
       <select
-        aria-label="Move scene {s.number} to"
+        aria-label="Move scene {sceneNum(s)} to"
         value={day}
         onchange={(e) => moveTo(s.sid, (e.currentTarget as HTMLSelectElement).value)}
       >
@@ -157,12 +163,20 @@
 
   <div class="columns">
     <section class="card pool" aria-label="Not scheduled yet">
-      <h3>Not scheduled yet <span class="muted small">{board.unscheduled.length}</span></h3>
+      <h3>Not scheduled yet <span class="muted small">{pool.length}</span></h3>
+      {#if episodeList.some((e) => e)}
+        <label class="ep-filter small">Episode
+          <select class="field" bind:value={episodeFilter}>
+            <option value="">All episodes</option>
+            {#each episodeList as e (e)}<option value={e || "-"}>{e ? `Episode ${e}` : "No episode number"}</option>{/each}
+          </select>
+        </label>
+      {/if}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <ul class="strips" class:target={drop?.day === ""} ondragover={(e) => dragOverList(e, "", board.unscheduled.length)} ondrop={dropHere}>
-        {#each board.unscheduled as s, i (s.sid)}{@render strip(s, "", i)}{/each}
-        {#if board.unscheduled.length === 0}
-          <li class="empty muted small">{board.days.length ? "Every scene is on a day." : "Import a script to get strips."}</li>
+        {#each pool as s, i (s.sid)}{@render strip(s, "", i)}{/each}
+        {#if pool.length === 0}
+          <li class="empty muted small">{episodeFilter ? "Every scene of this episode is on a day." : board.days.length ? "Every scene is on a day." : "Import a script to get strips."}</li>
         {/if}
       </ul>
     </section>
@@ -266,6 +280,9 @@
   .strip.dragging { opacity: 0.4; }
   .gap-before { box-shadow: 0 -3px 0 0 var(--accent); }
   .num { font-weight: 800; }
+  .num .ep { font-weight: 600; opacity: 0.65; }
+  .ep-filter { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; }
+  .ep-filter .field { padding: 0.2rem 0.4rem; }
   .ie { font-weight: 600; font-size: 0.75rem; }
   .set { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .time { font-weight: 400; }
