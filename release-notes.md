@@ -1,2 +1,10 @@
-- Test update: if you're reading this inside the app, one-click updates work.
-- Release builds can now be Linux-only quick tests.
+- New: optional tagging model (Find more in the script) that suggests categories for words the word list misses. It's a one-time 2.1 GB download.
+- New: saved versions, clash checks, live cursors, storyboards, a contact sheet, and production details on call sheets.
+- Each page now takes the color and icon of its Home card.
+- Start a new script from the Script card, without importing one.
+- Saved files are named after the production, like "Night Shift – Call Sheet – Day 3 – 2027-03-01", and save dialogs open in the last folder you used.
+- Back buttons return to the page you came from.
+- Empty dates say "No date set".
+- Picking a scene brings its heading to the top, and review follows each suggestion.
+- Breakdown colors show an example for each category. Color patterns moved into Accessibility on Home.
+- The app icon shows in the window on Wayland. On Mac, the app now needs macOS 11 or newer.
