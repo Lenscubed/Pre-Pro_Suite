@@ -165,6 +165,7 @@ export const api = {
   addReferenceImage: (target: string, data: string, name: string, by: string) => call<RefImage[]>("add_reference_image", { target, data, name, by }),
   setReferenceCaption: (id: string, caption: string) => call<RefImage[]>("set_reference_caption", { id, caption }),
   removeReferenceImage: (id: string) => call<RefImage[]>("remove_reference_image", { id }),
+  storeManaged: () => call<boolean>("store_managed"),
   imageData: (blob: string) => call<string>("image_data", { blob }),
   frames: () => call<Frame[]>("storyboard_frames"),
   addFrame: (shot: string, data: string, drawn: boolean) => call<Frame[]>("add_frame", { shot, data, drawn }),

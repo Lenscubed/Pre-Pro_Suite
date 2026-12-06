@@ -13,7 +13,8 @@
     "tauri": "tauri",
     "test": "vitest run",
     "check-licenses": "node scripts/check-licenses.mjs",
-    "bump": "node scripts/bump-version.mjs"
+    "bump": "node scripts/bump-version.mjs",
+    "flatpak-bump": "node scripts/flatpak-bump.mjs"
   },
   "license": "Apache-2.0",
   "dependencies": {

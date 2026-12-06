@@ -1245,6 +1245,7 @@ export const mock = {
     delete need().images[id];
     return refImages(i.target);
   },
+  store_managed: (): boolean => false,
   storyboard_frames: (): Frame[] => frameList(null),
   add_frame({ shot, data, drawn }: { shot: string; data: string; drawn: boolean }): Frame[] {
     const p = need();

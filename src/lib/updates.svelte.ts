@@ -2,7 +2,7 @@
 // once a day, and installs it when the person says so. Desktop app only.
 
 import type { Update } from "@tauri-apps/plugin-updater";
-import { inDesktopApp } from "./api";
+import { api, inDesktopApp } from "./api";
 import { prefs } from "./prefs.svelte";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -19,13 +19,17 @@ class Updates {
   error = $state("");
   /** Set after a check that found nothing new. */
   upToDate = $state(false);
+  /** Installed from an app store (Flathub), which does the updating. */
+  storeManaged = $state(false);
   private started = false;
 
   /** Starts the launch check and the daily one, once per app run. */
-  start() {
+  async start() {
     if (!inDesktopApp || this.started) return;
     this.started = true;
     import("@tauri-apps/api/app").then(({ getVersion }) => getVersion()).then((v) => (this.version = v));
+    this.storeManaged = await api.storeManaged().catch(() => false);
+    if (this.storeManaged) return;
     const auto = () => {
       if (prefs.autoUpdate) void this.check(true);
     };
@@ -35,7 +39,7 @@ class Updates {
 
   /** Looks for an update; `quiet` keeps network trouble off the screen. */
   async check(quiet = false) {
-    if (!inDesktopApp || this.checking || this.installing) return;
+    if (!inDesktopApp || this.storeManaged || this.checking || this.installing) return;
     this.checking = true;
     this.error = "";
     this.upToDate = false;

@@ -1,0 +1,54 @@
+# Flatpak build of Pre-Pro Suite, ready for Flathub.
+#
+# It repackages the .deb that the Release workflow builds, the way the Tauri
+# docs describe (https://v2.tauri.app/distribute/flatpak/). After each
+# release, run `node scripts/flatpak-bump.mjs X.Y.Z` to point it at the new
+# .deb files and their checksums.
+#
+# Inside Flatpak the app's own updater is off: Flathub updates it.
+id: io.github.lenscubed.PreProSuite
+
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+
+command: pre-pro-suite
+
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=ipc
+  # Sync with a production's own server, the in-app host and the phone view.
+  - --share=network
+  # Productions are ordinary folders people pick anywhere in their home
+  # folder, and shared-folder sync writes next to them (Syncthing, Drive).
+  - --filesystem=home
+
+modules:
+  - name: pre-pro-suite
+    buildsystem: simple
+    sources:
+      - type: file
+        path: io.github.lenscubed.PreProSuite.metainfo.xml
+      - type: file
+        dest-filename: pre-pro-suite.deb
+        url: https://github.com/Lenscubed/Pre-Pro_Suite/releases/download/v0.1.0/Pre-Pro.Suite_0.1.0_amd64.deb
+        sha256: 063be0d49a870fae08f1033009f7b8c5980a9da91826cce50fedbd947b3015b7
+        only-arches: [x86_64]
+      - type: file
+        dest-filename: pre-pro-suite.deb
+        url: https://github.com/Lenscubed/Pre-Pro_Suite/releases/download/v0.1.0/Pre-Pro.Suite_0.1.0_arm64.deb
+        sha256: 6473e7117d21f743b0304aa81c677e7c2e6fb190d94f5891dff2fc1acd03f20e
+        only-arches: [aarch64]
+    build-commands:
+      - mkdir deb && ar -x pre-pro-suite.deb --output deb
+      - tar -C deb -xf deb/data.tar.gz
+      - install -Dm755 deb/usr/bin/pre-pro-suite /app/bin/pre-pro-suite
+      - cp -r "deb/usr/lib/Pre-Pro Suite" "/app/lib/Pre-Pro Suite"
+      - sed -i 's/^Icon=.*/Icon=io.github.lenscubed.PreProSuite/' "deb/usr/share/applications/Pre-Pro Suite.desktop"
+      - install -Dm644 "deb/usr/share/applications/Pre-Pro Suite.desktop" /app/share/applications/io.github.lenscubed.PreProSuite.desktop
+      - install -Dm644 deb/usr/share/icons/hicolor/32x32/apps/pre-pro-suite.png /app/share/icons/hicolor/32x32/apps/io.github.lenscubed.PreProSuite.png
+      - install -Dm644 deb/usr/share/icons/hicolor/128x128/apps/pre-pro-suite.png /app/share/icons/hicolor/128x128/apps/io.github.lenscubed.PreProSuite.png
+      - install -Dm644 deb/usr/share/icons/hicolor/256x256@2/apps/pre-pro-suite.png /app/share/icons/hicolor/256x256@2/apps/io.github.lenscubed.PreProSuite.png
+      - install -Dm644 io.github.lenscubed.PreProSuite.metainfo.xml /app/share/metainfo/io.github.lenscubed.PreProSuite.metainfo.xml

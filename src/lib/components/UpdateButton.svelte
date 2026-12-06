@@ -21,7 +21,7 @@
   );
 </script>
 
-{#if inDesktopApp}
+{#if inDesktopApp && !updates.storeManaged}
   {#if updates.available}
     <button class="btn primary ready" onclick={() => (open = true)} title="A new version of Pre-Pro Suite is ready">
       <ArrowDownToLine size={16} aria-hidden="true" /> Update ready

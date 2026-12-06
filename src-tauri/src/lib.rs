@@ -888,6 +888,13 @@ fn export_location_packets_pdf(
     write_pdf(&path, &pdf)
 }
 
+/// Installed through Flatpak (Flathub), which updates the app itself, so
+/// the built-in updater stays out of the way.
+#[tauri::command]
+fn store_managed() -> bool {
+    std::env::var_os("FLATPAK_ID").is_some()
+}
+
 fn picture_bytes(data: &str) -> CmdResult<Vec<u8>> {
     B64.decode(data.as_bytes())
         .map_err(|_| "the picture arrived damaged".to_string())
@@ -1254,6 +1261,7 @@ pub fn run() {
             set_report_cast,
             export_daily_report_pdf,
             reference_images,
+            store_managed,
             storyboard_frames,
             add_frame,
             replace_frame,
