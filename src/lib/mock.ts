@@ -227,7 +227,10 @@ function mockPicture(data: string): { blob: string; mime: string } {
 
 function productionInfo(): ProductionInfo {
   const r = need().production;
-  return { company: r.company ?? "", address: r.address ?? "", phone: r.phone ?? "", email: r.email ?? "" };
+  return {
+    company: r.company ?? "", address: r.address ?? "", phone: r.phone ?? "", email: r.email ?? "",
+    icon: r.icon ?? "", color: r.color ?? "", banner: r.banner ?? "",
+  };
 }
 
 const KEY_ROLES = ["Producer", "Director", "Production manager", "1st assistant director", "Location manager"];
@@ -704,7 +707,22 @@ export const mock = {
   production_info: (): ProductionInfo => productionInfo(),
   update_production_info({ patch }: { patch: ProductionInfoPatch }): ProductionInfo {
     const r = need().production;
-    for (const [k, v] of Object.entries(patch)) if (v !== undefined && v !== null) r[k] = String(v).trim();
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined || v === null) continue;
+      // Banners are only cleared this way; pictures go through set_production_banner.
+      if (k === "banner" && v !== "") continue;
+      r[k] = String(v).trim();
+    }
+    return productionInfo();
+  },
+  set_production_banner({ data }: { data: string }): ProductionInfo {
+    const bytes = fromBase64(data);
+    if (bytes.length > 12 * 1024 * 1024) throw new Error("that picture is too big (over 12 MB)");
+    const mime = imageMime(bytes);
+    if (!mime) throw new Error("that file isn't a picture the app can show (use JPEG, PNG, WebP, or GIF)");
+    const blob = `mock-${data.length}-${data.slice(-24)}`;
+    need().blobs[blob] = `data:${mime};base64,${data}`;
+    need().production.banner = blob;
     return productionInfo();
   },
   set_synopsis({ sid, text }: { sid: string; text: string }): void {

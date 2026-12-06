@@ -657,6 +657,18 @@ fn update_production_info(
     with_ws(&state, |ws| ws.update_production_info(&patch))
 }
 
+/// Puts a picture across the top of Production Home.
+#[tauri::command]
+fn set_production_banner(
+    state: State<AppState>,
+    data: String,
+) -> CmdResult<prepro_core::ProductionInfo> {
+    let bytes = B64
+        .decode(data.as_bytes())
+        .map_err(|_| "the picture arrived damaged".to_string())?;
+    with_ws(&state, |ws| ws.set_production_banner(&bytes))
+}
+
 #[tauri::command]
 fn set_synopsis(state: State<AppState>, sid: String, text: String) -> CmdResult<()> {
     with_ws(&state, |ws| ws.set_synopsis(&sid, &text))
@@ -1262,6 +1274,7 @@ pub fn run() {
             update_crew,
             production_info,
             update_production_info,
+            set_production_banner,
             set_synopsis,
             export_contacts_pdf,
             remove_crew,

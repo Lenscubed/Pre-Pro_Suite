@@ -332,6 +332,11 @@ export interface ProductionInfo {
   address: string;
   phone: string;
   email: string;
+  /** The production's icon on Home: a key from PRODUCTION_ICONS, and a color. */
+  icon: string;
+  color: string;
+  /** A banner picture across the top of Home: a blob hash, or empty. */
+  banner: string;
 }
 
 export type ProductionInfoPatch = Partial<ProductionInfo>;

@@ -6,6 +6,9 @@ export interface RecentProduction {
   title: string;
   /** When it was last open, as an ISO time. */
   opened: string;
+  /** Its icon and color (see productionLook.ts), once known. */
+  icon?: string;
+  color?: string;
 }
 
 const KEY = "prepro.recent";
@@ -29,9 +32,11 @@ function store(list: RecentProduction[]) {
 }
 
 /** Puts a production at the top of the list. */
-export function rememberProduction(path: string, title: string, now = new Date()) {
+export function rememberProduction(path: string, title: string, look?: { icon: string; color: string }, now = new Date()) {
   if (!path) return;
-  store([{ path, title, opened: now.toISOString() }, ...recentProductions().filter((r) => r.path !== path)]);
+  const old = recentProductions().find((r) => r.path === path);
+  const { icon, color } = look ?? old ?? {};
+  store([{ path, title, opened: now.toISOString(), icon, color }, ...recentProductions().filter((r) => r.path !== path)]);
 }
 
 /** Takes one off the list (it doesn't touch the files). */

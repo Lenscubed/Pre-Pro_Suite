@@ -65,6 +65,21 @@ fn valid_image_target(t: &str) -> bool {
         )
 }
 
+/// Checks a picture and stores it once by its hash. Returns the hash.
+pub(crate) fn store_image(project: &crate::project::Project, bytes: &[u8]) -> Result<String> {
+    if bytes.len() > MAX_IMAGE_BYTES {
+        return Err(Error::Invalid(
+            "that picture is too big (over 12 MB)".into(),
+        ));
+    }
+    image_mime(bytes).ok_or_else(|| {
+        Error::Invalid(
+            "that file isn't a picture the app can show (use JPEG, PNG, WebP, or GIF)".into(),
+        )
+    })?;
+    blobs::put(project, bytes)
+}
+
 impl Workspace {
     /// Reference images, oldest first; only those for `target` when given.
     pub fn reference_images(&self, target: Option<&str>) -> Vec<RefImage> {
@@ -121,17 +136,8 @@ impl Workspace {
                 "can't attach a picture to \"{target}\""
             )));
         }
-        if bytes.len() > MAX_IMAGE_BYTES {
-            return Err(Error::Invalid(
-                "that picture is too big (over 12 MB)".into(),
-            ));
-        }
-        let mime = image_mime(bytes).ok_or_else(|| {
-            Error::Invalid(
-                "that file isn't a picture the app can show (use JPEG, PNG, WebP, or GIF)".into(),
-            )
-        })?;
-        let blob = blobs::put(&self.project, bytes)?;
+        let mime = image_mime(bytes).unwrap_or_default();
+        let blob = store_image(&self.project, bytes)?;
         let doc = self.comments_doc()?.clone();
         let map = doc.get_or_insert_map(IMAGES);
         let by = added_by.trim();
@@ -201,6 +207,7 @@ impl Workspace {
             .into_iter()
             .map(|i| i.blob)
             .chain(self.frames(None).into_iter().map(|f| f.blob))
+            .chain(Some(self.production_info().banner).filter(|b| !b.is_empty()))
             .collect()
     }
 

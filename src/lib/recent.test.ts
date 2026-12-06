@@ -17,6 +17,12 @@ describe("recent productions", () => {
     expect(recentProductions().map((r) => r.path)).toEqual(["/b"]);
   });
 
+  it("keeps a production's icon and color when reopened", () => {
+    rememberProduction("/c", "C", { icon: "moon", color: "#e5484d" });
+    rememberProduction("/c", "C");
+    expect(recentProductions()[0]).toMatchObject({ icon: "moon", color: "#e5484d" });
+  });
+
   it("says when in plain words", () => {
     const now = new Date(2026, 11, 6, 12);
     expect(openedAgo(new Date(2026, 11, 6, 9).toISOString(), now)).toBe("Today");

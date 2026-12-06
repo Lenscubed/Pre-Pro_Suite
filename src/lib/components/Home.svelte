@@ -20,12 +20,17 @@
   import { cameFrom, jump } from "$lib/nav.svelte";
   import { onMount, untrack } from "svelte";
   import { remote } from "$lib/remote.svelte";
-  import { api, errorText } from "$lib/api";
+  import { api, errorText, inDesktopApp } from "$lib/api";
   import { toBase64 } from "$lib/base64";
   import { PAPERWORK, nextSteps } from "$lib/paperwork";
   import { proOn } from "$lib/pro";
   import { prefs } from "$lib/prefs.svelte";
-  import type { ProjectSummary } from "$lib/types";
+  import type { ProductionInfo, ProjectSummary } from "$lib/types";
+  import ProductionLook from "./ProductionLook.svelte";
+  import { PRODUCTION_ICONS, lookOf } from "$lib/productionLook";
+  import { pictureUrl } from "$lib/pictures.svelte";
+  import { rememberProduction } from "$lib/recent";
+  import { textOn } from "$lib/color";
   import Catalog from "./Catalog.svelte";
   import NextSteps from "./NextSteps.svelte";
   import UpdateButton from "./UpdateButton.svelte";
@@ -98,13 +103,27 @@
   }
 
   let current = $state<ProjectSummary | null>(null);
+  const s = $derived(current ?? summary);
+  // The production's own icon, color, and banner (Production Look).
+  let info = $state<ProductionInfo | null>(null);
+  let lookOpen = $state(false);
+  let bannerUrl = $state("");
+  const look = $derived(lookOf(info, s.title));
+  const LookIcon = $derived(PRODUCTION_ICONS[look.icon]);
+  $effect(() => {
+    const b = info?.banner ?? "";
+    bannerUrl = "";
+    if (b) pictureUrl(b).then((u) => info?.banner === b && (bannerUrl = u), () => {});
+  });
+  $effect(() => {
+    if (info && inDesktopApp) rememberProduction(s.path, s.title, look);
+  });
   let shootDays = $state(0);
   // Counts may have changed while another screen was open.
   onMount(refresh);
   $effect(() => {
     if (remote.settled) untrack(refresh);
   });
-  const s = $derived(current ?? summary);
   let error = $state("");
 
   async function refresh() {
@@ -112,6 +131,7 @@
       current = await api.summary();
       // Keep the app's copy current too (quick jump, palette, titles).
       onsummary?.(current);
+      info = await api.productionInfo().catch(() => info);
       shootDays = (await api.board()).days.length;
     } catch (e) {
       error = errorText(e);
@@ -151,11 +171,18 @@
 </script>
 
 <div class="home">
+  {#if bannerUrl}<img class="banner" src={bannerUrl} alt="" />{/if}
   <header>
-    <div>
+    <div class="who">
+      <button class="look" style:--c={look.color} style:--on={textOn(look.color)} onclick={() => (lookOpen = true)}
+        aria-label="Change this production's icon, color, and banner" title="Icon, color, and banner">
+        <LookIcon size={24} aria-hidden="true" />
+      </button>
+      <div>
       <p class="eyebrow">Production</p>
       <h1>{s.title}</h1>
       <p class="muted small path" title={s.path}>{s.path}</p>
+      </div>
     </div>
     <div class="tools">
       <UpdateButton />
@@ -185,6 +212,9 @@
     </p>
   {/if}
 
+  {#if lookOpen && info}
+    <ProductionLook {info} title={s.title} readOnly={s.read_only.includes("catalog")} onchange={(n) => (info = n)} onclose={() => (lookOpen = false)} />
+  {/if}
   {#if proOpen}
     <ProToolsPanel summary={s} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (proOpen = false)} onshow={showTool} />
   {/if}
@@ -275,6 +305,14 @@
   .live { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }
   .home { max-width: 1240px; margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.5rem; }
   .access-note { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.8rem; margin: 0 0 1rem; }
+  .banner { display: block; width: 100%; height: 9rem; object-fit: cover; border-radius: var(--radius); margin-bottom: 1rem; box-shadow: var(--shadow); }
+  .who { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }
+  .look {
+    width: 3.2rem; height: 3.2rem; border-radius: 14px; flex: none; display: grid; place-items: center; border: 0; cursor: pointer;
+    background: var(--c); color: var(--on); box-shadow: var(--shadow); transition: transform 0.12s ease;
+  }
+  .look:hover { transform: translateY(-1px) rotate(-3deg); }
+  .look:focus-visible { outline: none; box-shadow: var(--focus); }
   header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; }
   .copy-note { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.9rem; margin: 0 0 1rem; flex-wrap: wrap; }
   .copy-note span { flex: 1; min-width: 14rem; }

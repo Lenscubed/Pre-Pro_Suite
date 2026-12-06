@@ -130,9 +130,7 @@ impl Workspace {
             let Some(b) = blocks.get(p.block) else {
                 continue;
             };
-            if !allowed.contains(&l.category)
-                || rejected.contains(&p.name.trim().to_lowercase())
-            {
+            if !allowed.contains(&l.category) || rejected.contains(&p.name.trim().to_lowercase()) {
                 continue;
             }
             // The words must still be there, untagged.

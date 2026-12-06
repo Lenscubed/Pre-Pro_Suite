@@ -410,7 +410,11 @@ mod tests {
         // Turned down once means turned down, whatever category offered it.
         let as_prop: HashSet<String> = [rejected_key("props", "barks")].into();
         let again = suggest(&blocks(&d), &[], &as_prop);
-        assert!(!again.iter().any(|p| p.tag.name.eq_ignore_ascii_case("barks")));
+        assert!(
+            !again
+                .iter()
+                .any(|p| p.tag.name.eq_ignore_ascii_case("barks"))
+        );
         let hands = p.iter().find(|p| p.tag.name == "hands").unwrap();
         assert_eq!(hands.tag.element, Some(lantern.id.to_string()));
 

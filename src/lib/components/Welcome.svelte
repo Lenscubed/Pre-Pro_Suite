@@ -4,6 +4,7 @@
   import type { InviteInfo, ProjectSummary, SharedProject } from "$lib/types";
   import { DEFAULT_PALETTE } from "$lib/mock";
   import { forgetProduction, openedAgo, recentProductions, type RecentProduction } from "$lib/recent";
+  import { PRODUCTION_ICONS, lookOf } from "$lib/productionLook";
   import { FilePlus2, FolderOpen, FolderSync, Link2, X } from "@lucide/svelte";
 
   let { onopen }: { onopen: (s: ProjectSummary) => void } = $props();
@@ -109,13 +110,6 @@
 
   let recent = $state<RecentProduction[]>(recentProductions());
 
-  /** A steady color per production, from the breakdown palette. */
-  function tint(title: string): string {
-    let h = 0;
-    for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    return DEFAULT_PALETTE[h % DEFAULT_PALETTE.length].color;
-  }
-
   async function openRecent(r: RecentProduction) {
     error = "";
     busy = true;
@@ -184,9 +178,11 @@
         <h2>Recent</h2>
         <ul>
           {#each recent as r (r.path)}
+            {@const lk = lookOf(r, r.title)}
+            {@const RI = PRODUCTION_ICONS[lk.icon]}
             <li>
               <button class="row" onclick={() => openRecent(r)} disabled={busy} title={r.path}>
-                <span class="badge" style:--c={tint(r.title)} aria-hidden="true">{r.title.slice(0, 1).toUpperCase()}</span>
+                <span class="badge" style:--c={lk.color} aria-hidden="true"><RI size={17} /></span>
                 <span class="what">
                   <strong>{r.title}</strong>
                   <span class="small muted path">{r.path}</span>

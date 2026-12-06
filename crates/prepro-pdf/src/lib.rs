@@ -809,6 +809,7 @@ mod tests {
                 address: "12 Harbor St, Portland".into(),
                 phone: "555-0199".into(),
                 email: "office@example.com".into(),
+                ..Default::default()
             },
             crew: vec![prepro_core::CrewMember {
                 id: prepro_core::Uuid::new_v4(),
@@ -1008,6 +1009,7 @@ mod tests {
                 address: "12 Harbor St, Portland".into(),
                 phone: "555-0199".into(),
                 email: "office@example.com".into(),
+                ..Default::default()
             },
             key_contacts: vec![prepro_core::KeyContact {
                 role: "Director".into(),

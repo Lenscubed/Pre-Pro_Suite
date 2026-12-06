@@ -31,6 +31,15 @@ pub struct ProductionInfo {
     pub address: String,
     pub phone: String,
     pub email: String,
+    /// The production's own icon on Home and the start screen: a name from
+    /// the app's icon set ("clapperboard"), and a color ("#e5484d").
+    #[serde(default)]
+    pub icon: String,
+    #[serde(default)]
+    pub color: String,
+    /// A banner picture across the top of Home: a blob hash, or empty.
+    #[serde(default)]
+    pub banner: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -39,6 +48,14 @@ pub struct ProductionInfoPatch {
     pub address: Option<String>,
     pub phone: Option<String>,
     pub email: Option<String>,
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub color: Option<String>,
+    /// Only clearing (an empty string) goes through a patch; pictures are
+    /// set with `set_production_banner`.
+    #[serde(default)]
+    pub banner: Option<String>,
 }
 
 /// Someone everyone may need to reach on a shoot day.
@@ -93,6 +110,9 @@ fn info(doc: &Doc) -> ProductionInfo {
         address: get(&f, "address"),
         phone: get(&f, "phone"),
         email: get(&f, "email"),
+        icon: get(&f, "icon"),
+        color: get(&f, "color"),
+        banner: get(&f, "banner"),
     }
 }
 
@@ -131,8 +151,24 @@ impl Workspace {
                 ("address", &patch.address),
                 ("phone", &patch.phone),
                 ("email", &patch.email),
+                ("icon", &patch.icon),
+                ("color", &patch.color),
+                (
+                    "banner",
+                    &patch.banner.as_ref().filter(|b| b.is_empty()).cloned(),
+                ),
             ],
         );
+        self.persist_catalog()?;
+        Ok(self.production_info())
+    }
+
+    /// Puts a picture across the top of Production Home.
+    pub fn set_production_banner(&mut self, bytes: &[u8]) -> Result<ProductionInfo> {
+        let blob = crate::images::store_image(&self.project, bytes)?;
+        let doc = self.catalog.doc();
+        let map = doc.get_or_insert_map(PRODUCTION);
+        write(doc, &map, INFO, &[("banner", &Some(blob))]);
         self.persist_catalog()?;
         Ok(self.production_info())
     }
@@ -188,6 +224,39 @@ mod tests {
             phone: Some("555-0100".into()),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn icon_color_and_banner() {
+        const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("p"), "The Long Night").unwrap();
+        ws.update_production_info(&ProductionInfoPatch {
+            icon: Some("moon".into()),
+            color: Some("#8e4ec6".into()),
+            // A banner can't be set by naming a blob, only by a picture.
+            banner: Some("abc".into()),
+            ..Default::default()
+        })
+        .unwrap();
+        let i = ws.production_info();
+        assert_eq!(
+            (i.icon.as_str(), i.color.as_str(), i.banner.as_str()),
+            ("moon", "#8e4ec6", "")
+        );
+
+        let i = ws.set_production_banner(PNG).unwrap();
+        assert!(!i.banner.is_empty());
+        assert!(ws.referenced_blobs().contains(&i.banner));
+        assert!(ws.set_production_banner(b"not a picture").is_err());
+
+        ws.update_production_info(&ProductionInfoPatch {
+            banner: Some(String::new()),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(ws.production_info().banner, "");
+        assert_eq!(ws.production_info().icon, "moon");
     }
 
     #[test]

@@ -8,7 +8,7 @@
   import Modal from "./Modal.svelte";
 
   let open = $state(false);
-  let info = $state<ProductionInfo>({ company: "", address: "", phone: "", email: "" });
+  let info = $state<ProductionInfo>({ company: "", address: "", phone: "", email: "", icon: "", color: "", banner: "" });
   let keys = $state<KeyContact[]>([]);
   let error = $state("");
 

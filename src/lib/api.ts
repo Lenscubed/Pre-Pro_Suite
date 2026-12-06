@@ -153,6 +153,7 @@ export const api = {
   removeCrew: (id: string) => call<CrewMember[]>("remove_crew", { id }),
   productionInfo: () => call<ProductionInfo>("production_info"),
   updateProductionInfo: (patch: ProductionInfoPatch) => call<ProductionInfo>("update_production_info", { patch }),
+  setProductionBanner: (data: string) => call<ProductionInfo>("set_production_banner", { data }),
   setSynopsis: (sid: string, text: string) => call<void>("set_synopsis", { sid, text }),
   exportContactsPdf: (path: string, paper: Paper) => call<void>("export_contacts_pdf", { path, paper }),
   callSheet: (day: string) => call<CallSheet>("call_sheet", { day }),

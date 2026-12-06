@@ -1,0 +1,125 @@
+<script lang="ts">
+  // A production's own icon, color, and banner picture, so it's easy to
+  // spot on Home and in the start screen's Recent list.
+  import { ImagePlus, Palette, Trash2 } from "@lucide/svelte";
+  import { api, errorText } from "$lib/api";
+  import { pictureUrl, shrink } from "$lib/pictures.svelte";
+  import { PRODUCTION_COLORS, PRODUCTION_ICONS, lookOf } from "$lib/productionLook";
+  import type { ProductionInfo } from "$lib/types";
+  import Modal from "./Modal.svelte";
+  import { textOn } from "$lib/color";
+
+  let { info, title, readOnly = false, onchange, onclose }: {
+    info: ProductionInfo;
+    title: string;
+    readOnly?: boolean;
+    onchange: (info: ProductionInfo) => void;
+    onclose: () => void;
+  } = $props();
+
+  let error = $state("");
+  let busy = $state(false);
+  let banner = $state("");
+  let file = $state<HTMLInputElement>();
+  const look = $derived(lookOf(info, title));
+  const Icon = $derived(PRODUCTION_ICONS[look.icon]);
+
+  $effect(() => {
+    const b = info.banner;
+    banner = "";
+    if (b) pictureUrl(b).then((u) => info.banner === b && (banner = u), () => {});
+  });
+
+  async function save(p: Promise<ProductionInfo>) {
+    busy = true;
+    try {
+      onchange(await p);
+      error = "";
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function addBanner(e: Event) {
+    const f = (e.currentTarget as HTMLInputElement).files?.[0];
+    (e.currentTarget as HTMLInputElement).value = "";
+    if (!f) return;
+    await save(shrink(f, 2400).then(({ data }) => api.setProductionBanner(data)));
+  }
+</script>
+
+<Modal title="Production Look" icon={Palette} {onclose}>
+  <div class="preview" style:--c={look.color} style:--on={textOn(look.color)}>
+    {#if banner}<img src={banner} alt="" />{/if}
+    <span class="tile" aria-hidden="true"><Icon size={22} /></span>
+    <strong>{title}</strong>
+  </div>
+
+  <fieldset disabled={readOnly || busy}>
+    <legend>Icon</legend>
+    <div class="icons">
+      {#each Object.entries(PRODUCTION_ICONS) as [key, I] (key)}
+        <button type="button" class:on={look.icon === key} aria-pressed={look.icon === key} aria-label={key} title={key}
+          style:--c={look.color} style:--on={textOn(look.color)} onclick={() => save(api.updateProductionInfo({ icon: key }))}>
+          <I size={18} aria-hidden="true" />
+        </button>
+      {/each}
+    </div>
+  </fieldset>
+
+  <fieldset disabled={readOnly || busy}>
+    <legend>Color</legend>
+    <div class="colors">
+      {#each PRODUCTION_COLORS as c (c)}
+        <button type="button" class:on={look.color === c} aria-pressed={look.color === c} aria-label="Color {c}"
+          style:--c={c} onclick={() => save(api.updateProductionInfo({ color: c }))}></button>
+      {/each}
+    </div>
+  </fieldset>
+
+  <fieldset disabled={readOnly || busy}>
+    <legend>Banner picture</legend>
+    <p class="small muted">A wide photo or poster across the top of Production Home. Optional.</p>
+    <div class="row">
+      <button type="button" class="btn small" onclick={() => file?.click()}>
+        <ImagePlus size={15} aria-hidden="true" /> {info.banner ? "Change picture" : "Add a picture"}
+      </button>
+      {#if info.banner}
+        <button type="button" class="btn ghost small" onclick={() => save(api.updateProductionInfo({ banner: "" }))}>
+          <Trash2 size={15} aria-hidden="true" /> Remove
+        </button>
+      {/if}
+      <input bind:this={file} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={addBanner} />
+    </div>
+  </fieldset>
+  {#if readOnly}<p class="small muted">Only people who can edit the breakdown can change this.</p>{/if}
+  {#if error}<p class="small error" role="alert">{error}</p>{/if}
+</Modal>
+
+<style>
+  fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.45rem; }
+  legend { font-weight: 700; font-size: 0.9rem; margin-bottom: 0.4rem; }
+  .preview {
+    position: relative; display: flex; align-items: center; gap: 0.7rem; padding: 0.9rem; min-height: 4.5rem;
+    border-radius: var(--radius-sm); overflow: hidden; background: color-mix(in srgb, var(--c) 10%, var(--surface));
+  }
+  .preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .preview .tile, .preview strong { position: relative; }
+  .preview strong { background: var(--surface); padding: 0.15rem 0.5rem; border-radius: 6px; }
+  .tile { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--c); color: var(--on); box-shadow: var(--shadow); }
+  .icons { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.35rem; }
+  .icons button {
+    aspect-ratio: 1; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2);
+    display: grid; place-items: center; cursor: pointer;
+  }
+  .icons button.on { background: var(--c); border-color: var(--c); color: var(--on); }
+  .colors { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+  .colors button { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--c); cursor: pointer; }
+  .colors button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }
+  button:focus-visible { outline: none; box-shadow: var(--focus); }
+  .row { display: flex; gap: 0.4rem; }
+  fieldset:disabled button { opacity: 0.55; cursor: not-allowed; }
+  .error { color: var(--danger); }
+</style>
