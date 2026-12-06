@@ -8,26 +8,45 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      systems:
+        description: Which systems to build
+        type: choice
+        default: All systems (a real release)
+        options:
+          - All systems (a real release)
+          - Linux only (quick test, don't publish)
 
 permissions:
   contents: write
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+      test: ${{ steps.pick.outputs.test }}
+    steps:
+      - id: pick
+        shell: bash
+        run: |
+          # Ubuntu 22.04's older system libraries let the Linux files run on
+          # more distributions, including Fedora and the Debian behind
+          # Chromebook Linux.
+          linux='{"os":"ubuntu-22.04","args":""}'
+          if [[ "${{ inputs.systems }}" == Linux* ]]; then
+            echo "matrix={\"include\":[$linux]}" >> "$GITHUB_OUTPUT"
+            echo "test=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix={\"include\":[$linux,{\"os\":\"ubuntu-22.04-arm\",\"args\":\"\"},{\"os\":\"windows-latest\",\"args\":\"\"},{\"os\":\"macos-latest\",\"args\":\"--target universal-apple-darwin\"}]}" >> "$GITHUB_OUTPUT"
+            echo "test=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: plan
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # Ubuntu 22.04's older system libraries let the Linux files run on
-          # more distributions, including the Debian behind Chromebook Linux.
-          - os: ubuntu-22.04
-            args: ""
-          - os: ubuntu-22.04-arm
-            args: ""
-          - os: windows-latest
-            args: ""
-          - os: macos-latest
-            args: "--target universal-apple-darwin"
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -70,10 +89,12 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v__VERSION__' }}
-          releaseName: Pre-Pro Suite __VERSION__
+          # A test build gets its own draft, marked as a pre-release, so it
+          # never mixes with a real release or reaches anyone's app.
+          tagName: ${{ needs.plan.outputs.test == 'true' && 'v__VERSION__-test' || (startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v__VERSION__') }}
+          releaseName: ${{ needs.plan.outputs.test == 'true' && 'TEST BUILD, do not publish (Linux) __VERSION__' || 'Pre-Pro Suite __VERSION__' }}
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
-          prerelease: false
+          prerelease: ${{ needs.plan.outputs.test == 'true' }}
           includeUpdaterJson: true
           args: ${{ matrix.args }}

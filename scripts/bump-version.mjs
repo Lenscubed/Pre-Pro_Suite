@@ -15,4 +15,4 @@ const edit = (file, from, to) => {
 edit("package.json", /"version": "[^"]+"/, `"version": "${v}"`);
 edit("src-tauri/tauri.conf.json", /"version": "[^"]+"/, `"version": "${v}"`);
 edit("Cargo.toml", /^version = "[^"]+"/m, `version = "${v}"`);
-console.log(`Version is now ${v}. Update release-notes.md, commit, then tag v${v}.`);
+console.log(`Version is now ${v}. Update release-notes.md and commit; after merging to main, run the Release workflow.`);
