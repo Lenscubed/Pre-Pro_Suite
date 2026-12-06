@@ -2,7 +2,7 @@
 
 Film pre-production paperwork, linked together. Scripts, breakdown sheets, department lists, stripboards, shot lists, call sheets and storyboards all read from one shared set of records, so a prop tagged once in the script shows up everywhere it belongs.
 
-Built first for student productions and solo indie filmmakers. Free and open source under the [Apache License 2.0](LICENSE), and free to use on productions that make money.
+Built first for student productions and solo indie filmmakers. Free and open source under the [Apache License 2.0](LICENSE), and free to use on commercial productions.
 
 **Ground rule:** the app never writes story content. It stores, links and labels what people write, and every automated suggestion is something a person accepts or rejects.
 
