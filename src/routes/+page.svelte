@@ -26,6 +26,7 @@
   import { sectionStyle } from "$lib/sections";
   import { back, jump } from "$lib/nav.svelte";
   import QuickJump from "$lib/components/QuickJump.svelte";
+  import FieldHelp from "$lib/components/FieldHelp.svelte";
   import type { JumpItem } from "$lib/jump";
   import { setProductionName } from "$lib/fileNames";
   import { rememberProduction } from "$lib/recent";
@@ -140,6 +141,7 @@
 </script>
 
 <svelte:window onkeydown={onkey} />
+<FieldHelp />
 
 {#if summary && jump.open}
   <QuickJump {summary} onjump={jumpTo} onclose={() => (jump.open = false)} />
