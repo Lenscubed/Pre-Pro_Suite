@@ -118,6 +118,18 @@
     }
   }
 
+  /** "Show me" in Advanced Production Tools: open the page the tool is on. */
+  function showTool(section: string, key: string) {
+    proOpen = false;
+    if (section === "script") {
+      if (key === "revisions" && scripts[0]) onnav({ kind: "script", doc: scripts[0] });
+      // TV episodes live on the Script card right here.
+      return;
+    }
+    if (section === "people") onnav({ kind: "people", tab: key === "location_packets" ? "locations" : "cast" });
+    else onnav({ kind: section } as Nav);
+  }
+
   async function close() {
     await api.closeProject();
     onclose();
@@ -174,7 +186,7 @@
   {/if}
 
   {#if proOpen}
-    <ProToolsPanel summary={s} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (proOpen = false)} />
+    <ProToolsPanel summary={s} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (proOpen = false)} onshow={showTool} />
   {/if}
 
   {#if sharing}

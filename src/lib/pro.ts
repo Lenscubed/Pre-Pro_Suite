@@ -10,6 +10,10 @@ export interface ProFeature {
   explains: string;
   /** Which heading it sits under in the list: "Scheduling" and so on. */
   group: string;
+  /** The section it changes (a Production Home card key), for its color. */
+  section: string;
+  /** Where it shows up, in plain words. */
+  where: string;
 }
 
 /** The features under their headings, in list order. */

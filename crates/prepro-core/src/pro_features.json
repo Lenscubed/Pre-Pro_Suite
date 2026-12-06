@@ -1,14 +1,14 @@
 [
-  {"key": "revisions", "title": "Script Revisions", "explains": "Colored revision drafts with changed lines starred.", "group": "Script"},
-  {"key": "watermarks", "title": "Watermarked PDFs", "explains": "A person's name across every page of their PDFs.", "group": "Script"},
-  {"key": "tv_episodes", "title": "TV Episodes", "explains": "Number your scripts as episodes and schedule them together.", "group": "Script"},
-  {"key": "day_out_of_days", "title": "Day Out of Days", "explains": "Which shoot days each actor works, travels, or waits.", "group": "Scheduling"},
-  {"key": "rest_warnings", "title": "Rest and Hours Warnings", "explains": "Warns when rest between days is too short or a minor works too long.", "group": "Scheduling"},
-  {"key": "schedule_versions", "title": "Schedule Versions", "explains": "Keep other schedules, like a rain plan, and switch between them.", "group": "Scheduling"},
-  {"key": "second_unit", "title": "Second Unit", "explains": "Days for a second, smaller crew, numbered on their own.", "group": "Scheduling"},
-  {"key": "publish_call_sheets", "title": "Publish and Track Call Sheets", "explains": "Send out a numbered call sheet and see who opened it.", "group": "Call Sheets and Reports"},
-  {"key": "daily_report", "title": "Daily Production Report", "explains": "End-of-day record: scenes shot, times, and notes.", "group": "Call Sheets and Reports"},
-  {"key": "costs", "title": "Equipment Costs", "explains": "Rental rates on equipment, with totals per department.", "group": "Departments"},
-  {"key": "reference_images", "title": "Reference Images", "explains": "Photos and sketches on shots, elements, and locations.", "group": "Departments"},
-  {"key": "location_packets", "title": "Location Packets", "explains": "Permit, directions, map, and photos for each location, as one PDF.", "group": "Departments"}
+  {"key": "revisions", "title": "Script Revisions", "explains": "Colored revision drafts with changed lines starred.", "group": "Script", "section": "script", "where": "Script page, in a bar above the script"},
+  {"key": "watermarks", "title": "Watermarked PDFs", "explains": "A person's name across every page of their PDFs.", "group": "Script", "section": "", "where": "A name box next to every Save PDF button"},
+  {"key": "tv_episodes", "title": "TV Episodes", "explains": "Number your scripts as episodes and schedule them together.", "group": "Script", "section": "script", "where": "The Script card on Home"},
+  {"key": "day_out_of_days", "title": "Day Out of Days", "explains": "Which shoot days each actor works, travels, or waits.", "group": "Scheduling", "section": "day_out_of_days", "where": "Its own card on Home"},
+  {"key": "rest_warnings", "title": "Rest and Hours Warnings", "explains": "Warns when rest between days is too short or a minor works too long.", "group": "Scheduling", "section": "stripboard", "where": "Stripboard and call sheets, plus a Minor box in Cast"},
+  {"key": "schedule_versions", "title": "Schedule Versions", "explains": "Keep other schedules, like a rain plan, and switch between them.", "group": "Scheduling", "section": "stripboard", "where": "A version menu at the top of the Stripboard"},
+  {"key": "second_unit", "title": "Second Unit", "explains": "Days for a second, smaller crew, numbered on their own.", "group": "Scheduling", "section": "stripboard", "where": "The Stripboard, when you add a day"},
+  {"key": "publish_call_sheets", "title": "Publish and Track Call Sheets", "explains": "Send out a numbered call sheet and see who opened it.", "group": "Call Sheets and Reports", "section": "call_sheets", "where": "The top of each call sheet"},
+  {"key": "daily_report", "title": "Daily Production Report", "explains": "End-of-day record: scenes shot, times, and notes.", "group": "Call Sheets and Reports", "section": "daily_report", "where": "Its own card on Home"},
+  {"key": "costs", "title": "Equipment Costs", "explains": "Rental rates on equipment, with totals per department.", "group": "Departments", "section": "equipment", "where": "Rate, days, and totals in Equipment"},
+  {"key": "reference_images", "title": "Reference Images", "explains": "Photos and sketches on shots, elements, and locations.", "group": "Departments", "section": "shot_list", "where": "Picture buttons on shots, catalog items, and locations"},
+  {"key": "location_packets", "title": "Location Packets", "explains": "Permit, directions, map, and photos for each location, as one PDF.", "group": "Departments", "section": "people", "where": "The Locations tab of Cast, Crew, and Locations"}
 ]

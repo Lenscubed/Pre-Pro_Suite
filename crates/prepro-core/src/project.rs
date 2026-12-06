@@ -93,6 +93,12 @@ pub struct ProFeature {
     /// Which heading it sits under in the list: "Scheduling" and so on.
     #[serde(default)]
     pub group: String,
+    /// The section it changes (a Production Home card key), for its color.
+    #[serde(default)]
+    pub section: String,
+    /// Where it shows up, in plain words.
+    #[serde(default, rename = "where")]
+    pub where_: String,
 }
 
 const PRO_FEATURES_JSON: &str = include_str!("pro_features.json");
