@@ -3,7 +3,10 @@
   const REPO = "Lenscubed/Pre-Pro_Suite";
   const ua = navigator.userAgent;
   const arm = /aarch64|arm64|armv8/i.test(ua);
-  const system = /CrOS/.test(ua) ? "chromebook"
+  // An invite link can name the system the person picked (?os=mac).
+  const asked = new URLSearchParams(location.search).get("os");
+  const system = ["windows", "mac", "linux", "chromebook"].includes(asked) ? asked
+    : /CrOS/.test(ua) ? "chromebook"
     : /Windows/.test(ua) ? "windows"
     : /Macintosh|Mac OS X/.test(ua) ? "mac"
     : /Linux/.test(ua) && !/Android/.test(ua) ? "linux"

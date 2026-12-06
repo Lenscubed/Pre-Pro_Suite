@@ -34,6 +34,15 @@
   footer { text-align:center; }
   .offline { color:#b4452f; font-weight:600; }
   .empty { text-align:center; padding:2rem 1rem; }
+  .systems { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:.4rem; margin:.4rem 0 .7rem; }
+  @media (max-width: 30rem) { .systems { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  .systems button { font:inherit; font-size:.85rem; padding:.5rem .2rem; border-radius:9px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  .systems button[aria-pressed="true"] { border:2px solid var(--accent); font-weight:700; }
+  .steps { margin:.2rem 0 .6rem; padding-left:1.3rem; display:grid; gap:.35rem; }
+  .go { display:inline-block; background:var(--accent); color:#fff; text-decoration:none; font-weight:700; padding:.55rem 1rem; border-radius:999px; }
+  .linkbox { display:flex; gap:.4rem; margin-top:.4rem; }
+  .linkbox input { flex:1; min-width:0; font:inherit; font-size:.8rem; padding:.4rem .5rem; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  .linkbox button { font:inherit; font-size:.85rem; padding:.4rem .7rem; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
 </style>
 </head>
 <body>
@@ -147,10 +156,71 @@ function render(data, offline) {
           el("span", {}, c.call || t.crew_call || "")))));
     }
   }
+  const get = installCard();
+  if (desktop) app.querySelector("header")?.after(get); else app.append(get);
   const when = new Date(data.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   app.append(el("footer", { class: "small muted" },
     offline ? el("span", { class: "offline" }, `No connection. Showing the copy from ${when}.`) : `Updated ${when}. Refreshes on its own.`,
     el("br"), "View only. Changes are made in the Pre-Pro Suite app."));
+}
+
+// "Get the app": install steps for the system the person picks, then how
+// to join with this same link. The page can't reach other sites, so the
+// download itself goes through the download page, which picks the file.
+const DOWNLOAD = "https://lenscubed.github.io/Pre-Pro_Suite/";
+const SYSTEMS = {
+  windows: { name: "Windows", steps: [
+    "Download and open the Setup file.",
+    "If a blue box says \u201cWindows protected your PC\u201d, click More info, then Run anyway.",
+    "Click through the installer. No admin password needed." ] },
+  mac: { name: "Mac", steps: [
+    "Download the .dmg and drag Pre-Pro Suite into Applications.",
+    "Open it. The first time macOS says \u201cNot Opened\u201d: click Done.",
+    "Open System Settings, then Privacy & Security, scroll down and click Open Anyway, then type your password. Only once." ] },
+  linux: { name: "Linux", steps: [
+    "Download the file for your system: .rpm for Fedora, .deb for Ubuntu or Debian, or the AppImage for anything else.",
+    "Open it with your software center and click Install." ] },
+  chromebook: { name: "Chromebook", steps: [
+    "Open Settings, search for Linux, and turn on the Linux development environment. Once only; it takes a few minutes.",
+    "Download the .deb file, double-click it in the Files app and choose Install with Linux.",
+    "Find Pre-Pro Suite in the Linux apps folder of your launcher." ] },
+};
+const ua = navigator.userAgent;
+const desktop = !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+let system = /CrOS/.test(ua) ? "chromebook" : /Windows/.test(ua) ? "windows" : /Macintosh/.test(ua) && desktop ? "mac" : /Linux/.test(ua) && desktop ? "linux" : null;
+
+function installCard() {
+  const card = el("section", { class: "card", id: "get-app" },
+    el("h2", {}, desktop ? "Work on the paperwork from this computer" : "Want to edit from a computer?"),
+    el("p", { class: "muted small", style: "margin:0" }, "Install Pre-Pro Suite (free), then join with this same link. Pick your computer:"));
+  const picker = el("div", { class: "systems", role: "group", "aria-label": "Your computer" });
+  const body = el("div");
+  const draw = () => {
+    picker.replaceChildren(...Object.entries(SYSTEMS).map(([key, sys]) => {
+      const b = el("button", { type: "button", "aria-pressed": String(key === system) }, sys.name);
+      b.addEventListener("click", () => { system = key; draw(); });
+      return b;
+    }));
+    body.replaceChildren();
+    if (!system) return;
+    const sys = SYSTEMS[system];
+    const steps = el("ol", { class: "steps" }, sys.steps.map((t) => el("li", {}, t)),
+      el("li", {}, "Open Pre-Pro Suite, click Join with an invite link, and paste this link:"));
+    const link = el("input", { readonly: "", value: location.href, "aria-label": "Your invite link" });
+    link.addEventListener("focus", () => link.select());
+    const copy = el("button", { type: "button" }, "Copy");
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(location.href); copy.textContent = "Copied"; }
+      catch { link.focus(); link.select(); }
+    });
+    body.append(
+      el("a", { class: "go", href: DOWNLOAD + "?os=" + system, target: "_blank", rel: "noopener" }, "Download for " + sys.name),
+      steps, el("div", { class: "linkbox" }, link, copy),
+      el("p", { class: "muted small", style: "margin:.6rem 0 0" }, "Keep this link private: it's your own way in."));
+  };
+  draw();
+  card.append(picker, body);
+  return card;
 }
 
 async function load() {

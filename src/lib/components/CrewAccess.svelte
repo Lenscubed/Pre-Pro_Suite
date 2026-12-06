@@ -118,7 +118,7 @@
         </li>
       {/each}
     </ul>
-    <p class="small muted">Each person has their own link: on a phone it opens their call sheet, in the app it joins. Keep links private.</p>
+    <p class="small muted">Each person has their own link. On a phone it opens their call sheet; on a computer it shows how to install the app and join. Keep links private.</p>
   {/if}
   {#if error && !inviting && !person}<p class="error" role="alert">{error}</p>{/if}
 </section>
