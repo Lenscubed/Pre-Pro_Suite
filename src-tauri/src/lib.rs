@@ -620,6 +620,62 @@ fn export_published_call_sheet_pdf(
 }
 
 #[tauri::command]
+fn daily_report(state: State<AppState>, day: String) -> CmdResult<prepro_core::DailyReport> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.daily_report(day))
+}
+
+#[tauri::command]
+fn update_daily_report(
+    state: State<AppState>,
+    day: String,
+    patch: prepro_core::DailyReportPatch,
+) -> CmdResult<prepro_core::DailyReport> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.update_daily_report(day, &patch))
+}
+
+#[tauri::command]
+fn set_report_scene(
+    state: State<AppState>,
+    day: String,
+    sid: String,
+    status: prepro_core::SceneStatus,
+) -> CmdResult<prepro_core::DailyReport> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.set_report_scene(day, &sid, status))
+}
+
+#[tauri::command]
+fn set_report_cast(
+    state: State<AppState>,
+    day: String,
+    element: Option<String>,
+    character: String,
+    arrived: Option<String>,
+    wrapped: Option<String>,
+) -> CmdResult<prepro_core::DailyReport> {
+    let day = parse_id(&day)?;
+    let element = element.as_deref().map(parse_id).transpose()?;
+    with_ws(&state, |ws| {
+        ws.set_report_cast(day, element, &character, arrived, wrapped)
+    })
+}
+
+#[tauri::command]
+fn export_daily_report_pdf(
+    state: State<AppState>,
+    day: String,
+    path: String,
+    paper: Paper,
+) -> CmdResult<()> {
+    let day = parse_id(&day)?;
+    let report = with_ws(&state, |ws| ws.daily_report(day))?;
+    let pdf = marked(&state, || prepro_pdf::daily_report(&report, paper))?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
 fn shot_list(state: State<AppState>) -> CmdResult<Vec<SceneShots>> {
     with_ws(&state, |ws| Ok(ws.shot_list()))
 }
@@ -828,6 +884,11 @@ pub fn run() {
             publish_call_sheet,
             call_sheet_publishing,
             export_published_call_sheet_pdf,
+            daily_report,
+            update_daily_report,
+            set_report_scene,
+            set_report_cast,
+            export_daily_report_pdf,
             shot_list,
             add_shot,
             update_shot,

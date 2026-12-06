@@ -513,3 +513,54 @@ export interface Publishing {
   /** People on the latest version who haven't opened it yet. */
   not_opened: string[];
 }
+
+/** What happened to a scheduled scene; "unknown" until filled in. */
+export type SceneStatus = "unknown" | "done" | "partial" | "not_shot";
+
+export interface ActualTimes {
+  crew_call: string;
+  first_shot: string;
+  lunch_start: string;
+  lunch_end: string;
+  camera_wrap: string;
+  wrap: string;
+}
+
+export interface ReportScene {
+  scene: SceneStrip;
+  status: SceneStatus;
+  shots_done: number;
+  shots_total: number;
+}
+
+export interface ReportCast {
+  element: string | null;
+  character: string;
+  actor: string;
+  /** Planned, from the call sheet. */
+  called: string;
+  arrived: string;
+  wrapped: string;
+}
+
+export interface DailyReport {
+  day: string;
+  day_number: number;
+  day_count: number;
+  second_unit: boolean;
+  date: string;
+  production: string;
+  planned: CallTimes;
+  actual: ActualTimes;
+  scenes: ReportScene[];
+  eighths_scheduled: number;
+  eighths_done: number;
+  shots_done: number;
+  shots_total: number;
+  cast: ReportCast[];
+  delays: string;
+  incidents: string;
+  notes: string;
+}
+
+export type DailyReportPatch = Partial<ActualTimes & { delays: string; incidents: string; notes: string }>;

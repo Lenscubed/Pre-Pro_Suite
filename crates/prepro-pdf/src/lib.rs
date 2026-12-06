@@ -8,8 +8,8 @@
 use std::sync::LazyLock;
 
 use prepro_core::{
-    Board, BoardStrip, CallSheet, CategoryStyle, DayOutOfDays, DepartmentItem, EquipmentItem,
-    Scene, SceneShots, SceneStrip, TagStatus,
+    Board, BoardStrip, CallSheet, CategoryStyle, DailyReport, DayOutOfDays, DepartmentItem,
+    EquipmentItem, Scene, SceneShots, SceneStatus, SceneStrip, TagStatus,
 };
 use serde::Serialize;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
@@ -183,6 +183,56 @@ pub fn schedule(production: &str, board: &Board, paper: Paper) -> Result<Vec<u8>
         "unscheduled": board.unscheduled.iter().map(row).collect::<Vec<_>>(),
     });
     render(include_str!("../templates/schedule.typ"), &data)
+}
+
+/// A daily production report.
+pub fn daily_report(report: &DailyReport, paper: Paper) -> Result<Vec<u8>> {
+    let status = |s: SceneStatus| match s {
+        SceneStatus::Unknown => "",
+        SceneStatus::Done => "Done",
+        SceneStatus::Partial => "Part done",
+        SceneStatus::NotShot => "Not shot",
+    };
+    let scenes: Vec<_> = report
+        .scenes
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "number": s.scene.number,
+                "int_ext": s.scene.int_ext.as_deref().unwrap_or(""),
+                "set": s.scene.set,
+                "time": s.scene.time.as_deref().unwrap_or(""),
+                "pages": pages(s.scene.eighths),
+                "shots_done": s.shots_done,
+                "shots_total": s.shots_total,
+                "status": status(s.status),
+            })
+        })
+        .collect();
+    let data = serde_json::json!({
+        "production": report.production,
+        "paper": paper,
+        "day_label": format!(
+            "{} {} of {}",
+            if report.second_unit { "2nd unit day" } else { "Day" },
+            report.day_number,
+            report.day_count
+        ),
+        "date": report.date,
+        "planned": report.planned,
+        "actual": report.actual,
+        "pages_scheduled": pages(report.eighths_scheduled),
+        "pages_done": if report.eighths_done == 0 { "0".to_owned() } else { pages(report.eighths_done) },
+        "scenes_done": report.scenes.iter().filter(|s| s.status == SceneStatus::Done).count(),
+        "shots_done": report.shots_done,
+        "shots_total": report.shots_total,
+        "scenes": scenes,
+        "cast": report.cast,
+        "delays": report.delays,
+        "incidents": report.incidents,
+        "notes": report.notes,
+    });
+    render(include_str!("../templates/report.typ"), &data)
 }
 
 /// One day's call sheet.
@@ -801,6 +851,63 @@ mod tests {
         assert!(with.starts_with(b"%PDF"));
         let none = breakdown_sheets("X", "Y", &[], &default_palette(), false, Paper::A4).unwrap();
         assert!(none.starts_with(b"%PDF"));
+    }
+
+    #[test]
+    fn renders_daily_report() {
+        let scene = SceneStrip {
+            sid: "a".into(),
+            script: Uuid::new_v4(),
+            number: "1".into(),
+            heading: "INT. KITCHEN - NIGHT".into(),
+            int_ext: Some("INT.".into()),
+            set: "KITCHEN".into(),
+            time: Some("NIGHT".into()),
+            eighths: 11,
+            cast: vec!["MARA".into()],
+        };
+        let report = DailyReport {
+            day: Uuid::new_v4(),
+            day_number: 2,
+            day_count: 5,
+            second_unit: false,
+            date: "2027-01-05".into(),
+            production: "The Long Night".into(),
+            planned: prepro_core::CallTimes {
+                crew_call: "7:00 AM".into(),
+                ..Default::default()
+            },
+            actual: prepro_core::ActualTimes {
+                crew_call: "7:10 AM".into(),
+                lunch_start: "1 PM".into(),
+                lunch_end: "1:30 PM".into(),
+                ..Default::default()
+            },
+            scenes: vec![prepro_core::ReportScene {
+                scene,
+                status: SceneStatus::Partial,
+                shots_done: 3,
+                shots_total: 5,
+            }],
+            eighths_scheduled: 11,
+            eighths_done: 0,
+            shots_done: 3,
+            shots_total: 5,
+            cast: vec![prepro_core::ReportCast {
+                element: None,
+                character: "MARA".into(),
+                actor: "Ana Ruiz".into(),
+                called: "6:30 AM".into(),
+                arrived: "6:25 AM".into(),
+                wrapped: String::new(),
+            }],
+            delays: "Rain, 40 minutes".into(),
+            incidents: String::new(),
+            notes: "Pick up 1 tomorrow".into(),
+        };
+        let pdf = daily_report(&report, Paper::A4).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("report.pdf", &pdf);
     }
 
     #[test]

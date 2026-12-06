@@ -26,6 +26,7 @@ pub mod lexicon;
 pub mod people;
 pub mod project;
 pub mod published;
+pub mod report;
 pub mod rest;
 pub mod revisions;
 pub mod schedule_versions;
@@ -55,6 +56,9 @@ pub use project::{
     DocumentKind, DocumentMeta, Manifest, ProFeature, ProTools, Project, pro_features,
 };
 pub use published::{Opened, PublishedSheet, PublishedVersion, Publishing};
+pub use report::{
+    ActualTimes, DailyReport, DailyReportPatch, ReportCast, ReportScene, SceneStatus,
+};
 pub use rest::{RestRules, ScheduleWarning};
 pub use revisions::Revision;
 pub use schedule_versions::{SceneChange, ScheduleCompare, ScheduleVersion, ScheduleVersions};

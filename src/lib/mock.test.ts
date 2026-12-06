@@ -98,4 +98,20 @@ describe("browser mock mirrors the core's rules", () => {
     expect([sheet.day_number, sheet.day_count, sheet.second_unit]).toEqual([1, 1, true]);
     expect(mock.day_out_of_days().days.map((d) => d.label)).toEqual(["Day 1", "2nd unit day 1", "Day 2"]);
   });
+
+  it("keeps a daily report", () => {
+    mock.close_project();
+    mock.create_project({ path: "/tmp/R", title: "R" });
+    mock.import_script({ source: "INT. BUS - NIGHT\n\nMARA\nHi.\n", fileName: "s.fountain" });
+    const day = mock.add_shoot_day({ date: "2027-01-04" }).days[0].id;
+    const sid = mock.board().unscheduled[0].sid;
+    mock.move_strip({ sid, day, index: 0 });
+    let r = mock.set_report_scene({ day, sid, status: "done" });
+    expect([r.scenes[0].status, r.eighths_done]).toEqual(["done", r.scenes[0].scene.eighths]);
+    r = mock.update_daily_report({ day, patch: { first_shot: " 8:40 AM ", delays: "Rain" } });
+    expect([r.actual.first_shot, r.delays]).toEqual(["8:40 AM", "Rain"]);
+    r = mock.set_report_cast({ day, element: null, character: "Mara", arrived: "7am", wrapped: null });
+    expect(r.cast[0].arrived).toBe("7am");
+    expect(mock.set_report_scene({ day, sid, status: "unknown" }).scenes[0].status).toBe("unknown");
+  });
 });

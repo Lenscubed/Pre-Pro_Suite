@@ -39,7 +39,7 @@ function castCall(c: CastCall, crew: number | null): number | null {
   return times.length ? Math.min(...times) : crew;
 }
 
-function castText(s: CallSheet, c: CastCall): string {
+export function castText(s: CallSheet, c: CastCall): string {
   const typed = [c.pickup, c.makeup, c.on_set].filter((t) => parseTime(t) !== null);
   typed.sort((a, b) => parseTime(a)! - parseTime(b)!);
   return (typed[0] ?? s.times.crew_call).trim();

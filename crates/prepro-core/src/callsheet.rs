@@ -114,7 +114,11 @@ fn calls_map(doc: &Doc) -> MapRef {
     doc.get_or_insert_map(CALLS)
 }
 
-fn day_fields<T: ReadTxn>(txn: &T, calls: &MapRef, day: Uuid) -> BTreeMap<String, String> {
+pub(crate) fn day_fields<T: ReadTxn>(
+    txn: &T,
+    calls: &MapRef,
+    day: Uuid,
+) -> BTreeMap<String, String> {
     match calls.get(txn, &day.to_string()) {
         Some(Out::YMap(m)) => m
             .iter(txn)
@@ -127,8 +131,13 @@ fn day_fields<T: ReadTxn>(txn: &T, calls: &MapRef, day: Uuid) -> BTreeMap<String
     }
 }
 
-fn set_day_fields(doc: &Doc, day: Uuid, fields: &[(String, &Option<String>)]) {
-    let calls = calls_map(doc);
+pub(crate) fn set_day_fields(
+    doc: &Doc,
+    map: &str,
+    day: Uuid,
+    fields: &[(String, &Option<String>)],
+) {
+    let calls = doc.get_or_insert_map(map);
     let mut txn = doc.transact_mut();
     let m = match calls.get(&txn, &day.to_string()) {
         Some(Out::YMap(m)) => m,
@@ -142,7 +151,7 @@ fn set_day_fields(doc: &Doc, day: Uuid, fields: &[(String, &Option<String>)]) {
 }
 
 /// Key for a character's call times: the cast element id, or the name.
-fn cast_key(element: Option<Uuid>, character: &str) -> String {
+pub(crate) fn cast_key(element: Option<Uuid>, character: &str) -> String {
     match element {
         Some(id) => format!("cast:{id}"),
         None => format!("cast:{}", character.to_uppercase()),
@@ -330,7 +339,7 @@ impl Workspace {
             .as_ref()
             .expect("a day exists, so the stripboard does");
         let id = *id;
-        set_day_fields(b.doc(), day, fields);
+        set_day_fields(b.doc(), CALLS, day, fields);
         self.commit(id, crate::project::DocumentKind::Stripboard)?;
         self.call_sheet(day)
     }

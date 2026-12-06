@@ -8,7 +8,7 @@ import * as script from "./mockScript";
 import { PRO_FEATURES } from "./pro";
 import { doodCodes, WORK_CODES } from "./dood";
 import { rowTotal } from "./money";
-import { DEFAULT_RULES, scheduleWarnings } from "./rest";
+import { castText, DEFAULT_RULES, scheduleWarnings } from "./rest";
 import { dayLabel } from "./strips";
 import type {
   Revision,
@@ -17,6 +17,9 @@ import type {
   ScheduleVersions,
   Publishing,
   Opened,
+  DailyReport,
+  DailyReportPatch,
+  SceneStatus,
   ScheduleCompare,
   DayOutOfDays,
   DoodMark,
@@ -84,6 +87,8 @@ interface MockProject {
   /** Published call sheets keyed "<day>|<version>" and first opens keyed "<day>|<version>|<name>", like the core. */
   published: Record<string, { day: string; version: number; published_at: string; by: string; sheet: CallSheet }>;
   opened: Record<string, Opened>;
+  /** Daily report fields by day id, like the core's "reports" map. */
+  reports: Record<string, Record<string, string>>;
   scheduleName: string;
   /** Shots by id (fields incl. sid) and their order per scene, like the core. */
   shots: Record<string, Record<string, string>>;
@@ -338,6 +343,41 @@ function dayOutOfDays(): DayOutOfDays {
   };
 }
 
+function dailyReport(day: string): DailyReport {
+  const sheet = callSheet(day);
+  const r = need().reports[day] ?? {};
+  const f = (k: string) => r[k] ?? "";
+  const shots = mock.shot_list();
+  const scenes = sheet.scenes.map((scene) => {
+    const list = shots.find((x) => x.scene.sid === scene.sid)?.shots ?? [];
+    const st = f(`scene:${scene.sid}`);
+    const status: SceneStatus = st === "done" || st === "partial" || st === "not_shot" ? st : "unknown";
+    return { scene, status, shots_done: list.filter((x) => x.done).length, shots_total: list.length };
+  });
+  const castKey = (element: string | null, character: string) => `cast:${element ?? character.toUpperCase()}`;
+  return {
+    day, day_number: sheet.day_number, day_count: sheet.day_count, second_unit: sheet.second_unit, date: sheet.date, production: sheet.production,
+    planned: sheet.times,
+    actual: { crew_call: f("crew_call"), first_shot: f("first_shot"), lunch_start: f("lunch_start"), lunch_end: f("lunch_end"), camera_wrap: f("camera_wrap"), wrap: f("wrap") },
+    scenes,
+    eighths_scheduled: sheet.eighths,
+    eighths_done: scenes.filter((s) => s.status === "done").reduce((n, s) => n + s.scene.eighths, 0),
+    shots_done: scenes.reduce((n, s) => n + s.shots_done, 0),
+    shots_total: scenes.reduce((n, s) => n + s.shots_total, 0),
+    cast: sheet.cast.map((c) => {
+      const k = castKey(c.element, c.character);
+      return { element: c.element, character: c.character, actor: c.actor, called: castText(sheet, c), arrived: f(`${k}:arrived`), wrapped: f(`${k}:wrapped`) };
+    }),
+    delays: f("delays"), incidents: f("incidents"), notes: f("notes"),
+  };
+}
+
+function changeReport(day: string, patch: Record<string, string | null | undefined>): DailyReport {
+  if (!need().days.some((d) => d.id === day)) throw new Error(`no shoot day with id ${day}`);
+  writeRecord(need().reports, day, patch);
+  return dailyReport(day);
+}
+
 function publishing(day: string): Publishing {
   const live = callSheet(day);
   const p = need();
@@ -460,6 +500,7 @@ export const mock = {
       versions: {},
       published: {},
       opened: {},
+      reports: {},
       scheduleName: "",
       shots: {},
       shotOrder: {},
@@ -896,6 +937,17 @@ export const mock = {
     return true;
   },
   export_published_call_sheet_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
+  daily_report: ({ day }: { day: string }): DailyReport => dailyReport(day),
+  update_daily_report: ({ day, patch }: { day: string; patch: DailyReportPatch }): DailyReport => changeReport(day, patch),
+  set_report_scene: ({ day, sid, status }: { day: string; sid: string; status: SceneStatus }): DailyReport =>
+    changeReport(day, { [`scene:${sid}`]: status === "unknown" ? "" : status }),
+  set_report_cast({ day, element, character, arrived, wrapped }: { day: string; element: string | null; character: string; arrived: string | null; wrapped: string | null }): DailyReport {
+    const k = `cast:${element ?? character.trim().toUpperCase()}`;
+    return changeReport(day, { [`${k}:arrived`]: arrived, [`${k}:wrapped`]: wrapped });
+  },
+  export_daily_report_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
   },
   export_call_sheet_pdf(): void {

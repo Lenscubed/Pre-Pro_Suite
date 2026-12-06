@@ -335,7 +335,7 @@ fn who_cast(c: &crate::callsheet::CastCall) -> String {
 
 impl CallSheet {
     /// A cast member's earliest typed call, or the crew call.
-    fn cast_time_text(&self, c: &crate::callsheet::CastCall) -> String {
+    pub(crate) fn cast_time_text(&self, c: &crate::callsheet::CastCall) -> String {
         [&c.pickup, &c.makeup, &c.on_set]
             .into_iter()
             .filter(|t| parse_time(t).is_some())
