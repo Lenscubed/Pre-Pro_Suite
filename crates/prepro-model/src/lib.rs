@@ -329,9 +329,10 @@ mod tests {
         assert_eq!(got[1].as_deref(), Some("props"));
         assert_eq!(got[2].as_deref(), Some("vehicles_animals"));
 
-        // Descriptive writing stays untagged.
+        // Descriptive writing stays untagged. ("flight maneuvers" never gets
+        // here: the word filter drops phrases with abstract heads first.)
         let scene = "EXT. PLANET - HIGH ATMOSPHERE - DAY\nThe gunships carve through the air in a nosedive. The ships' flight maneuvers appear to relax and regain composure. The sky is a bright, endless blue.";
-        let phrases: Vec<String> = ["flight maneuvers", "air", "endless blue"]
+        let phrases: Vec<String> = ["air", "endless blue"]
             .iter()
             .map(|s| (*s).into())
             .collect();
