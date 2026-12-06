@@ -180,6 +180,14 @@ pub struct Location {
     /// Nearest hospital, which every call sheet lists.
     pub hospital: String,
     pub notes: String,
+    /// Location packets (pro tool): the filming permit, how to get in, and
+    /// a link to a map that people paste.
+    #[serde(default)]
+    pub permit: String,
+    #[serde(default)]
+    pub directions: String,
+    #[serde(default)]
+    pub map_link: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -190,6 +198,12 @@ pub struct LocationPatch {
     pub parking: Option<String>,
     pub hospital: Option<String>,
     pub notes: Option<String>,
+    #[serde(default)]
+    pub permit: Option<String>,
+    #[serde(default)]
+    pub directions: Option<String>,
+    #[serde(default)]
+    pub map_link: Option<String>,
 }
 
 pub fn set_key(set: &str) -> String {
@@ -224,6 +238,9 @@ pub fn locations(doc: &Doc, scenes: &[Scene]) -> Vec<Location> {
                 parking: get(&f, "parking"),
                 hospital: get(&f, "hospital"),
                 notes: get(&f, "notes"),
+                permit: get(&f, "permit"),
+                directions: get(&f, "directions"),
+                map_link: get(&f, "map_link"),
                 set,
             }
         })
@@ -247,6 +264,9 @@ pub fn update_location(doc: &Doc, set: &str, patch: &LocationPatch) -> Result<()
             ("parking", &patch.parking),
             ("hospital", &patch.hospital),
             ("notes", &patch.notes),
+            ("permit", &patch.permit),
+            ("directions", &patch.directions),
+            ("map_link", &patch.map_link),
         ],
     );
     Ok(())

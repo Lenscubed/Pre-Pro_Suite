@@ -265,7 +265,7 @@ function locationList(): Location[] {
     }
   return order.map((set) => {
     const r = p.locations[set] ?? {};
-    return { set, scenes: scenesBySet[set], address: r.address ?? "", contact: r.contact ?? "", phone: r.phone ?? "", parking: r.parking ?? "", hospital: r.hospital ?? "", notes: r.notes ?? "" };
+    return { set, scenes: scenesBySet[set], address: r.address ?? "", contact: r.contact ?? "", phone: r.phone ?? "", parking: r.parking ?? "", hospital: r.hospital ?? "", notes: r.notes ?? "", permit: r.permit ?? "", directions: r.directions ?? "", map_link: r.map_link ?? "" };
   });
 }
 
@@ -1007,6 +1007,9 @@ export const mock = {
     const url = need().blobs[blob];
     if (!url) throw new Error("that picture isn't on this computer yet");
     return url;
+  },
+  export_location_packets_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
   },
   export_call_sheet_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");

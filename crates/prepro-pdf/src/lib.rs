@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 
 use prepro_core::{
     Board, BoardStrip, CallSheet, CategoryStyle, DailyReport, DayOutOfDays, DepartmentItem,
-    EquipmentItem, Scene, SceneShots, SceneStatus, SceneStrip, TagStatus,
+    EquipmentItem, LocationPacket, Scene, SceneShots, SceneStatus, SceneStrip, TagStatus,
 };
 use serde::Serialize;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
@@ -233,6 +233,45 @@ pub fn daily_report(report: &DailyReport, paper: Paper) -> Result<Vec<u8>> {
         "notes": report.notes,
     });
     render(include_str!("../templates/report.typ"), &data)
+}
+
+/// Location packets: one or more pages per location, with its photos.
+/// `photo` reads a picture's bytes by blob hash.
+pub fn location_packets(
+    production: &str,
+    packets: &[LocationPacket],
+    photo: impl Fn(&str) -> Option<Vec<u8>>,
+    paper: Paper,
+) -> Result<Vec<u8>> {
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut locations = Vec::new();
+    for p in packets {
+        let mut photos = Vec::new();
+        for i in &p.photos {
+            let Some(bytes) = photo(&i.blob) else {
+                continue;
+            };
+            let path = format!("/photos/{}", i.blob);
+            if !files.iter().any(|(f, _)| *f == path) {
+                files.push((path.clone(), bytes));
+            }
+            photos.push(serde_json::json!({ "path": path, "caption": i.caption }));
+        }
+        locations.push(serde_json::json!({
+            "location": p.location,
+            "days": p.days.iter().map(|d| serde_json::json!({
+                "label": d.label,
+                "date": short_date(&d.date),
+            })).collect::<Vec<_>>(),
+            "photos": photos,
+        }));
+    }
+    let data = serde_json::json!({
+        "production": production,
+        "paper": paper,
+        "locations": locations,
+    });
+    render_with(include_str!("../templates/packet.typ"), &data, files)
 }
 
 /// One day's call sheet.
@@ -465,6 +504,8 @@ struct Sheet {
     main: Source,
     data_id: FileId,
     data: Bytes,
+    /// Pictures the template may read, by path.
+    files: Vec<(FileId, Bytes)>,
 }
 
 fn file_id(path: &str) -> FileId {
@@ -497,6 +538,8 @@ impl World for Sheet {
             Ok(self.data.clone())
         } else if id == self.main.id() {
             Ok(Bytes::from_string(self.main.text().to_owned()))
+        } else if let Some((_, b)) = self.files.iter().find(|(f, _)| *f == id) {
+            Ok(b.clone())
         } else {
             Err(FileError::AccessDenied)
         }
@@ -532,6 +575,14 @@ pub fn watermarked<T>(name: Option<&str>, f: impl FnOnce() -> T) -> T {
 const WATERMARK_PREAMBLE: &str = "#set page(background: place(center + horizon, rotate(-35deg, text(font: \"Atkinson Hyperlegible\", size: 44pt, weight: \"bold\", fill: luma(222), json(\"/data.json\").watermark))))\n";
 
 fn render(template: &str, data: &serde_json::Value) -> Result<Vec<u8>> {
+    render_with(template, data, Vec::new())
+}
+
+fn render_with(
+    template: &str,
+    data: &serde_json::Value,
+    files: Vec<(String, Vec<u8>)>,
+) -> Result<Vec<u8>> {
     let mark = WATERMARK.with(|w| w.borrow().clone());
     let (main, data) = match (mark, data) {
         (Some(m), serde_json::Value::Object(o)) => {
@@ -548,6 +599,10 @@ fn render(template: &str, data: &serde_json::Value) -> Result<Vec<u8>> {
         main: Source::new(file_id("/main.typ"), main),
         data_id: file_id("/data.json"),
         data: Bytes::new(serde_json::to_vec(&data).expect("JSON values always serialize")),
+        files: files
+            .into_iter()
+            .map(|(path, bytes)| (file_id(&path), Bytes::new(bytes)))
+            .collect(),
     };
     let doc: PagedDocument = typst::compile(&world).output.map_err(diagnostics)?;
     typst_pdf::pdf(&doc, &typst_pdf::PdfOptions::default()).map_err(diagnostics)
@@ -703,6 +758,9 @@ mod tests {
                 parking: "Street, north side".into(),
                 hospital: "St. Mary's, 3 mi".into(),
                 notes: String::new(),
+                permit: "City permit 2027-114".into(),
+                directions: String::new(),
+                map_link: String::new(),
             }],
             cast: vec![CastCall {
                 element: None,
@@ -851,6 +909,61 @@ mod tests {
         assert!(with.starts_with(b"%PDF"));
         let none = breakdown_sheets("X", "Y", &[], &default_palette(), false, Paper::A4).unwrap();
         assert!(none.starts_with(b"%PDF"));
+    }
+
+    #[test]
+    fn renders_location_packets() {
+        const PNG: &[u8] = &[
+            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1,
+            8, 4, 0, 0, 0, 181, 28, 12, 2, 0, 0, 0, 11, 73, 68, 65, 84, 120, 218, 99, 100, 96, 0,
+            0, 0, 6, 0, 2, 48, 129, 208, 47, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+        ];
+        let location = prepro_core::Location {
+            set: "BUS".into(),
+            scenes: vec!["1".into(), "4".into()],
+            address: "Depot, 4 Main St".into(),
+            contact: "Lee".into(),
+            phone: "555-0102".into(),
+            parking: "Lot B".into(),
+            hospital: "General, 2 mi".into(),
+            notes: "Quiet after 10pm".into(),
+            permit: "City permit 2027-114".into(),
+            directions: "Gate on the east side".into(),
+            map_link: "https://www.openstreetmap.org/".into(),
+        };
+        let photo = prepro_core::RefImage {
+            id: Uuid::new_v4(),
+            target: "location:BUS".into(),
+            blob: "a".repeat(64),
+            mime: "image/png".into(),
+            name: "bus.png".into(),
+            caption: "Front of the depot".into(),
+            added_by: "Jo".into(),
+            at: String::new(),
+            available: true,
+        };
+        let packets = vec![LocationPacket {
+            location,
+            days: vec![prepro_core::PacketDay {
+                label: "Day 1".into(),
+                date: "2027-01-04".into(),
+            }],
+            photos: vec![photo],
+        }];
+        let pdf = location_packets(
+            "The Long Night",
+            &packets,
+            |_| Some(PNG.to_vec()),
+            Paper::UsLetter,
+        )
+        .unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("packet.pdf", &pdf);
+        assert!(
+            location_packets("X", &[], |_| None, Paper::A4)
+                .unwrap()
+                .starts_with(b"%PDF")
+        );
     }
 
     #[test]

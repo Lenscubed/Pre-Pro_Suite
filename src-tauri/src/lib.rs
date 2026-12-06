@@ -733,6 +733,28 @@ fn image_data(state: State<AppState>, blob: String) -> CmdResult<String> {
 }
 
 #[tauri::command]
+fn export_location_packets_pdf(
+    state: State<AppState>,
+    set: Option<String>,
+    path: String,
+    paper: Paper,
+) -> CmdResult<()> {
+    let (production, packets, photos) = with_ws(&state, |ws| {
+        let packets = ws.location_packets(set.as_deref());
+        let photos: std::collections::HashMap<String, Vec<u8>> = packets
+            .iter()
+            .flat_map(|p| p.photos.iter())
+            .filter_map(|i| Some((i.blob.clone(), ws.blob_bytes(&i.blob).ok()?)))
+            .collect();
+        Ok((ws.project().manifest().title.clone(), packets, photos))
+    })?;
+    let pdf = marked(&state, || {
+        prepro_pdf::location_packets(&production, &packets, |b| photos.get(b).cloned(), paper)
+    })?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
 fn shot_list(state: State<AppState>) -> CmdResult<Vec<SceneShots>> {
     with_ws(&state, |ws| Ok(ws.shot_list()))
 }
@@ -952,6 +974,7 @@ pub fn run() {
             set_reference_caption,
             remove_reference_image,
             image_data,
+            export_location_packets_pdf,
             shot_list,
             add_shot,
             update_shot,

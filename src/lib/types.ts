@@ -187,6 +187,10 @@ export interface Location {
   parking: string;
   hospital: string;
   notes: string;
+  /** Location packets (pro tool). */
+  permit: string;
+  directions: string;
+  map_link: string;
 }
 
 export type LocationPatch = Partial<Omit<Location, "set" | "scenes">>;

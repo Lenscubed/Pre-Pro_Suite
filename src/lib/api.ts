@@ -142,6 +142,7 @@ export const api = {
   setReferenceCaption: (id: string, caption: string) => call<RefImage[]>("set_reference_caption", { id, caption }),
   removeReferenceImage: (id: string) => call<RefImage[]>("remove_reference_image", { id }),
   imageData: (blob: string) => call<string>("image_data", { blob }),
+  exportLocationPacketsPdf: (set: string | null, path: string, paper: Paper) => call<void>("export_location_packets_pdf", { set, path, paper }),
   exportPublishedCallSheetPdf: (day: string, version: number, path: string, paper: Paper) =>
     call<void>("export_published_call_sheet_pdf", { day, version, path, paper }),
   shotList: () => call<SceneShots[]>("shot_list"),

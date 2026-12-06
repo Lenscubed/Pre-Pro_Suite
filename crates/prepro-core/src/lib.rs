@@ -24,6 +24,7 @@ pub mod fountain;
 pub mod images;
 pub mod index;
 pub mod lexicon;
+pub mod packets;
 pub mod people;
 pub mod project;
 pub mod published;
@@ -53,6 +54,7 @@ pub use error::{Error, Result};
 pub use folder::{FolderStatus, FolderSync, SharedProject};
 pub use images::{RefImage, image_mime};
 pub use index::ElementUsage;
+pub use packets::{LocationPacket, PacketDay};
 pub use people::{CastMember, CastPatch, CrewMember, CrewPatch, Location, LocationPatch};
 pub use project::{
     DocumentKind, DocumentMeta, Manifest, ProFeature, ProTools, Project, pro_features,

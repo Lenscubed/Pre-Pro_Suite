@@ -8,10 +8,12 @@
   import type { CastMember, CrewMember, CrewPatch, Location } from "$lib/types";
   import Cell from "./Cell.svelte";
   import PictureButton from "./PictureButton.svelte";
+  import PdfButton from "./PdfButton.svelte";
 
   let { tab = "cast", onback }: { tab?: "cast" | "crew" | "locations"; onback: () => void } = $props();
   // Rest and hours warnings (pro tool) need to know who's a minor.
   const minors = $derived(proOn(proState.pro, "rest_warnings"));
+  const packets = $derived(proOn(proState.pro, "location_packets"));
 
   let current = $state<"cast" | "crew" | "locations">("cast");
   let cast = $state<CastMember[]>([]);
@@ -57,6 +59,10 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Cast, crew and locations</h2>
+    {#if packets && current === "locations"}
+      <PdfButton name="Location packets" what="location packets" title="Every location's details and photos, one section each, to hand out"
+        write={(path, paper) => api.exportLocationPacketsPdf(null, path, paper)} />
+    {/if}
   </header>
   <nav class="tabs" aria-label="Lists">
     {#each tabs as t}
@@ -66,7 +72,7 @@
   <p class="intro">{tabs.find((t) => t.id === current)?.explain}</p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-  <article class="card sheet">
+  <article class="card sheet" class:wide={packets && current === "locations"}>
     {#if current === "cast"}
       {#if cast.length === 0}
         <p class="muted">No cast yet. Accept cast tags in your script (character names), and they appear here.</p>
@@ -125,7 +131,7 @@
         <p class="muted">No sets yet. Import a script; each set in its scene headings appears here.</p>
       {:else}
         <table>
-          <thead><tr><th>Set</th><th>Address</th><th>Contact</th><th>Phone</th><th>Parking</th><th>Nearest hospital</th><th>Scenes</th></tr></thead>
+          <thead><tr><th>Set</th><th>Address</th><th>Contact</th><th>Phone</th><th>Parking</th><th>Nearest hospital</th>{#if packets}<th title="Your filming permit: number, status or who issued it">Permit</th><th>Getting there</th><th>Map link</th>{/if}<th>Scenes</th></tr></thead>
           <tbody>
             {#each locations as l (l.set)}
               <tr>
@@ -135,6 +141,11 @@
                 <td><Cell value={l.phone} placeholder="Phone" label="Phone for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { phone: v }), (x) => (locations = x))} /></td>
                 <td><Cell value={l.parking} placeholder="Parking" label="Parking at {l.set}" onsave={(v) => load(api.updateLocation(l.set, { parking: v }), (x) => (locations = x))} /></td>
                 <td><Cell value={l.hospital} placeholder="Name and address" label="Nearest hospital to {l.set}" onsave={(v) => load(api.updateLocation(l.set, { hospital: v }), (x) => (locations = x))} /></td>
+                {#if packets}
+                  <td><Cell value={l.permit} placeholder="Permit number" label="Permit for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { permit: v }), (x) => (locations = x))} /></td>
+                  <td><Cell value={l.directions} placeholder="Gate, door, floor…" label="How to get into {l.set}" onsave={(v) => load(api.updateLocation(l.set, { directions: v }), (x) => (locations = x))} /></td>
+                  <td><Cell value={l.map_link} placeholder="Paste a map link" label="Map link for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { map_link: v }), (x) => (locations = x))} /></td>
+                {/if}
                 <td class="muted">{l.scenes.join(", ")}</td>
               </tr>
             {/each}
@@ -155,6 +166,7 @@
   .intro { max-width: 72rem; margin: 0.7rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; }
   .error { color: var(--danger); max-width: 72rem; margin: 0.5rem auto; padding: 0 1.2rem; }
   .sheet { max-width: 72rem; margin: 1rem auto 3rem; padding: 1.2rem; overflow-x: auto; }
+  .sheet.wide { max-width: min(110rem, calc(100vw - 2rem)); }
   table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.4rem; border-bottom: 2px solid var(--border); }
   td { padding: 0.15rem 0.2rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
