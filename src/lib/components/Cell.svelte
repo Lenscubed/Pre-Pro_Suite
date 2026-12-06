@@ -1,6 +1,7 @@
 <script lang="ts">
   // A table cell you can type in. Saves when you leave it or press Enter.
   import { allowed, clean, type NumberKind } from "$lib/numeric";
+  import DatePicker from "./DatePicker.svelte";
 
   let { value, label, placeholder = "", width = "", list, type = "text", numeric, onsave }: {
     value: string;
@@ -62,7 +63,7 @@
     {#if refused}<span class="hint" role="status">Numbers only</span>{/if}
   </span>
 {:else if type === "date"}
-  <span class="datebox" class:empty={!value} data-empty="Not set">{@render field()}</span>
+  <DatePicker cell {value} {label} onchange={(v) => v !== value && onsave(v)} />
 {:else}
   {@render field()}
 {/if}

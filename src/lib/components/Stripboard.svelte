@@ -1,5 +1,6 @@
 <script lang="ts">
   import Select from "./Select.svelte";
+  import DatePicker from "./DatePicker.svelte";
   import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import SheetButton from "./SheetButton.svelte";
@@ -192,7 +193,7 @@
         <article class="card day" class:unit2={d.second_unit}>
           <header>
             <h3>{dayLabel(d)}</h3>
-            <span class="datebox" class:empty={!d.date} data-empty="No date set"><input class="field date" type="date" value={d.date} aria-label="Date of {dayLabel(d)}" onchange={(e) => setDate(d, (e.currentTarget as HTMLInputElement).value)} /></span>
+            <DatePicker class="date" value={d.date} label="Date of {dayLabel(d)}" empty="No date set" onchange={(v) => setDate(d, v)} />
             <span class="small muted">{formatPages(d.eighths)} pages</span>
             <span class="spacer"></span>
             {#if secondUnit || d.second_unit}
@@ -266,7 +267,7 @@
   .day h3, .pool h3 { font-size: 1rem; }
   .pool h3 { margin-bottom: 0.5rem; }
   .spacer { flex: 1; }
-  .date { width: auto; padding-block: 0.25rem; }
+  :global(.date-btn.date) { width: auto; padding-block: 0.25rem; }
   .notes { width: 100%; font-size: 0.85rem; }
   .small { font-size: 0.8rem; }
   .btn.small { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
