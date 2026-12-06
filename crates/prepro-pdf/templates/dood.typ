@@ -40,7 +40,7 @@
       align: (x, y) => if x < 3 { left + horizon } else { center + horizon },
       table.header(
         head("#"), head("Character"), head("Actor"),
-        ..b.days.map(d => [#text(7pt, weight: "bold")[Day #d.number] \ #text(6.5pt, fill: luma(100), d.date)]),
+        ..b.days.map(d => [#text(7pt, weight: "bold")[#d.label] \ #text(6.5pt, fill: luma(100), d.date)]),
         ..totals.map(head),
       ),
       ..data.rows.map(r => {

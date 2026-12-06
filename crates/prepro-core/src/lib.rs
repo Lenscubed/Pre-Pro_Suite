@@ -21,10 +21,14 @@ pub mod error;
 pub mod fdx;
 pub mod folder;
 pub mod fountain;
+pub mod images;
 pub mod index;
 pub mod lexicon;
+pub mod packets;
 pub mod people;
 pub mod project;
+pub mod published;
+pub mod report;
 pub mod rest;
 pub mod revisions;
 pub mod schedule_versions;
@@ -48,10 +52,16 @@ pub use dood::{DayOutOfDays, DoodDay, DoodMark, DoodRow};
 pub use equipment::{EquipmentItem, EquipmentPatch};
 pub use error::{Error, Result};
 pub use folder::{FolderStatus, FolderSync, SharedProject};
+pub use images::{RefImage, image_mime};
 pub use index::ElementUsage;
+pub use packets::{LocationPacket, PacketDay};
 pub use people::{CastMember, CastPatch, CrewMember, CrewPatch, Location, LocationPatch};
 pub use project::{
     DocumentKind, DocumentMeta, Manifest, ProFeature, ProTools, Project, pro_features,
+};
+pub use published::{Opened, PublishedSheet, PublishedVersion, Publishing};
+pub use report::{
+    ActualTimes, DailyReport, DailyReportPatch, ReportCast, ReportScene, SceneStatus,
 };
 pub use rest::{RestRules, ScheduleWarning};
 pub use revisions::Revision;

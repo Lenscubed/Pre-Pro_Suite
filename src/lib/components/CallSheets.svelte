@@ -4,12 +4,13 @@
   // the call times, weather and notes.
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
-  import { formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
+  import { dayLabel, formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
   import type { BoardDay, CallSheet, CallTimes } from "$lib/types";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
   import CommentButton from "./CommentButton.svelte";
   import RestWarnings from "./RestWarnings.svelte";
+  import PublishBar from "./PublishBar.svelte";
 
   let { onback, onpeople, onstripboard }: {
     onback: () => void;
@@ -68,13 +69,13 @@
     <h2>Call sheets</h2>
     {#if days.length}
       <select class="field day-pick" bind:value={dayId} aria-label="Shoot day">
-        {#each days as d, n (d.id)}<option value={d.id}>Day {n + 1}{shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}</option>{/each}
+        {#each days as d (d.id)}<option value={d.id}>{dayLabel(d)}{shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}</option>{/each}
       </select>
     {/if}
     {#if sheet}
-      <PdfButton name={`Call sheet - Day ${sheet.day_number}`} title="Save this day's call sheet as a PDF to send to cast and crew"
+      <PdfButton name={`Call sheet - ${dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })}`} title="Save this day's call sheet as a PDF to send to cast and crew"
         write={(path, paper) => api.exportCallSheetPdf(sheet!.day, path, paper)} />
-      <CommentButton small={false} target="day:{sheet.day}" title="Day {sheet.day_number} call sheet" />
+      <CommentButton small={false} target="day:{sheet.day}" title="{dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })} call sheet" />
     {/if}
   </header>
   <p class="intro">A <b>call sheet</b> tells everyone where to be and when, for one shoot day. Most of it fills in from your stripboard, script and contacts; you add the times.</p>
@@ -86,12 +87,13 @@
       <button class="btn primary" onclick={onstripboard}>Open the stripboard</button>
     </div>
   {:else if sheet}
+    <div class="warn-wrap"><PublishBar {sheet} /></div>
     <div class="warn-wrap"><RestWarnings day={sheet.day} version={sheet} /></div>
     <article class="card sheet">
       <header class="top">
         <div>
           <p class="eyebrow">{sheet.production}</p>
-          <h1>Day {sheet.day_number} <span class="muted">of {sheet.day_count}</span></h1>
+          <h1>{dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })} <span class="muted">of {sheet.day_count}</span></h1>
         </div>
         <p class="date">{shortDate(sheet.date) ?? "Date not set"} · {formatPages(sheet.eighths)} pages</p>
       </header>
@@ -202,7 +204,7 @@
 </div>
 
 <style>
-  .warn-wrap { max-width: 76rem; margin: 1rem auto 0; padding: 0 1.2rem; }
+  .warn-wrap { max-width: 64rem; margin: 1rem auto 0; }
   .warn-wrap:empty { display: none; }
   .view { min-height: 100vh; }
   .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }

@@ -60,6 +60,9 @@ pub struct DoodDay {
     pub id: Uuid,
     /// `YYYY-MM-DD`, or empty when not set.
     pub date: String,
+    /// "Day 3", or "2nd unit day 1".
+    #[serde(default)]
+    pub label: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -235,6 +238,7 @@ impl Workspace {
             .map(|d| DoodDay {
                 id: d.id,
                 date: d.date.clone(),
+                label: d.label(),
             })
             .collect();
         let rows = rows

@@ -6,7 +6,9 @@
   import RestWarnings from "./RestWarnings.svelte";
   import ScheduleVersions from "./ScheduleVersions.svelte";
   import { api, errorText } from "$lib/api";
-  import { formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
+  import { dayLabel, formatPages, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
+  import { proOn } from "$lib/pro";
+  import { proState } from "$lib/proState.svelte";
   import type { Board, BoardDay, SceneStrip } from "$lib/types";
   import PdfButton from "./PdfButton.svelte";
 
@@ -84,9 +86,11 @@
     if (notes.trim() !== d.notes) void run(api.updateShootDay(d.id, { notes }));
   }
 
-  function removeDay(d: BoardDay, n: number) {
+  const secondUnit = $derived(proOn(proState.pro, "second_unit"));
+
+  function removeDay(d: BoardDay) {
     const count = d.strips.filter((s) => s.kind === "scene").length;
-    if (count && !confirm(`Remove Day ${n}? Its ${count} scene${count === 1 ? "" : "s"} go back to "Not scheduled yet".`)) return;
+    if (count && !confirm(`Remove ${dayLabel(d)}? Its ${count} scene${count === 1 ? "" : "s"} go back to "Not scheduled yet".`)) return;
     void run(api.removeShootDay(d.id));
   }
 
@@ -125,7 +129,7 @@
         onchange={(e) => moveTo(s.sid, (e.currentTarget as HTMLSelectElement).value)}
       >
         <option value="">Not scheduled</option>
-        {#each board.days as d, n (d.id)}<option value={d.id}>Day {n + 1}{shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}</option>{/each}
+        {#each board.days as d (d.id)}<option value={d.id}>{dayLabel(d)}{shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}</option>{/each}
       </select>
     </span>
   </li>
@@ -165,17 +169,25 @@
 
     <section class="days" aria-label="Shoot days">
       {#each board.days as d, n (d.id)}
-        <article class="card day">
+        <article class="card day" class:unit2={d.second_unit}>
           <header>
-            <h3>Day {n + 1}</h3>
-            <input class="field date" type="date" value={d.date} aria-label="Date of day {n + 1}" onchange={(e) => setDate(d, (e.currentTarget as HTMLInputElement).value)} />
+            <h3>{dayLabel(d)}</h3>
+            <input class="field date" type="date" value={d.date} aria-label="Date of {dayLabel(d)}" onchange={(e) => setDate(d, (e.currentTarget as HTMLInputElement).value)} />
             <span class="small muted">{formatPages(d.eighths)} pages</span>
             <span class="spacer"></span>
-            <button class="btn ghost small" disabled={n === 0} onclick={() => run(api.moveShootDay(d.id, n - 1))} aria-label="Move day {n + 1} earlier">↑</button>
-            <button class="btn ghost small" disabled={n === board.days.length - 1} onclick={() => run(api.moveShootDay(d.id, n + 1))} aria-label="Move day {n + 1} later">↓</button>
-            <button class="btn ghost small" onclick={() => removeDay(d, n + 1)} aria-label="Remove day {n + 1}">✕</button>
+            {#if secondUnit || d.second_unit}
+              <select class="field unit" value={d.second_unit ? "2" : "1"} aria-label="Which unit shoots {dayLabel(d)}"
+                title="The second unit is a smaller crew filming other scenes at the same time"
+                onchange={(e) => run(api.updateShootDay(d.id, { second_unit: e.currentTarget.value === "2" }))}>
+                <option value="1">Main unit</option>
+                <option value="2">2nd unit</option>
+              </select>
+            {/if}
+            <button class="btn ghost small" disabled={n === 0} onclick={() => run(api.moveShootDay(d.id, n - 1))} aria-label="Move {dayLabel(d)} earlier">↑</button>
+            <button class="btn ghost small" disabled={n === board.days.length - 1} onclick={() => run(api.moveShootDay(d.id, n + 1))} aria-label="Move {dayLabel(d)} later">↓</button>
+            <button class="btn ghost small" onclick={() => removeDay(d)} aria-label="Remove {dayLabel(d)}">✕</button>
           </header>
-          <input class="field notes" placeholder="Notes for this day (optional)" value={d.notes} aria-label="Notes for day {n + 1}" onchange={(e) => setNotes(d, (e.currentTarget as HTMLInputElement).value)} />
+          <input class="field notes" placeholder="Notes for this day (optional)" value={d.notes} aria-label="Notes for {dayLabel(d)}" onchange={(e) => setNotes(d, (e.currentTarget as HTMLInputElement).value)} />
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <ul class="strips" class:target={drop?.day === d.id} ondragover={(e) => dragOverList(e, d.id, d.strips.length)} ondrop={dropHere}>
             {#each d.strips as s, i (s.kind === "scene" ? s.scene.sid : `${s.kind}-${i}`)}
@@ -233,6 +245,8 @@
   .days { display: grid; gap: 1rem; }
   .day { padding: 0.9rem; display: grid; gap: 0.5rem; }
   .day header { display: flex; align-items: center; gap: 0.5rem; }
+  .day.unit2 { border-left: 4px solid #0090ff; background: color-mix(in srgb, #0090ff 4%, var(--surface)); }
+  .unit { width: auto; padding: 0.2rem 0.4rem; font-size: 0.85rem; }
   .day h3, .pool h3 { font-size: 1rem; }
   .pool h3 { margin-bottom: 0.5rem; }
   .spacer { flex: 1; }

@@ -56,6 +56,10 @@ pub struct ShootDay {
     pub date: String,
     pub notes: String,
     pub strips: Vec<Strip>,
+    /// Shot by the second unit (a smaller crew filming other scenes at the
+    /// same time), a pro tool.
+    #[serde(default)]
+    pub second_unit: bool,
 }
 
 /// Fields to change on a day; `None` leaves a field as it is.
@@ -63,6 +67,8 @@ pub struct ShootDay {
 pub struct DayPatch {
     pub date: Option<String>,
     pub notes: Option<String>,
+    #[serde(default)]
+    pub second_unit: Option<bool>,
 }
 
 pub struct Stripboard {
@@ -121,6 +127,7 @@ impl Stripboard {
             date,
             notes: String::new(),
             strips: Vec::new(),
+            second_unit: false,
         })
     }
 
@@ -141,6 +148,7 @@ impl Stripboard {
                     ("id", Any::from(d.id.to_string())),
                     ("date", Any::from(d.date.as_str())),
                     ("notes", Any::from(d.notes.as_str())),
+                    ("unit", Any::from(if d.second_unit { "2" } else { "" })),
                 ]),
             );
             let strips = day.insert(&mut txn, "strips", ArrayPrelim::default());
@@ -160,6 +168,9 @@ impl Stripboard {
         }
         if let Some(n) = &patch.notes {
             day.insert(&mut txn, "notes", n.trim());
+        }
+        if let Some(u) = patch.second_unit {
+            day.insert(&mut txn, "unit", if u { "2" } else { "" });
         }
         Ok(())
     }
@@ -344,6 +355,7 @@ fn read_day<T: ReadTxn>(txn: &T, m: &MapRef) -> Option<ShootDay> {
         date: text("date"),
         notes: text("notes"),
         strips,
+        second_unit: text("unit") == "2",
     })
 }
 
@@ -405,17 +417,20 @@ mod tests {
             &DayPatch {
                 date: Some("2027-02-01".into()),
                 notes: Some(" Night shoot ".into()),
+                second_unit: Some(true),
             },
         )
         .unwrap();
         assert_eq!(b.days()[0].date, "2027-02-01");
         assert_eq!(b.days()[0].notes, "Night shoot");
+        assert!(b.days()[0].second_unit);
         assert!(
             b.update_day(
                 d1.id,
                 &DayPatch {
                     date: Some("Feb 1".into()),
-                    notes: None
+                    notes: None,
+                    second_unit: None,
                 }
             )
             .is_err()

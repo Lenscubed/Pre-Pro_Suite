@@ -8,12 +8,19 @@ import * as script from "./mockScript";
 import { PRO_FEATURES } from "./pro";
 import { doodCodes, WORK_CODES } from "./dood";
 import { rowTotal } from "./money";
-import { DEFAULT_RULES, scheduleWarnings } from "./rest";
+import { castText, DEFAULT_RULES, scheduleWarnings } from "./rest";
+import { dayLabel } from "./strips";
 import type {
   Revision,
   RestRules,
   ScheduleWarning,
   ScheduleVersions,
+  Publishing,
+  Opened,
+  DailyReport,
+  DailyReportPatch,
+  SceneStatus,
+  RefImage,
   ScheduleCompare,
   DayOutOfDays,
   DoodMark,
@@ -67,7 +74,7 @@ interface MockProject {
   elements: Element[];
   docs: Map<string, Y.Doc>;
   /** Shoot days; strips are "s:<sid>" or "b:<text>" like the core's stripboard. */
-  days: Array<{ id: string; date: string; notes: string; strips: string[] }>;
+  days: Array<{ id: string; date: string; notes: string; strips: string[]; second_unit?: boolean }>;
   /** Records keyed like the core: cast by element id, locations by SET, crew by id, calls by day id. */
   cast: Record<string, Record<string, string>>;
   locations: Record<string, Record<string, string>>;
@@ -78,6 +85,11 @@ interface MockProject {
   rules: RestRules;
   /** Schedule versions by id and the live schedule's name, like the core's stripboard maps. */
   versions: Record<string, { name: string; saved: string; days: MockProject["days"] }>;
+  /** Published call sheets keyed "<day>|<version>" and first opens keyed "<day>|<version>|<name>", like the core. */
+  published: Record<string, { day: string; version: number; published_at: string; by: string; sheet: CallSheet }>;
+  opened: Record<string, Opened>;
+  /** Daily report fields by day id, like the core's "reports" map. */
+  reports: Record<string, Record<string, string>>;
   scheduleName: string;
   /** Shots by id (fields incl. sid) and their order per scene, like the core. */
   shots: Record<string, Record<string, string>>;
@@ -85,6 +97,9 @@ interface MockProject {
   equipment: Record<string, Record<string, string>>;
   /** Comments by id, like the core's comments document. */
   comments: Record<string, Record<string, string>>;
+  /** Reference pictures by id, and blobs as data URLs by hash. */
+  images: Record<string, Omit<RefImage, "available">>;
+  blobs: Record<string, string>;
 }
 
 let project: MockProject | null = null;
@@ -146,6 +161,7 @@ function allStrips(): SceneStrip[] {
 function board(): Board {
   const all = allStrips();
   const scheduled = new Set<string>();
+  const count = { main: 0, second: 0 };
   const days: BoardDay[] = need().days.map((d) => {
     const strips: BoardStrip[] = d.strips.map((raw) => {
       if (raw.startsWith("b:")) return { kind: "banner", text: raw.slice(2) };
@@ -155,7 +171,9 @@ function board(): Board {
       return scene ? { kind: "scene", scene } : { kind: "missing", sid };
     });
     const eighths = strips.reduce((n, s) => n + (s.kind === "scene" ? s.scene.eighths : 0), 0);
-    return { id: d.id, date: d.date, notes: d.notes, strips, eighths };
+    const second_unit = !!d.second_unit;
+    const number = second_unit ? ++count.second : ++count.main;
+    return { id: d.id, date: d.date, notes: d.notes, strips, eighths, second_unit, number };
   });
   return { days, unscheduled: all.filter((s) => !scheduled.has(s.sid)) };
 }
@@ -247,7 +265,7 @@ function locationList(): Location[] {
     }
   return order.map((set) => {
     const r = p.locations[set] ?? {};
-    return { set, scenes: scenesBySet[set], address: r.address ?? "", contact: r.contact ?? "", phone: r.phone ?? "", parking: r.parking ?? "", hospital: r.hospital ?? "", notes: r.notes ?? "" };
+    return { set, scenes: scenesBySet[set], address: r.address ?? "", contact: r.contact ?? "", phone: r.phone ?? "", parking: r.parking ?? "", hospital: r.hospital ?? "", notes: r.notes ?? "", permit: r.permit ?? "", directions: r.directions ?? "", map_link: r.map_link ?? "" };
   });
 }
 
@@ -309,7 +327,7 @@ function dayOutOfDays(): DayOutOfDays {
     if (!rows.some((r) => r.character.toLowerCase() === m.element.name.toLowerCase()))
       rows.push({ element: m.element.id, number: m.number || null, character: m.element.name, actor: m.actor, work: Array(n).fill(false) });
   rows.sort((a, c) => (a.number ?? 1e9) - (c.number ?? 1e9) || (a.character < c.character ? -1 : a.character > c.character ? 1 : 0));
-  const days = b.days.map((d) => ({ id: d.id, date: d.date }));
+  const days = b.days.map((d) => ({ id: d.id, date: d.date, label: dayLabel(d) }));
   const marks = need().dood;
   return {
     days,
@@ -326,6 +344,83 @@ function dayOutOfDays(): DayOutOfDays {
         total: work + hold + travel, start: used.length ? days[used[0]].date : "", finish: used.length ? days[used[used.length - 1]].date : "",
       };
     }),
+  };
+}
+
+function dailyReport(day: string): DailyReport {
+  const sheet = callSheet(day);
+  const r = need().reports[day] ?? {};
+  const f = (k: string) => r[k] ?? "";
+  const shots = mock.shot_list();
+  const scenes = sheet.scenes.map((scene) => {
+    const list = shots.find((x) => x.scene.sid === scene.sid)?.shots ?? [];
+    const st = f(`scene:${scene.sid}`);
+    const status: SceneStatus = st === "done" || st === "partial" || st === "not_shot" ? st : "unknown";
+    return { scene, status, shots_done: list.filter((x) => x.done).length, shots_total: list.length };
+  });
+  const castKey = (element: string | null, character: string) => `cast:${element ?? character.toUpperCase()}`;
+  return {
+    day, day_number: sheet.day_number, day_count: sheet.day_count, second_unit: sheet.second_unit, date: sheet.date, production: sheet.production,
+    planned: sheet.times,
+    actual: { crew_call: f("crew_call"), first_shot: f("first_shot"), lunch_start: f("lunch_start"), lunch_end: f("lunch_end"), camera_wrap: f("camera_wrap"), wrap: f("wrap") },
+    scenes,
+    eighths_scheduled: sheet.eighths,
+    eighths_done: scenes.filter((s) => s.status === "done").reduce((n, s) => n + s.scene.eighths, 0),
+    shots_done: scenes.reduce((n, s) => n + s.shots_done, 0),
+    shots_total: scenes.reduce((n, s) => n + s.shots_total, 0),
+    cast: sheet.cast.map((c) => {
+      const k = castKey(c.element, c.character);
+      return { element: c.element, character: c.character, actor: c.actor, called: castText(sheet, c), arrived: f(`${k}:arrived`), wrapped: f(`${k}:wrapped`) };
+    }),
+    delays: f("delays"), incidents: f("incidents"), notes: f("notes"),
+  };
+}
+
+function changeReport(day: string, patch: Record<string, string | null | undefined>): DailyReport {
+  if (!need().days.some((d) => d.id === day)) throw new Error(`no shoot day with id ${day}`);
+  writeRecord(need().reports, day, patch);
+  return dailyReport(day);
+}
+
+function imageMime(bytes: Uint8Array): string | null {
+  const starts = (sig: number[]) => sig.every((b, i) => bytes[i] === b);
+  if (starts([0x89, 0x50, 0x4e, 0x47])) return "image/png";
+  if (starts([0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (starts([0x47, 0x49, 0x46, 0x38])) return "image/gif";
+  if (starts([0x52, 0x49, 0x46, 0x46]) && String.fromCharCode(...bytes.subarray(8, 12)) === "WEBP") return "image/webp";
+  return null;
+}
+
+function refImages(target: string | null): RefImage[] {
+  return Object.values(need().images)
+    .filter((i) => target === null || i.target === target)
+    .map((i) => ({ ...i, available: i.blob in need().blobs }))
+    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+}
+
+function publishing(day: string): Publishing {
+  const live = callSheet(day);
+  const p = need();
+  const copies = Object.values(p.published).filter((x) => x.day === day).sort((a, b) => b.version - a.version);
+  const versions = copies.map((c) => {
+    const prefix = `${day}|${String(c.version).padStart(4, "0")}|`;
+    const opened = Object.entries(p.opened).filter(([k]) => k.startsWith(prefix)).map(([, o]) => o).sort((a, b) => a.at.localeCompare(b.at) || a.name.localeCompare(b.name));
+    return { version: c.version, published_at: c.published_at, by: c.by, opened };
+  });
+  const latest = copies[0];
+  if (!latest) return { day, versions, changed: false, not_opened: [] };
+  const frozen = { ...latest.sheet, day_count: live.day_count, production: live.production };
+  const seen = new Set<string>();
+  const opened = new Set(versions[0].opened.map((o) => o.name.trim().toLowerCase()));
+  const people = [...latest.sheet.crew.map((c) => c.member.name), ...latest.sheet.cast.map((c) => c.actor)].filter((n) => {
+    const k = n.trim().toLowerCase();
+    return k && !seen.has(k) && (seen.add(k), true);
+  });
+  return {
+    day,
+    versions,
+    changed: JSON.stringify(frozen) !== JSON.stringify(live),
+    not_opened: people.filter((n) => !opened.has(n.trim().toLowerCase())),
   };
 }
 
@@ -372,7 +467,7 @@ function callSheet(dayId: string): CallSheet {
     })
     .filter((n) => n.items.length);
   return {
-    day: d.id, day_number: index + 1, day_count: b.days.length, date: d.date, production: need().title,
+    day: d.id, day_number: d.number, day_count: b.days.filter((x) => x.second_unit === d.second_unit).length, second_unit: d.second_unit, date: d.date, production: need().title,
     times: { crew_call: get("crew_call"), shoot_call: get("shoot_call"), lunch: get("lunch"), wrap: get("wrap"), weather: get("weather"), sunrise: get("sunrise"), sunset: get("sunset"), notes: get("notes") },
     scenes, banners: d.strips.flatMap((s) => (s.kind === "banner" ? [s.text] : [])), eighths: d.eighths,
     locations: sets.flatMap((k) => allLocations.filter((l) => l.set === k)),
@@ -423,11 +518,16 @@ export const mock = {
       dood: {},
       rules: { ...DEFAULT_RULES },
       versions: {},
+      published: {},
+      opened: {},
+      reports: {},
       scheduleName: "",
       shots: {},
       shotOrder: {},
       equipment: {},
       comments: {},
+      images: {},
+      blobs: {},
     };
     return summary();
   },
@@ -521,6 +621,7 @@ export const mock = {
     const d = day(id);
     if (patch.date != null) d.date = checkDate(patch.date);
     if (patch.notes != null) d.notes = patch.notes.trim();
+    if (patch.second_unit != null) d.second_unit = patch.second_unit;
     return board();
   },
   remove_shoot_day({ id }: { id: string }): Board {
@@ -841,6 +942,74 @@ export const mock = {
   },
   test_mail(): string {
     throw new Error("email alerts need the desktop app");
+  },
+  publish_call_sheet({ day, by }: { day: string; by: string }): Publishing {
+    const sheet = callSheet(day);
+    const p = need();
+    const version = Math.max(0, ...Object.values(p.published).filter((x) => x.day === day).map((x) => x.version)) + 1;
+    p.published[`${day}|${String(version).padStart(4, "0")}`] = { day, version, published_at: new Date().toISOString(), by: by.trim().slice(0, 80), sheet: structuredClone(sheet) };
+    return publishing(day);
+  },
+  call_sheet_publishing: ({ day }: { day: string }): Publishing => publishing(day),
+  /** Test hook: what the server does when someone opens the phone view. */
+  record_call_sheet_opened({ day, version, name }: { day: string; version: number; name: string }): boolean {
+    const k = `${day}|${String(version).padStart(4, "0")}|${name.trim().toLowerCase()}`;
+    if (!name.trim() || need().opened[k]) return false;
+    need().opened[k] = { name: name.trim(), at: new Date().toISOString() };
+    return true;
+  },
+  export_published_call_sheet_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
+  daily_report: ({ day }: { day: string }): DailyReport => dailyReport(day),
+  update_daily_report: ({ day, patch }: { day: string; patch: DailyReportPatch }): DailyReport => changeReport(day, patch),
+  set_report_scene: ({ day, sid, status }: { day: string; sid: string; status: SceneStatus }): DailyReport =>
+    changeReport(day, { [`scene:${sid}`]: status === "unknown" ? "" : status }),
+  set_report_cast({ day, element, character, arrived, wrapped }: { day: string; element: string | null; character: string; arrived: string | null; wrapped: string | null }): DailyReport {
+    const k = `cast:${element ?? character.trim().toUpperCase()}`;
+    return changeReport(day, { [`${k}:arrived`]: arrived, [`${k}:wrapped`]: wrapped });
+  },
+  export_daily_report_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
+  reference_images: ({ target }: { target: string | null }): RefImage[] => refImages(target),
+  reference_image_counts(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const i of refImages(null)) out[i.target] = (out[i.target] ?? 0) + 1;
+    return out;
+  },
+  add_reference_image({ target, data, name, by }: { target: string; data: string; name: string; by: string }): RefImage[] {
+    const [kind, id] = target.split(/:(.*)/s);
+    if (!["shot", "element", "location"].includes(kind) || !id) throw new Error(`can't attach a picture to "${target}"`);
+    const bytes = fromBase64(data);
+    if (bytes.length > 12 * 1024 * 1024) throw new Error("that picture is too big (over 12 MB)");
+    const mime = imageMime(bytes);
+    if (!mime) throw new Error("that file isn't a picture the app can show (use JPEG, PNG, WebP or GIF)");
+    const blob = `mock-${data.length}-${data.slice(-24)}`;
+    need().blobs[blob] = `data:${mime};base64,${data}`;
+    const key = uuid();
+    need().images[key] = { id: key, target, blob, mime, name: name.trim().slice(0, 120), caption: "", added_by: by.trim() || "Someone", at: new Date().toISOString() };
+    return refImages(target);
+  },
+  set_reference_caption({ id, caption }: { id: string; caption: string }): RefImage[] {
+    const i = need().images[id];
+    if (!i) throw new Error("that picture is gone");
+    i.caption = caption.trim().slice(0, 500);
+    return refImages(i.target);
+  },
+  remove_reference_image({ id }: { id: string }): RefImage[] {
+    const i = need().images[id];
+    if (!i) throw new Error("that picture is gone");
+    delete need().images[id];
+    return refImages(i.target);
+  },
+  image_data({ blob }: { blob: string }): string {
+    const url = need().blobs[blob];
+    if (!url) throw new Error("that picture isn't on this computer yet");
+    return url;
+  },
+  export_location_packets_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
   },
   export_call_sheet_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");

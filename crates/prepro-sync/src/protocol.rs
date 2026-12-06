@@ -126,6 +126,19 @@ pub enum ClientMsg {
     TestMail {
         to: String,
     },
+    /// Pictures (blob hashes) this computer has; the server answers with
+    /// the ones it wants.
+    HaveBlobs {
+        hashes: Vec<String>,
+    },
+    PutBlob {
+        hash: String,
+        data: String,
+    },
+    /// Asks for pictures this computer is missing.
+    GetBlobs {
+        hashes: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -180,5 +193,17 @@ pub enum ServerMsg {
     Error {
         reason: String,
         fatal: bool,
+    },
+    /// Pictures the server lacks; the app uploads them.
+    WantBlobs {
+        hashes: Vec<String>,
+    },
+    Blob {
+        hash: String,
+        data: String,
+    },
+    /// Someone uploaded a picture; ask for it if it's still missing.
+    BlobReady {
+        hash: String,
     },
 }

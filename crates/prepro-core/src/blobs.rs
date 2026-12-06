@@ -19,6 +19,11 @@ pub fn put(project: &Project, bytes: &[u8]) -> Result<String> {
     Ok(hash)
 }
 
+/// Whether a blob is stored here.
+pub fn exists(project: &Project, hash: &str) -> bool {
+    path(project, hash).is_ok_and(|p| p.is_file())
+}
+
 /// Reads a blob back.
 pub fn get(project: &Project, hash: &str) -> Result<Vec<u8>> {
     let path = path(project, hash)?;

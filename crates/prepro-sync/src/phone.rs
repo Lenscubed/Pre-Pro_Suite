@@ -12,7 +12,8 @@ use prepro_core::{CallSheet, Uuid, Workspace};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
-use crate::server::{Server, ServerState, TokenPath, room_for};
+use crate::protocol::{self, ServerMsg};
+use crate::server::{Room, Server, ServerState, TokenPath, room_for};
 
 const PAGE: &str = include_str!("phone.html");
 
@@ -27,6 +28,8 @@ pub(crate) fn routes() -> Router<Arc<Server>> {
 struct DayLink {
     id: Uuid,
     number: usize,
+    /// "Day 3", or "2nd unit day 1".
+    label: String,
     date: String,
 }
 
@@ -48,8 +51,19 @@ struct PhoneData {
     days: Vec<DayLink>,
     sheet: Option<CallSheet>,
     mine: Option<MyCall>,
+    /// The published version shown, when the production publishes call
+    /// sheets; the page then shows that frozen copy.
+    published: Option<PublishedInfo>,
+    /// Call sheets reach phones only once published.
+    publishing: bool,
     /// When the server built this, so the page can say how fresh it is.
     at: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct PublishedInfo {
+    version: u32,
+    published_at: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -159,7 +173,7 @@ async fn data(State(server): ServerState, token: TokenPath, Query(q): Query<DayQ
     let Some((room, name)) = room_for(&server, &token.0) else {
         return no_store(StatusCode::NOT_FOUND.into_response());
     };
-    let Ok(ws) = room.ws.lock() else {
+    let Ok(mut ws) = room.ws.lock() else {
         return no_store(StatusCode::SERVICE_UNAVAILABLE.into_response());
     };
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
@@ -167,18 +181,50 @@ async fn data(State(server): ServerState, token: TokenPath, Query(q): Query<DayQ
     let days = board
         .days
         .iter()
-        .enumerate()
-        .map(|(i, d)| DayLink {
+        .map(|d| DayLink {
             id: d.id,
-            number: i + 1,
+            number: d.number,
+            label: d.label(),
             date: d.date.clone(),
         })
         .collect();
     let day = q
         .day
         .filter(|d| board.days.iter().any(|x| x.id == *d))
-        .or_else(|| pick_day(&ws, &today));
-    let sheet = day.and_then(|d| ws.call_sheet(d).ok());
+        .or_else(|| {
+            // With a second unit, two days can share a date: show the one
+            // this person is called on.
+            let picked = pick_day(&ws, &today)?;
+            let date = board.days.iter().find(|d| d.id == picked)?.date.clone();
+            board
+                .days
+                .iter()
+                .filter(|d| d.date == date && !date.is_empty())
+                .find(|d| {
+                    ws.call_sheet(d.id)
+                        .is_ok_and(|s| my_call(&s, &name).is_some())
+                })
+                .map(|d| d.id)
+                .or(Some(picked))
+        });
+    let publishing = ws.pro_on("publish_call_sheets");
+    let mut published = None;
+    let sheet = match day {
+        None => None,
+        Some(d) if publishing => {
+            // Crew see only what was published, never a half-done edit.
+            let latest = ws.latest_published_call_sheet(d);
+            if let Some(p) = &latest {
+                published = Some(PublishedInfo {
+                    version: p.version,
+                    published_at: p.published_at.clone(),
+                });
+                record_open(&room, &mut ws, d, p.version, &name);
+            }
+            latest.map(|p| p.sheet)
+        }
+        Some(d) => ws.call_sheet(d).ok(),
+    };
     let mine = sheet.as_ref().and_then(|s| my_call(s, &name));
     let body = PhoneData {
         production: ws.project().manifest().title.clone(),
@@ -186,9 +232,34 @@ async fn data(State(server): ServerState, token: TokenPath, Query(q): Query<DayQ
         days,
         sheet,
         mine,
+        published,
+        publishing,
         at: chrono::Utc::now().to_rfc3339(),
     };
     no_store(Json(body).into_response())
+}
+
+/// Notes that this person opened a published call sheet, and sends the
+/// change to everyone connected so the producer sees it.
+fn record_open(room: &Room, ws: &mut Workspace, day: Uuid, version: u32, name: &str) {
+    // The server's copy doesn't queue its own changes, except for this one.
+    ws.set_sync_enabled(true);
+    let recorded = ws.record_call_sheet_opened(day, version, name);
+    let outgoing = ws.take_outgoing();
+    ws.set_sync_enabled(false);
+    if !matches!(recorded, Ok(true)) {
+        return;
+    }
+    for (doc, update) in outgoing {
+        room.send(
+            0,
+            None,
+            ServerMsg::Update {
+                doc,
+                data: protocol::encode(&update),
+            },
+        );
+    }
 }
 
 #[cfg(test)]

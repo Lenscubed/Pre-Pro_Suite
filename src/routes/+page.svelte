@@ -3,6 +3,7 @@
   import DepartmentList from "$lib/components/DepartmentList.svelte";
   import Home, { type Nav } from "$lib/components/Home.svelte";
   import DayOutOfDays from "$lib/components/DayOutOfDays.svelte";
+  import DailyReports from "$lib/components/DailyReports.svelte";
   import Equipment from "$lib/components/Equipment.svelte";
   import ShotList from "$lib/components/ShotList.svelte";
   import CallSheets from "$lib/components/CallSheets.svelte";
@@ -18,6 +19,8 @@
   import { onMount, untrack } from "svelte";
   import Comments from "$lib/components/Comments.svelte";
   import { refreshCounts, thread } from "$lib/comments.svelte";
+  import { pictures, refreshPictureCounts } from "$lib/pictures.svelte";
+  import Pictures from "$lib/components/Pictures.svelte";
 
   let summary = $state<ProjectSummary | null>(null);
   let nav = $state<Nav | null>(null);
@@ -42,13 +45,17 @@
   // A comment thread belongs to the screen it was opened on.
   $effect(() => {
     void nav;
-    untrack(() => (thread.open = null));
+    untrack(() => {
+      thread.open = null;
+      pictures.open = null;
+    });
   });
 
   // Comment badges follow local and remote changes.
   $effect(() => {
     void remote.settled;
     if (summary) untrack(refreshCounts);
+    if (summary && proOn(summary.pro, "reference_images")) untrack(refreshPictureCounts);
   });
 
   // Tell the crew which screen this person is on ("who's in here").
@@ -69,6 +76,12 @@
   }
   const palette = $derived(summary?.categories.map((c) => c.category) ?? []);
 </script>
+
+{#if summary && pictures.open}
+  {#key pictures.open.target}
+    <Pictures target={pictures.open.target} title={pictures.open.title} onclose={() => (pictures.open = null)} onchange={refreshPictureCounts} />
+  {/key}
+{/if}
 
 {#if summary && thread.open}
   {#key thread.open.target}
@@ -94,10 +107,12 @@
   <CallSheets onback={() => (nav = null)} onpeople={(tab) => (nav = { kind: "people", tab })} onstripboard={() => (nav = { kind: "stripboard" })} />
 {:else if nav?.kind === "stripboard"}
   <Stripboard onback={() => (nav = null)} />
+{:else if nav?.kind === "daily_report"}
+  <DailyReports readOnly={summary.read_only.includes("stripboard")} onback={() => (nav = null)} onstripboard={() => (nav = { kind: "stripboard" })} />
 {:else if nav?.kind === "day_out_of_days"}
   <DayOutOfDays readOnly={summary.read_only.includes("stripboard")} onback={() => (nav = null)} onstripboard={() => (nav = { kind: "stripboard" })} />
 {:else if nav?.kind === "department"}
   <DepartmentList {palette} category={nav.category} onback={() => (nav = null)} />
 {:else}
-  <Home {summary} onsummary={(s) => (summary = s)} onclose={() => { summary = null; thread.open = null; }} onnav={(n) => (nav = n)} />
+  <Home {summary} onsummary={(s) => (summary = s)} onclose={() => { summary = null; thread.open = null; pictures.open = null; }} onnav={(n) => (nav = n)} />
 {/if}

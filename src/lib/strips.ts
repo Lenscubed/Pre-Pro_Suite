@@ -26,6 +26,11 @@ export function formatPages(eighths: number): string {
 }
 
 /** "Mon, Jan 4" for a YYYY-MM-DD date, or null when not set. */
+/** "Day 3", or "2nd unit day 1", like the core. */
+export function dayLabel(d: { second_unit: boolean; number: number }): string {
+  return d.second_unit ? `2nd unit day ${d.number}` : `Day ${d.number}`;
+}
+
 export function shortDate(date: string): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!m) return null;

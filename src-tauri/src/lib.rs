@@ -586,6 +586,175 @@ fn export_call_sheet_pdf(
 }
 
 #[tauri::command]
+fn publish_call_sheet(
+    state: State<AppState>,
+    day: String,
+    by: String,
+) -> CmdResult<prepro_core::Publishing> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.publish_call_sheet(day, &by))
+}
+
+#[tauri::command]
+fn call_sheet_publishing(
+    state: State<AppState>,
+    day: String,
+) -> CmdResult<prepro_core::Publishing> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.call_sheet_publishing(day))
+}
+
+#[tauri::command]
+fn export_published_call_sheet_pdf(
+    state: State<AppState>,
+    day: String,
+    version: u32,
+    path: String,
+    paper: Paper,
+) -> CmdResult<()> {
+    let day = parse_id(&day)?;
+    let mut sheet = with_ws(&state, |ws| ws.published_call_sheet(day, version))?.sheet;
+    sheet.production = format!("{} (version {version})", sheet.production);
+    let pdf = marked(&state, || prepro_pdf::call_sheet(&sheet, paper))?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
+fn daily_report(state: State<AppState>, day: String) -> CmdResult<prepro_core::DailyReport> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.daily_report(day))
+}
+
+#[tauri::command]
+fn update_daily_report(
+    state: State<AppState>,
+    day: String,
+    patch: prepro_core::DailyReportPatch,
+) -> CmdResult<prepro_core::DailyReport> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.update_daily_report(day, &patch))
+}
+
+#[tauri::command]
+fn set_report_scene(
+    state: State<AppState>,
+    day: String,
+    sid: String,
+    status: prepro_core::SceneStatus,
+) -> CmdResult<prepro_core::DailyReport> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.set_report_scene(day, &sid, status))
+}
+
+#[tauri::command]
+fn set_report_cast(
+    state: State<AppState>,
+    day: String,
+    element: Option<String>,
+    character: String,
+    arrived: Option<String>,
+    wrapped: Option<String>,
+) -> CmdResult<prepro_core::DailyReport> {
+    let day = parse_id(&day)?;
+    let element = element.as_deref().map(parse_id).transpose()?;
+    with_ws(&state, |ws| {
+        ws.set_report_cast(day, element, &character, arrived, wrapped)
+    })
+}
+
+#[tauri::command]
+fn export_daily_report_pdf(
+    state: State<AppState>,
+    day: String,
+    path: String,
+    paper: Paper,
+) -> CmdResult<()> {
+    let day = parse_id(&day)?;
+    let report = with_ws(&state, |ws| ws.daily_report(day))?;
+    let pdf = marked(&state, || prepro_pdf::daily_report(&report, paper))?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
+fn reference_images(
+    state: State<AppState>,
+    target: Option<String>,
+) -> CmdResult<Vec<prepro_core::RefImage>> {
+    with_ws(&state, |ws| Ok(ws.reference_images(target.as_deref())))
+}
+
+#[tauri::command]
+fn reference_image_counts(
+    state: State<AppState>,
+) -> CmdResult<std::collections::BTreeMap<String, usize>> {
+    with_ws(&state, |ws| Ok(ws.reference_image_counts()))
+}
+
+#[tauri::command]
+fn add_reference_image(
+    state: State<AppState>,
+    target: String,
+    data: String,
+    name: String,
+    by: String,
+) -> CmdResult<Vec<prepro_core::RefImage>> {
+    let bytes = B64
+        .decode(data.as_bytes())
+        .map_err(|_| "the picture arrived damaged".to_string())?;
+    with_ws(&state, |ws| {
+        ws.add_reference_image(&target, &bytes, &name, &by)
+    })
+}
+
+#[tauri::command]
+fn set_reference_caption(
+    state: State<AppState>,
+    id: String,
+    caption: String,
+) -> CmdResult<Vec<prepro_core::RefImage>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.set_reference_caption(id, &caption))
+}
+
+#[tauri::command]
+fn remove_reference_image(
+    state: State<AppState>,
+    id: String,
+) -> CmdResult<Vec<prepro_core::RefImage>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_reference_image(id))
+}
+
+/// A picture as a data URL the page can show.
+#[tauri::command]
+fn image_data(state: State<AppState>, blob: String) -> CmdResult<String> {
+    let (bytes, mime) = with_ws(&state, |ws| ws.image(&blob))?;
+    Ok(format!("data:{mime};base64,{}", B64.encode(bytes)))
+}
+
+#[tauri::command]
+fn export_location_packets_pdf(
+    state: State<AppState>,
+    set: Option<String>,
+    path: String,
+    paper: Paper,
+) -> CmdResult<()> {
+    let (production, packets, photos) = with_ws(&state, |ws| {
+        let packets = ws.location_packets(set.as_deref());
+        let photos: std::collections::HashMap<String, Vec<u8>> = packets
+            .iter()
+            .flat_map(|p| p.photos.iter())
+            .filter_map(|i| Some((i.blob.clone(), ws.blob_bytes(&i.blob).ok()?)))
+            .collect();
+        Ok((ws.project().manifest().title.clone(), packets, photos))
+    })?;
+    let pdf = marked(&state, || {
+        prepro_pdf::location_packets(&production, &packets, |b| photos.get(b).cloned(), paper)
+    })?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
 fn shot_list(state: State<AppState>) -> CmdResult<Vec<SceneShots>> {
     with_ws(&state, |ws| Ok(ws.shot_list()))
 }
@@ -791,6 +960,21 @@ pub fn run() {
             update_cast_call,
             update_crew_call,
             export_call_sheet_pdf,
+            publish_call_sheet,
+            call_sheet_publishing,
+            export_published_call_sheet_pdf,
+            daily_report,
+            update_daily_report,
+            set_report_scene,
+            set_report_cast,
+            export_daily_report_pdf,
+            reference_images,
+            reference_image_counts,
+            add_reference_image,
+            set_reference_caption,
+            remove_reference_image,
+            image_data,
+            export_location_packets_pdf,
             shot_list,
             add_shot,
             update_shot,

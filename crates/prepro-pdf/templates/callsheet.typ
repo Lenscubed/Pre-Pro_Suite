@@ -3,13 +3,13 @@
 #let data = json("/data.json")
 #let t = data.times
 
-#set document(title: data.production + " · Call sheet · Day " + str(data.day_number))
+#set document(title: data.production + " · Call sheet · " + data.day_label)
 #set page(
   paper: data.paper,
   margin: (x: 0.5in, y: 0.5in),
   footer: context [
     #set text(7.5pt, fill: luma(110))
-    #data.production · Day #data.day_number of #data.day_count #h(1fr) Page #counter(page).display() of #counter(page).final().first()
+    #data.production · #data.day_label #h(1fr) Page #counter(page).display() of #counter(page).final().first()
   ],
 )
 #set text(font: "Atkinson Hyperlegible", size: 9pt, fill: luma(20))
@@ -32,7 +32,7 @@
   columns: (1fr, auto),
   align: (left + bottom, right + bottom),
   [#text(16pt, weight: "bold", tracking: 0.06em)[CALL SHEET] \ #text(10pt, fill: luma(80), data.production)],
-  [#text(12pt, weight: "bold")[Day #data.day_number of #data.day_count] \ #date-label(data.date)],
+  [#text(12pt, weight: "bold")[#data.day_label] \ #date-label(data.date)],
 )
 #v(-2pt)
 #line(length: 100%, stroke: 1.6pt)

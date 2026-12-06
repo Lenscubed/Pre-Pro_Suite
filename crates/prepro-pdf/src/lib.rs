@@ -8,8 +8,8 @@
 use std::sync::LazyLock;
 
 use prepro_core::{
-    Board, BoardStrip, CallSheet, CategoryStyle, DayOutOfDays, DepartmentItem, EquipmentItem,
-    Scene, SceneShots, SceneStrip, TagStatus,
+    Board, BoardStrip, CallSheet, CategoryStyle, DailyReport, DayOutOfDays, DepartmentItem,
+    EquipmentItem, LocationPacket, Scene, SceneShots, SceneStatus, SceneStrip, TagStatus,
 };
 use serde::Serialize;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
@@ -168,6 +168,7 @@ pub fn schedule(production: &str, board: &Board, paper: Paper) -> Result<Vec<u8>
                 })
                 .collect();
             serde_json::json!({
+                "label": d.label(),
                 "date": d.date,
                 "notes": d.notes,
                 "pages": pages(d.eighths),
@@ -182,6 +183,95 @@ pub fn schedule(production: &str, board: &Board, paper: Paper) -> Result<Vec<u8>
         "unscheduled": board.unscheduled.iter().map(row).collect::<Vec<_>>(),
     });
     render(include_str!("../templates/schedule.typ"), &data)
+}
+
+/// A daily production report.
+pub fn daily_report(report: &DailyReport, paper: Paper) -> Result<Vec<u8>> {
+    let status = |s: SceneStatus| match s {
+        SceneStatus::Unknown => "",
+        SceneStatus::Done => "Done",
+        SceneStatus::Partial => "Part done",
+        SceneStatus::NotShot => "Not shot",
+    };
+    let scenes: Vec<_> = report
+        .scenes
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "number": s.scene.number,
+                "int_ext": s.scene.int_ext.as_deref().unwrap_or(""),
+                "set": s.scene.set,
+                "time": s.scene.time.as_deref().unwrap_or(""),
+                "pages": pages(s.scene.eighths),
+                "shots_done": s.shots_done,
+                "shots_total": s.shots_total,
+                "status": status(s.status),
+            })
+        })
+        .collect();
+    let data = serde_json::json!({
+        "production": report.production,
+        "paper": paper,
+        "day_label": format!(
+            "{} {} of {}",
+            if report.second_unit { "2nd unit day" } else { "Day" },
+            report.day_number,
+            report.day_count
+        ),
+        "date": report.date,
+        "planned": report.planned,
+        "actual": report.actual,
+        "pages_scheduled": pages(report.eighths_scheduled),
+        "pages_done": if report.eighths_done == 0 { "0".to_owned() } else { pages(report.eighths_done) },
+        "scenes_done": report.scenes.iter().filter(|s| s.status == SceneStatus::Done).count(),
+        "shots_done": report.shots_done,
+        "shots_total": report.shots_total,
+        "scenes": scenes,
+        "cast": report.cast,
+        "delays": report.delays,
+        "incidents": report.incidents,
+        "notes": report.notes,
+    });
+    render(include_str!("../templates/report.typ"), &data)
+}
+
+/// Location packets: one or more pages per location, with its photos.
+/// `photo` reads a picture's bytes by blob hash.
+pub fn location_packets(
+    production: &str,
+    packets: &[LocationPacket],
+    photo: impl Fn(&str) -> Option<Vec<u8>>,
+    paper: Paper,
+) -> Result<Vec<u8>> {
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut locations = Vec::new();
+    for p in packets {
+        let mut photos = Vec::new();
+        for i in &p.photos {
+            let Some(bytes) = photo(&i.blob) else {
+                continue;
+            };
+            let path = format!("/photos/{}", i.blob);
+            if !files.iter().any(|(f, _)| *f == path) {
+                files.push((path.clone(), bytes));
+            }
+            photos.push(serde_json::json!({ "path": path, "caption": i.caption }));
+        }
+        locations.push(serde_json::json!({
+            "location": p.location,
+            "days": p.days.iter().map(|d| serde_json::json!({
+                "label": d.label,
+                "date": short_date(&d.date),
+            })).collect::<Vec<_>>(),
+            "photos": photos,
+        }));
+    }
+    let data = serde_json::json!({
+        "production": production,
+        "paper": paper,
+        "locations": locations,
+    });
+    render_with(include_str!("../templates/packet.typ"), &data, files)
 }
 
 /// One day's call sheet.
@@ -206,6 +296,12 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
         "paper": paper,
         "day_number": sheet.day_number,
         "day_count": sheet.day_count,
+        "day_label": format!(
+            "{} {} of {}",
+            if sheet.second_unit { "2nd unit day" } else { "Day" },
+            sheet.day_number,
+            sheet.day_count
+        ),
         "date": sheet.date,
         "times": sheet.times,
         "pages": pages(sheet.eighths),
@@ -322,10 +418,9 @@ pub fn day_out_of_days(production: &str, dood: &DayOutOfDays, paper: Paper) -> R
     let days: Vec<_> = dood
         .days
         .iter()
-        .enumerate()
-        .map(|(i, d)| {
+        .map(|d| {
             serde_json::json!({
-                "number": i + 1,
+                "label": d.label,
                 "date": short_date(&d.date),
             })
         })
@@ -409,6 +504,8 @@ struct Sheet {
     main: Source,
     data_id: FileId,
     data: Bytes,
+    /// Pictures the template may read, by path.
+    files: Vec<(FileId, Bytes)>,
 }
 
 fn file_id(path: &str) -> FileId {
@@ -441,6 +538,8 @@ impl World for Sheet {
             Ok(self.data.clone())
         } else if id == self.main.id() {
             Ok(Bytes::from_string(self.main.text().to_owned()))
+        } else if let Some((_, b)) = self.files.iter().find(|(f, _)| *f == id) {
+            Ok(b.clone())
         } else {
             Err(FileError::AccessDenied)
         }
@@ -476,6 +575,14 @@ pub fn watermarked<T>(name: Option<&str>, f: impl FnOnce() -> T) -> T {
 const WATERMARK_PREAMBLE: &str = "#set page(background: place(center + horizon, rotate(-35deg, text(font: \"Atkinson Hyperlegible\", size: 44pt, weight: \"bold\", fill: luma(222), json(\"/data.json\").watermark))))\n";
 
 fn render(template: &str, data: &serde_json::Value) -> Result<Vec<u8>> {
+    render_with(template, data, Vec::new())
+}
+
+fn render_with(
+    template: &str,
+    data: &serde_json::Value,
+    files: Vec<(String, Vec<u8>)>,
+) -> Result<Vec<u8>> {
     let mark = WATERMARK.with(|w| w.borrow().clone());
     let (main, data) = match (mark, data) {
         (Some(m), serde_json::Value::Object(o)) => {
@@ -492,6 +599,10 @@ fn render(template: &str, data: &serde_json::Value) -> Result<Vec<u8>> {
         main: Source::new(file_id("/main.typ"), main),
         data_id: file_id("/data.json"),
         data: Bytes::new(serde_json::to_vec(&data).expect("JSON values always serialize")),
+        files: files
+            .into_iter()
+            .map(|(path, bytes)| (file_id(&path), Bytes::new(bytes)))
+            .collect(),
     };
     let doc: PagedDocument = typst::compile(&world).output.map_err(diagnostics)?;
     typst_pdf::pdf(&doc, &typst_pdf::PdfOptions::default()).map_err(diagnostics)
@@ -566,6 +677,8 @@ mod tests {
                 id: Uuid::new_v4(),
                 date: "2027-01-04".into(),
                 notes: "Bring rain gear".into(),
+                second_unit: false,
+                number: 1,
                 strips: vec![
                     BoardStrip::Scene {
                         scene: strip.clone(),
@@ -620,6 +733,7 @@ mod tests {
             day: Uuid::new_v4(),
             day_number: 1,
             day_count: 3,
+            second_unit: true,
             date: "2027-01-04".into(),
             production: "The Long Night".into(),
             times: CallTimes {
@@ -644,6 +758,9 @@ mod tests {
                 parking: "Street, north side".into(),
                 hospital: "St. Mary's, 3 mi".into(),
                 notes: String::new(),
+                permit: "City permit 2027-114".into(),
+                directions: String::new(),
+                map_link: String::new(),
             }],
             cast: vec![CastCall {
                 element: None,
@@ -795,11 +912,124 @@ mod tests {
     }
 
     #[test]
+    fn renders_location_packets() {
+        const PNG: &[u8] = &[
+            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1,
+            8, 4, 0, 0, 0, 181, 28, 12, 2, 0, 0, 0, 11, 73, 68, 65, 84, 120, 218, 99, 100, 96, 0,
+            0, 0, 6, 0, 2, 48, 129, 208, 47, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+        ];
+        let location = prepro_core::Location {
+            set: "BUS".into(),
+            scenes: vec!["1".into(), "4".into()],
+            address: "Depot, 4 Main St".into(),
+            contact: "Lee".into(),
+            phone: "555-0102".into(),
+            parking: "Lot B".into(),
+            hospital: "General, 2 mi".into(),
+            notes: "Quiet after 10pm".into(),
+            permit: "City permit 2027-114".into(),
+            directions: "Gate on the east side".into(),
+            map_link: "https://www.openstreetmap.org/".into(),
+        };
+        let photo = prepro_core::RefImage {
+            id: Uuid::new_v4(),
+            target: "location:BUS".into(),
+            blob: "a".repeat(64),
+            mime: "image/png".into(),
+            name: "bus.png".into(),
+            caption: "Front of the depot".into(),
+            added_by: "Jo".into(),
+            at: String::new(),
+            available: true,
+        };
+        let packets = vec![LocationPacket {
+            location,
+            days: vec![prepro_core::PacketDay {
+                label: "Day 1".into(),
+                date: "2027-01-04".into(),
+            }],
+            photos: vec![photo],
+        }];
+        let pdf = location_packets(
+            "The Long Night",
+            &packets,
+            |_| Some(PNG.to_vec()),
+            Paper::UsLetter,
+        )
+        .unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("packet.pdf", &pdf);
+        assert!(
+            location_packets("X", &[], |_| None, Paper::A4)
+                .unwrap()
+                .starts_with(b"%PDF")
+        );
+    }
+
+    #[test]
+    fn renders_daily_report() {
+        let scene = SceneStrip {
+            sid: "a".into(),
+            script: Uuid::new_v4(),
+            number: "1".into(),
+            heading: "INT. KITCHEN - NIGHT".into(),
+            int_ext: Some("INT.".into()),
+            set: "KITCHEN".into(),
+            time: Some("NIGHT".into()),
+            eighths: 11,
+            cast: vec!["MARA".into()],
+        };
+        let report = DailyReport {
+            day: Uuid::new_v4(),
+            day_number: 2,
+            day_count: 5,
+            second_unit: false,
+            date: "2027-01-05".into(),
+            production: "The Long Night".into(),
+            planned: prepro_core::CallTimes {
+                crew_call: "7:00 AM".into(),
+                ..Default::default()
+            },
+            actual: prepro_core::ActualTimes {
+                crew_call: "7:10 AM".into(),
+                lunch_start: "1 PM".into(),
+                lunch_end: "1:30 PM".into(),
+                ..Default::default()
+            },
+            scenes: vec![prepro_core::ReportScene {
+                scene,
+                status: SceneStatus::Partial,
+                shots_done: 3,
+                shots_total: 5,
+            }],
+            eighths_scheduled: 11,
+            eighths_done: 0,
+            shots_done: 3,
+            shots_total: 5,
+            cast: vec![prepro_core::ReportCast {
+                element: None,
+                character: "MARA".into(),
+                actor: "Ana Ruiz".into(),
+                called: "6:30 AM".into(),
+                arrived: "6:25 AM".into(),
+                wrapped: String::new(),
+            }],
+            delays: "Rain, 40 minutes".into(),
+            incidents: String::new(),
+            notes: "Pick up 1 tomorrow".into(),
+        };
+        let pdf = daily_report(&report, Paper::A4).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("report.pdf", &pdf);
+    }
+
+    #[test]
     fn renders_day_out_of_days() {
         let days: Vec<_> = (0..20)
             .map(|i| prepro_core::DoodDay {
                 id: Uuid::new_v4(),
                 date: format!("2027-01-{:02}", i + 1),
+                label: format!("Day {}", i + 1),
             })
             .collect();
         let mut cells = vec![String::new(); 20];

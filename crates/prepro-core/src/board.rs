@@ -50,6 +50,22 @@ pub struct BoardDay {
     pub strips: Vec<BoardStrip>,
     /// Page length of the day's scenes, in eighths.
     pub eighths: u32,
+    /// Shot by the second unit (pro tool).
+    pub second_unit: bool,
+    /// 1-based day number within its unit: main unit days and second unit
+    /// days are counted separately.
+    pub number: usize,
+}
+
+impl BoardDay {
+    /// "Day 3", or "2nd unit day 1".
+    pub fn label(&self) -> String {
+        if self.second_unit {
+            format!("2nd unit day {}", self.number)
+        } else {
+            format!("Day {}", self.number)
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -100,6 +116,7 @@ impl Workspace {
             .map(|(_, b)| b.days())
             .unwrap_or_default();
         let mut scheduled = HashSet::new();
+        let (mut main, mut second) = (0, 0);
         let days = days
             .into_iter()
             .map(|d| {
@@ -126,12 +143,21 @@ impl Workspace {
                         _ => 0,
                     })
                     .sum();
+                let number = if d.second_unit {
+                    second += 1;
+                    second
+                } else {
+                    main += 1;
+                    main
+                };
                 BoardDay {
                     id: d.id,
                     date: d.date,
                     notes: d.notes,
                     strips,
                     eighths,
+                    second_unit: d.second_unit,
+                    number,
                 }
             })
             .collect();
@@ -247,5 +273,33 @@ mod tests {
         assert_eq!(b.days[0].date, "2027-01-04");
         assert_eq!(b.days[0].strips.len(), 2);
         assert_eq!(b.unscheduled.len(), 2);
+    }
+
+    #[test]
+    fn second_unit_days_are_counted_on_their_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("p"), "T").unwrap();
+        ws.import_script(SCRIPT, "s").unwrap();
+        for _ in 0..3 {
+            ws.add_shoot_day("2027-01-04").unwrap();
+        }
+        let id = ws.board().days[1].id;
+        let b = ws
+            .update_shoot_day(
+                id,
+                &DayPatch {
+                    second_unit: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let labels: Vec<String> = b.days.iter().map(BoardDay::label).collect();
+        assert_eq!(labels, ["Day 1", "2nd unit day 1", "Day 2"]);
+        let sheet = ws.call_sheet(id).unwrap();
+        assert_eq!(
+            (sheet.day_number, sheet.day_count, sheet.second_unit),
+            (1, 1, true)
+        );
+        assert_eq!(ws.call_sheet(b.days[2].id).unwrap().day_count, 2);
     }
 }

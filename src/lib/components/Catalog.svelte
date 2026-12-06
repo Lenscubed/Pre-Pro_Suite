@@ -6,6 +6,7 @@
   import { api, errorText } from "$lib/api";
   import type { CategoryStyle, Element } from "$lib/types";
   import Mark from "./Mark.svelte";
+  import PictureButton from "./PictureButton.svelte";
 
   let { palette, onchange }: { palette: CategoryStyle[]; onchange: () => void } = $props();
 
@@ -105,6 +106,7 @@
               <li class:pop={justAdded === e.id}>
                 <Mark category={g.c} position={g.position} text={e.name} />
                 {#if e.notes}<span class="muted small notes">{e.notes}</span>{/if}
+                <PictureButton target="element:{e.id}" title={e.name} />
                 <button class="btn ghost small remove" class:confirm={confirming === e.id} onclick={() => remove(e.id)} onblur={() => (confirming = null)}>
                   {confirming === e.id ? "Remove?" : "×"}
                   <span class="sr-only">Remove {e.name}</span>

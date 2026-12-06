@@ -68,4 +68,50 @@ describe("browser mock mirrors the core's rules", () => {
     mock.delete_schedule_version({ id: rain.id });
     expect(mock.schedule_versions().versions).toHaveLength(0);
   });
+
+  it("publishes call sheets and tracks opens", () => {
+    mock.close_project();
+    mock.create_project({ path: "/tmp/P", title: "P" });
+    mock.import_script({ source: "INT. BUS - NIGHT\n\nHi.\n", fileName: "s.fountain" });
+    const day = mock.add_shoot_day({ date: "2027-01-04" }).days[0].id;
+    mock.add_crew({ patch: { name: "Ana" } });
+    mock.add_crew({ patch: { name: "Ben" } });
+    let p = mock.publish_call_sheet({ day, by: "Jo" });
+    expect([p.versions[0].version, p.changed, p.not_opened]).toEqual([1, false, ["Ana", "Ben"]]);
+    expect(mock.record_call_sheet_opened({ day, version: 1, name: "ana" })).toBe(true);
+    expect(mock.record_call_sheet_opened({ day, version: 1, name: "Ana" })).toBe(false);
+    expect(mock.call_sheet_publishing({ day }).not_opened).toEqual(["Ben"]);
+    mock.update_call_times({ day, patch: { crew_call: "7am" } });
+    expect(mock.call_sheet_publishing({ day }).changed).toBe(true);
+    p = mock.publish_call_sheet({ day, by: "Jo" });
+    expect([p.versions[0].version, p.changed, p.not_opened.length]).toEqual([2, false, 2]);
+  });
+
+  it("numbers second unit days on their own", () => {
+    mock.close_project();
+    mock.create_project({ path: "/tmp/U", title: "U" });
+    for (let i = 0; i < 3; i++) mock.add_shoot_day({ date: "" });
+    const id = mock.board().days[1].id;
+    const b = mock.update_shoot_day({ id, patch: { second_unit: true } });
+    expect(b.days.map((d) => [d.second_unit, d.number])).toEqual([[false, 1], [true, 1], [false, 2]]);
+    const sheet = mock.call_sheet({ day: id });
+    expect([sheet.day_number, sheet.day_count, sheet.second_unit]).toEqual([1, 1, true]);
+    expect(mock.day_out_of_days().days.map((d) => d.label)).toEqual(["Day 1", "2nd unit day 1", "Day 2"]);
+  });
+
+  it("keeps a daily report", () => {
+    mock.close_project();
+    mock.create_project({ path: "/tmp/R", title: "R" });
+    mock.import_script({ source: "INT. BUS - NIGHT\n\nMARA\nHi.\n", fileName: "s.fountain" });
+    const day = mock.add_shoot_day({ date: "2027-01-04" }).days[0].id;
+    const sid = mock.board().unscheduled[0].sid;
+    mock.move_strip({ sid, day, index: 0 });
+    let r = mock.set_report_scene({ day, sid, status: "done" });
+    expect([r.scenes[0].status, r.eighths_done]).toEqual(["done", r.scenes[0].scene.eighths]);
+    r = mock.update_daily_report({ day, patch: { first_shot: " 8:40 AM ", delays: "Rain" } });
+    expect([r.actual.first_shot, r.delays]).toEqual(["8:40 AM", "Rain"]);
+    r = mock.set_report_cast({ day, element: null, character: "Mara", arrived: "7am", wrapped: null });
+    expect(r.cast[0].arrived).toBe("7am");
+    expect(mock.set_report_scene({ day, sid, status: "unknown" }).scenes[0].status).toBe("unknown");
+  });
 });

@@ -56,7 +56,7 @@
   block(breakable: true, above: 14pt)[
     #block(fill: luma(25), inset: (x: 8pt, y: 6pt), radius: 3pt, width: 100%, below: 4pt)[
       #set text(fill: white)
-      #text(weight: "bold")[Day #(i + 1)] #h(6pt) #date-label(d.date) #h(1fr) #d.pages pages
+      #text(weight: "bold")[#d.label] #h(6pt) #date-label(d.date) #h(1fr) #d.pages pages
     ]
     #if d.notes != "" [#text(9pt, style: "italic", d.notes) #v(2pt)]
     #if d.strips.len() == 0 [#text(fill: luma(140))[Nothing scheduled.]] else [#strip-table(d.strips)]

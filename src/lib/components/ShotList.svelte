@@ -8,6 +8,7 @@
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
   import CommentButton from "./CommentButton.svelte";
+  import PictureButton from "./PictureButton.svelte";
 
   let { onback }: { onback: () => void } = $props();
 
@@ -88,6 +89,7 @@
                 <td class="wide"><Cell value={x.description} placeholder="What we see" label="Description of shot {x.number}" onsave={(v) => save(x, { description: v })} /></td>
                 <td><Cell value={x.notes} placeholder="Notes" label="Notes for shot {x.number}" onsave={(v) => save(x, { notes: v })} /></td>
                 <td class="tools">
+                  <PictureButton target="shot:{x.id}" title="Shot {x.number}" />
                   <button class="btn ghost small" disabled={i === 0} aria-label="Move shot {x.number} up" onclick={() => run(api.moveShot(x.id, i - 1))}>↑</button>
                   <button class="btn ghost small" disabled={i === s.shots.length - 1} aria-label="Move shot {x.number} down" onclick={() => run(api.moveShot(x.id, i + 1))}>↓</button>
                   <button class="btn ghost small" aria-label="Remove shot {x.number}" onclick={() => run(api.removeShot(x.id))}>✕</button>

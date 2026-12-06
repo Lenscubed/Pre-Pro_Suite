@@ -15,7 +15,7 @@
 //! "conflicted copy". Everyone reads everyone else's logs and Yjs merges them.
 //! The project folder itself stays on each computer's own disk.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -29,6 +29,7 @@ use crate::project::{Manifest, write_atomic};
 use crate::workspace::Workspace;
 
 const MARKER: &str = "sync.json";
+const BLOBS: &str = "blobs";
 const MANIFEST: &str = "manifest.json";
 /// Every log starts with this, so a stray file is never read as changes.
 const LOG_MAGIC: &[u8; 8] = b"PPLOG001";
@@ -78,6 +79,8 @@ pub struct FolderSync {
     others: usize,
     last_sync: Option<DateTime<Utc>>,
     problem: Option<String>,
+    /// Pictures already in both places, so they aren't checked again.
+    blobs_done: HashSet<String>,
 }
 
 fn folder_name(m: &Manifest) -> String {
@@ -205,6 +208,7 @@ impl FolderSync {
             others: 0,
             last_sync: None,
             problem: None,
+            blobs_done: HashSet::new(),
         };
         // Our whole state goes in first, compacted, so the log carries
         // everything even if earlier rounds were lost.
@@ -320,11 +324,55 @@ impl FolderSync {
             }
         }
         let mut applied = ws.apply_remote(&updates)?;
+        if self.exchange_blobs(ws)? {
+            // A picture arrived: screens showing it should reload.
+            let comments = ws.project().comments_id();
+            if !applied.changed.contains(&comments) {
+                applied.changed.push(comments);
+            }
+        }
         applied.manifest = manifest_changed;
         if manifest_changed {
             self.write_manifest(ws)?;
         }
         Ok(applied)
+    }
+}
+
+impl FolderSync {
+    /// Copies pictures both ways through the shared folder's `blobs`
+    /// folder. Returns whether any arrived here.
+    fn exchange_blobs(&mut self, ws: &mut Workspace) -> Result<bool> {
+        let dir = self.dir.join(BLOBS);
+        let mut arrived = false;
+        for hash in ws.referenced_blobs() {
+            if self.blobs_done.contains(&hash) {
+                continue;
+            }
+            let shared = dir.join(&hash);
+            match (ws.has_blob(&hash), shared.is_file()) {
+                (true, true) => {
+                    self.blobs_done.insert(hash);
+                }
+                (true, false) => {
+                    fs::create_dir_all(&dir).at(&dir)?;
+                    write_atomic(&shared, &ws.blob_bytes(&hash)?)?;
+                    self.blobs_done.insert(hash);
+                }
+                (false, true) => {
+                    // A sync app may still be copying it; the hash check
+                    // waits for the whole file.
+                    if let Ok(bytes) = fs::read(&shared)
+                        && ws.receive_blob(&hash, &bytes)?
+                    {
+                        arrived = true;
+                        self.blobs_done.insert(hash);
+                    }
+                }
+                (false, false) => {}
+            }
+        }
+        Ok(arrived)
     }
 }
 
@@ -416,6 +464,17 @@ mod tests {
         assert_eq!(a.board().days.len(), 1);
         assert_eq!(b.elements().len(), 2);
         assert_eq!(b.board().unscheduled.len(), 1);
+
+        // Pictures travel too, after the list that points at them.
+        let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+        a.add_reference_image("location:KITCHEN", png, "k.png", "Jo")
+            .unwrap();
+        fa.poll(&mut a).unwrap();
+        fb.poll(&mut b).unwrap();
+        let pics = b.reference_images(None);
+        assert_eq!(pics.len(), 1);
+        assert!(pics[0].available);
+        assert_eq!(b.image(&pics[0].blob).unwrap().0, png);
 
         // A quiet round changes nothing.
         assert!(!fa.poll(&mut a).unwrap().any());

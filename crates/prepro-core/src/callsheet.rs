@@ -93,6 +93,9 @@ pub struct CallSheet {
     /// 1-based position on the stripboard, and how many days there are.
     pub day_number: usize,
     pub day_count: usize,
+    /// Shot by the second unit; day numbers then count that unit's days.
+    #[serde(default)]
+    pub second_unit: bool,
     pub date: String,
     pub production: String,
     pub times: CallTimes,
@@ -111,7 +114,11 @@ fn calls_map(doc: &Doc) -> MapRef {
     doc.get_or_insert_map(CALLS)
 }
 
-fn day_fields<T: ReadTxn>(txn: &T, calls: &MapRef, day: Uuid) -> BTreeMap<String, String> {
+pub(crate) fn day_fields<T: ReadTxn>(
+    txn: &T,
+    calls: &MapRef,
+    day: Uuid,
+) -> BTreeMap<String, String> {
     match calls.get(txn, &day.to_string()) {
         Some(Out::YMap(m)) => m
             .iter(txn)
@@ -124,8 +131,13 @@ fn day_fields<T: ReadTxn>(txn: &T, calls: &MapRef, day: Uuid) -> BTreeMap<String
     }
 }
 
-fn set_day_fields(doc: &Doc, day: Uuid, fields: &[(String, &Option<String>)]) {
-    let calls = calls_map(doc);
+pub(crate) fn set_day_fields(
+    doc: &Doc,
+    map: &str,
+    day: Uuid,
+    fields: &[(String, &Option<String>)],
+) {
+    let calls = doc.get_or_insert_map(map);
     let mut txn = doc.transact_mut();
     let m = match calls.get(&txn, &day.to_string()) {
         Some(Out::YMap(m)) => m,
@@ -139,21 +151,31 @@ fn set_day_fields(doc: &Doc, day: Uuid, fields: &[(String, &Option<String>)]) {
 }
 
 /// Key for a character's call times: the cast element id, or the name.
-fn cast_key(element: Option<Uuid>, character: &str) -> String {
+pub(crate) fn cast_key(element: Option<Uuid>, character: &str) -> String {
     match element {
         Some(id) => format!("cast:{id}"),
         None => format!("cast:{}", character.to_uppercase()),
     }
 }
 
+impl CallSheet {
+    /// "Day 3", or "2nd unit day 1".
+    pub fn label(&self) -> String {
+        if self.second_unit {
+            format!("2nd unit day {}", self.day_number)
+        } else {
+            format!("Day {}", self.day_number)
+        }
+    }
+}
+
 impl Workspace {
     pub fn call_sheet(&self, day: Uuid) -> Result<CallSheet> {
         let board = self.board();
-        let (index, d) = board
+        let d = board
             .days
             .iter()
-            .enumerate()
-            .find(|(_, d)| d.id == day)
+            .find(|d| d.id == day)
             .ok_or_else(|| Error::Invalid(format!("no shoot day with id {day}")))?;
         let fields = match &self.stripboard {
             Some((_, b)) => {
@@ -275,8 +297,13 @@ impl Workspace {
 
         Ok(CallSheet {
             day,
-            day_number: index + 1,
-            day_count: board.days.len(),
+            day_number: d.number,
+            day_count: board
+                .days
+                .iter()
+                .filter(|x| x.second_unit == d.second_unit)
+                .count(),
+            second_unit: d.second_unit,
             date: d.date.clone(),
             production: self.project.manifest().title.clone(),
             times: CallTimes {
@@ -312,7 +339,7 @@ impl Workspace {
             .as_ref()
             .expect("a day exists, so the stripboard does");
         let id = *id;
-        set_day_fields(b.doc(), day, fields);
+        set_day_fields(b.doc(), CALLS, day, fields);
         self.commit(id, crate::project::DocumentKind::Stripboard)?;
         self.call_sheet(day)
     }

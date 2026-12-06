@@ -36,7 +36,7 @@ pub struct Comment {
     pub mentions: Vec<String>,
 }
 
-fn valid_target(t: &str) -> bool {
+pub(crate) fn valid_target(t: &str) -> bool {
     let Some((kind, id)) = t.split_once(':') else {
         return false;
     };
@@ -94,7 +94,7 @@ fn all(doc: &Doc, names: &[String]) -> Vec<Comment> {
 impl Workspace {
     /// The comments document, made the first time someone comments. Its id
     /// comes from the project id, so two computers commenting offline share it.
-    fn comments_doc(&mut self) -> Result<&Doc> {
+    pub(crate) fn comments_doc(&mut self) -> Result<&Doc> {
         if self.comments.is_none() {
             let id = self.project.comments_id();
             let meta = self
@@ -200,7 +200,7 @@ impl Workspace {
             .ok_or_else(|| Error::Invalid("that comment is gone".into()))
     }
 
-    fn save_comments(&mut self) -> Result<()> {
+    pub(crate) fn save_comments(&mut self) -> Result<()> {
         let id = self
             .comments
             .as_ref()

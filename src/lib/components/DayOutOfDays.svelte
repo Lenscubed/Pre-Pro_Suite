@@ -95,7 +95,7 @@
             <th class="sticky n" scope="col">#</th>
             <th class="sticky who" scope="col">Character</th>
             {#each dood.days as d, i (d.id)}
-              <th scope="col" class="day"><span>Day {i + 1}</span><span class="muted">{short(d.date)}</span></th>
+              <th scope="col" class="day"><span>{d.label}</span><span class="muted">{short(d.date)}</span></th>
             {/each}
             <th scope="col" title="Days they work">Work</th>
             <th scope="col" title="Days held: paid but not shooting">Hold</th>
@@ -120,7 +120,7 @@
                     <span title={CODE_NAMES[c] ?? ""}>{c}</span>
                   {:else}
                     <button class="mark" aria-haspopup="menu" aria-expanded={menu === key}
-                      aria-label="{r.character}, day {di + 1}: {c ? CODE_NAMES[c] : 'not needed'}. Change"
+                      aria-label="{r.character}, {dood.days[di]?.label ?? `day ${di + 1}`}: {c ? CODE_NAMES[c] : 'not needed'}. Change"
                       onclick={() => (menu = menu === key ? "" : key)}>{c || "·"}</button>
                     {#if menu === key}
                       <div class="menu card" role="menu">

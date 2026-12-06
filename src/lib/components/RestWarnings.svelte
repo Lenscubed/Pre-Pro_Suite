@@ -56,7 +56,7 @@
     {#if shown.length}
       <ul>
         {#each shown as w, i (i)}
-          <li>{#if !day}<span class="day">Day {w.day_number}</span>{/if}<strong>{w.who}</strong> {w.text}</li>
+          <li>{#if !day}<span class="day">{w.day_label}</span>{/if}<strong>{w.who}</strong> {w.text}</li>
         {/each}
       </ul>
     {:else if editable}

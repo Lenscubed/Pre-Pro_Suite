@@ -137,6 +137,10 @@ export interface BoardDay {
   notes: string;
   strips: BoardStrip[];
   eighths: number;
+  /** Shot by the second unit (pro tool). */
+  second_unit: boolean;
+  /** 1-based day number within its unit. */
+  number: number;
 }
 
 export interface Board {
@@ -147,6 +151,7 @@ export interface Board {
 export interface DayPatch {
   date?: string | null;
   notes?: string | null;
+  second_unit?: boolean | null;
 }
 
 export interface CastMember {
@@ -182,6 +187,10 @@ export interface Location {
   parking: string;
   hospital: string;
   notes: string;
+  /** Location packets (pro tool). */
+  permit: string;
+  directions: string;
+  map_link: string;
 }
 
 export type LocationPatch = Partial<Omit<Location, "set" | "scenes">>;
@@ -239,6 +248,8 @@ export interface CallSheet {
   day: string;
   day_number: number;
   day_count: number;
+  /** Shot by the second unit; day numbers then count that unit's days. */
+  second_unit: boolean;
   date: string;
   production: string;
   times: CallTimes;
@@ -412,7 +423,8 @@ export type DoodMark = "travel" | "hold" | "drop";
 
 /** Mirrors prepro_core::DayOutOfDays. */
 export interface DayOutOfDays {
-  days: Array<{ id: string; date: string }>;
+  /** label: "Day 3", or "2nd unit day 1". */
+  days: Array<{ id: string; date: string; label: string }>;
   rows: DoodRow[];
 }
 
@@ -442,6 +454,8 @@ export interface RestRules {
 export interface ScheduleWarning {
   day: string;
   day_number: number;
+  /** "Day 3", or "2nd unit day 1". */
+  day_label: string;
   who: string;
   text: string;
 }
@@ -479,4 +493,92 @@ export interface ScheduleCompare {
   current_end: string;
   other_end: string;
   changes: SceneChange[];
+}
+
+export interface Opened {
+  name: string;
+  /** RFC 3339, the first time they opened this version. */
+  at: string;
+}
+
+export interface PublishedVersion {
+  version: number;
+  published_at: string;
+  by: string;
+  opened: Opened[];
+}
+
+export interface Publishing {
+  day: string;
+  /** Newest first. */
+  versions: PublishedVersion[];
+  /** The call sheet changed since the latest version was published. */
+  changed: boolean;
+  /** People on the latest version who haven't opened it yet. */
+  not_opened: string[];
+}
+
+/** What happened to a scheduled scene; "unknown" until filled in. */
+export type SceneStatus = "unknown" | "done" | "partial" | "not_shot";
+
+export interface ActualTimes {
+  crew_call: string;
+  first_shot: string;
+  lunch_start: string;
+  lunch_end: string;
+  camera_wrap: string;
+  wrap: string;
+}
+
+export interface ReportScene {
+  scene: SceneStrip;
+  status: SceneStatus;
+  shots_done: number;
+  shots_total: number;
+}
+
+export interface ReportCast {
+  element: string | null;
+  character: string;
+  actor: string;
+  /** Planned, from the call sheet. */
+  called: string;
+  arrived: string;
+  wrapped: string;
+}
+
+export interface DailyReport {
+  day: string;
+  day_number: number;
+  day_count: number;
+  second_unit: boolean;
+  date: string;
+  production: string;
+  planned: CallTimes;
+  actual: ActualTimes;
+  scenes: ReportScene[];
+  eighths_scheduled: number;
+  eighths_done: number;
+  shots_done: number;
+  shots_total: number;
+  cast: ReportCast[];
+  delays: string;
+  incidents: string;
+  notes: string;
+}
+
+export type DailyReportPatch = Partial<ActualTimes & { delays: string; incidents: string; notes: string }>;
+
+export interface RefImage {
+  id: string;
+  /** shot:<id>, element:<id> or location:<SET>. */
+  target: string;
+  blob: string;
+  mime: string;
+  name: string;
+  caption: string;
+  added_by: string;
+  at: string;
+  /** The picture is on this computer (it may still be copying). */
+  available: boolean;
 }
