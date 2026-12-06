@@ -137,6 +137,10 @@ export interface BoardDay {
   notes: string;
   strips: BoardStrip[];
   eighths: number;
+  /** Shot by the second unit (pro tool). */
+  second_unit: boolean;
+  /** 1-based day number within its unit. */
+  number: number;
 }
 
 export interface Board {
@@ -147,6 +151,7 @@ export interface Board {
 export interface DayPatch {
   date?: string | null;
   notes?: string | null;
+  second_unit?: boolean | null;
 }
 
 export interface CastMember {
@@ -239,6 +244,8 @@ export interface CallSheet {
   day: string;
   day_number: number;
   day_count: number;
+  /** Shot by the second unit; day numbers then count that unit's days. */
+  second_unit: boolean;
   date: string;
   production: string;
   times: CallTimes;
@@ -412,7 +419,8 @@ export type DoodMark = "travel" | "hold" | "drop";
 
 /** Mirrors prepro_core::DayOutOfDays. */
 export interface DayOutOfDays {
-  days: Array<{ id: string; date: string }>;
+  /** label: "Day 3", or "2nd unit day 1". */
+  days: Array<{ id: string; date: string; label: string }>;
   rows: DoodRow[];
 }
 
@@ -442,6 +450,8 @@ export interface RestRules {
 export interface ScheduleWarning {
   day: string;
   day_number: number;
+  /** "Day 3", or "2nd unit day 1". */
+  day_label: string;
   who: string;
   text: string;
 }

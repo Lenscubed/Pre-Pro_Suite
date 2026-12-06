@@ -168,6 +168,7 @@ pub fn schedule(production: &str, board: &Board, paper: Paper) -> Result<Vec<u8>
                 })
                 .collect();
             serde_json::json!({
+                "label": d.label(),
                 "date": d.date,
                 "notes": d.notes,
                 "pages": pages(d.eighths),
@@ -206,6 +207,12 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
         "paper": paper,
         "day_number": sheet.day_number,
         "day_count": sheet.day_count,
+        "day_label": format!(
+            "{} {} of {}",
+            if sheet.second_unit { "2nd unit day" } else { "Day" },
+            sheet.day_number,
+            sheet.day_count
+        ),
         "date": sheet.date,
         "times": sheet.times,
         "pages": pages(sheet.eighths),
@@ -322,10 +329,9 @@ pub fn day_out_of_days(production: &str, dood: &DayOutOfDays, paper: Paper) -> R
     let days: Vec<_> = dood
         .days
         .iter()
-        .enumerate()
-        .map(|(i, d)| {
+        .map(|d| {
             serde_json::json!({
-                "number": i + 1,
+                "label": d.label,
                 "date": short_date(&d.date),
             })
         })
@@ -566,6 +572,8 @@ mod tests {
                 id: Uuid::new_v4(),
                 date: "2027-01-04".into(),
                 notes: "Bring rain gear".into(),
+                second_unit: false,
+                number: 1,
                 strips: vec![
                     BoardStrip::Scene {
                         scene: strip.clone(),
@@ -620,6 +628,7 @@ mod tests {
             day: Uuid::new_v4(),
             day_number: 1,
             day_count: 3,
+            second_unit: true,
             date: "2027-01-04".into(),
             production: "The Long Night".into(),
             times: CallTimes {
@@ -800,6 +809,7 @@ mod tests {
             .map(|i| prepro_core::DoodDay {
                 id: Uuid::new_v4(),
                 date: format!("2027-01-{:02}", i + 1),
+                label: format!("Day {}", i + 1),
             })
             .collect();
         let mut cells = vec![String::new(); 20];

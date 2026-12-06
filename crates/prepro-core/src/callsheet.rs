@@ -93,6 +93,9 @@ pub struct CallSheet {
     /// 1-based position on the stripboard, and how many days there are.
     pub day_number: usize,
     pub day_count: usize,
+    /// Shot by the second unit; day numbers then count that unit's days.
+    #[serde(default)]
+    pub second_unit: bool,
     pub date: String,
     pub production: String,
     pub times: CallTimes,
@@ -146,14 +149,24 @@ fn cast_key(element: Option<Uuid>, character: &str) -> String {
     }
 }
 
+impl CallSheet {
+    /// "Day 3", or "2nd unit day 1".
+    pub fn label(&self) -> String {
+        if self.second_unit {
+            format!("2nd unit day {}", self.day_number)
+        } else {
+            format!("Day {}", self.day_number)
+        }
+    }
+}
+
 impl Workspace {
     pub fn call_sheet(&self, day: Uuid) -> Result<CallSheet> {
         let board = self.board();
-        let (index, d) = board
+        let d = board
             .days
             .iter()
-            .enumerate()
-            .find(|(_, d)| d.id == day)
+            .find(|d| d.id == day)
             .ok_or_else(|| Error::Invalid(format!("no shoot day with id {day}")))?;
         let fields = match &self.stripboard {
             Some((_, b)) => {
@@ -275,8 +288,13 @@ impl Workspace {
 
         Ok(CallSheet {
             day,
-            day_number: index + 1,
-            day_count: board.days.len(),
+            day_number: d.number,
+            day_count: board
+                .days
+                .iter()
+                .filter(|x| x.second_unit == d.second_unit)
+                .count(),
+            second_unit: d.second_unit,
             date: d.date.clone(),
             production: self.project.manifest().title.clone(),
             times: CallTimes {

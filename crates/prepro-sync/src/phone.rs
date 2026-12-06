@@ -28,6 +28,8 @@ pub(crate) fn routes() -> Router<Arc<Server>> {
 struct DayLink {
     id: Uuid,
     number: usize,
+    /// "Day 3", or "2nd unit day 1".
+    label: String,
     date: String,
 }
 
@@ -179,17 +181,32 @@ async fn data(State(server): ServerState, token: TokenPath, Query(q): Query<DayQ
     let days = board
         .days
         .iter()
-        .enumerate()
-        .map(|(i, d)| DayLink {
+        .map(|d| DayLink {
             id: d.id,
-            number: i + 1,
+            number: d.number,
+            label: d.label(),
             date: d.date.clone(),
         })
         .collect();
     let day = q
         .day
         .filter(|d| board.days.iter().any(|x| x.id == *d))
-        .or_else(|| pick_day(&ws, &today));
+        .or_else(|| {
+            // With a second unit, two days can share a date: show the one
+            // this person is called on.
+            let picked = pick_day(&ws, &today)?;
+            let date = board.days.iter().find(|d| d.id == picked)?.date.clone();
+            board
+                .days
+                .iter()
+                .filter(|d| d.date == date && !date.is_empty())
+                .find(|d| {
+                    ws.call_sheet(d.id)
+                        .is_ok_and(|s| my_call(&s, &name).is_some())
+                })
+                .map(|d| d.id)
+                .or(Some(picked))
+        });
     let publishing = ws.pro_on("publish_call_sheets");
     let mut published = None;
     let sheet = match day {

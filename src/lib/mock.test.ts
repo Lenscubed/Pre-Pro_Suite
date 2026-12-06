@@ -86,4 +86,16 @@ describe("browser mock mirrors the core's rules", () => {
     p = mock.publish_call_sheet({ day, by: "Jo" });
     expect([p.versions[0].version, p.changed, p.not_opened.length]).toEqual([2, false, 2]);
   });
+
+  it("numbers second unit days on their own", () => {
+    mock.close_project();
+    mock.create_project({ path: "/tmp/U", title: "U" });
+    for (let i = 0; i < 3; i++) mock.add_shoot_day({ date: "" });
+    const id = mock.board().days[1].id;
+    const b = mock.update_shoot_day({ id, patch: { second_unit: true } });
+    expect(b.days.map((d) => [d.second_unit, d.number])).toEqual([[false, 1], [true, 1], [false, 2]]);
+    const sheet = mock.call_sheet({ day: id });
+    expect([sheet.day_number, sheet.day_count, sheet.second_unit]).toEqual([1, 1, true]);
+    expect(mock.day_out_of_days().days.map((d) => d.label)).toEqual(["Day 1", "2nd unit day 1", "Day 2"]);
+  });
 });

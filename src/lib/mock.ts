@@ -9,6 +9,7 @@ import { PRO_FEATURES } from "./pro";
 import { doodCodes, WORK_CODES } from "./dood";
 import { rowTotal } from "./money";
 import { DEFAULT_RULES, scheduleWarnings } from "./rest";
+import { dayLabel } from "./strips";
 import type {
   Revision,
   RestRules,
@@ -69,7 +70,7 @@ interface MockProject {
   elements: Element[];
   docs: Map<string, Y.Doc>;
   /** Shoot days; strips are "s:<sid>" or "b:<text>" like the core's stripboard. */
-  days: Array<{ id: string; date: string; notes: string; strips: string[] }>;
+  days: Array<{ id: string; date: string; notes: string; strips: string[]; second_unit?: boolean }>;
   /** Records keyed like the core: cast by element id, locations by SET, crew by id, calls by day id. */
   cast: Record<string, Record<string, string>>;
   locations: Record<string, Record<string, string>>;
@@ -151,6 +152,7 @@ function allStrips(): SceneStrip[] {
 function board(): Board {
   const all = allStrips();
   const scheduled = new Set<string>();
+  const count = { main: 0, second: 0 };
   const days: BoardDay[] = need().days.map((d) => {
     const strips: BoardStrip[] = d.strips.map((raw) => {
       if (raw.startsWith("b:")) return { kind: "banner", text: raw.slice(2) };
@@ -160,7 +162,9 @@ function board(): Board {
       return scene ? { kind: "scene", scene } : { kind: "missing", sid };
     });
     const eighths = strips.reduce((n, s) => n + (s.kind === "scene" ? s.scene.eighths : 0), 0);
-    return { id: d.id, date: d.date, notes: d.notes, strips, eighths };
+    const second_unit = !!d.second_unit;
+    const number = second_unit ? ++count.second : ++count.main;
+    return { id: d.id, date: d.date, notes: d.notes, strips, eighths, second_unit, number };
   });
   return { days, unscheduled: all.filter((s) => !scheduled.has(s.sid)) };
 }
@@ -314,7 +318,7 @@ function dayOutOfDays(): DayOutOfDays {
     if (!rows.some((r) => r.character.toLowerCase() === m.element.name.toLowerCase()))
       rows.push({ element: m.element.id, number: m.number || null, character: m.element.name, actor: m.actor, work: Array(n).fill(false) });
   rows.sort((a, c) => (a.number ?? 1e9) - (c.number ?? 1e9) || (a.character < c.character ? -1 : a.character > c.character ? 1 : 0));
-  const days = b.days.map((d) => ({ id: d.id, date: d.date }));
+  const days = b.days.map((d) => ({ id: d.id, date: d.date, label: dayLabel(d) }));
   const marks = need().dood;
   return {
     days,
@@ -403,7 +407,7 @@ function callSheet(dayId: string): CallSheet {
     })
     .filter((n) => n.items.length);
   return {
-    day: d.id, day_number: index + 1, day_count: b.days.length, date: d.date, production: need().title,
+    day: d.id, day_number: d.number, day_count: b.days.filter((x) => x.second_unit === d.second_unit).length, second_unit: d.second_unit, date: d.date, production: need().title,
     times: { crew_call: get("crew_call"), shoot_call: get("shoot_call"), lunch: get("lunch"), wrap: get("wrap"), weather: get("weather"), sunrise: get("sunrise"), sunset: get("sunset"), notes: get("notes") },
     scenes, banners: d.strips.flatMap((s) => (s.kind === "banner" ? [s.text] : [])), eighths: d.eighths,
     locations: sets.flatMap((k) => allLocations.filter((l) => l.set === k)),
@@ -554,6 +558,7 @@ export const mock = {
     const d = day(id);
     if (patch.date != null) d.date = checkDate(patch.date);
     if (patch.notes != null) d.notes = patch.notes.trim();
+    if (patch.second_unit != null) d.second_unit = patch.second_unit;
     return board();
   },
   remove_shoot_day({ id }: { id: string }): Board {

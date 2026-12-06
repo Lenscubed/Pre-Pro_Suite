@@ -174,7 +174,7 @@ pub(crate) fn compose(
     }
     body.push_str(".\n\n");
     let board = ws.board();
-    for (i, d) in board.days.iter().enumerate() {
+    for d in &board.days {
         let call = ws
             .call_sheet(d.id)
             .map(|s| s.times.crew_call)
@@ -187,7 +187,7 @@ pub(crate) fn compose(
                 _ => None,
             })
             .collect();
-        body.push_str(&format!("Day {} · {}", i + 1, nice_date(&d.date)));
+        body.push_str(&format!("{} · {}", d.label(), nice_date(&d.date)));
         if !call.is_empty() {
             body.push_str(&format!(" · crew call {call}"));
         }
@@ -208,20 +208,18 @@ pub(crate) fn compose(
 pub(crate) fn compose_published(p: &PublishedSheet, to_name: &str, link: &str) -> (String, String) {
     let sheet = &p.sheet;
     let date = nice_date(&sheet.date);
+    let label = sheet.label();
     let subject = if p.version > 1 {
         format!(
-            "{}: call sheet for Day {}, {date} (updated, version {})",
-            sheet.production, sheet.day_number, p.version
+            "{}: call sheet for {label}, {date} (updated, version {})",
+            sheet.production, p.version
         )
     } else {
-        format!(
-            "{}: call sheet for Day {}, {date}",
-            sheet.production, sheet.day_number
-        )
+        format!("{}: call sheet for {label}, {date}", sheet.production)
     };
     let mut body = format!(
-        "Hi {to_name},\n\nThe call sheet for Day {} of {} ({date}) is out",
-        sheet.day_number, sheet.day_count
+        "Hi {to_name},\n\nThe call sheet for {label} of {} ({date}) is out",
+        sheet.day_count
     );
     if p.version > 1 {
         body.push_str(&format!(

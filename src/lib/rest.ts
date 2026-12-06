@@ -49,7 +49,8 @@ const who = (c: CastCall) => (c.actor.trim() ? `${c.character} (${c.actor.trim()
 
 export function scheduleWarnings(sheets: CallSheet[], rules: RestRules, minors: Set<string>): ScheduleWarning[] {
   const out: ScheduleWarning[] = [];
-  const warn = (s: CallSheet, w: string, text: string) => out.push({ day: s.day, day_number: s.day_number, who: w, text });
+  const label = (s: CallSheet) => (s.second_unit ? `2nd unit day ${s.day_number}` : `Day ${s.day_number}`);
+  const warn = (s: CallSheet, w: string, text: string) => out.push({ day: s.day, day_number: s.day_number, day_label: label(s), who: w, text });
   for (const s of sheets) {
     const crew = parseTime(s.times.crew_call);
     const wrap = parseTime(s.times.wrap);
@@ -63,9 +64,12 @@ export function scheduleWarnings(sheets: CallSheet[], rules: RestRules, minors: 
         warn(s, who(c), `is a minor scheduled for ${hours(worked)} (${castText(s, c)} to ${s.times.wrap.trim()} wrap); your limit is ${hours(rules.minor_hours * 60)}.`);
     }
   }
-  for (let i = 1; i < sheets.length; i++) {
-    const a = sheets[i - 1];
-    const b = sheets[i];
+  // Rest is counted within each unit's own run of days.
+  const pairs = [false, true].flatMap((u) => {
+    const list = sheets.filter((s) => s.second_unit === u);
+    return list.slice(1).map((b, i) => [list[i], b] as const);
+  });
+  for (const [a, b] of pairs) {
     const da = Date.parse(a.date);
     const db = Date.parse(b.date);
     const aCall = parseTime(a.times.crew_call);
@@ -76,20 +80,21 @@ export function scheduleWarnings(sheets: CallSheet[], rules: RestRules, minors: 
     const rest = (next: number) => next + 1440 - wrapAt;
     const bCrew = parseTime(b.times.crew_call);
     if (bCrew !== null && rest(bCrew) < rules.crew_rest * 60)
-      warn(b, "Crew", `gets ${hours(rest(bCrew))} rest between Day ${a.day_number} wrap (${a.times.wrap.trim()}) and this call (${b.times.crew_call.trim()}); your limit is ${hours(rules.crew_rest * 60)}.`);
+      warn(b, "Crew", `gets ${hours(rest(bCrew))} rest between ${label(a)} wrap (${a.times.wrap.trim()}) and this call (${b.times.crew_call.trim()}); your limit is ${hours(rules.crew_rest * 60)}.`);
     for (const cc of b.crew) {
       const own = parseTime(cc.call);
       if (own === null || own === bCrew) continue;
       if (rest(own) < rules.crew_rest * 60)
-        warn(b, cc.member.name, `gets ${hours(rest(own))} rest after Day ${a.day_number} wrap (${a.times.wrap.trim()}) before their ${cc.call.trim()} call; your limit is ${hours(rules.crew_rest * 60)}.`);
+        warn(b, cc.member.name, `gets ${hours(rest(own))} rest after ${label(a)} wrap (${a.times.wrap.trim()}) before their ${cc.call.trim()} call; your limit is ${hours(rules.crew_rest * 60)}.`);
     }
     for (const c of b.cast) {
       if (!a.cast.some((x) => x.character.toLowerCase() === c.character.toLowerCase())) continue;
       const next = castCall(c, bCrew);
       if (next === null) continue;
       if (rest(next) < rules.cast_rest * 60)
-        warn(b, who(c), `gets ${hours(rest(next))} rest between Day ${a.day_number} wrap (${a.times.wrap.trim()}) and their call (${castText(b, c)}); your limit is ${hours(rules.cast_rest * 60)}.`);
+        warn(b, who(c), `gets ${hours(rest(next))} rest between ${label(a)} wrap (${a.times.wrap.trim()}) and their call (${castText(b, c)}); your limit is ${hours(rules.cast_rest * 60)}.`);
     }
   }
-  return out.sort((x, y) => x.day_number - y.day_number);
+  const order = (w: ScheduleWarning) => sheets.findIndex((s) => s.day === w.day);
+  return out.sort((x, y) => order(x) - order(y));
 }

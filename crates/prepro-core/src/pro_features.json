@@ -5,5 +5,6 @@
   { "key": "costs", "title": "Equipment costs", "explains": "A rental rate on each equipment item, multiplied by the days it's needed, with totals per department." },
   { "key": "rest_warnings", "title": "Rest and hours warnings", "explains": "Warns when someone's next call is too soon after their last wrap (turnaround), or a minor works past their hours." },
   { "key": "schedule_versions", "title": "Schedule versions", "explains": "Keep several versions of the schedule, like a rain plan, compare them and pick the current one." },
-  { "key": "publish_call_sheets", "title": "Publish and track call sheets", "explains": "Publishing freezes a numbered copy of a call sheet for the crew's phones, emails it out if alerts are set up, and shows who has opened it." }
+  { "key": "publish_call_sheets", "title": "Publish and track call sheets", "explains": "Publishing freezes a numbered copy of a call sheet for the crew's phones, emails it out if alerts are set up, and shows who has opened it." },
+  { "key": "second_unit", "title": "Second unit", "explains": "Mark shoot days for a second crew (a smaller team filming other scenes at the same time). Their days are numbered on their own." }
 ]

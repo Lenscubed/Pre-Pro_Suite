@@ -46,6 +46,8 @@ pub struct ScheduleWarning {
     /// The day the problem shows up on (the later day for turnaround).
     pub day: Uuid,
     pub day_number: usize,
+    /// "Day 3", or "2nd unit day 1".
+    pub day_label: String,
     /// "Crew", a crew member's name, or a character and actor.
     pub who: String,
     /// What's wrong, in plain words.
@@ -175,6 +177,7 @@ impl Workspace {
             out.push(ScheduleWarning {
                 day: s.day,
                 day_number: s.day_number,
+                day_label: s.label(),
                 who,
                 text,
             })
@@ -218,8 +221,11 @@ impl Workspace {
             }
         }
 
-        for pair in sheets.windows(2) {
-            let (a, b) = (&pair[0], &pair[1]);
+        // Rest is counted within each unit's own run of days.
+        let units: [Vec<&CallSheet>; 2] =
+            [false, true].map(|u| sheets.iter().filter(|s| s.second_unit == u).collect());
+        for pair in units.iter().flat_map(|u| u.windows(2)) {
+            let (a, b) = (pair[0], pair[1]);
             let consecutive = match (
                 NaiveDate::parse_from_str(&a.date, "%Y-%m-%d"),
                 NaiveDate::parse_from_str(&b.date, "%Y-%m-%d"),
@@ -249,9 +255,9 @@ impl Workspace {
                         b,
                         "Crew".into(),
                         format!(
-                            "gets {} rest between Day {} wrap ({}) and this call ({}); your limit is {}.",
+                            "gets {} rest between {} wrap ({}) and this call ({}); your limit is {}.",
                             hours(rest),
-                            a.day_number,
+                            a.label(),
                             a.times.wrap.trim(),
                             b.times.crew_call.trim(),
                             limit_text(rules.crew_rest)
@@ -270,9 +276,9 @@ impl Workspace {
                         b,
                         cc.member.name.clone(),
                         format!(
-                            "gets {} rest after Day {} wrap ({}) before their {} call; your limit is {}.",
+                            "gets {} rest after {} wrap ({}) before their {} call; your limit is {}.",
                             hours(rest),
-                            a.day_number,
+                            a.label(),
                             a.times.wrap.trim(),
                             cc.call.trim(),
                             limit_text(rules.crew_rest)
@@ -298,9 +304,9 @@ impl Workspace {
                         b,
                         who_cast(c),
                         format!(
-                            "gets {} rest between Day {} wrap ({}) and their call ({}); your limit is {}.",
+                            "gets {} rest between {} wrap ({}) and their call ({}); your limit is {}.",
                             hours(rest),
-                            a.day_number,
+                            a.label(),
                             a.times.wrap.trim(),
                             b.cast_time_text(c),
                             limit_text(rules.cast_rest)
@@ -309,7 +315,12 @@ impl Workspace {
                 }
             }
         }
-        out.sort_by_key(|w| w.day_number);
+        out.sort_by_key(|w| {
+            sheets
+                .iter()
+                .position(|s| s.day == w.day)
+                .unwrap_or(usize::MAX)
+        });
         Ok(out)
     }
 }
