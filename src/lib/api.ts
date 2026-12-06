@@ -161,6 +161,7 @@ export const api = {
   updateProductionInfo: (patch: ProductionInfoPatch) => call<ProductionInfo>("update_production_info", { patch }),
   setProductionBanner: (data: string) => call<ProductionInfo>("set_production_banner", { data }),
   setSynopsis: (sid: string, text: string) => call<void>("set_synopsis", { sid, text }),
+  setEstimate: (sid: string, minutes: number | null) => call<void>("set_estimate", { sid, minutes }),
   exportContactsPdf: (path: string, paper: Paper) => call<void>("export_contacts_pdf", { path, paper }),
   callSheet: (day: string) => call<CallSheet>("call_sheet", { day }),
   updateCallTimes: (day: string, patch: Partial<CallTimes>) => call<CallSheet>("update_call_times", { day, patch }),

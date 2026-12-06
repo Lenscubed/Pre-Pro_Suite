@@ -3,6 +3,7 @@
 
 import palette from "../../crates/prepro-core/src/default_palette.json";
 import * as Y from "yjs";
+import { planDay } from "./dayPlan";
 import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
 import { PRO_FEATURES } from "./pro";
@@ -98,6 +99,8 @@ interface MockProject {
   /** Storyboard frames by id (fields shot, blob, mime, drawn, caption, pos), like the core. */
   frames: Record<string, Record<string, string>>;
   synopses: Record<string, string>;
+  /** Estimated minutes per scene, by scene id. */
+  estimates: Record<string, number>;
   calls: Record<string, Record<string, string>>;
   /** Day out of days marks, keyed "<day>|<cast element id or name:NAME>" like the core. */
   dood: Record<string, DoodMark>;
@@ -196,7 +199,7 @@ function allStrips(): SceneStrip[] {
           .sort((a, b) => (a.id ?? Infinity) - (b.id ?? Infinity));
         return {
           sid: s.sid, script: d.id, number: s.number, heading: s.heading, int_ext: s.int_ext, set: s.set, time: s.time, eighths: s.eighths,
-          cast: people.map((x) => x.n), cast_ids: people.map((x) => x.id), episode: d.episode, synopsis: p.synopses[s.sid] ?? "",
+          cast: people.map((x) => x.n), cast_ids: people.map((x) => x.id), episode: d.episode, synopsis: p.synopses[s.sid] ?? "", minutes: p.estimates[s.sid] ?? null,
         };
       }),
     );
@@ -571,6 +574,7 @@ function callSheet(dayId: string): CallSheet {
     locations: sets.flatMap((k) => allLocations.filter((l) => l.set === k)),
     cast, crew: crewList().map((member) => ({ member, call: get(`crew:${member.id}`) })), needs,
     info: productionInfo(), key_contacts: keyContacts(),
+    plan: planDay({ crew_call: get("crew_call"), shoot_call: get("shoot_call"), lunch: get("lunch"), wrap: get("wrap"), weather: "", sunrise: "", sunset: "", notes: "" }, scenes),
   };
 }
 
@@ -617,6 +621,7 @@ export const mock = {
       production: {},
       frames: {},
       synopses: {},
+      estimates: {},
       calls: {},
       dood: {},
       rules: { ...DEFAULT_RULES },
@@ -760,6 +765,12 @@ export const mock = {
     need().blobs[blob] = `data:${mime};base64,${data}`;
     need().production.banner = blob;
     return productionInfo();
+  },
+  set_estimate({ sid, minutes }: { sid: string; minutes: number | null }): void {
+    if (minutes != null && minutes > 24 * 60) throw new Error("a scene can't take more than a day");
+    const p = need();
+    if (minutes) p.estimates[sid] = minutes;
+    else delete p.estimates[sid];
   },
   set_synopsis({ sid, text }: { sid: string; text: string }): void {
     const t = text.split(/\s+/).filter(Boolean).join(" ");

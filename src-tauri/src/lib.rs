@@ -710,6 +710,11 @@ fn set_synopsis(state: State<AppState>, sid: String, text: String) -> CmdResult<
     with_ws(&state, |ws| ws.set_synopsis(&sid, &text))
 }
 
+#[tauri::command]
+fn set_estimate(state: State<AppState>, sid: String, minutes: Option<u32>) -> CmdResult<()> {
+    with_ws(&state, |ws| ws.set_estimate(&sid, minutes))
+}
+
 /// Saves everyone's phone and email as a PDF.
 #[tauri::command]
 fn export_contacts_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
@@ -1276,6 +1281,7 @@ pub fn run() {
             orphan_shots,
             import_draft,
             import_draft_file,
+            set_estimate,
             list_episodes,
             set_episode,
             day_out_of_days,

@@ -14,6 +14,7 @@
   import RestWarnings from "./RestWarnings.svelte";
   import ScheduleVersions from "./ScheduleVersions.svelte";
   import { api, errorText } from "$lib/api";
+  import { formatDuration, parseDuration } from "$lib/dayPlan";
   import { dayLabel, formatPages, sceneNum, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
   import { proOn } from "$lib/pro";
   import { proState } from "$lib/proState.svelte";
@@ -46,6 +47,27 @@
 
   const scheduledEighths = $derived(board.days.reduce((n, d) => n + d.eighths, 0));
   const totalEighths = $derived(scheduledEighths + board.unscheduled.reduce((n, s) => n + s.eighths, 0));
+
+  /** Saves "45m", "1h30" and so on as a scene's estimated shooting time. */
+  async function setEstimate(s: SceneStrip, input: HTMLInputElement) {
+    const minutes = parseDuration(input.value);
+    if (minutes === undefined) {
+      error = `Type a time like 45m, 1h, or 1h30 for scene ${sceneNum(s)}.`;
+      input.value = s.minutes ? formatDuration(s.minutes) : "";
+      return;
+    }
+    try {
+      await api.setEstimate(s.sid, minutes);
+      await run(api.board());
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  function dayMinutes(d: BoardDay): { total: number; all: boolean } {
+    const scenes = d.strips.flatMap((x) => (x.kind === "scene" ? [x.scene] : []));
+    return { total: scenes.reduce((n, s) => n + (s.minutes ?? 0), 0), all: scenes.length > 0 && scenes.every((s) => s.minutes) };
+  }
 
   function moveTo(sid: string, day: string) {
     const target = board.days.find((d) => d.id === day);
@@ -140,6 +162,17 @@
     <span class="set">{s.set}{#if s.time}<span class="time">&nbsp;·&nbsp;{s.time}</span>{/if}{#if s.synopsis}<span class="syn" title={s.synopsis}>{s.synopsis}</span>{/if}</span>
     <span class="cast" title={castTitle(s)}>{#each s.cast as name, i}{i ? ", " : ""}{#if s.cast_ids[i] != null}<b class="id">{s.cast_ids[i]}</b>{/if}{name}{/each}</span>
     <span class="pages">{formatPages(s.eighths)}</span>
+    <input
+      class="est"
+      value={s.minutes ? formatDuration(s.minutes) : ""}
+      placeholder="time"
+      aria-label="Time to shoot scene {sceneNum(s)}"
+      title="About how long this scene takes to shoot, like 45m or 1h30. Call sheets use it for scene times, lunch, and wrap."
+      draggable="false"
+      ondragstart={(e) => e.preventDefault()}
+      onchange={(e) => setEstimate(s, e.currentTarget)}
+      onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+    />
     <span class="move" title="Move to…">
       <Select class="move-menu" label="Move scene {sceneNum(s)} to" value={day} onchange={(v) => moveTo(s.sid, v)}
         options={[{ value: "", label: "Not scheduled" }, ...board.days.map((d) => ({ value: d.id, label: `${dayLabel(d)}${shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}` }))]}>
@@ -195,6 +228,10 @@
             <h3>{dayLabel(d)}</h3>
             <DatePicker class="date" value={d.date} label="Date of {dayLabel(d)}" empty="No date set" onchange={(v) => setDate(d, v)} />
             <span class="small muted">{formatPages(d.eighths)} pages</span>
+            {#if dayMinutes(d).total}
+              {@const t = dayMinutes(d)}
+              <span class="small muted" title={t.all ? "Shooting time from the scene estimates" : "Some scenes have no time estimate yet"}>· {t.all ? "" : "at least "}{formatDuration(t.total)}</span>
+            {/if}
             <span class="spacer"></span>
             {#if secondUnit || d.second_unit}
               <Select class="unit" value={d.second_unit ? "2" : "1"} label="Which unit shoots {dayLabel(d)}"
@@ -274,7 +311,7 @@
   .strips { list-style: none; margin: 0; padding: 0.25rem; display: grid; gap: 3px; border-radius: var(--radius-sm); min-height: 2.6rem; }
   .strips.target { background: color-mix(in srgb, var(--accent) 8%, transparent); }
   .strip {
-    display: grid; grid-template-columns: 2.6rem 3.2rem 1fr minmax(0, 0.8fr) 2.8rem 1.6rem; align-items: center; gap: 0.4rem;
+    display: grid; grid-template-columns: 2.6rem 3.2rem 1fr minmax(0, 0.8fr) 2.8rem 3.6rem 1.6rem; align-items: center; gap: 0.4rem;
     background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.18); border-radius: 5px;
     padding: 0.35rem 0.45rem; font-size: 0.82rem; cursor: grab; position: relative;
     transition: transform 0.12s ease, box-shadow 0.12s ease;
@@ -293,6 +330,9 @@
   .cast .id { display: inline-block; min-width: 1.1em; margin-right: 0.2em; padding: 0 0.2em; border-radius: 3px; background: color-mix(in srgb, var(--ink) 12%, transparent); text-align: center; font-weight: 700; }
   .syn { display: block; font-size: 0.72rem; font-style: italic; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pages { text-align: right; font-variant-numeric: tabular-nums; }
+  .est { width: 100%; min-width: 0; font: inherit; font-size: 0.78rem; padding: 0.1rem 0.3rem; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; text-align: right; }
+  .est:hover, .est:focus { border-color: var(--border); background: var(--surface); outline: none; }
+  .est::placeholder { color: var(--ink-3); opacity: 0.7; }
   .move { position: relative; display: grid; place-items: center; width: 1.6rem; height: 1.4rem; border-radius: 4px; font-weight: 800; opacity: 0.55; }
   .move:hover, .move:focus-within { opacity: 1; background: rgb(0 0 0 / 0.08); }
   .move:focus-within { box-shadow: var(--focus); }

@@ -37,6 +37,9 @@ pub struct SceneStrip {
     /// The scene's one-line synopsis, if someone typed one.
     #[serde(default)]
     pub synopsis: String,
+    /// How long it should take to shoot, in minutes, if someone estimated it.
+    #[serde(default)]
+    pub minutes: Option<u32>,
 }
 
 impl SceneStrip {
@@ -123,6 +126,7 @@ fn strip_of(script: Uuid, episode: Option<String>, s: &Scene) -> SceneStrip {
         episode,
         cast_ids: Vec::new(),
         synopsis: String::new(),
+        minutes: None,
     }
 }
 
@@ -145,6 +149,7 @@ impl Workspace {
             .map(|m| (m.element.name.to_uppercase(), m.number))
             .collect();
         let synopses = self.synopses();
+        let estimates = self.estimates();
         ids.into_iter()
             .filter_map(|(id, ep)| self.scripts.get(&id).map(|d| (id, ep, script::scenes(d))))
             .flat_map(|(id, ep, scenes)| {
@@ -161,6 +166,7 @@ impl Workspace {
                         people.sort_by_key(|(id, _)| id.unwrap_or(u32::MAX));
                         (strip.cast_ids, strip.cast) = people.into_iter().unzip();
                         strip.synopsis = synopses.get(&s.sid).cloned().unwrap_or_default();
+                        strip.minutes = estimates.get(&s.sid).copied();
                         strip
                     })
                     .collect::<Vec<_>>()

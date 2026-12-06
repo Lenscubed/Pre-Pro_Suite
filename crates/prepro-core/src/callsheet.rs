@@ -115,6 +115,101 @@ pub struct CallSheet {
     /// Producer, director, 1st AD and so on, from the crew list.
     #[serde(default)]
     pub key_contacts: Vec<KeyContact>,
+    /// Scene times, lunch, and wrap worked out from the stripboard's time
+    /// estimates, when every scene of the day has one and a call time is set.
+    #[serde(default)]
+    pub plan: Option<DayPlan>,
+}
+
+/// The day worked out from scene time estimates.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayPlan {
+    /// When each scene starts, side by side with `scenes`.
+    pub starts: Vec<String>,
+    /// When lunch starts, if the day runs long enough to need it.
+    pub lunch: Option<String>,
+    /// The scene lunch comes right before, as an index into `scenes`.
+    #[serde(default)]
+    pub lunch_before: Option<usize>,
+    pub wrap: String,
+}
+
+/// Lunch comes within six hours of crew call, the usual rule, and lasts half an hour.
+const MEAL_DUE: u32 = 6 * 60;
+const LUNCH: u32 = 30;
+
+/// Minutes after midnight for "7:30", "07:30", "7:30 AM", "7am" or "19:30",
+/// and whether it was written with AM/PM.
+pub fn parse_time(s: &str) -> Option<(u32, bool)> {
+    let t = s.trim().to_lowercase().replace('.', "");
+    let (t, ampm) = if let Some(x) = t.strip_suffix("am") {
+        (x.trim().to_owned(), Some(false))
+    } else if let Some(x) = t.strip_suffix("pm") {
+        (x.trim().to_owned(), Some(true))
+    } else {
+        (t, None)
+    };
+    let (h, m) = match t.split_once(':') {
+        Some((h, m)) => (h.trim().parse::<u32>().ok()?, m.trim().parse::<u32>().ok()?),
+        None => (t.trim().parse::<u32>().ok()?, 0),
+    };
+    if m > 59 {
+        return None;
+    }
+    let h = match ampm {
+        Some(pm) if (1..=12).contains(&h) => h % 12 + if pm { 12 } else { 0 },
+        Some(_) => return None,
+        None if h < 24 => h,
+        None => return None,
+    };
+    Some((h * 60 + m, ampm.is_some()))
+}
+
+/// Writes minutes after midnight the way the call times were written.
+pub fn format_time(min: u32, twelve_hour: bool) -> String {
+    let (h, m) = ((min / 60) % 24, min % 60);
+    if twelve_hour {
+        let h12 = if h % 12 == 0 { 12 } else { h % 12 };
+        format!("{h12}:{m:02} {}", if h < 12 { "AM" } else { "PM" })
+    } else {
+        format!("{h:02}:{m:02}")
+    }
+}
+
+/// Works the day out from scene estimates: scenes back to back from the
+/// shooting call, lunch before the scene that would run past six hours from
+/// crew call (or at the typed lunch time), and wrap after the last scene.
+pub fn plan_day(times: &CallTimes, scenes: &[SceneStrip]) -> Option<DayPlan> {
+    if scenes.is_empty() || scenes.iter().any(|s| s.minutes.is_none()) {
+        return None;
+    }
+    let (start, twelve) = parse_time(&times.shoot_call).or_else(|| parse_time(&times.crew_call))?;
+    let crew = parse_time(&times.crew_call).map_or(start, |(c, _)| c);
+    let typed_lunch = parse_time(&times.lunch).map(|(l, _)| l);
+    let mut t = start;
+    let mut lunch = None;
+    let mut lunch_before = None;
+    let mut starts = Vec::with_capacity(scenes.len());
+    for (i, s) in scenes.iter().enumerate() {
+        let m = s.minutes.unwrap_or(0);
+        let due = match typed_lunch {
+            Some(l) => t >= l,
+            None => t + m > crew + MEAL_DUE,
+        };
+        if lunch.is_none() && due && t > start {
+            lunch = Some(t);
+            lunch_before = Some(i);
+            t += LUNCH;
+        }
+        starts.push(format_time(t, twelve));
+        t += m;
+    }
+    Some(DayPlan {
+        starts,
+        lunch: lunch.map(|l| format_time(l, twelve)),
+        lunch_before,
+        wrap: format_time(t, twelve),
+    })
 }
 
 fn calls_map(doc: &Doc) -> MapRef {
@@ -302,7 +397,19 @@ impl Workspace {
             })
             .collect();
 
+        let times = CallTimes {
+            crew_call: f("crew_call"),
+            shoot_call: f("shoot_call"),
+            lunch: f("lunch"),
+            wrap: f("wrap"),
+            weather: f("weather"),
+            sunrise: f("sunrise"),
+            sunset: f("sunset"),
+            notes: f("notes"),
+        };
+        let plan = plan_day(&times, &scenes);
         Ok(CallSheet {
+            plan,
             day,
             day_number: d.number,
             day_count: board
@@ -313,16 +420,7 @@ impl Workspace {
             second_unit: d.second_unit,
             date: d.date.clone(),
             production: self.project.manifest().title.clone(),
-            times: CallTimes {
-                crew_call: f("crew_call"),
-                shoot_call: f("shoot_call"),
-                lunch: f("lunch"),
-                wrap: f("wrap"),
-                weather: f("weather"),
-                sunrise: f("sunrise"),
-                sunset: f("sunset"),
-                notes: f("notes"),
-            },
+            times,
             eighths: d.eighths,
             scenes,
             banners,
@@ -398,6 +496,54 @@ impl Workspace {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn reads_and_writes_times() {
+        assert_eq!(parse_time("7:30 AM"), Some((450, true)));
+        assert_eq!(parse_time("7pm"), Some((19 * 60, true)));
+        assert_eq!(parse_time("12:15 a.m."), Some((15, true)));
+        assert_eq!(parse_time("19:05"), Some((1145, false)));
+        assert_eq!(parse_time("lunch"), None);
+        assert_eq!(format_time(450, true), "7:30 AM");
+        assert_eq!(format_time(1145, false), "19:05");
+        assert_eq!(format_time(12 * 60, true), "12:00 PM");
+    }
+
+    #[test]
+    fn plans_the_day_from_estimates() {
+        let strip = |m: u32| crate::board::SceneStrip {
+            sid: "s".into(),
+            script: Uuid::nil(),
+            number: "1".into(),
+            heading: String::new(),
+            int_ext: None,
+            set: String::new(),
+            time: None,
+            eighths: 8,
+            cast: vec![],
+            episode: None,
+            cast_ids: vec![],
+            synopsis: String::new(),
+            minutes: Some(m),
+        };
+        let times = CallTimes {
+            crew_call: "7:00 AM".into(),
+            shoot_call: "8:00 AM".into(),
+            ..Default::default()
+        };
+        // 8:00 + 120 + 180 = 13:00 is past 7:00 + 6h, so lunch comes before the third scene.
+        let p = plan_day(&times, &[strip(120), strip(180), strip(90)]).unwrap();
+        assert_eq!(p.starts, ["8:00 AM", "10:00 AM", "1:30 PM"]);
+        assert_eq!(p.lunch.as_deref(), Some("1:00 PM"));
+        assert_eq!(p.lunch_before, Some(2));
+        assert_eq!(p.wrap, "3:00 PM");
+        // No plan without a call time or with a scene not estimated.
+        assert!(plan_day(&CallTimes::default(), &[strip(60)]).is_none());
+        let mut missing = strip(60);
+        missing.minutes = None;
+        assert!(plan_day(&times, &[strip(60), missing]).is_none());
+    }
+
     use crate::people::{CastPatch, CrewPatch, LocationPatch};
     use crate::workspace::Workspace;
 

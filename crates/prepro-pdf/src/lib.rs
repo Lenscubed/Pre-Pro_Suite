@@ -364,11 +364,29 @@ pub fn contact_sheet(sheet: &ContactSheet, paper: Paper) -> Result<Vec<u8>> {
 
 /// One day's call sheet.
 pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
+    let plan = sheet.plan.as_ref();
+    // Lunch and wrap fall back to the times worked out from scene estimates.
+    let mut times = sheet.times.clone();
+    if let Some(p) = plan {
+        if times.lunch.trim().is_empty() {
+            times.lunch = p
+                .lunch
+                .as_ref()
+                .map(|l| format!("About {l}"))
+                .unwrap_or_default();
+        }
+        if times.wrap.trim().is_empty() {
+            times.wrap = format!("About {}", p.wrap);
+        }
+    }
     let scenes: Vec<_> = sheet
         .scenes
         .iter()
-        .map(|s| {
+        .enumerate()
+        .map(|(i, s)| {
             serde_json::json!({
+                "start": plan.and_then(|p| p.starts.get(i)).cloned().unwrap_or_default(),
+                "lunch": plan.filter(|p| p.lunch_before == Some(i)).and_then(|p| p.lunch.clone()),
                 "number": s.shown_number(),
                 "int_ext": s.int_ext.as_deref().unwrap_or(""),
                 "set": s.set,
@@ -392,8 +410,9 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
             sheet.day_count
         ),
         "date": sheet.date,
-        "times": sheet.times,
+        "times": times,
         "pages": pages(sheet.eighths),
+        "timed": plan.is_some(),
         "scenes": scenes,
         "banners": sheet.banners,
         "locations": sheet.locations,
@@ -882,6 +901,7 @@ mod tests {
             episode: None,
             cast_ids: vec![],
             synopsis: String::new(),
+            minutes: None,
         };
         let board = Board {
             days: vec![BoardDay {
@@ -943,6 +963,7 @@ mod tests {
             episode: None,
             cast_ids: vec![],
             synopsis: String::new(),
+            minutes: None,
         };
         let sheet = CallSheet {
             day: Uuid::new_v4(),
@@ -961,7 +982,13 @@ mod tests {
                 sunset: "4:52 PM".into(),
                 notes: "Closed set for scene 1.".into(),
             },
-            scenes: vec![strip],
+            scenes: vec![strip.clone(), strip],
+            plan: Some(prepro_core::DayPlan {
+                starts: vec!["8:00 AM".into(), "1:30 PM".into()],
+                lunch: Some("1:00 PM".into()),
+                lunch_before: Some(1),
+                wrap: "3:00 PM".into(),
+            }),
             banners: vec!["Company move".into()],
             eighths: 11,
             locations: vec![Location {
@@ -1039,6 +1066,7 @@ mod tests {
             episode: None,
             cast_ids: vec![],
             synopsis: String::new(),
+            minutes: None,
         };
         let shot = |n: &str, d: &str| Shot {
             id: Uuid::new_v4(),
@@ -1243,6 +1271,7 @@ mod tests {
             episode: None,
             cast_ids: vec![],
             synopsis: String::new(),
+            minutes: None,
         };
         let report = DailyReport {
             day: Uuid::new_v4(),

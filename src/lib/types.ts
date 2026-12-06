@@ -145,6 +145,8 @@ export interface SceneStrip {
   cast_ids: (number | null)[];
   /** The scene's one-line synopsis ("" when not set). */
   synopsis: string;
+  /** Estimated minutes to shoot it, if someone set one. */
+  minutes?: number | null;
 }
 
 /** Mirrors prepro_core::Episode: a script and its episode number ("" when not set). */
@@ -309,6 +311,8 @@ export interface CallSheet {
   needs: DayNeeds[];
   info: ProductionInfo;
   key_contacts: KeyContact[];
+  /** Scene times, lunch, and wrap from time estimates, when every scene has one and a call time is set. */
+  plan?: DayPlan | null;
 }
 
 /** Mirrors prepro_core::Frame: one storyboard picture for a shot, made by a person. */
@@ -704,4 +708,13 @@ export interface ImportReport {
   added: number;
   updated: number;
   skipped: number;
+}
+
+/** Mirrors prepro_core::DayPlan. */
+export interface DayPlan {
+  starts: string[];
+  lunch: string | null;
+  /** Index of the scene lunch comes right before. */
+  lunch_before: number | null;
+  wrap: string;
 }

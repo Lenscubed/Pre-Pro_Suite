@@ -53,7 +53,7 @@ pub mod workspace;
 pub use access::{Access, CrewRole, crew_roles};
 pub use board::{Board, BoardDay, BoardStrip, SceneStrip};
 pub use callsheet::{
-    CallSheet, CallTimes, CallTimesPatch, CastCall, CastCallPatch, CrewCall, DayNeeds,
+    CallSheet, CallTimes, CallTimesPatch, CastCall, CastCallPatch, CrewCall, DayNeeds, DayPlan,
 };
 pub use catalog::{Catalog, Element};
 pub use categories::{CategoryStyle, Marking, default_palette};

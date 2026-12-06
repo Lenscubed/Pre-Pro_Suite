@@ -18,6 +18,8 @@ use crate::workspace::Workspace;
 const PRODUCTION: &str = "production";
 const INFO: &str = "info";
 const SYNOPSES: &str = "synopses";
+/// Estimated shooting minutes per scene, by scene id.
+const ESTIMATES: &str = "estimates";
 
 /// The longest synopsis kept: a breakdown synopsis is one short line.
 pub const SYNOPSIS_MAX: usize = 160;
@@ -131,6 +133,24 @@ pub(crate) fn synopses(doc: &Doc) -> HashMap<String, String> {
         .collect()
 }
 
+/// Every scene's estimated shooting time in minutes, by scene id.
+pub(crate) fn estimates(doc: &Doc) -> HashMap<String, u32> {
+    let txn = doc.transact();
+    let Some(map) = txn.get_map(ESTIMATES) else {
+        return HashMap::new();
+    };
+    map.iter(&txn)
+        .filter_map(|(k, v)| match v {
+            Out::Any(Any::String(s)) => s
+                .parse::<u32>()
+                .ok()
+                .filter(|m| *m > 0)
+                .map(|m| (k.to_owned(), m)),
+            _ => None,
+        })
+        .collect()
+}
+
 impl Workspace {
     pub fn production_info(&self) -> ProductionInfo {
         info(self.catalog.doc())
@@ -196,6 +216,33 @@ impl Workspace {
             }
         }
         self.persist_catalog()
+    }
+
+    /// Sets (or, with `None` or 0, clears) how many minutes a scene should
+    /// take to shoot. Call sheets use these for scene times, lunch, and wrap.
+    pub fn set_estimate(&mut self, sid: &str, minutes: Option<u32>) -> Result<()> {
+        self.require(crate::project::DocumentKind::Stripboard)?;
+        if minutes.is_some_and(|m| m > 24 * 60) {
+            return Err(Error::Invalid("a scene can't take more than a day".into()));
+        }
+        let doc = self.catalog.doc();
+        let map = doc.get_or_insert_map(ESTIMATES);
+        {
+            let mut txn = doc.transact_mut();
+            match minutes.filter(|m| *m > 0) {
+                Some(m) => {
+                    map.insert(&mut txn, sid, m.to_string());
+                }
+                None => {
+                    map.remove(&mut txn, sid);
+                }
+            }
+        }
+        self.persist_catalog()
+    }
+
+    pub(crate) fn estimates(&self) -> HashMap<String, u32> {
+        estimates(self.catalog.doc())
     }
 
     pub(crate) fn synopses(&self) -> HashMap<String, String> {

@@ -90,20 +90,26 @@
 
 #section("Scenes")
 #if data.scenes.len() == 0 [#text(fill: luma(140))[None yet.]] else {
+  let timed = data.timed
+  let cols = (0.5in, 0.5in, 2fr, 1.6fr, 0.55in)
   table(
-    columns: (0.5in, 0.5in, 2fr, 1.6fr, 0.55in),
+    columns: if timed { (0.7in, ..cols) } else { cols },
     stroke: 0.4pt + luma(190),
     inset: 4.5pt,
-    table.header(..head("Scene", "I/E", "Set", "Cast", "Pages")),
+    table.header(..if timed { head("Start", "Scene", "I/E", "Set", "Cast", "Pages") } else { head("Scene", "I/E", "Set", "Cast", "Pages") }),
     ..data.scenes.map(s => {
       let c = rgb(s.color)
-      (
+      let lunch = if s.lunch != none {
+        (table.cell(fill: luma(240), text(8pt, s.lunch)), table.cell(colspan: 5, fill: luma(240), text(weight: "bold")[Lunch]))
+      } else { () }
+      let row = (
         table.cell(fill: c, text(weight: "bold", s.number)),
         table.cell(fill: c, s.int_ext),
         table.cell(fill: c)[#s.set #if s.time != "" [— #s.time] #if s.synopsis != "" [\ #text(8pt, style: "italic", s.synopsis)]],
         table.cell(fill: c, s.cast),
         table.cell(fill: c, align(right, s.pages)),
       )
+      if timed { lunch + (table.cell(fill: c, text(8pt, s.start)),) + row } else { row }
     }).flatten(),
   )
 }

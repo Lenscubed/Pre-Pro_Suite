@@ -290,10 +290,8 @@ pub fn replace_draft(doc: &Doc, parsed: &ParsedScript, rev: Option<&str>) -> Dra
                 prev_number = Some(number);
             }
             let same_words = before.is_some_and(|b| b.text == e.text);
-            if let Some(r) = before.and_then(|b| b.rev.clone()) {
-                if same_words {
-                    el.insert_attribute(&mut txn, "rev", r);
-                }
+            if let Some(r) = before.and_then(|b| b.rev.clone()).filter(|_| same_words) {
+                el.insert_attribute(&mut txn, "rev", r);
             }
             if !same_words && !e.text.trim().is_empty() {
                 out.changed += 1;

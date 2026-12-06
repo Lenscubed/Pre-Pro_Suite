@@ -107,7 +107,12 @@
         {#each timeFields as f}
           <label class="time" class:main={f.key === "crew_call"} title={f.hint}>
             <span>{f.label}</span>
-            <Cell value={sheet.times[f.key]} placeholder={f.placeholder} label={f.label} onsave={(v) => setTime(f.key, v)} />
+            <Cell
+              value={sheet.times[f.key]}
+              placeholder={f.key === "wrap" && sheet.plan ? `About ${sheet.plan.wrap}` : f.key === "lunch" && sheet.plan?.lunch ? `About ${sheet.plan.lunch}` : f.placeholder}
+              label={f.label}
+              onsave={(v) => setTime(f.key, v)}
+            />
           </label>
         {/each}
       </div>
@@ -144,9 +149,13 @@
 
       <section>
         <h3>Scenes</h3>
-        <ul class="scenes">
-          {#each sheet.scenes as s (s.sid)}
+        <ul class="scenes" class:timed={!!sheet.plan}>
+          {#each sheet.scenes as s, i (s.sid)}
+            {#if sheet.plan?.lunch && sheet.plan.lunch_before === i}
+              <li class="lunch"><b>{sheet.plan.lunch}</b><span class="strong">Lunch</span></li>
+            {/if}
             <li style:--strip={STRIP_KINDS[stripKind(s.int_ext, s.time)].color}>
+              {#if sheet.plan}<span class="start small" title="Estimated start, from the stripboard's time estimates">{sheet.plan.starts[i]}</span>{/if}
               <b>{sceneNum(s)}</b><span>{s.int_ext}</span><span class="strong">{s.set}{s.time ? ` · ${s.time}` : ""}</span><span class="small">{s.cast.join(", ")}</span><span>{formatPages(s.eighths)}</span>
             </li>
           {/each}
@@ -241,6 +250,10 @@
   .missing { color: var(--danger); font-size: 0.82rem; }
   .scenes { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
   .scenes li { display: grid; grid-template-columns: 2.5rem 3rem 1fr 1fr 3rem; gap: 0.4rem; align-items: center; background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 5px; padding: 0.35rem 0.5rem; font-size: 0.85rem; }
+  .scenes.timed li { grid-template-columns: 4.2rem 2.5rem 3rem 1fr 1fr 3rem; }
+  .scenes li.lunch { display: flex; gap: 0.4rem; background: var(--surface-2, #eef0f2); color: inherit; border-style: dashed; }
+  .scenes li.lunch b { width: 4.2rem; font-weight: 600; font-size: 0.78rem; }
+  .start { font-variant-numeric: tabular-nums; }
   .needs { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.5rem; }
   .need { border-left: 4px solid var(--c); padding: 0.2rem 0.6rem; font-size: 0.88rem; }
   .need .label { display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
