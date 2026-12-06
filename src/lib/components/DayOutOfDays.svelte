@@ -1,7 +1,7 @@
 <script lang="ts">
   import PageInfo from "./PageInfo.svelte";
   // Day out of days: which shoot days each cast member works, worked out
-  // from the stripboard. People can mark travel, hold and drop days.
+  // from the stripboard. People can mark travel, hold, and drop days.
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import { CODE_NAMES, MARK_CODE, WORK_CODES } from "$lib/dood";
@@ -97,7 +97,7 @@
             <th scope="col" title="Days they work">Work</th>
             <th scope="col" title="Days held: paid but not shooting">Hold</th>
             <th scope="col">Travel</th>
-            <th scope="col" title="Work, hold and travel days together">Total</th>
+            <th scope="col" title="Work, hold, and travel days together">Total</th>
             <th scope="col">Start</th>
             <th scope="col">Finish</th>
           </tr>

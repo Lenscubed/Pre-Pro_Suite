@@ -46,7 +46,7 @@ fn picture(bytes: &[u8]) -> Result<&'static str> {
     }
     image_mime(bytes).ok_or_else(|| {
         Error::Invalid(
-            "that file isn't a picture the app can show (use JPEG, PNG, WebP or GIF)".into(),
+            "that file isn't a picture the app can show (use JPEG, PNG, WebP, or GIF)".into(),
         )
     })
 }

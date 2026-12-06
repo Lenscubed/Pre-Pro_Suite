@@ -128,7 +128,7 @@ impl Workspace {
         }
         let mime = image_mime(bytes).ok_or_else(|| {
             Error::Invalid(
-                "that file isn't a picture the app can show (use JPEG, PNG, WebP or GIF)".into(),
+                "that file isn't a picture the app can show (use JPEG, PNG, WebP, or GIF)".into(),
             )
         })?;
         let blob = blobs::put(&self.project, bytes)?;

@@ -3,7 +3,7 @@
   import SheetButton from "./SheetButton.svelte";
   import { Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
-  // Cast, crew and locations: the contact details and real places that call
+  // Cast, crew, and locations: the contact details and real places that call
   // sheets need. Characters and sets come from the script; people fill in the rest.
   import { remote } from "$lib/remote.svelte";
   import { proOn } from "$lib/pro";
@@ -62,14 +62,14 @@
   const tabs = [
     { id: "cast", label: "Cast", explain: "Characters from your script and the actors playing them. The cast number is how call sheets refer to each character; the biggest part is 1." },
     { id: "crew", label: "Crew", explain: "Everyone working behind the camera. Their department and role show on every call sheet." },
-    { id: "locations", label: "Locations", explain: "Each set from your script and the real place you'll film it. Call sheets list the address, parking and nearest hospital." },
+    { id: "locations", label: "Locations", explain: "Each set from your script and the real place you'll film it. Call sheets list the address, parking, and nearest hospital." },
   ] as const;
 </script>
 
 <div class="view">
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
-    <h2>Cast, crew and locations</h2>
+    <h2>Cast, crew, and locations</h2>
     <PageInfo title="About {tabs.find((t) => t.id === current)?.label.toLowerCase()}"><p>{tabs.find((t) => t.id === current)?.explain}</p></PageInfo>
     <ImportButton kind={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} ondone={reloadAll} />
     <SheetButton table={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} />
@@ -149,7 +149,7 @@
         <p class="muted">No sets yet. Import a script; each set in its scene headings appears here.</p>
       {:else}
         <table>
-          <thead><tr><th>Set</th><th>Address</th><th>Contact</th><th>Phone</th><th>Parking</th><th>Nearest hospital</th>{#if packets}<th title="Your filming permit: number, status or who issued it">Permit</th><th>Getting there</th><th>Map link</th>{/if}<th>Scenes</th></tr></thead>
+          <thead><tr><th>Set</th><th>Address</th><th>Contact</th><th>Phone</th><th>Parking</th><th>Nearest hospital</th>{#if packets}<th title="Your filming permit: number, status, or who issued it">Permit</th><th>Getting there</th><th>Map link</th>{/if}<th>Scenes</th></tr></thead>
           <tbody>
             {#each locations as l (l.set)}
               <tr>

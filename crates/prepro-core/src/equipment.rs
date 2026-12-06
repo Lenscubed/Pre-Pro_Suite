@@ -169,7 +169,7 @@ impl Workspace {
             && !matches!(per, "day" | "week" | "flat")
         {
             return Err(Error::Invalid(format!(
-                "a rate is per day, week or flat, not \"{per}\""
+                "a rate is per day, week, or flat, not \"{per}\""
             )));
         }
         let doc = self.catalog.doc();

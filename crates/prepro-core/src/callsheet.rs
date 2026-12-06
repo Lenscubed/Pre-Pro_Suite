@@ -3,7 +3,7 @@
 //! Most of a call sheet is read from elsewhere: the day's scenes from the
 //! stripboard, who is in them from the script, addresses from locations,
 //! phone numbers from cast and crew. People type only what can't be known:
-//! call times, weather and notes. Those live in the stripboard document
+//! call times, weather, and notes. Those live in the stripboard document
 //! under "calls", one Y.Map per day.
 
 use std::collections::{BTreeMap, HashSet};

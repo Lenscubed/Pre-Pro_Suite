@@ -92,7 +92,7 @@
     </div>
     <button class="btn ghost small" onclick={onclose} aria-label="Close reference pictures"><X size={15} /></button>
   </header>
-  <p class="small muted">Photos, sketches or storyboard frames your team made. Everyone on the production sees them.</p>
+  <p class="small muted">Photos, sketches, or storyboard frames your team made. Everyone on the production sees them.</p>
 
   {#if list.length}
     <ul class="grid">

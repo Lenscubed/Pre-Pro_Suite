@@ -1,9 +1,9 @@
 <script lang="ts">
   import PageInfo from "./PageInfo.svelte";
   import Checks from "./Checks.svelte";
-  // Call sheets: one per shoot day. Scenes, cast, locations and what each
+  // Call sheets: one per shoot day. Scenes, cast, locations, and what each
   // department needs are filled in from the rest of the project; people type
-  // the call times, weather and notes.
+  // the call times, weather, and notes.
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import { STRIP_KINDS, dayLabel, formatPages, sceneNum, shortDate, stripKind } from "$lib/strips";
@@ -69,7 +69,7 @@
   <header class="bar">
     <button class="btn ghost" onclick={onback}>← Home</button>
     <h2>Call sheets</h2>
-    <PageInfo title="What is a call sheet?"><p>It tells everyone where to be and when, for one shoot day.</p><p>Scenes, cast and locations fill in from your stripboard and contacts. You add the times.</p></PageInfo>
+    <PageInfo title="What is a call sheet?"><p>It tells everyone where to be and when, for one shoot day.</p><p>Scenes, cast, and locations fill in from your stripboard and contacts. You add the times.</p></PageInfo>
     {#if days.length}
       <select class="field day-pick" bind:value={dayId} aria-label="Shoot day">
         {#each days as d (d.id)}<option value={d.id}>{dayLabel(d)}{shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}</option>{/each}

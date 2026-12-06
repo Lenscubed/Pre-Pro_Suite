@@ -1,4 +1,4 @@
-//! Cast, crew and locations: the details call sheets need beyond the script.
+//! Cast, crew, and locations: the details call sheets need beyond the script.
 //!
 //! These live in the catalog document next to the elements. A cast member is
 //! a cast element plus actor details; a location is a set name from the

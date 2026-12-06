@@ -219,7 +219,7 @@ function mockPicture(data: string): { blob: string; mime: string } {
   const bytes = fromBase64(data);
   if (bytes.length > 12 * 1024 * 1024) throw new Error("that picture is too big (over 12 MB)");
   const mime = imageMime(bytes);
-  if (!mime) throw new Error("that file isn't a picture the app can show (use JPEG, PNG, WebP or GIF)");
+  if (!mime) throw new Error("that file isn't a picture the app can show (use JPEG, PNG, WebP, or GIF)");
   const blob = `mock-${data.length}-${data.slice(-24)}`;
   need().blobs[blob] = `data:${mime};base64,${data}`;
   return { blob, mime };
@@ -1049,7 +1049,7 @@ export const mock = {
     if (patch.name !== undefined && !patch.name.trim()) throw new Error("an equipment row needs a name");
     checkDate(patch.pickup ?? "");
     checkDate(patch.return_date ?? "");
-    if (patch.rate_per !== undefined && !["day", "week", "flat"].includes(patch.rate_per)) throw new Error(`a rate is per day, week or flat, not "${patch.rate_per}"`);
+    if (patch.rate_per !== undefined && !["day", "week", "flat"].includes(patch.rate_per)) throw new Error(`a rate is per day, week, or flat, not "${patch.rate_per}"`);
     writeRecord(need().equipment, id, patch);
     return equipmentList();
   },
@@ -1228,7 +1228,7 @@ export const mock = {
     const bytes = fromBase64(data);
     if (bytes.length > 12 * 1024 * 1024) throw new Error("that picture is too big (over 12 MB)");
     const mime = imageMime(bytes);
-    if (!mime) throw new Error("that file isn't a picture the app can show (use JPEG, PNG, WebP or GIF)");
+    if (!mime) throw new Error("that file isn't a picture the app can show (use JPEG, PNG, WebP, or GIF)");
     const blob = `mock-${data.length}-${data.slice(-24)}`;
     need().blobs[blob] = `data:${mime};base64,${data}`;
     const key = uuid();

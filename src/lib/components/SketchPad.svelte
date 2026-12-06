@@ -1,6 +1,6 @@
 <script lang="ts">
   // A simple sketch pad for storyboard frames: a 16:9 page, a few pens, an
-  // eraser, undo and clear. Works with a mouse, a finger or a stylus (pen
+  // eraser, undo, and clear. Works with a mouse, a finger or a stylus (pen
   // pressure makes lines thicker). Saves a PNG; nothing is drawn for you.
   import { Brush, Eraser, Undo2, Trash2, Check } from "@lucide/svelte";
   import { onMount } from "svelte";

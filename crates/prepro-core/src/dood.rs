@@ -78,7 +78,7 @@ pub struct DoodRow {
     pub work: u32,
     pub hold: u32,
     pub travel: u32,
-    /// Work, hold and travel days together: the days to pay or plan for.
+    /// Work, hold, and travel days together: the days to pay or plan for.
     pub total: u32,
     /// Date of the first and last day they work or travel; empty if unset.
     pub start: String,

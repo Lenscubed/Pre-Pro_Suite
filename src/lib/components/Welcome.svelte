@@ -164,7 +164,7 @@
     <form class="card new" onsubmit={join}>
       <h2>Open a shared project</h2>
       <p class="muted small">
-        Pick the folder your crew shares through Dropbox, Google Drive, Syncthing or similar.
+        Pick the folder your crew shares through Dropbox, Google Drive, Syncthing, or similar.
       </p>
       <div class="where">
         <span>Shared folder</span>

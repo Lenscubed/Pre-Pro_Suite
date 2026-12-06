@@ -40,7 +40,7 @@
 
 #block(above: 12pt, below: 4pt, text(11pt, weight: "bold")[Crew])
 #if data.departments.len() == 0 [
-  #text(fill: luma(140))[No crew yet. Add people under Cast, crew and locations.]
+  #text(fill: luma(140))[No crew yet. Add people under Cast, crew, and locations.]
 ]
 #for d in data.departments [
   #block(above: 8pt, below: 3pt, text(8pt, weight: "bold", tracking: 0.06em, fill: luma(80), upper(d.name)))

@@ -33,7 +33,7 @@
 </script>
 
 {#if inDesktopApp}
-  <button class="btn sheet" onclick={() => (open = true)} title="Save as a spreadsheet for Excel, Google Sheets or other tools">
+  <button class="btn sheet" onclick={() => (open = true)} title="Save as a spreadsheet for Excel, Google Sheets, or other tools">
     <FileSpreadsheet size={15} aria-hidden="true" /> Spreadsheet
   </button>
   {#if status && !open}<span class="small" class:error={failed} role="status">{status}</span>{/if}
@@ -41,7 +41,7 @@
 
 {#if open}
   <Modal title="Save as a spreadsheet" icon={FileSpreadsheet} onclose={() => (open = false)}>
-    <p class="small muted">Opens in Excel, Google Sheets, Numbers and most scheduling tools.</p>
+    <p class="small muted">Opens in Excel, Google Sheets, Numbers, and most scheduling tools.</p>
     <div class="choices">
       <button class="btn" onclick={() => save("csv", table, name)}>{name} as CSV</button>
       <button class="btn" onclick={() => save("xlsx", table, name)}>{name} as Excel</button>

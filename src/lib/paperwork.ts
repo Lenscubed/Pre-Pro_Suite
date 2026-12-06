@@ -14,16 +14,16 @@ export interface PaperworkCard {
 }
 
 export const PAPERWORK: PaperworkCard[] = [
-  { key: "script", title: "Script", explains: "Your screenplay. Import it and the app finds the props, cast and more for you to confirm.", accent: "#0090ff", phase: 1, ready: true },
+  { key: "script", title: "Script", explains: "Your screenplay. Import it and the app finds the props, cast, and more for you to review.", accent: "#0090ff", phase: 1, ready: true },
   { key: "breakdown", title: "Breakdown sheets", explains: "One page per scene listing everything it needs, color-coded by department.", accent: "#e5484d", phase: 1, ready: true },
-  { key: "departments", title: "Department lists", explains: "Props, wardrobe, makeup and more, each as its own list that updates from the script.", accent: "#8e4ec6", phase: 1, ready: true },
+  { key: "departments", title: "Department lists", explains: "Props, wardrobe, makeup, and more, each as its own list that updates from the script.", accent: "#8e4ec6", phase: 1, ready: true },
   { key: "stripboard", title: "Stripboard", explains: "Drag colored scene strips into shoot days to build the shooting schedule.", accent: "#f76b15", phase: 2, ready: true },
-  { key: "shot_list", title: "Shot list", explains: "Every planned shot per scene: size, angle, movement and lens.", accent: "#12a594", phase: 2, ready: true },
-  { key: "equipment", title: "Equipment", explains: "Gear each department needs, with quantities, vendors and rental dates.", accent: "#3e63dd", phase: 2, ready: true },
-  { key: "call_sheets", title: "Call sheets", explains: "Tells everyone where to be and when, for one shoot day.", accent: "#46a758", phase: 2, ready: true },
-  { key: "people", title: "Cast, crew and locations", explains: "Actors, crew contacts and the real places you film, for call sheets.", accent: "#ffc53d", phase: 2, ready: true },
-  { key: "day_out_of_days", title: "Day out of days", explains: "Which shoot days each actor works, travels or is on hold. Fills in from the stripboard.", accent: "#d6409f", phase: 4, ready: true, pro: "day_out_of_days" },
-  { key: "daily_report", title: "Production reports", explains: "The end-of-day record of each shoot day: what got shot, actual times, delays and notes.", accent: "#12a594", phase: 5, ready: true, pro: "daily_report" },
+  { key: "shot_list", title: "Shot list", explains: "Every planned shot per scene: size, angle, movement, and lens.", accent: "#12a594", phase: 2, ready: true },
+  { key: "equipment", title: "Equipment", explains: "Gear each department needs, with quantities, vendors, and rental dates.", accent: "#3e63dd", phase: 2, ready: true },
+  { key: "call_sheets", title: "Call sheets", explains: "Tells everyone where to be and when, one for each shoot day.", accent: "#46a758", phase: 2, ready: true },
+  { key: "people", title: "Cast, crew, and locations", explains: "Actors, crew contacts, and the real places you film, for call sheets.", accent: "#ffc53d", phase: 2, ready: true },
+  { key: "day_out_of_days", title: "Day out of days", explains: "Which shoot days each actor works, travels, or is on hold. Fills in from the stripboard.", accent: "#d6409f", phase: 4, ready: true, pro: "day_out_of_days" },
+  { key: "daily_report", title: "Production reports", explains: "The end-of-day record of each shoot day: what got shot, actual times, delays, and notes.", accent: "#12a594", phase: 5, ready: true, pro: "daily_report" },
   { key: "storyboards", title: "Storyboards", explains: "Drawings or photos for each shot, linked to the shot list.", accent: "#e93d82", phase: 4, ready: true },
 ];
 
@@ -38,7 +38,7 @@ export function nextSteps(elementTotal: number, scripts: number, shootDays = 0):
     { title: "Create your project", detail: "Done. Everything lives in one folder you can back up or copy.", done: true },
     {
       title: "Add your script",
-      detail: scripts ? "Imported. Open it from the Script card to keep writing." : "Import a script (Final Draft, Fountain, PDF or Word) from the Script card.",
+      detail: scripts ? "Imported. Open it from the Script card to keep writing." : "Import a script (Final Draft, Fountain, PDF, or Word) from the Script card.",
       done: scripts > 0,
     },
     {
@@ -51,14 +51,14 @@ export function nextSteps(elementTotal: number, scripts: number, shootDays = 0):
       detail:
         elementTotal > 0
           ? `${elementTotal} element${elementTotal === 1 ? "" : "s"} so far. Add more by hand any time.`
-          : "Add props, costumes and other elements by hand below.",
+          : "Add props, costumes, and other elements by hand below.",
       done: elementTotal > 0,
     },
     {
       title: "Schedule your shoot",
       detail: shootDays
         ? `${shootDays} shoot day${shootDays === 1 ? "" : "s"} planned. Keep dragging scenes onto days on the Stripboard.`
-        : "Open the Stripboard, add shoot days and drag scenes onto them.",
+        : "Open the Stripboard, add shoot days, and drag scenes onto them.",
       done: shootDays > 0,
     },
     {

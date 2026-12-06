@@ -99,7 +99,7 @@
       <label class="synopsis">
         <span>Synopsis</span>
         <input class="field" value={scene.synopsis} maxlength="160" placeholder="One line on what happens, in your words"
-          title="A short description that shows on this sheet, the stripboard and call sheets"
+          title="A short description that shows on this sheet, the stripboard, and call sheets"
           onchange={(e) => saveSynopsis(scene.sid, e.currentTarget.value)}
           onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
       </label>

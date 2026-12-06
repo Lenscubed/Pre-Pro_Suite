@@ -75,7 +75,7 @@
   <div class="head">
     <div>
       <h2>Catalog</h2>
-      <p class="muted small">Every prop, costume, vehicle and more, listed once and shared by every sheet.</p>
+      <p class="muted small">Every prop, costume, vehicle, and more, listed once and shared by every sheet.</p>
     </div>
     <input class="field search" type="search" placeholder="Search elements" bind:value={query} aria-label="Search elements" />
   </div>

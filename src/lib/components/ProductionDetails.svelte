@@ -44,7 +44,7 @@
   }
 
   const fields: { key: keyof ProductionInfo; label: string; placeholder: string }[] = [
-    { key: "company", label: "Company", placeholder: "Production company, school or crew name" },
+    { key: "company", label: "Company", placeholder: "Production company, school, or crew name" },
     { key: "address", label: "Office address", placeholder: "Where paperwork and questions go" },
     { key: "phone", label: "Office phone", placeholder: "Phone" },
     { key: "email", label: "Office email", placeholder: "Email" },
@@ -75,7 +75,7 @@
     {:else}
       <p class="small muted">None yet.</p>
     {/if}
-    <p class="small muted">Taken from the Crew list: producer, director, production manager, 1st AD and location manager.</p>
+    <p class="small muted">Taken from the Crew list: producer, director, production manager, 1st AD, and location manager.</p>
   </Modal>
 {/if}
 

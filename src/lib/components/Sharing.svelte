@@ -79,7 +79,7 @@
   const OPTIONS = [
     { key: "host", icon: Laptop, title: "Host here", line: "This computer is the server. Best on the same Wi-Fi." },
     { key: "server", icon: Server, title: "Your own server", line: "For crews in different places." },
-    { key: "folder", icon: Folder, title: "Shared folder", line: "Dropbox, Drive, Syncthing and so on. No server." },
+    { key: "folder", icon: Folder, title: "Shared folder", line: "Dropbox, Drive, Syncthing, and so on. No server." },
   ] as const;
 
   const onServer = $derived(!!server?.url);
@@ -191,7 +191,7 @@
   </Modal>
 {:else if choice === "folder"}
   <Modal title="Share through a folder" icon={Folder} onclose={() => (choice = null)}>
-    <p class="small">Pick a folder that your sync app (Dropbox, Google Drive, OneDrive, Nextcloud or Syncthing) keeps on every computer. Changes arrive as fast as that app copies them, usually within a minute.</p>
+    <p class="small">Pick a folder that your sync app (Dropbox, Google Drive, OneDrive, Nextcloud, or Syncthing) keeps on every computer. Changes arrive as fast as that app copies them, usually within a minute.</p>
     <p class="small muted">Everyone with the folder can change everything. On Linux, Google Drive needs a tool such as rclone.</p>
     <div><button class="btn primary" onclick={share} disabled={busy || !inDesktopApp} title={inDesktopApp ? "" : "Needs the desktop app"}>{busy ? "Connecting…" : "Choose a folder…"}</button></div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}

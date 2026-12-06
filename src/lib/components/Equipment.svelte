@@ -15,7 +15,7 @@
   let { palette, onback, costs = false }: {
     palette: CategoryStyle[];
     onback: () => void;
-    /** The "Equipment costs" pro tool is on: rates, days and totals. */
+    /** The "Equipment costs" pro tool is on: rates, days, and totals. */
     costs?: boolean;
   } = $props();
 
@@ -114,7 +114,7 @@
   </div>
 
   {#if items.length === 0}
-    <div class="card empty"><p class="muted">No equipment yet. Add items above, or pull in props, wardrobe and more from the breakdown.</p></div>
+    <div class="card empty"><p class="muted">No equipment yet. Add items above, or pull in props, wardrobe, and more from the breakdown.</p></div>
   {/if}
 
   {#each groups as g (g.department)}

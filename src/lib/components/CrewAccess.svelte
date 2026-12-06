@@ -112,7 +112,7 @@
           <button class="btn ghost small icon-btn" title="Copy {m.name}'s invite link" aria-label="Copy {m.name}'s invite link" onclick={() => copy(m)}>
             {#if copied === m.id}<Check size={16} />{:else}<Link size={16} />{/if}
           </button>
-          <button class="btn ghost small icon-btn" title="Role, access and link" aria-label="Settings for {m.name}" onclick={() => { editing = m.id; confirmRemove = ""; }}>
+          <button class="btn ghost small icon-btn" title="Role, access, and link" aria-label="Settings for {m.name}" onclick={() => { editing = m.id; confirmRemove = ""; }}>
             <SlidersHorizontal size={16} />
           </button>
         </li>

@@ -30,7 +30,7 @@
   const missing = $derived(shown.filter((c) => c.severity === "missing"));
   const where: Record<Clash["fix_in"], string> = {
     stripboard: "Stripboard",
-    people: "Cast, crew and locations",
+    people: "Cast, crew, and locations",
     equipment: "Equipment",
   };
 </script>

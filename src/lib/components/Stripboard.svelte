@@ -4,7 +4,7 @@
   import PageInfo from "./PageInfo.svelte";
   import Checks from "./Checks.svelte";
   // The stripboard: the shooting schedule built by dragging scene strips onto
-  // shoot days. Strips come from the script; days, order and banners are typed
+  // shoot days. Strips come from the script; days, order, and banners are typed
   // by people. Every drag has a keyboard/mouse alternative ("Move to…").
   import { remote } from "$lib/remote.svelte";
   import RestWarnings from "./RestWarnings.svelte";

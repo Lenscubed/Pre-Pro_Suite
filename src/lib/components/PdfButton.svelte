@@ -7,7 +7,7 @@
   import { prefs } from "$lib/prefs.svelte";
   import type { Paper } from "$lib/types";
 
-  let { name, title = "Save every page as a PDF you can print, email or share", write, what = "", quiet = false }: {
+  let { name, title = "Save every page as a PDF you can print, email, or share", write, what = "", quiet = false }: {
     /** Suggested file name, without .pdf. */
     name: string;
     title?: string;
