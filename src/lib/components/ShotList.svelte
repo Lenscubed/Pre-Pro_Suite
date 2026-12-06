@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
   // The shot list: the shots you plan for each scene. You type every shot;
   // the app only numbers them (1A, 1B…) and keeps them with their scene.
@@ -90,7 +91,7 @@
                   <PictureButton target="shot:{x.id}" title="Shot {x.number}" />
                   <button class="btn ghost small" disabled={i === 0} aria-label="Move shot {x.number} up" onclick={() => run(api.moveShot(x.id, i - 1))}>↑</button>
                   <button class="btn ghost small" disabled={i === s.shots.length - 1} aria-label="Move shot {x.number} down" onclick={() => run(api.moveShot(x.id, i + 1))}>↓</button>
-                  <button class="btn ghost small" aria-label="Remove shot {x.number}" onclick={() => run(api.removeShot(x.id))}>✕</button>
+                  <button class="btn ghost small" aria-label="Remove shot {x.number}" onclick={() => run(api.removeShot(x.id))}><Trash2 size={15} /></button>
                 </td>
               </tr>
             {/each}

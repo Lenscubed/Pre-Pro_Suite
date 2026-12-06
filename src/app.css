@@ -97,3 +97,5 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bar > h2 { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .bar > h2:not(:has(+ .info)), .bar > .info { margin-right: auto; }
 .bar > .btn, .bar .pdf { white-space: nowrap; }
+
+.btn svg { vertical-align: -0.18em; flex: none; }

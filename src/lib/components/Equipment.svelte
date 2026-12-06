@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
   // Equipment lists: the gear each department needs, with quantities, vendors
   // and rental dates. Start from the breakdown or type rows by hand.
@@ -138,7 +139,7 @@
                 <td><Cell value={i.cost} placeholder="Cost" label="Cost of {i.name}" width="5rem" onsave={(v) => save(i, { cost: v })} /></td>
               {/if}
               <td><Cell value={i.notes} placeholder="Notes" label="Notes for {i.name}" onsave={(v) => save(i, { notes: v })} /></td>
-              <td><button class="btn ghost small" aria-label="Remove {i.name}" onclick={() => run(api.removeEquipment(i.id))}>✕</button></td>
+              <td><button class="btn ghost small" aria-label="Remove {i.name}" onclick={() => run(api.removeEquipment(i.id))}><Trash2 size={15} /></button></td>
             </tr>
           {/each}
         </tbody>

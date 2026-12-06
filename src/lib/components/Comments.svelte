@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { X } from "@lucide/svelte";
   // A comment thread on one thing: a scene, a shoot day, a shot. Anyone on
   // the production can comment, even people who can only view.
   import { onMount } from "svelte";
@@ -100,7 +101,7 @@
       <p class="eyebrow">Comments</p>
       <h3>{title}</h3>
     </div>
-    <button class="btn ghost small" onclick={onclose} aria-label="Close comments">✕</button>
+    <button class="btn ghost small" onclick={onclose} aria-label="Close comments"><X size={15} /></button>
   </header>
 
   {#if !open.length && !resolved.length}

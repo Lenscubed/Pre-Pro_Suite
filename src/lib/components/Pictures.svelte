@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { X } from "@lucide/svelte";
   // Reference pictures for one shot, element or location: photos, sketches
   // and storyboard frames people made. Anyone on the production can add
   // them, like comments.
@@ -89,7 +90,7 @@
       <p class="eyebrow">Reference pictures</p>
       <h3>{title}</h3>
     </div>
-    <button class="btn ghost small" onclick={onclose} aria-label="Close reference pictures">✕</button>
+    <button class="btn ghost small" onclick={onclose} aria-label="Close reference pictures"><X size={15} /></button>
   </header>
   <p class="small muted">Photos, sketches or storyboard frames your team made. Everyone on the production sees them.</p>
 

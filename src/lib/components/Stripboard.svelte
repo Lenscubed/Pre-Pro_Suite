@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
   // The stripboard: the shooting schedule built by dragging scene strips onto
   // shoot days. Strips come from the script; days, order and banners are typed
@@ -199,7 +200,7 @@
             {/if}
             <button class="btn ghost small" disabled={n === 0} onclick={() => run(api.moveShootDay(d.id, n - 1))} aria-label="Move {dayLabel(d)} earlier">↑</button>
             <button class="btn ghost small" disabled={n === board.days.length - 1} onclick={() => run(api.moveShootDay(d.id, n + 1))} aria-label="Move {dayLabel(d)} later">↓</button>
-            <button class="btn ghost small" onclick={() => removeDay(d)} aria-label="Remove {dayLabel(d)}">✕</button>
+            <button class="btn ghost small" onclick={() => removeDay(d)} aria-label="Remove {dayLabel(d)}"><Trash2 size={15} /></button>
           </header>
           <input class="field notes" placeholder="Notes for this day (optional)" value={d.notes} aria-label="Notes for {dayLabel(d)}" onchange={(e) => setNotes(d, (e.currentTarget as HTMLInputElement).value)} />
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -212,7 +213,7 @@
                 <li class="banner" class:missing={s.kind === "missing"} class:gap-before={drop?.day === d.id && drop.index === i} ondragover={(e) => dragOverRow(e, d.id, i)} ondrop={dropHere}>
                   {#if s.kind === "banner"}
                     <span>{s.text}</span>
-                    <button class="btn ghost small" onclick={() => run(api.removeBanner(d.id, i))} aria-label="Remove banner {s.text}">✕</button>
+                    <button class="btn ghost small" onclick={() => run(api.removeBanner(d.id, i))} aria-label="Remove banner {s.text}"><Trash2 size={15} /></button>
                   {:else}
                     <span>A scene here was deleted from the script.</span>
                     <button class="btn ghost small" onclick={() => run(api.moveStrip(s.sid, null, 0))}>Clear</button>
