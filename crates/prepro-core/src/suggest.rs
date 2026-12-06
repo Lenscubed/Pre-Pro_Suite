@@ -16,7 +16,7 @@ use std::collections::HashSet;
 use crate::catalog::Element;
 use crate::fountain::ElementKind;
 use crate::lexicon;
-use crate::script::{Block, Placement, Tag, TagStatus, cue_name, rejected_key, utf16_len};
+use crate::script::{Block, Placement, Tag, TagStatus, cue_name, rejected_names, utf16_len};
 
 /// Words that are screenplay shorthand, not things to break down.
 const NOT_ELEMENTS: &[&str] = &[
@@ -141,6 +141,7 @@ pub fn suggest(
         .filter(|n| !n.is_empty())
         .collect();
 
+    let rejected = rejected_names(rejected);
     let mut out = Vec::new();
     for (i, b) in blocks.iter().enumerate() {
         let taken: Vec<(u32, u32)> = b
@@ -161,7 +162,7 @@ pub fn suggest(
             if len == 0 || taken.iter().any(overlaps) || mine.iter().any(overlaps) {
                 return;
             }
-            if rejected.contains(&rejected_key(category, name)) {
+            if rejected.contains(&name.trim().to_lowercase()) {
                 return;
             }
             mine.push((start, end));
@@ -352,7 +353,7 @@ fn caps_runs(text: &str) -> Vec<(usize, String)> {
 mod tests {
     use super::*;
     use crate::fountain;
-    use crate::script::{blocks, new_doc, place_tags, write};
+    use crate::script::{blocks, new_doc, place_tags, rejected_key, write};
     use uuid::Uuid;
 
     fn doc(src: &str) -> yrs::Doc {
@@ -406,6 +407,10 @@ mod tests {
         };
         let p = suggest(&blocks(&d), std::slice::from_ref(&lantern), &rejected);
         assert!(!names(&p).contains(&("sound_music".into(), "BARKS".into())));
+        // Turned down once means turned down, whatever category offered it.
+        let as_prop: HashSet<String> = [rejected_key("props", "barks")].into();
+        let again = suggest(&blocks(&d), &[], &as_prop);
+        assert!(!again.iter().any(|p| p.tag.name.eq_ignore_ascii_case("barks")));
         let hands = p.iter().find(|p| p.tag.name == "hands").unwrap();
         assert_eq!(hands.tag.element, Some(lantern.id.to_string()));
 

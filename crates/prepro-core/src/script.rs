@@ -286,6 +286,15 @@ pub fn rejected_key(category: &str, name: &str) -> String {
     format!("{}|{}", category, name.trim().to_lowercase())
 }
 
+/// The names in a set of `category|name` rejections, lowercased: once a person
+/// turns down a phrase, no suggester offers it again under any category.
+pub fn rejected_names(rejected: &HashSet<String>) -> HashSet<String> {
+    rejected
+        .iter()
+        .map(|k| k.split_once('|').map_or(k.as_str(), |(_, n)| n).to_owned())
+        .collect()
+}
+
 /// The `category|name` pairs people rejected in this script.
 pub fn rejected(doc: &Doc) -> HashSet<String> {
     let map = doc.get_or_insert_map(REJECTED);

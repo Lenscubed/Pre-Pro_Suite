@@ -13,7 +13,7 @@ use yrs::{ReadTxn, Transact};
 use crate::error::Result;
 use crate::fountain::ElementKind;
 use crate::lexicon;
-use crate::script::{self, Placement, Tag, TagStatus, rejected_key, utf16_len};
+use crate::script::{self, Placement, Tag, TagStatus, utf16_len};
 use crate::suggest::catalog_match;
 use crate::workspace::Workspace;
 
@@ -123,7 +123,7 @@ impl Workspace {
         let catalog = self.catalog.elements();
         let doc = self.script(id)?;
         let blocks = script::blocks(doc);
-        let rejected = script::rejected(doc);
+        let rejected = script::rejected_names(&script::rejected(doc));
         let mut placements: Vec<Placement> = Vec::new();
         for l in labels {
             let p = &l.phrase;
@@ -131,7 +131,7 @@ impl Workspace {
                 continue;
             };
             if !allowed.contains(&l.category)
-                || rejected.contains(&rejected_key(&l.category, &p.name))
+                || rejected.contains(&p.name.trim().to_lowercase())
             {
                 continue;
             }

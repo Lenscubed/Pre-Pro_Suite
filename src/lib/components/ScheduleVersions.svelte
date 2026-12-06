@@ -51,7 +51,21 @@
   function use(id: string) {
     compare = null;
     comparing = null;
-    void act(api.switchScheduleVersion(id), (b) => onboard(b));
+    void act(api.switchScheduleVersion(id), (b) => {
+      onboard(b);
+      open = false;
+    });
+  }
+
+  // Clicking anywhere else (or Escape) closes the menu.
+  let toggle = $state<HTMLElement>();
+  let panel = $state<HTMLElement>();
+  function outside(e: PointerEvent) {
+    const t = e.target as Node;
+    if (open && !toggle?.contains(t) && !panel?.contains(t)) open = false;
+  }
+  function onkey(e: KeyboardEvent) {
+    if (open && e.key === "Escape") open = false;
   }
 
   function toggleCompare(id: string) {
@@ -86,14 +100,16 @@
   const savedText = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 </script>
 
+<svelte:window onpointerdown={outside} onkeydown={onkey} />
+
 {#if on && data}
-  <button class="btn ghost" aria-expanded={open} onclick={() => (open = !open)} title="Other versions of the schedule, like a rain plan">
+  <button bind:this={toggle} class="btn ghost" aria-expanded={open} onclick={() => (open = !open)} title="Other versions of the schedule, like a rain plan">
     Version: <b>{data.current}</b> ▾
   </button>
 {/if}
 
 {#if on && data && open}
-  <section class="versions card" aria-label="Schedule versions">
+  <section bind:this={panel} class="versions card" aria-label="Schedule versions">
     <p class="small muted">
       Keep other schedules here, like a rain plan. Switching saves the one you leave, so nothing is lost.
     </p>
