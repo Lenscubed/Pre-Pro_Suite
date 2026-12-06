@@ -2,7 +2,6 @@
   import { api, errorText, inDesktopApp } from "$lib/api";
   import UpdateButton from "./UpdateButton.svelte";
   import type { InviteInfo, ProjectSummary, SharedProject } from "$lib/types";
-  import { DEFAULT_PALETTE } from "$lib/mock";
   import { forgetProduction, openedAgo, recentProductions, type RecentProduction } from "$lib/recent";
   import { PRODUCTION_ICONS, lookOf } from "$lib/productionLook";
   import { FilePlus2, FolderOpen, FolderSync, Link2, X } from "@lucide/svelte";
@@ -140,11 +139,7 @@
 
 <main class="welcome">
   <div class="update"><UpdateButton /></div>
-  <div class="strips" aria-hidden="true">
-    {#each DEFAULT_PALETTE.slice(0, 8) as c, i}
-      <span style:background={c.color} style:animation-delay="{i * 60}ms"></span>
-    {/each}
-  </div>
+  <img class="logo" src="/app-logo.svg" alt="" width="132" height="132" />
 
   <h1>Pre-Pro Suite</h1>
   <p class="muted tagline">Your production paperwork, linked together. You make the film; we handle the forms.</p>
@@ -282,12 +277,9 @@
   }
   h1 { font-size: 2.8rem; }
   .tagline { max-width: 34rem; font-size: 1.1rem; }
-  .strips { display: flex; gap: 6px; margin-bottom: 0.5rem; }
-  .strips span {
-    width: 14px; height: 54px; border-radius: 7px;
-    animation: rise 0.5s cubic-bezier(.2,.9,.3,1.4) both;
-  }
-  @keyframes rise { from { transform: translateY(14px) scaleY(0.4); opacity: 0; } }
+  .logo { margin-bottom: -0.5rem; animation: rise 0.5s cubic-bezier(.2,.9,.3,1.4) both; }
+  @keyframes rise { from { transform: translateY(14px) scale(0.85); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .logo { animation: none; } }
   .actions { display: flex; gap: 0.6rem; justify-content: center; margin-top: 0.5rem; }
   .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 11.5rem)); gap: 0.8rem; margin-top: 0.8rem; }
   .tile {
