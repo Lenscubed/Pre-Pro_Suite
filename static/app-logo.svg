@@ -2,6 +2,7 @@
   <!-- The app icon for use inside the app: its dark outlines are cut out,
        so the page shows through around and between the documents. -->
   <defs>
+    <clipPath id="ear"><path d="M224 70 V144 Q224 160 208 160 H130 V70 Z"/></clipPath>
     <mask id="m0" maskUnits="userSpaceOnUse" x="-100" y="-100" width="712" height="712">
       <rect x="-100" y="-100" width="712" height="712" fill="#fff"/>
   <g transform="rotate(-16 140 300)">
@@ -30,7 +31,7 @@
   <!-- middle: screenplay, straight, dog-eared top-left corner -->
   <g>
     <path d="M224 116 H316 Q332 116 332 132 V384 Q332 400 316 400 H196 Q180 400 180 384 V160 Z" fill="#0090ff" stroke="#0090ff" stroke-width="22" stroke-linejoin="round"/>
-    <path d="M224 116 V144 Q224 160 208 160 H180 Z" fill="#7cc4ff"/>
+    <path d="M224 116 V144 Q224 160 208 160 H180 Z" fill="#7cc4ff" stroke="#7cc4ff" stroke-width="22" stroke-linejoin="round" clip-path="url(#ear)"/>
     <rect x="236" y="168" width="52" height="16" rx="8" fill="#fff"/>
     <rect x="222" y="200" width="88" height="16" rx="8" fill="#fff"/>
     <rect x="236" y="258" width="52" height="16" rx="8" fill="#fff"/>
