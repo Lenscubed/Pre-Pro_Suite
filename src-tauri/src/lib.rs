@@ -199,6 +199,23 @@ fn import_script(
     with_ws(&state, |ws| ws.import_script(&source, &fallback))
 }
 
+/// Imports a PDF or Word script, sent as base64 bytes.
+#[tauri::command]
+fn import_script_file(
+    state: State<AppState>,
+    data: String,
+    file_name: String,
+) -> CmdResult<ImportResult> {
+    let bytes = B64
+        .decode(data)
+        .map_err(|_| "that file arrived damaged; try again".to_string())?;
+    let fallback = file_name
+        .rsplit_once('.')
+        .map_or(file_name.as_str(), |(stem, _)| stem)
+        .to_owned();
+    with_ws(&state, |ws| ws.import_script_file(&bytes, &fallback))
+}
+
 /// The script as one base64 Yjs update, for the editor to load.
 #[tauri::command]
 fn doc_state(state: State<AppState>, id: String) -> CmdResult<String> {
@@ -1060,6 +1077,7 @@ pub fn run() {
             export_equipment_pdf,
             export_spreadsheet,
             export_fdx,
+            import_script_file,
             prepare_list_import,
             import_list,
             sync::sync_status,

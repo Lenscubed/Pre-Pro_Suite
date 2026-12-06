@@ -18,6 +18,7 @@
   import { onMount, untrack } from "svelte";
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
+  import { toBase64 } from "$lib/base64";
   import { PAPERWORK, nextSteps } from "$lib/paperwork";
   import { proOn } from "$lib/pro";
   import { prefs } from "$lib/prefs.svelte";
@@ -61,7 +62,11 @@
     importing = true;
     error = "";
     try {
-      const r = await api.importScript(await file.text(), file.name);
+      const ext = file.name.toLowerCase().split(".").pop() ?? "";
+      if (ext === "doc") throw new Error("open it in Word and save it as .docx first");
+      const r = ext === "pdf" || ext === "docx"
+        ? await api.importScriptFile(toBase64(new Uint8Array(await file.arrayBuffer())), file.name)
+        : await api.importScript(await file.text(), file.name);
       await refresh();
       onnav({ kind: "script", doc: r.document });
     } catch (err) {
@@ -157,7 +162,7 @@
               <button class="btn small" onclick={() => fileInput?.click()} disabled={importing}>
                 {importing ? "Importing…" : scripts.length ? "Import another" : "Import a script…"}
               </button>
-              <input bind:this={fileInput} type="file" accept=".fountain,.spmd,.txt,.fdx,text/plain" onchange={importFile} hidden />
+              <input bind:this={fileInput} type="file" accept=".fountain,.spmd,.txt,.fdx,.pdf,.docx,.doc,text/plain" onchange={importFile} hidden />
             </div>
           </PaperworkCard>
         {:else if card.key === "breakdown"}

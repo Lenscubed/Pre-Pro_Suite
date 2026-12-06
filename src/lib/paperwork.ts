@@ -38,7 +38,7 @@ export function nextSteps(elementTotal: number, scripts: number, shootDays = 0):
     { title: "Create your project", detail: "Done. Everything lives in one folder you can back up or copy.", done: true },
     {
       title: "Add your script",
-      detail: scripts ? "Imported. Open it from the Script card to keep writing." : "Import a Fountain (.fountain) or Final Draft (.fdx) script from the Script card.",
+      detail: scripts ? "Imported. Open it from the Script card to keep writing." : "Import a script (Final Draft, Fountain, PDF or Word) from the Script card.",
       done: scripts > 0,
     },
     {

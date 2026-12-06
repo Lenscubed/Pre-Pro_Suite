@@ -16,7 +16,7 @@ use crate::index::Index;
 use crate::project::{DocumentKind, DocumentMeta, Project};
 use crate::script::{self, Scene};
 use crate::stripboard::Stripboard;
-use crate::{fdx, fountain, suggest};
+use crate::{docx, fdx, fountain, pdf, suggest};
 
 pub struct Workspace {
     pub(crate) project: Project,
@@ -262,6 +262,36 @@ impl Workspace {
         } else {
             fountain::parse(source)
         };
+        self.import_parsed(parsed, fallback_title)
+    }
+
+    /// Imports a script file of any kind we read: Fountain or plain text,
+    /// Final Draft, PDF or Word.
+    pub fn import_script_file(
+        &mut self,
+        bytes: &[u8],
+        fallback_title: &str,
+    ) -> Result<ImportResult> {
+        self.require(DocumentKind::Script)?;
+        if pdf::looks_like_pdf(bytes) {
+            return self.import_parsed(pdf::parse(bytes)?, fallback_title);
+        }
+        if docx::looks_like_docx(bytes) {
+            return self.import_parsed(docx::parse(bytes)?, fallback_title);
+        }
+        let text = match std::str::from_utf8(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)) {
+            Ok(t) => t.to_owned(),
+            // Older text files: read them as Latin-1.
+            Err(_) => bytes.iter().map(|&b| b as char).collect(),
+        };
+        self.import_script(&text, fallback_title)
+    }
+
+    fn import_parsed(
+        &mut self,
+        parsed: fountain::ParsedScript,
+        fallback_title: &str,
+    ) -> Result<ImportResult> {
         if parsed.elements.is_empty() {
             return Err(Error::Invalid(
                 "that file has no screenplay text in it".into(),

@@ -592,6 +592,9 @@ export const mock = {
     const found = need().elements.find((e) => e.category === category && e.name.toLowerCase() === name.trim().toLowerCase());
     return found ?? mock.add_element({ category, name, notes: "" });
   },
+  import_script_file(): ImportResult {
+    throw new Error("reading PDF and Word files needs the desktop app");
+  },
   import_script({ source, fileName }: { source: string; fileName: string }): ImportResult {
     const p = need();
     const fromFile = script.looksLikeFdx(source) ? script.parseFdx(source).title : /^Title:\s*(.+)$/im.exec(source)?.[1]?.trim();

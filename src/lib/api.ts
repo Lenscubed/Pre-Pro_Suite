@@ -102,6 +102,8 @@ export const api = {
   exportDoodPdf: (path: string, paper: Paper) => call<void>("export_dood_pdf", { path, paper }),
   resolveElement: (category: string, name: string) => call<Element>("resolve_element", { category, name }),
   importScript: (source: string, fileName: string) => call<ImportResult>("import_script", { source, fileName }),
+  /** A PDF or Word script, as base64 bytes. */
+  importScriptFile: (data: string, fileName: string) => call<ImportResult>("import_script_file", { data, fileName }),
   docState: (id: string) => call<string>("doc_state", { id }),
   applyUpdate: (id: string, update: string) => call<void>("apply_update", { id, update }),
   suggestTags: (id: string) => call<{ update: string; count: number }>("suggest_tags", { id }),
