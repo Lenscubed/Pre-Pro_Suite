@@ -120,6 +120,75 @@ fn close_project(app: tauri::AppHandle, state: State<AppState>) -> CmdResult<()>
 }
 
 #[tauri::command]
+fn list_versions(state: State<AppState>) -> CmdResult<Vec<prepro_core::versions::Version>> {
+    with_ws(&state, |ws| ws.versions())
+}
+
+#[tauri::command]
+fn save_version(
+    state: State<AppState>,
+    name: String,
+    by: String,
+) -> CmdResult<prepro_core::versions::Version> {
+    with_ws(&state, |ws| ws.save_version(&name, &by))
+}
+
+#[tauri::command]
+fn rename_version(
+    state: State<AppState>,
+    id: String,
+    name: String,
+) -> CmdResult<prepro_core::versions::Version> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.rename_version(id, &name))
+}
+
+#[tauri::command]
+fn delete_version(state: State<AppState>, id: String) -> CmdResult<()> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.delete_version(id))
+}
+
+/// Opens a saved version as its own production, in a new folder next to
+/// this one, and switches to it.
+#[tauri::command]
+fn open_version_as_copy(
+    app: tauri::AppHandle,
+    state: State<AppState>,
+    id: String,
+) -> CmdResult<ProjectSummary> {
+    let id = parse_id(&id)?;
+    let path = with_ws(&state, |ws| {
+        let name = ws
+            .versions()?
+            .into_iter()
+            .find(|v| v.id == id)
+            .map(|v| v.name)
+            .unwrap_or_default();
+        let root = ws.project().root().to_path_buf();
+        let parent = root.parent().unwrap_or(&root).to_path_buf();
+        let stem = format!(
+            "{} - {}",
+            root.file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("Production"),
+            name
+        )
+        .replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "-");
+        let mut dest = parent.join(&stem);
+        let mut n = 2;
+        while dest.exists() {
+            dest = parent.join(format!("{stem} {n}"));
+            n += 1;
+        }
+        ws.open_version_as_copy(id, &dest)
+    })?;
+    let ws = Workspace::open(&path).map_err(|e| e.to_string())?;
+    set_open(&app, &state, Some(ws))?;
+    with_ws(&state, |ws| ws.summary())
+}
+
+#[tauri::command]
 fn project_summary(state: State<AppState>) -> CmdResult<ProjectSummary> {
     with_ws(&state, |ws| ws.summary())
 }
@@ -1079,6 +1148,11 @@ pub fn run() {
             export_equipment_pdf,
             export_spreadsheet,
             export_fdx,
+            list_versions,
+            save_version,
+            rename_version,
+            delete_version,
+            open_version_as_copy,
             import_script_file,
             prepare_list_import,
             import_list,

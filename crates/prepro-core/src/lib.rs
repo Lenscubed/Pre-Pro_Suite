@@ -43,6 +43,7 @@ pub mod shots;
 pub mod stripboard;
 pub mod suggest;
 pub mod sync;
+pub mod versions;
 pub mod workspace;
 
 pub use access::{Access, CrewRole, crew_roles};

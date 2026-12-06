@@ -4067,7 +4067,7 @@ dependencies = [
 
 [[package]]
 name = "pre-pro-suite"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "prepro-core",
@@ -4091,7 +4091,7 @@ checksum = "925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c"
 
 [[package]]
 name = "prepro-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "calamine",
  "chrono",
@@ -4112,7 +4112,7 @@ dependencies = [
 
 [[package]]
 name = "prepro-pdf"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "prepro-core",
  "serde",
@@ -4125,7 +4125,7 @@ dependencies = [
 
 [[package]]
 name = "prepro-sync"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axum",
  "base64 0.22.1",

@@ -128,6 +128,15 @@ export interface SceneStrip {
 }
 
 /** Mirrors prepro_core::Episode: a script and its episode number ("" when not set). */
+/** A saved version of the whole production (a named snapshot). */
+export interface Version {
+  id: string;
+  name: string;
+  saved_at: string;
+  by: string;
+  documents: number;
+}
+
 export interface Episode {
   script: string;
   title: string;

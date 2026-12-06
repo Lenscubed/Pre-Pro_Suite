@@ -56,6 +56,7 @@ import type {
   DayPatch,
   SceneStrip,
   Episode,
+  Version,
   DepartmentItem,
   DocumentKind,
   DocumentMeta,
@@ -74,6 +75,7 @@ interface MockProject {
   palette: CategoryStyle[];
   pro: ProTools;
   documents: DocumentMeta[];
+  savedVersions: Version[];
   elements: Element[];
   docs: Map<string, Y.Doc>;
   /** Shoot days; strips are "s:<sid>" or "b:<text>" like the core's stripboard. */
@@ -528,6 +530,7 @@ export const mock = {
       palette: structuredClone(DEFAULT_PALETTE),
       pro: { enabled: false, features: [] },
       documents: [{ id: uuid(), kind: "catalog", title: "Catalog", created_at: new Date().toISOString() }],
+      savedVersions: [],
       elements: [],
       docs: new Map(),
       days: [],
@@ -624,6 +627,30 @@ export const mock = {
   script_revisions: ({ id }: { id: string }): Revision[] => script.revisions(doc(id)),
   start_revision: ({ id }: { id: string }): Revision[] => script.startRevision(doc(id)),
   list_episodes: (): Episode[] => episodes(),
+  list_versions: (): Version[] => [...need().savedVersions].sort((a, b) => b.saved_at.localeCompare(a.saved_at)),
+  save_version({ name, by }: { name: string; by: string }): Version {
+    const p = need();
+    const n = name.trim();
+    if (!n) throw new Error('give the version a name, like "Table read draft"');
+    if ([...n].length > 80) throw new Error("keep the version name under 80 characters");
+    const v = { id: uuid(), name: n, saved_at: new Date().toISOString(), by: by.trim(), documents: p.documents.length };
+    p.savedVersions.push(v);
+    return v;
+  },
+  rename_version({ id, name }: { id: string; name: string }): Version {
+    const v = need().savedVersions.find((x) => x.id === id);
+    if (!v) throw new Error("that saved version isn't on this computer");
+    if (!name.trim()) throw new Error("the version needs a name");
+    v.name = name.trim();
+    return v;
+  },
+  delete_version({ id }: { id: string }): void {
+    const p = need();
+    p.savedVersions = p.savedVersions.filter((v) => v.id !== id);
+  },
+  open_version_as_copy(): ProjectSummary {
+    throw new Error("opening a saved version needs the desktop app");
+  },
   set_episode({ id, number }: { id: string; number: string }): Episode[] {
     const n = number.trim();
     if ([...n].length > 12) throw new Error("keep the episode number short, like 101 or 3");

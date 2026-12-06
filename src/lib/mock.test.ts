@@ -115,3 +115,16 @@ describe("browser mock mirrors the core's rules", () => {
     expect(mock.set_report_scene({ day, sid, status: "unknown" }).scenes[0].status).toBe("unknown");
   });
 });
+
+describe("saved versions", () => {
+  it("saves, renames and deletes", () => {
+    mock.create_project({ path: "/demo/V", title: "V" });
+    expect(() => mock.save_version({ name: " ", by: "" })).toThrow();
+    const v = mock.save_version({ name: "Table read", by: "Ana" });
+    expect(mock.list_versions().map((x) => x.name)).toEqual(["Table read"]);
+    mock.rename_version({ id: v.id, name: "Locked" });
+    expect(mock.list_versions()[0].name).toBe("Locked");
+    mock.delete_version({ id: v.id });
+    expect(mock.list_versions()).toEqual([]);
+  });
+});
