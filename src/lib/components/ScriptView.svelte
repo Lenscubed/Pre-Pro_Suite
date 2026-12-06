@@ -2,7 +2,9 @@
   // The screenplay editor with breakdown review. The writer's text is only
   // ever changed by the writer; the app adds and removes tag marks on it.
   import { onDestroy, onMount, untrack } from "svelte";
-  import { remote } from "$lib/remote.svelte";
+  import { presence, remote } from "$lib/remote.svelte";
+  import { liveCursors, type LiveCursors } from "$lib/cursors";
+  import { prefs } from "$lib/prefs.svelte";
   import * as Y from "yjs";
   import { EditorState, TextSelection } from "prosemirror-state";
   import { EditorView } from "prosemirror-view";
@@ -148,6 +150,13 @@
     });
   });
 
+  let cursors: LiveCursors | null = null;
+  // The name on this person's cursor, once the server says who they are.
+  $effect(() => {
+    const n = presence.me || prefs.myName;
+    untrack(() => cursors?.setName(n));
+  });
+
   onMount(async () => {
     try {
       Y.applyUpdate(ydoc, fromBase64(await api.docState(meta.id)), "core");
@@ -156,11 +165,12 @@
       return;
     }
     const fragment = ydoc.getXmlFragment("script");
+    cursors = liveCursors(ydoc, meta.id, presence.me || prefs.myName);
     view = new EditorView(host, {
       state: EditorState.create({
         schema,
         plugins: [
-          ySyncPlugin(fragment), yUndoPlugin(), ...screenplayKeymap(), sceneNumbers(), tagFocus(),
+          ySyncPlugin(fragment), cursors.plugin, yUndoPlugin(), ...screenplayKeymap(), sceneNumbers(), tagFocus(),
           revisionMarks({ current: () => revCurrent, colors: () => revColors }),
         ],
       }),
@@ -196,6 +206,7 @@
     if (timer) clearTimeout(timer);
     flush();
     view?.destroy();
+    cursors?.destroy();
     ydoc.destroy();
   });
 
@@ -523,6 +534,9 @@
 </div>
 
 <style>
+  /* Live cursors of other people editing the script at the same time. */
+  :global(.ProseMirror-yjs-cursor) { position: relative; margin-left: -1px; margin-right: -1px; border-left: 2px solid; border-right: 0; word-break: normal; pointer-events: none; }
+  :global(.ProseMirror-yjs-cursor > div) { position: absolute; top: -1.35em; left: -2px; font: 600 0.7rem/1 var(--font-ui, sans-serif); color: #fff; padding: 0.15rem 0.35rem; border-radius: 4px 4px 4px 0; white-space: nowrap; user-select: none; }
   .revbar { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; padding: 0.4rem 1.2rem; border-bottom: 1px solid var(--border); }
   .revbar .chip { font-weight: 700; font-size: 0.85rem; padding: 0.15rem 0.6rem; border-radius: 999px; border: 2px solid var(--rev, var(--border)); background: color-mix(in srgb, var(--rev, #fff) 18%, transparent); }
   .revbar .chip.white { --rev: #c8c8c8; }

@@ -787,6 +787,13 @@ fn on_message(
             room.send(0, None, room.presence());
             vec![]
         }
+        ClientMsg::Cursor { doc, data } => {
+            // Cursors are small; anything bigger isn't one.
+            if data.len() <= 8 * 1024 {
+                room.send(conn, None, ServerMsg::Cursor { doc, data });
+            }
+            vec![]
+        }
         ClientMsg::TestMail { .. } => vec![],
         ClientMsg::HaveBlobs { hashes } => {
             let Ok(ws) = room.ws.lock() else {

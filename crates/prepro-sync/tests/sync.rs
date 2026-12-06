@@ -241,6 +241,26 @@ async fn producer_and_crew_sync_through_a_server() {
     );
     until("Ana gets the catalog", || b.ws(|w| w.elements().len() == 1)).await;
 
+    // Live cursors are passed along to everyone else, never echoed back.
+    let doc = prepro_core::Uuid::new_v4();
+    a_client.send(ClientMsg::Cursor {
+        doc,
+        data: "AQID".into(),
+    });
+    until("Ana sees the producer's cursor", || {
+        b.events().iter().any(
+            |e| matches!(e, ClientEvent::Cursor { doc: d, data } if *d == doc && data == "AQID"),
+        )
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(
+        !a.events()
+            .iter()
+            .any(|e| matches!(e, ClientEvent::Cursor { .. })),
+        "the sender doesn't get its own cursor back"
+    );
+
     // Her schedule change reaches the producer; a breakdown change is refused
     // on her computer before it goes anywhere.
     b.ws(|w| w.add_shoot_day("2027-01-04")).unwrap();

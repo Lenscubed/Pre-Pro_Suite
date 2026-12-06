@@ -120,6 +120,14 @@ impl Host for AppHost {
                     remote_change = Some((Vec::new(), true));
                 }
                 ClientEvent::Presence(p) => s.people = p,
+                ClientEvent::Cursor { doc, data } => {
+                    // Straight to the editor; nothing to keep.
+                    let _ = self.app.emit(
+                        "remote-cursor",
+                        serde_json::json!({ "doc": doc.to_string(), "data": data }),
+                    );
+                    return;
+                }
                 ClientEvent::Members(m) => s.members = m,
                 ClientEvent::Mail(m) => s.mail = m,
                 ClientEvent::MailSent { ok, message } => s.mail_result = Some((ok, message)),
@@ -475,6 +483,15 @@ pub(crate) async fn join_with_link(
 #[tauri::command]
 pub(crate) fn set_place(state: State<AppState>, place: String) {
     let _ = state.remote.send(ClientMsg::Presence { place });
+}
+
+/// The editor's cursor, as a base64 Yjs awareness update, for everyone
+/// else on the server. Dropped while offline.
+#[tauri::command]
+pub(crate) fn send_cursor(state: State<AppState>, doc: String, data: String) {
+    if let Ok(doc) = doc.parse() {
+        let _ = state.remote.send(ClientMsg::Cursor { doc, data });
+    }
 }
 
 async fn members_after(state: &State<'_, AppState>, msg: ClientMsg) -> CmdResult<Vec<Member>> {

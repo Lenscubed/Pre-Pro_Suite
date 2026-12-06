@@ -1040,6 +1040,7 @@ export const mock = {
     throw new Error("joining needs the desktop app");
   },
   set_place(): void {},
+  send_cursor(): void {},
   members(): Member[] {
     return demoServer?.members ?? [];
   },

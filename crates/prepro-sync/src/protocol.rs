@@ -85,6 +85,12 @@ pub enum ClientMsg {
     Presence {
         place: String,
     },
+    /// Where the sender's cursor is in a document: a Yjs awareness update,
+    /// base64. Relayed to everyone else, never stored.
+    Cursor {
+        doc: Uuid,
+        data: String,
+    },
     /// Producer only: the crew list.
     Members,
     /// Producer only.
@@ -178,6 +184,11 @@ pub enum ServerMsg {
     },
     Presence {
         people: Vec<Present>,
+    },
+    /// Someone else's cursor moved (see `ClientMsg::Cursor`).
+    Cursor {
+        doc: Uuid,
+        data: String,
     },
     Members {
         members: Vec<Member>,

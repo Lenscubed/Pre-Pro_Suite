@@ -193,6 +193,7 @@ export const api = {
   checkInvite: (link: string) => call<InviteInfo>("check_invite", { link }),
   joinWithLink: (link: string, path: string) => call<ProjectSummary>("join_with_link", { link, path }),
   setPlace: (place: string) => call<void>("set_place", { place }),
+  sendCursor: (doc: string, data: string) => call<void>("send_cursor", { doc, data }),
   members: () => call<Member[]>("members"),
   /** Leave out `access` to use the role's starting access. */
   invite: (name: string, email: string, role: string, access?: Access) =>

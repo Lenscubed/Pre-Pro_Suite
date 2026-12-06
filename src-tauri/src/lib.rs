@@ -1174,6 +1174,7 @@ pub fn run() {
             remote::check_invite,
             remote::join_with_link,
             remote::set_place,
+            remote::send_cursor,
             remote::members,
             remote::invite,
             remote::update_member,

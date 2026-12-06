@@ -35,6 +35,11 @@ pub enum ClientEvent {
     Applied(Applied),
     Access(Access),
     Presence(Vec<Present>),
+    /// Someone's cursor in a document: a Yjs awareness update, base64.
+    Cursor {
+        doc: Uuid,
+        data: String,
+    },
     Members(Vec<Member>),
     /// The email account alerts go out from (producer only).
     Mail(Option<crate::alerts::MailView>),
@@ -492,6 +497,7 @@ async fn on_server_msg<H: Host>(
             host.event(ClientEvent::Access(access));
         }
         ServerMsg::Presence { people } => host.event(ClientEvent::Presence(people)),
+        ServerMsg::Cursor { doc, data } => host.event(ClientEvent::Cursor { doc, data }),
         ServerMsg::Members { members } => host.event(ClientEvent::Members(members)),
         ServerMsg::Mail { settings } => host.event(ClientEvent::Mail(settings)),
         ServerMsg::MailSent { ok, message } => host.event(ClientEvent::MailSent { ok, message }),
