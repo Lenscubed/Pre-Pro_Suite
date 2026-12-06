@@ -12,13 +12,13 @@
   import * as Y from "yjs";
   import { EditorState, TextSelection } from "prosemirror-state";
   import { EditorView } from "prosemirror-view";
-  import { ySyncPlugin, yUndoPlugin } from "y-prosemirror";
+  import { undo, ySyncPlugin, yUndoPlugin, yUndoPluginKey } from "y-prosemirror";
   import { setBlockType } from "prosemirror-commands";
   import "@fontsource/courier-prime/400.css";
   import "@fontsource/courier-prime/700.css";
 
   import { api, errorText, inDesktopApp, saveFinalDraft } from "$lib/api";
-  import { FileDown } from "@lucide/svelte";
+  import { FileDown, Sparkles, Undo2 } from "@lucide/svelte";
   import { fromBase64, toBase64 } from "$lib/base64";
   import { withAlpha } from "$lib/color";
   import { BLOCKS, BLOCK_LABELS, schema, type BlockType } from "$lib/screenplay";
@@ -51,6 +51,7 @@
   let notice = $state("");
   let saving = $state(false);
   let reviewIndex = $state(0);
+  let reviewMode = $state(false);
   let blockType = $state<BlockType>("action");
   let selectionText = $state("");
   let cursorPos = $state(0);
@@ -75,6 +76,10 @@
     return n;
   });
   const scene = $derived(scenes[sceneIndex] ?? null);
+  // The tag the cursor sits in (no selection), so it can be changed or removed.
+  const tagHere = $derived(
+    selectionText || reviewMode || readOnly ? null : (tags.find((t) => t.from < cursorPos && cursorPos < t.to) ?? null),
+  );
 
   // --- Sync with the core ---------------------------------------------------
   let pending: Uint8Array[] = [];
@@ -223,8 +228,9 @@
   });
 
   // --- Review ---------------------------------------------------------------
+  const keyLabels = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
   function keyIndex(e: KeyboardEvent): number {
-    const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
+    const keys = keyLabels;
     const code = e.code.startsWith("Digit") ? e.code.slice(5) : e.code === "Minus" ? "-" : e.code === "Equal" ? "=" : e.key;
     return keys.indexOf(code);
   }
@@ -250,8 +256,6 @@
     untrack(() => show(on ? current : null));
   });
 
-  let reviewMode = $state(false);
-
   function sameTag(a: TagHit, b: { category: string; name: string }) {
     return a.category === b.category && a.name.toLowerCase() === b.name.toLowerCase();
   }
@@ -262,6 +266,29 @@
   function reviewed(s: Scene): { done: number; total: number } {
     const done = s.tags.filter((t) => t.status === "accepted").length;
     return { done, total: s.tags.length };
+  }
+
+  // Review steps that Ctrl+Z can take back, newest last. Each remembers where
+  // the suggestion was, and the rejection it saved, if any.
+  let reviewSteps = $state<{ from: number; rejected?: string }[]>([]);
+
+  /** Ends the undo step, so each accept or reject undoes on its own. */
+  function endStep(step: { from: number; rejected?: string }) {
+    if (!view) return;
+    yUndoPluginKey.getState(view.state)?.undoManager?.stopCapturing();
+    reviewSteps = [...reviewSteps, step];
+  }
+
+  function undoReview() {
+    const step = reviewSteps.at(-1);
+    if (!view || !step) return;
+    reviewSteps = reviewSteps.slice(0, -1);
+    undo(view.state);
+    if (step.rejected) ydoc.getMap("rejected").delete(step.rejected);
+    // Back to the suggestion that was undone.
+    const back = tagsIn(view.state.doc).filter((t) => t.status === "suggested").findIndex((t) => t.from === step.from);
+    if (back >= 0) reviewIndex = back;
+    notice = "";
   }
 
   /** Accepts one suggestion (or every matching one), as `category`. */
@@ -282,6 +309,7 @@
       }
       if (!reduceMotion()) tr.setMeta(popKey, targets.map((t) => ({ from: t.from, to: t.to })));
       view.dispatch(tr);
+      if (targets.length) endStep({ from: targets[0].from });
       setTimeout(() => view && !view.isDestroyed && view.dispatch(view.state.tr.setMeta(popKey, [])), 500);
       notice = targets.length > 1 ? `Accepted ${targets.length} × ${hit.name}` : "";
     } catch (e) {
@@ -297,7 +325,10 @@
     for (const t of targets) tr.removeMark(t.from, t.to, schema.marks.tag);
     view.dispatch(tr);
     // Remember, so "Find suggestions" doesn't bring it back.
-    ydoc.getMap("rejected").set(`${hit.category}|${hit.name.trim().toLowerCase()}`, true);
+    const key = `${hit.category}|${hit.name.trim().toLowerCase()}`;
+    const already = ydoc.getMap("rejected").has(key);
+    ydoc.getMap("rejected").set(key, true);
+    if (targets.length) endStep({ from: targets[0].from, rejected: already ? undefined : key });
   }
 
   async function tagSelection(category: CategoryStyle) {
@@ -313,6 +344,21 @@
     }
   }
 
+  /** Changes the tag under the cursor to `category` (accepting it if it was a suggestion). */
+  async function retag(t: TagHit, category: string) {
+    if (!view) return;
+    try {
+      const element = await api.resolveElement(category, t.name || t.text);
+      const now = tagsIn(view.state.doc).find((x) => x.from === t.from && x.to === t.to);
+      if (!now) return;
+      const tr = view.state.tr.removeMark(t.from, t.to, schema.marks.tag);
+      tr.addMark(t.from, t.to, schema.marks.tag.create({ category, name: t.name || t.text, element: element.id, status: "accepted" }));
+      view.dispatch(tr);
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
   function untagAtCursor() {
     if (!view) return;
     const hit = tags.find((t) => t.from <= cursorPos && cursorPos <= t.to);
@@ -321,6 +367,7 @@
 
   function startReview() {
     reviewMode = true;
+    reviewSteps = [];
     view?.setProps({}); // re-reads `editable`
     reviewIndex = 0;
     reviewPanel?.focus();
@@ -336,6 +383,10 @@
   async function onReviewKey(e: KeyboardEvent) {
     if (!current) {
       if (e.key === "Escape") stopReview();
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
+        e.preventDefault();
+        undoReview();
+      }
       return;
     }
     const i = keyIndex(e);
@@ -344,27 +395,45 @@
     else if (e.key === "Enter") await accept(current, e.shiftKey);
     else if (e.key === "Backspace" || e.key === "Delete") reject(current, e.shiftKey);
     else if (e.key === "Escape") stopReview();
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) undoReview();
     else if (i >= 0 && palette[i]) await accept(current, e.shiftKey, palette[i].id);
     else return;
     e.preventDefault();
   }
 
-  async function modelResult(update: string, count: number) {
-    flush();
-    Y.applyUpdate(ydoc, fromBase64(update), "core");
-    notice = count ? `Found ${count} new suggestion${count === 1 ? "" : "s"}` : "No new suggestions";
-    await refreshScenes();
+  let model = $state<TaggingModel>();
+  let modelInstalled = $state<boolean | null>(null);
+  let finding = $state(false);
+  // Offer the model once, the first time a script with text is open.
+  const offerModel = $derived(inDesktopApp && modelInstalled === false && !prefs.modelOffered && !readOnly && scenes.length > 0);
+
+  function closeOffer() {
+    prefs.modelOffered = true;
+    prefs.apply();
   }
 
+  /** The word list, then the model too when it's installed: one step. */
   async function findSuggestions() {
     flush();
+    finding = true;
     try {
       const r = await api.suggestTags(meta.id);
       Y.applyUpdate(ydoc, fromBase64(r.update), "core");
-      notice = r.count ? `Found ${r.count} new suggestion${r.count === 1 ? "" : "s"}` : "No new suggestions";
+      let count = r.count;
+      if (modelInstalled && model) {
+        flush();
+        const m = await model.run();
+        if (m) {
+          Y.applyUpdate(ydoc, fromBase64(m.update), "core");
+          count += m.count;
+        }
+      }
+      notice = count ? `Found ${count} new suggestion${count === 1 ? "" : "s"}` : "No new suggestions";
       await refreshScenes();
     } catch (e) {
       error = errorText(e);
+    } finally {
+      finding = false;
     }
   }
 
@@ -438,8 +507,8 @@
         <FileDown size={15} aria-hidden="true" /> Final Draft
       </button>
     {/if}
-    <button class="btn" onclick={findSuggestions}>Find suggestions</button>
-    {#if inDesktopApp}<TaggingModel scriptId={meta.id} onresult={modelResult} />{/if}
+    {#if inDesktopApp && !readOnly}<TaggingModel bind:this={model} bind:installed={modelInstalled} scriptId={meta.id} />{/if}
+    <button class="btn" onclick={findSuggestions} disabled={finding}>{finding ? "Finding…" : "Find suggestions"}</button>
     <button class="btn primary" onclick={startReview} disabled={!suggestions.length}>Review {suggestions.length}</button>
   </header>
 
@@ -492,7 +561,16 @@
     </nav>
 
     <main class="paper-wrap" class:reviewing={reviewMode}>
-      {#if selectionText && !reviewMode}
+      {#if tagHere}
+        {@const here = tagHere}
+        <div class="tagbar card" role="toolbar" aria-label="Change this tag">
+          <span class="small muted">“{here.text.length > 24 ? here.text.slice(0, 24) + "…" : here.text}” is {catById.get(here.category)?.c.label ?? here.category}{here.status === "suggested" ? " (suggested)" : ""}. Change to</span>
+          {#each palette as c (c.id)}
+            <button class="chip" class:on={c.id === here.category} style:--c={c.color} onmousedown={(e) => e.preventDefault()} onclick={() => retag(here, c.id)}>{c.label}</button>
+          {/each}
+          <button class="btn ghost small" onmousedown={(e) => e.preventDefault()} onclick={untagAtCursor}>Remove tag</button>
+        </div>
+      {:else if selectionText && !reviewMode}
         <div class="tagbar card" role="toolbar" aria-label="Tag the selected words">
           <span class="small muted">Tag “{selectionText.length > 24 ? selectionText.slice(0, 24) + "…" : selectionText}” as</span>
           {#each palette as c, i}
@@ -504,6 +582,16 @@
     </main>
 
     <aside class="side">
+      {#if offerModel}
+        <section class="card offer" aria-label="Smarter suggestions">
+          <h3><Sparkles size={16} aria-hidden="true" /> Smarter Suggestions</h3>
+          <p class="small muted">An optional model finds things the word list misses, like “the glock” → Props. One 2.1 GB download, then it works offline as part of “Find suggestions”.</p>
+          <div class="actions">
+            <button class="btn primary" onclick={() => { closeOffer(); model?.openDialog(); }}>Get it</button>
+            <button class="btn ghost" onclick={closeOffer}>Not now</button>
+          </div>
+        </section>
+      {/if}
       <!-- The panel takes keys while it has focus; buttons inside do the same by mouse. -->
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <div
@@ -524,19 +612,34 @@
           <p class="small muted">{reviewIndex + 1} of {suggestions.length}</p>
           <p class="current">
             {#if cat}<Mark category={cat.c} position={cat.i} text={current.text} />{:else}{current.text}{/if}
-            <span class="muted small">as {cat?.c.label ?? current.category}</span>
           </p>
+          <div class="as">
+            <span class="muted small">as</span>
+            <Select
+              class="as-cat"
+              label="Category for this suggestion"
+              value={current.category}
+              options={palette.map((c, i) => ({ value: c.id, label: `${keyLabels[i] ?? ""}  ${c.label}`.trim() }))}
+              onchange={(v) => current && accept(current, false, v)}
+            />
+          </div>
           <div class="actions">
             <button class="btn primary" onclick={() => accept(current)}>Accept <kbd>Enter</kbd></button>
             <button class="btn" onclick={() => reject(current)}>Reject <kbd>⌫</kbd></button>
+            {#if reviewSteps.length}
+              <button class="btn ghost" onclick={undoReview} title="Undo the last accept or reject (Ctrl+Z)"><Undo2 size={16} /> Undo</button>
+            {/if}
           </div>
           <p class="small muted keys">
             <kbd>Shift</kbd> with either does every “{current.name}”. <kbd>↑</kbd><kbd>↓</kbd> move.
             Number keys pick a different category: <kbd>1</kbd> {palette[0]?.label}, <kbd>6</kbd> {palette[5]?.label}…
-            <kbd>Esc</kbd> back to writing.
+            <kbd>Ctrl</kbd><kbd>Z</kbd> undo. <kbd>Esc</kbd> back to writing.
           </p>
         {:else if reviewMode}
           <p><strong>All caught up.</strong></p>
+          {#if reviewSteps.length}
+            <button class="btn ghost" onclick={undoReview} title="Undo the last accept or reject (Ctrl+Z)"><Undo2 size={16} /> Undo</button>
+          {/if}
           <p class="small muted">Every suggestion is reviewed. Select words in the script to tag more by hand.</p>
           <button class="btn" onclick={stopReview}>Back to writing</button>
         {:else}
@@ -619,6 +722,11 @@
     border: 1.5px solid var(--c); color: var(--ink); background: color-mix(in srgb, var(--c) 16%, transparent);
     border-radius: 999px; font-size: 0.75rem; font-weight: 650; padding: 0.1rem 0.55rem; cursor: pointer;
   }
+  .offer { padding: 1rem; display: grid; gap: 0.5rem; border-color: var(--accent); }
+  .offer h3 { display: flex; align-items: center; gap: 0.4rem; }
+  .chip.on { background: var(--c); color: #fff; }
+  .as { display: flex; align-items: center; gap: 0.45rem; }
+  :global(.select.as-cat) { flex: 1; min-width: 0; }
 
   /* minmax(0, 1fr) lets long words wrap instead of widening the panel past its
      column, which showed a sideways scroll bar next to a vertical one. */

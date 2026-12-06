@@ -1,18 +1,22 @@
 <script lang="ts">
-  // "Find more": the optional tagging model. It reads each scene and picks a
-  // category for phrases the word list doesn't know ("the glock" → Props).
-  // It can only answer with a category name, never write text, and its picks
-  // land as suggestions to review. Desktop app only; a one-time download.
-  import { ScanSearch, Download, Trash2 } from "@lucide/svelte";
-  import { onDestroy } from "svelte";
+  // The optional tagging model. It reads each scene and picks a category for
+  // phrases the word list doesn't know ("the glock" → Props). It can only
+  // answer with a category name, never write text, and its picks land as
+  // suggestions to review. Desktop app only; a one-time download.
+  //
+  // It's offered up front: a "Get smarter suggestions" button shows until it's
+  // installed. Once it is, "Find suggestions" runs it after the word list, so
+  // it's one step (see `run`).
+  import { Sparkles, Download, Trash2 } from "@lucide/svelte";
+  import { onDestroy, onMount } from "svelte";
   import { api, errorText } from "$lib/api";
   import type { TaggingModelStatus } from "$lib/types";
   import Modal from "./Modal.svelte";
 
-  let { scriptId, onresult }: {
+  let { scriptId, installed = $bindable<boolean | null>(null) }: {
     scriptId: string;
-    /** The new suggestions, as a Yjs update for the editor. */
-    onresult: (update: string, count: number) => void;
+    /** Whether the model is on this computer; null until known. */
+    installed?: boolean | null;
   } = $props();
 
   let open = $state(false);
@@ -20,50 +24,65 @@
   let progress = $state<{ stage: string; done: number; total: number } | null>(null);
   let running = $state(false);
   let error = $state("");
-  let result = $state("");
   let unlisten: (() => void) | null = null;
 
-  async function show() {
-    open = true;
-    error = "";
-    result = "";
+  async function refresh() {
     try {
       status = await api.taggingModelStatus();
+      installed = status.installed;
     } catch (e) {
       error = errorText(e);
     }
-    if (!unlisten) {
-      const { listen } = await import("@tauri-apps/api/event");
-      unlisten = await listen<{ stage: string; done: number; total: number }>("tagging-progress", (e) => (progress = e.payload));
-    }
   }
+
+  onMount(async () => {
+    await refresh();
+    const { listen } = await import("@tauri-apps/api/event");
+    unlisten = await listen<{ stage: string; done: number; total: number }>("tagging-progress", (e) => (progress = e.payload));
+  });
 
   onDestroy(() => unlisten?.());
 
-  async function work(task: () => Promise<void>) {
+  /** Opens the pop-up that offers the download (or deletes the model). */
+  export function openDialog() {
+    open = true;
+    error = "";
+    void refresh();
+  }
+
+  async function work<T>(task: () => Promise<T>): Promise<T | undefined> {
     running = true;
     error = "";
-    result = "";
     progress = null;
     try {
-      await task();
+      return await task();
     } catch (e) {
       error = errorText(e);
+      return undefined;
     } finally {
       running = false;
       progress = null;
-      status = await api.taggingModelStatus().catch(() => status);
+      await refresh();
     }
   }
 
-  const download = () => work(() => api.downloadTaggingModel());
+  const download = async () => {
+    await work(() => api.downloadTaggingModel());
+    if (installed) open = false;
+  };
 
-  const run = () =>
-    work(async () => {
-      const r = await api.runTaggingModel(scriptId);
-      onresult(r.update, r.count);
-      result = r.count ? `Found ${r.count} new suggestion${r.count === 1 ? "" : "s"} in ${r.scenes} scene${r.scenes === 1 ? "" : "s"}.` : "Nothing new to suggest.";
-    });
+  /**
+   * Runs the model over the script, showing its progress in the pop-up.
+   * Returns the new suggestions as a Yjs update, or null if it's not installed,
+   * was stopped, or failed (the pop-up then stays open with the error).
+   */
+  export async function run(): Promise<{ update: string; count: number } | null> {
+    if (!installed) return null;
+    open = true;
+    const r = await work(() => api.runTaggingModel(scriptId));
+    if (r && !error) open = false;
+    return r ? { update: r.update, count: r.count } : null;
+  }
 
   const remove = () => work(() => api.removeTaggingModel());
 
@@ -74,36 +93,44 @@
   const percent = $derived(progress && progress.total ? Math.round((progress.done / progress.total) * 100) : 0);
 </script>
 
-<button class="btn" onclick={show} title="Use the optional tagging model to find things the word list misses">
-  <ScanSearch size={16} aria-hidden="true" /> Find more
-</button>
+{#if installed === false}
+  <button class="btn" onclick={openDialog} title="An optional model that finds things the word list misses">
+    <Sparkles size={16} aria-hidden="true" /> Get smarter suggestions
+  </button>
+{:else if installed}
+  <button class="btn ghost icon" onclick={openDialog} title="Smarter suggestions are on. Click to manage the model." aria-label="Smarter suggestions model">
+    <Sparkles size={16} aria-hidden="true" />
+  </button>
+{/if}
 
 {#if open}
-  <Modal title="Find More Suggestions" icon={ScanSearch} onclose={() => (open = false)}>
-    <p class="small muted">An optional model on this computer reads each scene and suggests a category for things the word list misses, like “the glock” → Props. It only picks categories. It never writes anything, and you review every pick.</p>
-
-    {#if status && !status.installed}
-      <p class="small">{status.name} · {gb(status.bytes)} download, once · {status.license}, free for paid films</p>
-      {#if running}
-        <div class="bar" role="progressbar" aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100"><span style:width="{percent}%"></span></div>
-        <div class="row">
-          <span class="small muted">{progress ? `${gb(progress.done)} of ${gb(progress.total)}` : "Starting…"}</span>
-          <button class="btn ghost" onclick={() => api.cancelTaggingModel()}>Stop</button>
-        </div>
-      {:else}
-        <button class="btn primary" onclick={download}><Download size={16} aria-hidden="true" /> Download model</button>
-      {/if}
-    {:else if status}
-      {#if running}
-        <div class="bar" role="progressbar" aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100"><span style:width="{percent}%"></span></div>
-        <div class="row">
-          <span class="small muted">{progress?.stage === "tagging" ? `Scene ${progress.done + 1} of ${progress.total}` : "Loading the model…"}</span>
-          <button class="btn ghost" onclick={() => api.cancelTaggingModel()}>Stop</button>
-        </div>
-      {:else}
-        <button class="btn primary" onclick={run}><ScanSearch size={16} aria-hidden="true" /> Find more in this script</button>
-        {#if result}<p class="small" role="status">{result}</p>{/if}
-        <p class="small muted">Takes a few seconds per scene. Works offline.</p>
+  <Modal title="Smarter Suggestions" icon={Sparkles} onclose={() => !running && (open = false)}>
+    {#if running && installed}
+      <p class="small muted">Reading each scene for things the word list misses. Works offline.</p>
+      <div class="bar" role="progressbar" aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100"><span style:width="{percent}%"></span></div>
+      <div class="row">
+        <span class="small muted">{progress?.stage === "tagging" ? `Scene ${progress.done + 1} of ${progress.total}` : "Loading the model…"}</span>
+        <button class="btn ghost" onclick={() => api.cancelTaggingModel()}>Stop</button>
+      </div>
+    {:else}
+      <p class="small muted">
+        An optional model on this computer reads each scene and suggests a category for things the word list misses, like
+        “the glock” → Props. It only picks categories. It never writes anything, and you review every pick.
+      </p>
+      {#if status && !status.installed}
+        <p class="small">{status.name} · {gb(status.bytes)} download, once · {status.license}, free for paid films</p>
+        {#if running}
+          <div class="bar" role="progressbar" aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100"><span style:width="{percent}%"></span></div>
+          <div class="row">
+            <span class="small muted">{progress ? `${gb(progress.done)} of ${gb(progress.total)}` : "Starting…"}</span>
+            <button class="btn ghost" onclick={() => api.cancelTaggingModel()}>Stop</button>
+          </div>
+        {:else}
+          <button class="btn primary" onclick={download}><Download size={16} aria-hidden="true" /> Download model</button>
+          <p class="small muted">After that, “Find suggestions” uses it automatically.</p>
+        {/if}
+      {:else if status}
+        <p class="small"><strong>Installed.</strong> “Find suggestions” uses it automatically after the word list.</p>
         <button class="btn ghost small" onclick={remove}><Trash2 size={14} aria-hidden="true" /> Delete the model ({gb(status.bytes)})</button>
       {/if}
     {/if}

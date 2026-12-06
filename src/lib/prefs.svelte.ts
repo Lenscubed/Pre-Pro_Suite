@@ -32,6 +32,8 @@ class Prefs {
   myName = $state<string>(load("prepro.myName", ""));
   /** Look for app updates at launch and once a day. */
   autoUpdate = $state<boolean>(load("prepro.autoUpdate", true));
+  /** The "smarter suggestions" card was shown and closed. */
+  modelOffered = $state<boolean>(load("prepro.modelOffered", false));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
@@ -40,6 +42,7 @@ class Prefs {
     localStorage.setItem("prepro.paper", JSON.stringify(this.paper));
     localStorage.setItem("prepro.myName", JSON.stringify(this.myName));
     localStorage.setItem("prepro.autoUpdate", JSON.stringify(this.autoUpdate));
+    localStorage.setItem("prepro.modelOffered", JSON.stringify(this.modelOffered));
   }
 
   toggleTheme() {
