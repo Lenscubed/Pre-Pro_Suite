@@ -29,6 +29,7 @@
   import type { JumpItem } from "$lib/jump";
   import { setProductionName } from "$lib/fileNames";
   import { rememberProduction } from "$lib/recent";
+  import { enableAutoscroll, needsAutoscroll } from "$lib/autoscroll";
 
   let summary = $state<ProjectSummary | null>(null);
   let nav = $state<Nav | null>(null);
@@ -84,6 +85,8 @@
       if (k && v) root.setProperty(k, v);
     }
   });
+
+  onMount(() => (needsAutoscroll() ? enableAutoscroll() : undefined));
 
   onMount(() => {
     listenForRemoteChanges();

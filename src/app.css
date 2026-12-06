@@ -110,3 +110,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
   content: attr(data-empty); position: absolute; left: 0.55rem; top: 50%; transform: translateY(-50%);
   color: var(--ink-3); font-style: italic; pointer-events: none; white-space: nowrap;
 }
+
+/* Middle-click scrolling (autoscroll.ts) */
+.autoscroll-mark {
+  position: fixed; z-index: 1000; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none;
+  border-radius: 50%; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow);
+  background-image: radial-gradient(circle, var(--ink-2) 2.5px, transparent 3px);
+}
+html.autoscrolling, html.autoscrolling * { cursor: all-scroll !important; user-select: none; }
