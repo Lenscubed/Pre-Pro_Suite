@@ -91,7 +91,7 @@
       </select>
     {/if}
     {#if report}
-      <PdfButton name={`Production report - ${label(report)}`} title="Save this day's production report as a PDF"
+      <PdfButton date={report.date} name={`Production report - ${label(report)}`} title="Save this day's production report as a PDF"
         write={(path, paper) => api.exportDailyReportPdf(report!.day, path, paper)} />
     {/if}
   </header>

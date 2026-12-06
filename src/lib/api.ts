@@ -2,6 +2,7 @@
 // back to the in-memory mock so the UI can be developed and tested anywhere.
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { formalName, rememberFolder, suggestPath } from "./fileNames";
 import { mock } from "./mock";
 import type {
   TaggingModelStatus,
@@ -262,17 +263,18 @@ export async function pickFolder(): Promise<string | null> {
  * the person cancelled. In a plain browser there is no file system, so this
  * opens the print dialog instead (which can also save as PDF).
  */
-export async function savePdf(suggestedName: string, write: (path: string) => Promise<void>): Promise<string | null> {
+export async function savePdf(suggestedName: string, write: (path: string) => Promise<void>, date = ""): Promise<string | null> {
   if (!inDesktopApp) {
     print();
     return null;
   }
   const { save } = await import("@tauri-apps/plugin-dialog");
   const path = await save({
-    defaultPath: suggestedName.replace(/[\\/:*?"<>|]+/g, "-") + ".pdf",
+    defaultPath: suggestPath(formalName(suggestedName, date) + ".pdf"),
     filters: [{ name: "PDF", extensions: ["pdf"] }],
   });
   if (!path) return null;
+  rememberFolder(path);
   await write(path);
   return path;
 }
@@ -285,10 +287,11 @@ export async function saveSpreadsheet(suggestedName: string, kind: "csv" | "xlsx
   if (!inDesktopApp) throw new Error("saving a spreadsheet needs the desktop app");
   const { save } = await import("@tauri-apps/plugin-dialog");
   const path = await save({
-    defaultPath: suggestedName.replace(/[\\/:*?"<>|]+/g, "-") + "." + kind,
+    defaultPath: suggestPath(formalName(suggestedName) + "." + kind),
     filters: [kind === "csv" ? { name: "CSV", extensions: ["csv"] } : { name: "Excel", extensions: ["xlsx"] }],
   });
   if (!path) return null;
+  rememberFolder(path);
   await call<void>("export_spreadsheet", { path, table });
   return path;
 }
@@ -298,10 +301,11 @@ export async function saveFinalDraft(id: string, title: string): Promise<string 
   if (!inDesktopApp) throw new Error("saving a Final Draft file needs the desktop app");
   const { save } = await import("@tauri-apps/plugin-dialog");
   const path = await save({
-    defaultPath: title.replace(/[\\/:*?"<>|]+/g, "-") + ".fdx",
+    defaultPath: suggestPath(formalName(title, "", false) + ".fdx"),
     filters: [{ name: "Final Draft", extensions: ["fdx"] }],
   });
   if (!path) return null;
+  rememberFolder(path);
   await call<void>("export_fdx", { id, path });
   return path;
 }

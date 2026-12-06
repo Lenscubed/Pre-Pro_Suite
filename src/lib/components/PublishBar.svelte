@@ -64,7 +64,7 @@
         <button class="btn ghost small" aria-expanded={showOpened} onclick={() => (showOpened = !showOpened)}>
           Opened by {latest.opened.length} of {people}
         </button>
-        <PdfButton quiet what={`version ${latest.version}`} name={`Call sheet - ${sheet.second_unit ? "2nd unit day" : "Day"} ${sheet.day_number} - version ${latest.version}`} title="Save the published copy as a PDF"
+        <PdfButton quiet date={sheet.date} what={`version ${latest.version}`} name={`Call sheet - ${sheet.second_unit ? "2nd unit day" : "Day"} ${sheet.day_number} - version ${latest.version}`} title="Save the published copy as a PDF"
           write={(path, paper) => api.exportPublishedCallSheetPdf(sheet.day, latest!.version, path, paper)} />
       {/if}
       {#if !readOnly && (!latest || info.changed)}

@@ -7,9 +7,11 @@
   import { prefs } from "$lib/prefs.svelte";
   import type { Paper } from "$lib/types";
 
-  let { name, title = "Save every page as a PDF you can print, email, or share", write, what = "", quiet = false }: {
-    /** Suggested file name, without .pdf. */
+  let { name, title = "Save every page as a PDF you can print, email, or share", write, what = "", quiet = false, date = "" }: {
+    /** What the file is, such as "Call sheet - Day 3". The production's name and a date get added. */
     name: string;
+    /** The day the paperwork is for (YYYY-MM-DD), used in the file name instead of today. */
+    date?: string;
     title?: string;
     /** Says what gets saved, e.g. "version 2", when a screen has two of these. */
     what?: string;
@@ -34,7 +36,7 @@
       const path = await savePdf(mark ? `${name} - ${mark}` : name, async (p) => {
         await api.setPdfWatermark(mark || null);
         await write(p, prefs.paper);
-      });
+      }, date);
       if (path) status = `Saved ${path.split(/[\\/]/).pop()}`;
     } catch (e) {
       failed = true;

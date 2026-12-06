@@ -81,7 +81,7 @@
     {#if sheet}
       <Checks day={sheet.day} version={sheet} />
       <CommentButton small={false} target="day:{sheet.day}" title="{dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })} call sheet" />
-      <PdfButton name={`Call sheet - ${dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })}`} title="Save this day's call sheet as a PDF to send to cast and crew"
+      <PdfButton date={sheet.date} name={`Call sheet - ${dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })}`} title="Save this day's call sheet as a PDF to send to cast and crew"
         write={(path, paper) => api.exportCallSheetPdf(sheet!.day, path, paper)} />
     {/if}
   </header>

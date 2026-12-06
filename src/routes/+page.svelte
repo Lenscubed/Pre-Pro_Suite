@@ -25,6 +25,7 @@
   import { prefs } from "$lib/prefs.svelte";
   import { sectionStyle } from "$lib/sections";
   import { back } from "$lib/nav.svelte";
+  import { setProductionName } from "$lib/fileNames";
 
   let summary = $state<ProjectSummary | null>(null);
   let nav = $state<Nav | null>(null);
@@ -50,6 +51,8 @@
     back.label = prev ? TITLES[prev.kind] : "Home";
   });
   let waiting = false;
+
+  $effect(() => setProductionName(summary?.title ?? ""));
 
   // Each page takes its Home card's color, pop-ups included.
   $effect(() => {
