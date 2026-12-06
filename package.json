@@ -12,7 +12,8 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "tauri",
     "test": "vitest run",
-    "check-licenses": "node scripts/check-licenses.mjs"
+    "check-licenses": "node scripts/check-licenses.mjs",
+    "bump": "node scripts/bump-version.mjs"
   },
   "license": "Apache-2.0",
   "dependencies": {
@@ -20,6 +21,8 @@
     "@lucide/svelte": "^1.88.0",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-keymap": "^1.2.3",
     "prosemirror-model": "^1.25.13",

@@ -25,3 +25,5 @@ tauri-plugin-dialog = "2"
 base64 = "0.22"
 prepro-sync.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time"] }
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"

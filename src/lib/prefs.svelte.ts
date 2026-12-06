@@ -30,6 +30,8 @@ class Prefs {
   paper = $state<Paper>(load("prepro.paper", defaultPaper()));
   /** The name comments are signed with, when no sync server says who you are. */
   myName = $state<string>(load("prepro.myName", ""));
+  /** Look for app updates at launch and once a day. */
+  autoUpdate = $state<boolean>(load("prepro.autoUpdate", true));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
@@ -37,6 +39,7 @@ class Prefs {
     localStorage.setItem("prepro.patterns", JSON.stringify(this.patterns));
     localStorage.setItem("prepro.paper", JSON.stringify(this.paper));
     localStorage.setItem("prepro.myName", JSON.stringify(this.myName));
+    localStorage.setItem("prepro.autoUpdate", JSON.stringify(this.autoUpdate));
   }
 
   toggleTheme() {

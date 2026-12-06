@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pre-Pro Suite: free film pre-production paperwork</title>
+  <meta name="description" content="Script breakdowns, stripboards, call sheets and shot lists, linked together. Free and open source, for Windows, macOS, Linux and Chromebooks.">
+  <link rel="icon" href="img/icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <img src="img/icon.png" alt="" width="72" height="72">
+    <h1>Pre-Pro Suite</h1>
+    <p class="lead">Film pre-production paperwork, linked together. Tag a prop once in your script and it shows up on every breakdown sheet, list and call sheet that needs it.</p>
+    <a id="download" class="btn primary big" href="https://github.com/Lenscubed/Pre-Pro_Suite/releases/latest">Download</a>
+    <p id="for" class="muted small">Free for every production, including paid ones. It updates itself.</p>
+    <p id="others" class="small"><a href="#all">Other systems and files</a></p>
+  </header>
+
+  <main>
+    <section class="shots" aria-label="Screenshots">
+      <figure><img src="img/script.png" alt="The script editor with breakdown tags in color" loading="lazy"><figcaption>Tag your script</figcaption></figure>
+      <figure><img src="img/stripboard.png" alt="The stripboard with scenes grouped into shoot days" loading="lazy"><figcaption>Plan the shoot</figcaption></figure>
+      <figure><img src="img/callsheet.png" alt="A call sheet ready to print" loading="lazy"><figcaption>Send call sheets</figcaption></figure>
+    </section>
+
+    <section id="help">
+      <h2>Install help</h2>
+
+      <details id="help-windows">
+        <summary>Windows</summary>
+        <ol>
+          <li>Open the downloaded <b>Setup .exe</b>.</li>
+          <li>If a blue box says "Windows protected your PC", click <b>More info</b>, then <b>Run anyway</b>.</li>
+          <li>Click through the installer. No admin password needed.</li>
+        </ol>
+      </details>
+
+      <details id="help-mac">
+        <summary>Mac</summary>
+        <ol>
+          <li>Open the downloaded <b>.dmg</b> and drag Pre-Pro Suite into <b>Applications</b>.</li>
+          <li>Open it from Applications. The first time, macOS says it was "Not Opened". Click <b>Done</b>.</li>
+          <li>Open <b>System Settings</b>, then <b>Privacy &amp; Security</b>. Scroll down to the message about Pre-Pro Suite and click <b>Open Anyway</b>.</li>
+          <li>Click <b>Open Anyway</b> again and type your Mac password. You only do this once; updates open normally.</li>
+        </ol>
+        <p class="muted small">macOS shows this for apps from developers who don't pay Apple's yearly fee. The app is open source and built in public on GitHub.</p>
+      </details>
+
+      <details id="help-chromebook">
+        <summary>Chromebook</summary>
+        <ol>
+          <li>Open <b>Settings</b>, search for <b>Linux</b>, and turn on the <b>Linux development environment</b>. This takes a few minutes, once.</li>
+          <li>Download the <b>.deb</b> file, open the <b>Files</b> app, double-click it and choose <b>Install with Linux</b>.</li>
+          <li>Find Pre-Pro Suite in your launcher, in the Linux apps folder.</li>
+        </ol>
+      </details>
+
+      <details id="help-linux">
+        <summary>Linux</summary>
+        <ol>
+          <li><b>AppImage</b> works on nearly every distribution: download it, mark it as runnable (right-click, Properties, Allow executing) and double-click it.</li>
+          <li>Prefer a package? Open the <b>.deb</b> (Ubuntu, Debian, Mint) or <b>.rpm</b> (Fedora, openSUSE) with your software center.</li>
+        </ol>
+        <p class="muted small">Every format updates itself from inside the app. The .deb and .rpm ask for your password when they update.</p>
+      </details>
+    </section>
+
+    <section id="all">
+      <h2>All downloads</h2>
+      <p id="version" class="muted small">Loading the latest release…</p>
+      <ul id="files" class="files"></ul>
+      <p class="small"><a href="https://github.com/Lenscubed/Pre-Pro_Suite/releases">Older versions and release notes</a></p>
+    </section>
+
+    <section id="privacy">
+      <h2>Privacy</h2>
+      <p>Pre-Pro Suite has no accounts and sends nothing about you or your productions to us. It contacts other computers only in two cases: the sync server or shared folder that your own production sets up, and GitHub, once a day, to see whether a new version is out. You can turn the update check off in the app under Updates.</p>
+    </section>
+  </main>
+
+  <footer class="muted small">
+    Open source under the Apache License 2.0. <a href="https://github.com/Lenscubed/Pre-Pro_Suite">Source code</a>
+  </footer>
+
+  <script src="download.js"></script>
+</body>
+</html>

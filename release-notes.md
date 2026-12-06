@@ -1,0 +1,4 @@
+- First release with one-click updates.
+- Import scripts from PDF and Word files.
+- Save scripts as Final Draft files with your breakdown tags.
+- Spreadsheets in and out for every list.

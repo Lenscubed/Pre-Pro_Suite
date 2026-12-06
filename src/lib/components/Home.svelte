@@ -25,6 +25,7 @@
   import type { ProjectSummary } from "$lib/types";
   import Catalog from "./Catalog.svelte";
   import NextSteps from "./NextSteps.svelte";
+  import UpdateButton from "./UpdateButton.svelte";
   import PaperworkCard from "./PaperworkCard.svelte";
   import Palette from "./Palette.svelte";
   import Sharing from "./Sharing.svelte";
@@ -113,6 +114,7 @@
       <p class="muted small path" title={s.path}>{s.path}</p>
     </div>
     <div class="tools">
+      <UpdateButton />
       <button class="btn icon-only" class:on={prefs.patterns} aria-pressed={prefs.patterns} onclick={() => (prefs.patterns = !prefs.patterns)}
         title="Color patterns: adds patterns so categories don't rely on color alone" aria-label="Color patterns">
         <Grid3x3 size={17} />

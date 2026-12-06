@@ -9,6 +9,7 @@
     void prefs.theme;
     void prefs.patterns;
     void prefs.paper;
+    void prefs.autoUpdate;
     prefs.apply();
   });
 </script>
