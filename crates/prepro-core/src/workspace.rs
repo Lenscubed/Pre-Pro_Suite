@@ -621,7 +621,7 @@ mod tests {
     #[test]
     fn new_script_starts_with_one_blank_scene() {
         let dir = tempfile::tempdir().unwrap();
-        let mut ws = Workspace::create(&dir.path().join("Short"), "Short").unwrap();
+        let mut ws = Workspace::create(dir.path().join("Short"), "Short").unwrap();
         let r = ws.new_script("  ").unwrap();
         assert_eq!(r.document.title, "Script");
         assert_eq!(r.scenes, 1);
