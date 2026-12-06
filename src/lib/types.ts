@@ -128,6 +128,15 @@ export interface SceneStrip {
 }
 
 /** Mirrors prepro_core::Episode: a script and its episode number ("" when not set). */
+/** Something that doesn't add up across the paperwork (a reminder, never a block). */
+export interface Clash {
+  severity: "clash" | "missing";
+  kind: string;
+  message: string;
+  fix_in: "stripboard" | "people" | "equipment";
+  day: string | null;
+}
+
 /** A saved version of the whole production (a named snapshot). */
 export interface Version {
   id: string;

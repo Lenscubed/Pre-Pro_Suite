@@ -57,6 +57,7 @@ import type {
   SceneStrip,
   Episode,
   Version,
+  Clash,
   DepartmentItem,
   DocumentKind,
   DocumentMeta,
@@ -804,6 +805,63 @@ export const mock = {
         .filter((s) => (here.get(s.sid) ?? null) !== (there.get(s.sid) ?? null))
         .map((s) => ({ sid: s.sid, number: sceneNum(s), heading: s.heading, current_day: here.get(s.sid) ?? null, other_day: there.get(s.sid) ?? null })),
     };
+  },
+  list_clashes(): Clash[] {
+    // Mirrors the core's checks, except rented equipment dates.
+    const out: Clash[] = [];
+    const key = (s: string) => s.trim().toUpperCase();
+    const cue = (s: string) => key(s.split("(")[0]);
+    const actorOf = new Map(castList().filter((c) => c.actor.trim()).map((c) => [cue(c.element.name), c.actor.trim()]));
+    const nice = (d: string) => {
+      const t = new Date(d + "T12:00:00");
+      return isNaN(t.getTime()) ? d : t.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
+    };
+    const b = board();
+    const scenes = (d: Board["days"][number]) => d.strips.flatMap((s) => (s.kind === "scene" ? [s.scene] : []));
+    const label = (d: Board["days"][number]) => (d.second_unit ? `2nd unit day ${d.number}` : `Day ${d.number}`);
+    const byDate = new Map<string, Board["days"]>();
+    for (const d of b.days) if (d.date) byDate.set(d.date, [...(byDate.get(d.date) ?? []), d]);
+    for (const [date, days] of [...byDate].sort()) {
+      for (const unit of [false, true]) {
+        const same = days.filter((d) => !!d.second_unit === unit);
+        if (same.length > 1) out.push({ severity: "clash", kind: "same_date", fix_in: "stripboard", day: same[1].id, message: `${same.map(label).join(" and ")} are both on ${nice(date)}.` });
+      }
+      const main = days.filter((d) => !d.second_unit), second = days.filter((d) => d.second_unit);
+      if (!main.length || !second.length) continue;
+      const people = (ds: typeof days) => new Map(ds.flatMap(scenes).flatMap((s) => s.cast).flatMap((c) => { const a = actorOf.get(cue(c)); return a ? [[key(a), a] as const] : []; }));
+      const a = people(main), bb = people(second);
+      for (const k of [...a.keys()].filter((k) => bb.has(k)).sort())
+        out.push({ severity: "clash", kind: "actor_two_units", fix_in: "stripboard", day: second[0].id, message: `${a.get(k)} is needed by both units on ${nice(date)}.` });
+      const sets = (ds: typeof days) => new Set(ds.flatMap(scenes).map((s) => key(s.set)).filter(Boolean));
+      const sb = sets(second);
+      for (const set of [...sets(main)].filter((s) => sb.has(s)).sort())
+        out.push({ severity: "clash", kind: "set_two_units", fix_in: "stripboard", day: second[0].id, message: `Both units are at ${set} on ${nice(date)}.` });
+    }
+    const noActor = new Map<string, string>();
+    const usedSets = new Map<string, string>();
+    for (const d of b.days) {
+      const sc = scenes(d);
+      for (const s of sc) {
+        const who = new Map<string, string[]>();
+        for (const c of s.cast) {
+          const a = actorOf.get(cue(c));
+          if (a) who.set(a, [...(who.get(a) ?? []), cue(c)]);
+          else if (!noActor.has(cue(c))) noActor.set(cue(c), d.id);
+        }
+        for (const [a, cs] of [...who].sort()) if (cs.length > 1)
+          out.push({ severity: "clash", kind: "actor_two_parts", fix_in: "people", day: d.id, message: `${a} plays ${cs.join(" and ")} in scene ${s.number}.` });
+        if (s.set.trim() && !usedSets.has(key(s.set))) usedSets.set(key(s.set), d.id);
+      }
+      if (sc.length && !d.date) out.push({ severity: "missing", kind: "no_date", fix_in: "stripboard", day: d.id, message: `${label(d)} has scenes but no date.` });
+    }
+    for (const [c, day] of [...noActor].sort()) out.push({ severity: "missing", kind: "no_actor", fix_in: "people", day, message: `${c} is scheduled but has no actor yet.` });
+    const place = new Map(locationList().map((l) => [key(l.set), l]));
+    for (const [set, day] of [...usedSets].sort()) {
+      const l = place.get(set);
+      if (!l?.address.trim()) out.push({ severity: "missing", kind: "no_address", fix_in: "people", day, message: `${set} is scheduled but has no address.` });
+      if (!l?.hospital.trim()) out.push({ severity: "missing", kind: "no_hospital", fix_in: "people", day, message: `${set} has no nearest hospital for the call sheet.` });
+    }
+    return out.sort((x, y) => (x.severity === y.severity ? 0 : x.severity === "clash" ? -1 : 1));
   },
   schedule_warnings(): ScheduleWarning[] {
     const minors = new Set(castList().filter((c) => c.minor).map((c) => c.element.id));

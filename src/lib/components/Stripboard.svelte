@@ -2,6 +2,7 @@
   import SheetButton from "./SheetButton.svelte";
   import { Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
+  import Checks from "./Checks.svelte";
   // The stripboard: the shooting schedule built by dragging scene strips onto
   // shoot days. Strips come from the script; days, order and banners are typed
   // by people. Every drag has a keyboard/mouse alternative ("Move to…").
@@ -150,6 +151,7 @@
     <h2>Stripboard</h2>
     <PageInfo title="What is a stripboard?"><p>Your shooting schedule. Each strip is one scene, colored by inside or outside and day or night.</p><p>Drag strips onto <b>shoot days</b> (the days you film), in the order you'll film them.</p></PageInfo>
     <span class="small muted">{formatPages(scheduledEighths)} of {formatPages(totalEighths)} pages scheduled</span>
+    <Checks version={board} />
     <button class="btn" onclick={() => run(api.addShootDay())}>+ Shoot day</button>
     <ScheduleVersions version={board} onboard={(b) => (board = b)} />
     <SheetButton table="schedule" name="Schedule" />

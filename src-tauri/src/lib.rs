@@ -527,6 +527,11 @@ fn set_rest_rules(
 }
 
 #[tauri::command]
+fn list_clashes(state: State<AppState>) -> CmdResult<Vec<prepro_core::clashes::Clash>> {
+    with_ws(&state, |ws| ws.clashes())
+}
+
+#[tauri::command]
 fn schedule_warnings(state: State<AppState>) -> CmdResult<Vec<prepro_core::ScheduleWarning>> {
     with_ws(&state, |ws| ws.schedule_warnings())
 }
@@ -1063,6 +1068,7 @@ pub fn run() {
             rest_rules,
             set_rest_rules,
             schedule_warnings,
+            list_clashes,
             schedule_versions,
             save_schedule_version,
             switch_schedule_version,

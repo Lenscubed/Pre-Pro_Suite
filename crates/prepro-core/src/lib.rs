@@ -13,6 +13,7 @@ pub mod board;
 pub mod callsheet;
 pub mod catalog;
 pub mod categories;
+pub mod clashes;
 pub mod comments;
 pub mod device;
 pub mod docx;
