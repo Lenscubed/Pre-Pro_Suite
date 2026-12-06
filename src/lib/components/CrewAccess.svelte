@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import { api, errorText } from "$lib/api";
   import type { Access, CrewMember, Member, Present } from "$lib/types";
-  import { accessForRole, describeAccess, findRole, sameAccess } from "$lib/roles";
+  import { accessForRole, findRole, sameAccess } from "$lib/roles";
   import { Check, Link, Mail, SlidersHorizontal, UserPlus } from "@lucide/svelte";
   import AccessPicker from "./AccessPicker.svelte";
   import MailAlerts from "./MailAlerts.svelte";
@@ -21,7 +21,6 @@
   let draft = $state({ name: "", email: "", role: "" });
   // Set only when the producer adjusts the role's access by hand.
   let draftAccess = $state<Access | null>(null);
-  let adjusting = $state("");
   let confirmRemove = $state("");
   let inviting = $state(false);
   let mailOpen = $state(false);
@@ -75,7 +74,6 @@
       const added = members.find((m) => m.name.trim().toLowerCase() === draft.name.trim().toLowerCase());
       draft = { name: "", email: "", role: "" };
       draftAccess = null;
-      adjusting = "";
       inviting = false;
       if (added) copy(added);
     }
@@ -114,7 +112,7 @@
           <button class="btn ghost small icon-btn" title="Copy {m.name}'s invite link" aria-label="Copy {m.name}'s invite link" onclick={() => copy(m)}>
             {#if copied === m.id}<Check size={16} />{:else}<Link size={16} />{/if}
           </button>
-          <button class="btn ghost small icon-btn" title="Role, access and link" aria-label="Settings for {m.name}" onclick={() => { editing = m.id; adjusting = ""; confirmRemove = ""; }}>
+          <button class="btn ghost small icon-btn" title="Role, access and link" aria-label="Settings for {m.name}" onclick={() => { editing = m.id; confirmRemove = ""; }}>
             <SlidersHorizontal size={16} />
           </button>
         </li>
@@ -140,15 +138,8 @@
       <RolePicker label="New person's role" value={draft.role} onchange={setDraftRole} />
       <input class="field" bind:value={draft.email} placeholder="Email (optional, for alerts)" aria-label="New person's email" type="email" />
       {#if draft.role.trim()}
-        <p class="small access-line">
-          Can change: <strong>{describeAccess(draftStarts)}</strong>
-          <button type="button" class="link-btn" aria-expanded={adjusting === "new"} onclick={() => (adjusting = adjusting === "new" ? "" : "new")}>
-            {adjusting === "new" ? "Done" : "Adjust"}
-          </button>
-        </p>
-        {#if adjusting === "new"}
-          <AccessPicker label="New person's access" value={draftStarts} onchange={(a) => (draftAccess = a)} />
-        {/if}
+        <p class="small label">What they can change</p>
+        <AccessPicker compact label="New person's access" value={draftStarts} onchange={(x) => (draftAccess = x)} />
       {/if}
       <div><button class="btn primary" disabled={!draft.name.trim() || !draft.role.trim()}>Invite and copy link</button></div>
     </form>
@@ -162,17 +153,10 @@
     <label class="small field-label">Role
       <RolePicker compact label="Role for {m.name}" value={m.role} onchange={(r) => run(api.updateMember(m.id, { role: r }))} />
     </label>
-    <p class="small access-line">
-      Can change: <strong>{describeAccess(m.access)}</strong>{#if !sameAccess(m.access, accessForRole(m.role))}<span class="muted">(adjusted)</span>{/if}
-      <button class="link-btn" aria-expanded={adjusting === m.id} onclick={() => (adjusting = adjusting === m.id ? "" : m.id)}>
-        {adjusting === m.id ? "Done" : "Adjust"}
-      </button>
-    </p>
-    {#if adjusting === m.id}
-      <AccessPicker compact label="Access for {m.name}" value={m.access} onchange={(a) => run(api.updateMember(m.id, { access: a }))} />
-      {#if !sameAccess(m.access, accessForRole(m.role))}
-        <div><button class="btn ghost small" onclick={() => run(api.updateMember(m.id, { access: accessForRole(m.role) }))}>Reset to the role's access</button></div>
-      {/if}
+    <p class="small label">What they can change{#if !sameAccess(m.access, accessForRole(m.role))} <span class="muted">(changed from the role's)</span>{/if}</p>
+    <AccessPicker compact label="Access for {m.name}" value={m.access} onchange={(x) => run(api.updateMember(m.id, { access: x }))} />
+    {#if !sameAccess(m.access, accessForRole(m.role))}
+      <div><button class="btn ghost small" onclick={() => run(api.updateMember(m.id, { access: accessForRole(m.role) }))}>Reset to the role's access</button></div>
     {/if}
     <label class="small alerts">
       <input type="checkbox" checked={m.alerts} disabled={!m.email} onchange={(e) => run(api.updateMember(m.id, { alerts: (e.currentTarget as HTMLInputElement).checked }))} />
@@ -219,10 +203,9 @@
   .row .field { flex: 1 1 10rem; min-width: 0; }
   .link { font-size: 0.8rem; }
   .field-label { display: grid; gap: 0.25rem; font-weight: 600; }
+  .label { margin: 0.2rem 0 0; font-weight: 600; }
   .alerts { display: flex; gap: 0.35rem; align-items: center; }
   .invite { display: grid; gap: 0.5rem; }
   .danger { color: var(--danger); }
-  .access-line { margin: 0; display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: baseline; }
-  .link-btn { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
   .error { color: var(--danger); font-weight: 600; }
 </style>
