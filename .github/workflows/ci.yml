@@ -51,6 +51,9 @@ jobs:
     env:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       CARGO_INCREMENTAL: "0"
+      # Build for the oldest macOS the bundle supports, as releases do, so
+      # version checks in native code (llama.cpp's Metal) get linked here too.
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
