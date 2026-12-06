@@ -12,6 +12,7 @@ import { castText, DEFAULT_RULES, scheduleWarnings } from "./rest";
 import { accessForRole } from "./roles";
 import { compareEpisodes, dayLabel, sceneNum } from "./strips";
 import type {
+  Frame,
   KeyContact,
   ProductionInfo,
   ProductionInfoPatch,
@@ -90,6 +91,8 @@ interface MockProject {
   crew: Record<string, Record<string, string>>;
   /** Production details and per-scene synopses, like the core's catalog maps. */
   production: Record<string, string>;
+  /** Storyboard frames by id (fields shot, blob, mime, drawn, caption, pos), like the core. */
+  frames: Record<string, Record<string, string>>;
   synopses: Record<string, string>;
   calls: Record<string, Record<string, string>>;
   /** Day out of days marks, keyed "<day>|<cast element id or name:NAME>" like the core. */
@@ -193,6 +196,31 @@ function allStrips(): SceneStrip[] {
         };
       }),
     );
+}
+
+function frameList(shot: string | null): Frame[] {
+  const p = need();
+  return Object.entries(p.frames)
+    .filter(([, f]) => f.blob && (shot === null || f.shot === shot))
+    .sort(([a, x], [b, y]) => x.shot.localeCompare(y.shot) || Number(x.pos) - Number(y.pos) || a.localeCompare(b))
+    .map(([id, f]) => ({ id, shot: f.shot, blob: f.blob, mime: f.mime, drawn: f.drawn === "yes", caption: f.caption ?? "", available: f.blob in p.blobs }));
+}
+
+function frameRecord(id: string): Record<string, string> {
+  const f = need().frames[id];
+  if (!f) throw new Error("that frame is gone");
+  return f;
+}
+
+/** Stores a picture like the core's blobs; throws the core's errors. */
+function mockPicture(data: string): { blob: string; mime: string } {
+  const bytes = fromBase64(data);
+  if (bytes.length > 12 * 1024 * 1024) throw new Error("that picture is too big (over 12 MB)");
+  const mime = imageMime(bytes);
+  if (!mime) throw new Error("that file isn't a picture the app can show (use JPEG, PNG, WebP or GIF)");
+  const blob = `mock-${data.length}-${data.slice(-24)}`;
+  need().blobs[blob] = `data:${mime};base64,${data}`;
+  return { blob, mime };
 }
 
 function productionInfo(): ProductionInfo {
@@ -569,6 +597,7 @@ export const mock = {
       locations: {},
       crew: {},
       production: {},
+      frames: {},
       synopses: {},
       calls: {},
       dood: {},
@@ -1215,6 +1244,41 @@ export const mock = {
     if (!i) throw new Error("that picture is gone");
     delete need().images[id];
     return refImages(i.target);
+  },
+  storyboard_frames: (): Frame[] => frameList(null),
+  add_frame({ shot, data, drawn }: { shot: string; data: string; drawn: boolean }): Frame[] {
+    const p = need();
+    if (!Object.keys(p.shots).includes(shot)) throw new Error("that shot is no longer on the shot list");
+    const pic = mockPicture(data);
+    p.frames[uuid()] = { shot, ...pic, drawn: drawn ? "yes" : "", caption: "", pos: String(frameList(shot).length) };
+    return frameList(shot);
+  },
+  replace_frame({ id, data, drawn }: { id: string; data: string; drawn: boolean }): Frame[] {
+    const f = frameRecord(id);
+    Object.assign(f, mockPicture(data), { drawn: drawn ? "yes" : "" });
+    return frameList(f.shot);
+  },
+  set_frame_caption({ id, caption }: { id: string; caption: string }): Frame[] {
+    const f = frameRecord(id);
+    const c = caption.trim();
+    if ([...c].length > 300) throw new Error("keep the caption short (300 characters at most)");
+    f.caption = c;
+    return frameList(f.shot);
+  },
+  move_frame({ id, index }: { id: string; index: number }): Frame[] {
+    const f = frameRecord(id);
+    const order = frameList(f.shot).map((x) => x.id).filter((x) => x !== id);
+    order.splice(Math.min(index, order.length), 0, id);
+    order.forEach((x, i) => (need().frames[x].pos = String(i)));
+    return frameList(f.shot);
+  },
+  remove_frame({ id }: { id: string }): Frame[] {
+    const f = frameRecord(id);
+    delete need().frames[id];
+    return frameList(f.shot);
+  },
+  export_storyboard_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
   },
   image_data({ blob }: { blob: string }): string {
     const url = need().blobs[blob];

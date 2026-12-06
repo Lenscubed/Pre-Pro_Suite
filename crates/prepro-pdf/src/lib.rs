@@ -9,8 +9,8 @@ use std::sync::LazyLock;
 
 use prepro_core::{
     Board, BoardStrip, CallSheet, CastMember, CategoryStyle, ContactSheet, DailyReport,
-    DayOutOfDays, DepartmentItem, EquipmentItem, LocationPacket, Scene, SceneShots, SceneStatus,
-    SceneStrip, TagStatus,
+    DayOutOfDays, DepartmentItem, EquipmentItem, Frame, LocationPacket, Scene, SceneShots,
+    SceneStatus, SceneStrip, TagStatus,
 };
 use serde::Serialize;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
@@ -437,6 +437,65 @@ pub fn shot_list(production: &str, list: &[SceneShots], paper: Paper) -> Result<
         .collect();
     let data = serde_json::json!({ "production": production, "paper": paper, "scenes": scenes });
     render(include_str!("../templates/shotlist.typ"), &data)
+}
+
+/// Storyboards: every shot with its frames in order, three across. A shot
+/// without frames gets an empty panel to sketch in on paper.
+pub fn storyboard(
+    production: &str,
+    list: &[SceneShots],
+    frames: &[Frame],
+    picture: impl Fn(&str) -> Option<Vec<u8>>,
+    paper: Paper,
+) -> Result<Vec<u8>> {
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut scenes = Vec::new();
+    for s in list.iter().filter(|s| !s.shots.is_empty()) {
+        let mut panels = Vec::new();
+        for shot in &s.shots {
+            let how = [&shot.size, &shot.angle, &shot.movement]
+                .into_iter()
+                .filter(|v| !v.is_empty())
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(" · ");
+            let mine: Vec<&Frame> = frames.iter().filter(|f| f.shot == shot.id).collect();
+            let count = mine.len();
+            let mut added = false;
+            for (i, f) in mine.into_iter().enumerate() {
+                let Some(bytes) = picture(&f.blob) else {
+                    continue;
+                };
+                let path = format!("/frames/{}", f.blob);
+                if !files.iter().any(|(p, _)| *p == path) {
+                    files.push((path.clone(), bytes));
+                }
+                added = true;
+                panels.push(serde_json::json!({
+                    "path": path,
+                    "number": if count > 1 { format!("{} ({}/{count})", shot.number, i + 1) } else { shot.number.clone() },
+                    "how": how,
+                    "text": if f.caption.is_empty() { shot.description.clone() } else { f.caption.clone() },
+                }));
+            }
+            if !added {
+                panels.push(serde_json::json!({
+                    "path": "",
+                    "number": shot.number,
+                    "how": how,
+                    "text": shot.description,
+                }));
+            }
+        }
+        scenes.push(serde_json::json!({
+            "heading": s.scene.heading,
+            "number": s.scene.shown_number(),
+            "color": strip_color(s.scene.int_ext.as_deref(), s.scene.time.as_deref()),
+            "panels": panels,
+        }));
+    }
+    let data = serde_json::json!({ "production": production, "paper": paper, "scenes": scenes });
+    render_with(include_str!("../templates/storyboard.typ"), &data, files)
 }
 
 /// The equipment list, grouped by department.
@@ -998,6 +1057,38 @@ mod tests {
         assert!(pdf.starts_with(b"%PDF"));
         out("shotlist.pdf", &pdf);
         assert!(shot_list("X", &[], Paper::A4).unwrap().starts_with(b"%PDF"));
+
+        // Storyboard: 1A has two frames, 1B none (an empty panel).
+        const PNG: &[u8] = &[
+            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1,
+            8, 4, 0, 0, 0, 181, 28, 12, 2, 0, 0, 0, 11, 73, 68, 65, 84, 120, 218, 99, 100, 96, 0,
+            0, 0, 6, 0, 2, 48, 129, 208, 47, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+        ];
+        let frame = |caption: &str| Frame {
+            id: Uuid::new_v4(),
+            shot: list[0].shots[0].id,
+            blob: "abc".into(),
+            mime: "image/png".into(),
+            drawn: true,
+            caption: caption.into(),
+            available: true,
+        };
+        let frames = [frame("Mara turns"), frame("")];
+        let pdf = storyboard(
+            "The Long Night",
+            &list,
+            &frames,
+            |_| Some(PNG.to_vec()),
+            Paper::UsLetter,
+        )
+        .unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("storyboard.pdf", &pdf);
+        assert!(
+            storyboard("X", &[], &[], |_| None, Paper::A4)
+                .unwrap()
+                .starts_with(b"%PDF")
+        );
 
         let item = EquipmentItem {
             id: Uuid::new_v4(),

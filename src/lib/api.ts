@@ -4,6 +4,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { mock } from "./mock";
 import type {
+  Frame,
   ProductionInfo,
   ProductionInfoPatch,
   RestRules,
@@ -165,6 +166,13 @@ export const api = {
   setReferenceCaption: (id: string, caption: string) => call<RefImage[]>("set_reference_caption", { id, caption }),
   removeReferenceImage: (id: string) => call<RefImage[]>("remove_reference_image", { id }),
   imageData: (blob: string) => call<string>("image_data", { blob }),
+  frames: () => call<Frame[]>("storyboard_frames"),
+  addFrame: (shot: string, data: string, drawn: boolean) => call<Frame[]>("add_frame", { shot, data, drawn }),
+  replaceFrame: (id: string, data: string, drawn: boolean) => call<Frame[]>("replace_frame", { id, data, drawn }),
+  setFrameCaption: (id: string, caption: string) => call<Frame[]>("set_frame_caption", { id, caption }),
+  moveFrame: (id: string, index: number) => call<Frame[]>("move_frame", { id, index }),
+  removeFrame: (id: string) => call<Frame[]>("remove_frame", { id }),
+  exportStoryboardPdf: (path: string, paper: Paper) => call<void>("export_storyboard_pdf", { path, paper }),
   exportLocationPacketsPdf: (set: string | null, path: string, paper: Paper) => call<void>("export_location_packets_pdf", { set, path, paper }),
   exportPublishedCallSheetPdf: (day: string, version: number, path: string, paper: Paper) =>
     call<void>("export_published_call_sheet_pdf", { day, version, path, paper }),

@@ -150,3 +150,22 @@ describe("production details", () => {
     expect(sheet.info.company).toBe("Lantern");
   });
 });
+
+describe("storyboards", () => {
+  it("adds, orders, captions and removes frames", () => {
+    mock.close_project();
+    mock.create_project({ path: "/tmp/S", title: "S" });
+    mock.import_script({ source: "INT. BUS - NIGHT\n\nMara waits.\n", fileName: "s.fountain" });
+    const sid = mock.board().unscheduled[0].sid;
+    const shot = mock.add_shot({ sid, patch: {} }).flatMap((s) => s.shots)[0].id;
+    const png = btoa("\x89PNG\r\n\x1a\nxxxx");
+    expect(() => mock.add_frame({ shot: "nope", data: png, drawn: false })).toThrow();
+    expect(() => mock.add_frame({ shot, data: btoa("text"), drawn: false })).toThrow();
+    const a = mock.add_frame({ shot, data: png, drawn: true })[0].id;
+    const b = mock.add_frame({ shot, data: btoa("\xFF\xD8\xFFjpg"), drawn: false })[1].id;
+    expect(mock.move_frame({ id: b, index: 0 }).map((f) => f.id)).toEqual([b, a]);
+    expect(mock.set_frame_caption({ id: a, caption: " Turns. " })[1].caption).toBe("Turns.");
+    expect(mock.remove_frame({ id: b }).map((f) => f.id)).toEqual([a]);
+    expect(mock.storyboard_frames()[0].drawn).toBe(true);
+  });
+});

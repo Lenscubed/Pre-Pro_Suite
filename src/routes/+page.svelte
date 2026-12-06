@@ -6,6 +6,7 @@
   import DailyReports from "$lib/components/DailyReports.svelte";
   import Equipment from "$lib/components/Equipment.svelte";
   import ShotList from "$lib/components/ShotList.svelte";
+  import Storyboards from "$lib/components/Storyboards.svelte";
   import CallSheets from "$lib/components/CallSheets.svelte";
   import People from "$lib/components/People.svelte";
   import Stripboard from "$lib/components/Stripboard.svelte";
@@ -99,6 +100,8 @@
   <BreakdownSheet {doc} {palette} sid={nav.sid ?? null} backTo={nav.fromScript ? "Script" : "Home"} onback={() => (nav = nav?.kind === "breakdown" && nav.fromScript ? { kind: "script", doc } : null)} />
 {:else if nav?.kind === "shot_list"}
   <ShotList onback={() => (nav = null)} />
+{:else if nav?.kind === "storyboards"}
+  <Storyboards onback={() => (nav = null)} onshotlist={() => (nav = { kind: "shot_list" })} />
 {:else if nav?.kind === "equipment"}
   <Equipment {palette} costs={proOn(summary.pro, "costs")} onback={() => (nav = null)} />
 {:else if nav?.kind === "people"}

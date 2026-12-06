@@ -297,6 +297,18 @@ export interface CallSheet {
   key_contacts: KeyContact[];
 }
 
+/** Mirrors prepro_core::Frame: one storyboard picture for a shot, made by a person. */
+export interface Frame {
+  id: string;
+  shot: string;
+  blob: string;
+  mime: string;
+  /** Drawn on the app's sketch pad, so it can be opened there again. */
+  drawn: boolean;
+  caption: string;
+  available: boolean;
+}
+
 /** Mirrors prepro_core::ProductionInfo: who's making the film, for paperwork headers. */
 export interface ProductionInfo {
   company: string;

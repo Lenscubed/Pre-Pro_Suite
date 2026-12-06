@@ -200,6 +200,7 @@ impl Workspace {
         self.reference_images(None)
             .into_iter()
             .map(|i| i.blob)
+            .chain(self.frames(None).into_iter().map(|f| f.blob))
             .collect()
     }
 

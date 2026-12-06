@@ -888,6 +888,94 @@ fn export_location_packets_pdf(
     write_pdf(&path, &pdf)
 }
 
+fn picture_bytes(data: &str) -> CmdResult<Vec<u8>> {
+    B64.decode(data.as_bytes())
+        .map_err(|_| "the picture arrived damaged".to_string())
+}
+
+#[tauri::command]
+fn storyboard_frames(state: State<AppState>) -> CmdResult<Vec<prepro_core::Frame>> {
+    with_ws(&state, |ws| Ok(ws.frames(None)))
+}
+
+#[tauri::command]
+fn add_frame(
+    state: State<AppState>,
+    shot: String,
+    data: String,
+    drawn: bool,
+) -> CmdResult<Vec<prepro_core::Frame>> {
+    let shot = parse_id(&shot)?;
+    let bytes = picture_bytes(&data)?;
+    with_ws(&state, |ws| ws.add_frame(shot, &bytes, drawn))
+}
+
+#[tauri::command]
+fn replace_frame(
+    state: State<AppState>,
+    id: String,
+    data: String,
+    drawn: bool,
+) -> CmdResult<Vec<prepro_core::Frame>> {
+    let id = parse_id(&id)?;
+    let bytes = picture_bytes(&data)?;
+    with_ws(&state, |ws| ws.replace_frame(id, &bytes, drawn))
+}
+
+#[tauri::command]
+fn set_frame_caption(
+    state: State<AppState>,
+    id: String,
+    caption: String,
+) -> CmdResult<Vec<prepro_core::Frame>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.set_frame_caption(id, &caption))
+}
+
+#[tauri::command]
+fn move_frame(
+    state: State<AppState>,
+    id: String,
+    index: usize,
+) -> CmdResult<Vec<prepro_core::Frame>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.move_frame(id, index))
+}
+
+#[tauri::command]
+fn remove_frame(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_core::Frame>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_frame(id))
+}
+
+/// Saves the storyboards as a PDF, three panels across.
+#[tauri::command]
+fn export_storyboard_pdf(state: State<AppState>, path: String, paper: Paper) -> CmdResult<()> {
+    let (production, list, frames, pictures) = with_ws(&state, |ws| {
+        let frames = ws.frames(None);
+        let pictures: std::collections::HashMap<String, Vec<u8>> = frames
+            .iter()
+            .filter_map(|f| Some((f.blob.clone(), ws.blob_bytes(&f.blob).ok()?)))
+            .collect();
+        Ok((
+            ws.project().manifest().title.clone(),
+            ws.shot_list(),
+            frames,
+            pictures,
+        ))
+    })?;
+    let pdf = marked(&state, || {
+        prepro_pdf::storyboard(
+            &production,
+            &list,
+            &frames,
+            |b| pictures.get(b).cloned(),
+            paper,
+        )
+    })?;
+    write_pdf(&path, &pdf)
+}
+
 #[tauri::command]
 fn shot_list(state: State<AppState>) -> CmdResult<Vec<SceneShots>> {
     with_ws(&state, |ws| Ok(ws.shot_list()))
@@ -1166,6 +1254,13 @@ pub fn run() {
             set_report_cast,
             export_daily_report_pdf,
             reference_images,
+            storyboard_frames,
+            add_frame,
+            replace_frame,
+            set_frame_caption,
+            move_frame,
+            remove_frame,
+            export_storyboard_pdf,
             reference_image_counts,
             add_reference_image,
             set_reference_caption,

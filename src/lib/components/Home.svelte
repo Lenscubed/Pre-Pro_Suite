@@ -9,6 +9,7 @@
     | { kind: "people"; tab?: "cast" | "crew" | "locations" }
     | { kind: "call_sheets" }
     | { kind: "shot_list" }
+    | { kind: "storyboards" }
     | { kind: "equipment" }
     | { kind: "day_out_of_days" }
     | { kind: "daily_report" };
@@ -185,6 +186,8 @@
           {/if}
         {:else if card.key === "shot_list"}
           <PaperworkCard {card} place="shot_list" onopen={() => onnav({ kind: "shot_list" })} />
+        {:else if card.key === "storyboards"}
+          <PaperworkCard {card} place="storyboards" onopen={() => onnav({ kind: "storyboards" })} />
         {:else if card.key === "equipment"}
           <PaperworkCard {card} place="equipment" onopen={() => onnav({ kind: "equipment" })} />
         {:else if card.key === "call_sheets"}
