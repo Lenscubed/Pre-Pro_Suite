@@ -1,27 +1,35 @@
 <script lang="ts">
-  // Every comment thread in the production in one place, grouped by where it
-  // was left, with a link back to that page.
-  import { MessagesSquare, MapPin } from "@lucide/svelte";
+  // Every comment thread in the production in one place: a tab for each
+  // paper that has comments, replies and resolving right here, and a way to
+  // go to the spot a thread was left.
+  import { ArrowRight, MapPin, MessagesSquare, Reply } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { api, errorText } from "$lib/api";
-  import { refreshAvatars } from "$lib/comments.svelte";
-  import { remote } from "$lib/remote.svelte";
+  import { refreshAvatars, thread } from "$lib/comments.svelte";
+  import { prefs } from "$lib/prefs.svelte";
+  import { presence, remote } from "$lib/remote.svelte";
+  import { sectionCard } from "$lib/sections";
   import type { Comment } from "$lib/types";
   import Avatar from "./Avatar.svelte";
   import Modal from "./Modal.svelte";
 
-  let { onclose, onopen }: {
+  let { onclose, ongo, onchange }: {
     onclose: () => void;
-    /** Go to where a thread was left and open it there. */
-    onopen: (c: Comment) => void;
+    /** Go to the page a thread was left on (no side panel). */
+    ongo: (c: Comment) => void;
+    /** Comments were added or resolved, for the counts elsewhere. */
+    onchange?: () => void;
   } = $props();
 
   let list = $state<Comment[]>([]);
   let error = $state("");
   let showResolved = $state(false);
-  /** "all" lists every thread; "pinned" only those pinned to a spot on a page. */
-  let view = $state<"all" | "pinned">("all");
+  /** "all", "pinned", or a paper's key. */
+  let view = $state("all");
+  let openId = $state<string | null>(null);
+  let replyText = $state("");
   const isPin = (c: Comment) => c.target.startsWith("pin:");
+  const author = $derived(presence.me || prefs.myName);
 
   async function load() {
     try {
@@ -37,13 +45,39 @@
     load();
   });
 
+  /** The paper a thread belongs to, from the page it was left on. */
+  function paperOf(c: Comment): { key: string; title: string } {
+    try {
+      const kind = c.link ? (JSON.parse(c.link) as { kind?: string } | null)?.kind : undefined;
+      if (kind) {
+        const card = sectionCard(kind);
+        return { key: card?.key ?? kind, title: card?.title ?? kind };
+      }
+    } catch {
+      /* an old or odd link: falls through */
+    }
+    return { key: "other", title: "Elsewhere" };
+  }
+
+  const tops = $derived(list.filter((c) => !c.parent));
+  const papers = $derived.by(() => {
+    const out = new Map<string, { key: string; title: string; open: number }>();
+    for (const c of tops) {
+      const p = paperOf(c);
+      const e = out.get(p.key) ?? { ...p, open: 0 };
+      if (!c.resolved) e.open++;
+      out.set(p.key, e);
+    }
+    return [...out.values()].sort((a, b) => (a.key === "other" ? 1 : b.key === "other" ? -1 : a.title.localeCompare(b.title)));
+  });
+  const inView = (c: Comment) => view === "all" || (view === "pinned" ? isPin(c) : paperOf(c).key === view);
   const threads = $derived(
-    list.filter((c) => !c.parent && (showResolved || !c.resolved) && (view === "all" || isPin(c))).sort((a, b) => latest(b).localeCompare(latest(a))),
+    tops.filter((c) => (showResolved || !c.resolved) && inView(c)).sort((a, b) => latest(b).localeCompare(latest(a))),
   );
-  const resolvedCount = $derived(list.filter((c) => !c.parent && c.resolved && (view === "all" || isPin(c))).length);
-  const pinCount = $derived(list.filter((c) => !c.parent && !c.resolved && isPin(c)).length);
-  const openCount = $derived(list.filter((c) => !c.parent && !c.resolved).length);
-  const replies = (id: string) => list.filter((c) => c.parent === id);
+  const resolvedCount = $derived(tops.filter((c) => c.resolved && inView(c)).length);
+  const pinCount = $derived(tops.filter((c) => !c.resolved && isPin(c)).length);
+  const openCount = $derived(tops.filter((c) => !c.resolved).length);
+  const replies = (id: string) => list.filter((c) => c.parent === id).sort((a, b) => a.at.localeCompare(b.at));
   function latest(c: Comment): string {
     return replies(c.id).reduce((m, r) => (r.at > m ? r.at : m), c.at);
   }
@@ -59,6 +93,29 @@
     return out.sort((a, b) => (a.place === "Elsewhere" ? 1 : b.place === "Elsewhere" ? -1 : a.place.localeCompare(b.place)));
   });
 
+  async function run(p: Promise<Comment[]>) {
+    try {
+      await p;
+      await load();
+      onchange?.();
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  async function reply(e: Event, c: Comment) {
+    e.preventDefault();
+    if (!replyText.trim()) return;
+    if (!presence.me) prefs.apply();
+    await run(api.addComment({ target: c.target, author, text: replyText, parent: c.id, place: c.place, link: c.link || thread.link }));
+    if (!error) replyText = "";
+  }
+
+  function toggle(c: Comment) {
+    openId = openId === c.id ? null : c.id;
+    replyText = "";
+  }
+
   function when(iso: string): string {
     const d = new Date(iso);
     return isNaN(d.getTime()) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -73,13 +130,18 @@
     <button role="tab" aria-selected={view === "pinned"} class:on={view === "pinned"} onclick={() => (view = "pinned")}>
       <MapPin size={15} aria-hidden="true" /> Pinned{#if pinCount}<span class="n">{pinCount}</span>{/if}
     </button>
+    {#each papers as p (p.key)}
+      <button role="tab" aria-selected={view === p.key} class:on={view === p.key} onclick={() => (view = p.key)}>
+        {p.title}{#if p.open}<span class="n">{p.open}</span>{/if}
+      </button>
+    {/each}
   </div>
 
   {#if !groups.length}
     <div class="empty">
       {#if view === "pinned"}<MapPin size={28} aria-hidden="true" />{:else}<MessagesSquare size={28} aria-hidden="true" />{/if}
       <p class="small muted">
-        {view === "pinned" ? "No open pinned comments. Pin one to any spot on a page and it shows here." : "No open comments. Comments left on scenes, shoot days, and pinned spots gather here."}
+        {view === "pinned" ? "No open pinned comments. Press Pin at the bottom right of any page to leave one on a spot." : "No open comments here. Comments left on scenes, shoot days, and pinned spots gather here."}
       </p>
     </div>
   {/if}
@@ -89,15 +151,40 @@
         <h4>{g.place} <span class="muted">{g.items.length}</span></h4>
         <ul>
           {#each g.items as c (c.id)}
-            {@const n = replies(c.id).length}
-            <li>
-              <button class="open" class:resolved={c.resolved} onclick={() => onopen(c)} title={c.link ? "Go there and open this thread" : "Open this thread"}>
+            {@const rs = replies(c.id)}
+            {@const open = openId === c.id}
+            <li class="thread" class:open class:resolved={c.resolved}>
+              <button class="head" onclick={() => toggle(c)} aria-expanded={open}>
                 <span class="meta"><Avatar name={c.author} size={24} /><strong>{c.author}</strong> <span class="muted small">{when(c.at)}</span>{#if isPin(c)}<MapPin size={13} class="pin" aria-label="Pinned" />{/if}</span>
-                <span class="text">{c.text}</span>
-                {#if n || c.resolved}
-                  <span class="small muted">{n ? `${n} ${n === 1 ? "reply" : "replies"}` : ""}{n && c.resolved ? " · " : ""}{c.resolved ? "Resolved" : ""}</span>
+                <span class="text" class:clamp={!open}>{c.text}</span>
+                {#if !open && (rs.length || c.resolved)}
+                  <span class="small muted">{rs.length ? `${rs.length} ${rs.length === 1 ? "reply" : "replies"}` : ""}{rs.length && c.resolved ? " · " : ""}{c.resolved ? "Resolved" : ""}</span>
                 {/if}
               </button>
+              {#if open}
+                {#if rs.length}
+                  <ul class="replies">
+                    {#each rs as r (r.id)}
+                      <li>
+                        <span class="meta"><Avatar name={r.author} size={20} /><strong>{r.author}</strong> <span class="muted small">{when(r.at)}</span></span>
+                        <span class="text">{r.text}</span>
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+                <form class="reply" onsubmit={(e) => reply(e, c)}>
+                  <textarea class="field" rows="2" placeholder="Reply… (@name to mention)" bind:value={replyText} aria-label="Reply"
+                    onkeydown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && reply(e, c)}></textarea>
+                  <div class="acts">
+                    {#if c.link}
+                      <button type="button" class="btn ghost small" onclick={() => ongo(c)} title="Go to the page this was left on"><ArrowRight size={14} aria-hidden="true" /> Go there</button>
+                    {/if}
+                    <span class="grow"></span>
+                    <button type="button" class="btn ghost small" onclick={() => run(api.resolveComment(c.id, !c.resolved))}>{c.resolved ? "Reopen" : "Resolve"}</button>
+                    <button class="btn primary small" disabled={!replyText.trim()}><Reply size={14} aria-hidden="true" /> Reply</button>
+                  </div>
+                </form>
+              {/if}
             </li>
           {/each}
         </ul>
@@ -113,10 +200,10 @@
 </Modal>
 
 <style>
-  .tabs { display: flex; gap: 0.3rem; padding: 0.25rem; background: var(--surface-2); border-radius: 999px; width: fit-content; margin-bottom: 1rem; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0.25rem; background: var(--surface-2); border-radius: 18px; width: fit-content; max-width: 100%; margin-bottom: 1rem; }
   .tabs button {
     display: inline-flex; align-items: center; gap: 0.35rem; border: 0; background: none; font: inherit; font-size: 0.88rem; font-weight: 600;
-    color: var(--ink-2, var(--muted)); padding: 0.35rem 0.9rem; border-radius: 999px; cursor: pointer;
+    color: var(--ink-2, var(--muted)); padding: 0.35rem 0.9rem; border-radius: 999px; cursor: pointer; white-space: nowrap;
   }
   .tabs button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
   .n { font-size: 0.72rem; background: var(--accent); color: var(--accent-ink, #fff); border-radius: 999px; padding: 0 0.4rem; min-width: 1.1rem; text-align: center; }
@@ -124,14 +211,24 @@
   h4 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 0.4rem; color: var(--ink-3, var(--muted)); }
   .meta :global(.pin) { color: var(--accent); margin-left: auto; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
-  .open {
+  .thread { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .thread:hover, .thread.open { border-color: var(--accent); }
+  .thread.resolved { opacity: 0.75; }
+  .head {
     width: 100%; text-align: left; display: grid; gap: 0.25rem; font: inherit; color: inherit; cursor: pointer;
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.65rem;
+    background: none; border: 0; border-radius: var(--radius-sm); padding: 0.5rem 0.65rem;
   }
-  .open:hover { border-color: var(--accent); }
-  .open.resolved { opacity: 0.7; }
-  .meta { display: flex; align-items: center; gap: 0.45rem; }
-  .text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .head:focus-visible { outline: none; box-shadow: var(--focus); }
+  .meta { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+  .text { overflow-wrap: anywhere; white-space: pre-wrap; }
+  .text.clamp { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+  .replies { margin: 0 0.65rem 0 2.4rem; padding: 0.2rem 0 0.4rem; gap: 0.5rem; border-left: 2px solid var(--border); padding-left: 0.7rem; }
+  .replies li { display: grid; gap: 0.15rem; }
+  .reply { display: grid; gap: 0.4rem; padding: 0 0.65rem 0.6rem; }
+  .reply textarea { resize: vertical; min-height: 2.6rem; }
+  .acts { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+  .acts .btn { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .grow { flex: 1; }
   .empty { display: grid; justify-items: center; gap: 0.4rem; text-align: center; color: var(--muted); padding: 1.5rem 0.5rem; }
   .error { color: var(--danger); font-weight: 600; }
 </style>

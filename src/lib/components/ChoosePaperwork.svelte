@@ -60,8 +60,8 @@
 <style>
   p { margin: 0 0 0.75rem; }
   ul { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.5rem; }
-  li { border: 1px solid var(--border); border-radius: var(--radius-sm); }
-  label { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.6rem 0.75rem; cursor: pointer; border-radius: var(--radius-sm); }
+  li { display: flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+  label { flex: 1; display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.6rem 0.75rem; cursor: pointer; }
   label input { margin-top: 0.25rem; accent-color: var(--tile); }
   label.on { background: var(--tile-soft); }
   label:not(.on) { opacity: 0.65; }

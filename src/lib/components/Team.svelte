@@ -154,8 +154,12 @@
     }
   }
 
+  /** Every production keeps a producer: the last one's job can't change or go. */
+  const lastProducer = (c: Card) => isRole(c, "Producer") && cards.filter((x) => isRole(x, "Producer")).length <= 1;
+  const KEEP = "Every production needs a producer. Make someone else the producer first, then change this job.";
   const setRole = (c: Card, role: string) =>
     run(async () => {
+      if (lastProducer(c) && !same(role, "Producer")) throw new Error(KEEP);
       const department = findRole(role)?.department ?? c.department;
       if (c.crew) await api.updateCrew(c.crew.id, { role, department });
       if (c.member) await api.updateMember(c.member.id, { role });
@@ -171,7 +175,18 @@
     const from = p.jobs.find((j) => j.crew)?.crew;
     return run(() => api.addCrew({ name: p.name, role, department: findRole(role)?.department ?? "Other", phone: from?.phone ?? "", email: from?.email ?? "" }));
   };
-  const removeJob = (c: Card) => run(() => api.removeCrew(c.crew!.id));
+  const removeJob = (c: Card) =>
+    run(async () => {
+      if (lastProducer(c)) throw new Error(KEEP);
+      await api.removeCrew(c.crew!.id);
+    });
+  /** A production left with no producer: whoever is here takes the job back. */
+  const makeMeProducer = () =>
+    run(async () => {
+      const me = await api.me(presence.me || undefined);
+      if (!me) throw new Error("Add your name on your profile first (top right of Production Home).");
+      await api.addCrew({ name: me.name, role: "Producer", department: "Production", phone: "", email: "" });
+    });
   /** People on the crew list, who can be picked as director. */
   const onCrew = $derived(people.filter((p) => p.jobs.some((j) => j.crew)));
   const roleOptions = ROLE_GROUPS.flatMap((g) => g.roles.map((r) => ({ value: r.role, label: `${r.role} (${g.department})` })));
@@ -213,6 +228,14 @@
   <div class="chart">
     {#if producers.length}
       <div class="tier">{#each producers as c (c.key)}{@render card(c, jobsIn(c, "producer"))}{/each}</div>
+    {:else if iProduce}
+      <div class="tier">
+        <button class="person empty" onclick={makeMeProducer} disabled={busy} title="Every production needs a producer">
+          <span class="plus"><Plus size={20} aria-hidden="true" /></span>
+          <strong>Make me the producer</strong>
+          <span class="role">No one is the producer</span>
+        </button>
+      </div>
     {/if}
     {#if directors.length || alsoDirect.length}
       {#if producers.length}<div class="link" aria-hidden="true"></div>{/if}

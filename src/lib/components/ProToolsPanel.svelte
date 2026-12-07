@@ -126,10 +126,10 @@
   ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.5rem; }
   li {
     --tile: var(--accent); --tile-soft: color-mix(in srgb, var(--accent) 14%, transparent);
-    position: relative; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-sm);
   }
   li:has(label.on) { border-color: var(--tile); background: color-mix(in srgb, var(--tile) 5%, transparent); }
-  ul label { padding: 0.55rem 0.65rem; height: 100%; box-sizing: border-box; }
+  ul label { padding: 0.55rem 0.65rem; flex: 1; box-sizing: border-box; }
   ul input { accent-color: var(--tile); }
   .icon {
     width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none;
@@ -137,8 +137,7 @@
   }
   .where { display: flex; align-items: flex-start; gap: 0.3rem; color: var(--ink-2); margin-top: 0.15rem; }
   .where :global(svg) { flex: none; margin-top: 0.2rem; }
-  li:has(.show) label { padding-bottom: 2.4rem; }
-  .show { position: absolute; right: 0.6rem; bottom: 0.55rem; padding: 0.25rem 0.7rem; }
+  .show { align-self: flex-end; margin: 0.15rem 0.6rem 0.55rem; padding: 0.25rem 0.7rem; }
   .text { display: grid; gap: 0.15rem; }
   .group { margin: 0.4rem 0 -0.1rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
   .note { color: var(--ink-2); font-weight: 600; }

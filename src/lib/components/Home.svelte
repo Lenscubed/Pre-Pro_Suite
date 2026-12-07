@@ -277,35 +277,44 @@
     </div>
     <div class="right">
     <div class="you"><Me access={myAccess} onteam={() => (teamOpen = true)} /></div>
-    <div class="tools">
-      <UpdateButton />
-      <button class="btn icon-only" onclick={() => (jump.open = true)} aria-label="Jump to a page or scene" title="Jump to a page or scene ({jumpKey})">
-        <Search size={17} aria-hidden="true" />
-      </button>
-      {#if onbeside}
-        <button class="btn icon-only" onclick={onbeside} aria-label="Side by side" title="Open a second page beside this one ({jumpKey.replace('K', '\\')}). Ctrl+click any page to open it beside.">
-          <Columns2 size={17} aria-hidden="true" />
+    </div>
+    <nav class="tools" aria-label="Production tools">
+      <div class="group">
+        <UpdateButton />
+        <button class="btn jump" onclick={() => (jump.open = true)} title="Find a page, scene, person, shot, or anything else ({jumpKey})">
+          <Search size={16} aria-hidden="true" /> Find <kbd>{jumpKey}</kbd>
         </button>
-      {/if}
-      <button class="btn icon-only cmts" onclick={() => { thread.open = null; thread.all = !thread.all; }} aria-label="All comments{openThreads ? ` (${openThreads} open)` : ''}" title="All comments">
-        <MessagesSquare size={17} aria-hidden="true" />{#if openThreads}<span class="count">{openThreads}</span>{/if}
-      </button>
-      <PackageButton />
-      <Versions current={s} onopen={(n) => { current = n; onsummary?.(n); }} />
-      <ProductionDetails iconOnly first={askDetails} />
-      <AccessibilityButton palette={s.categories.map((c) => c.category)} />
-      <button class="btn icon-only" onclick={() => prefs.toggleTheme()} aria-label="Switch to {prefs.theme === 'dark' ? 'light' : 'dark'} theme" title="Switch theme">
-        {#if prefs.theme === "dark"}<Sun size={17} />{:else}<Moon size={17} />{/if}
-      </button>
-      <button class="btn" onclick={() => (sharing = true)} title="Share this production with your crew">
-        <Users size={16} aria-hidden="true" /> {syncing ? "Shared" : "Work together"}{#if syncing}<span class="live" aria-hidden="true"></span>{/if}
-      </button>
-      <button class="btn" onclick={() => (proOpen = true)} title="Extra tools for bigger shoots, off unless you turn them on">
-        <SlidersHorizontal size={16} aria-hidden="true" /> Advanced Production Tools{#if s.pro.enabled}<span class="live" aria-hidden="true"></span>{/if}
-      </button>
-      <button class="btn ghost" onclick={close} title="Close this production"><X size={16} aria-hidden="true" /> Close</button>
-    </div>
-    </div>
+        {#if onbeside}
+          <button class="btn icon-only" onclick={onbeside} aria-label="Side by side" title="Open a second page beside this one ({jumpKey.replace('K', '\\')}). Ctrl+click any page to open it beside.">
+            <Columns2 size={17} aria-hidden="true" />
+          </button>
+        {/if}
+      </div>
+      <div class="group">
+        <button class="btn cmts" onclick={() => { thread.open = null; thread.all = !thread.all; }} title="Every comment in this production">
+          <MessagesSquare size={16} aria-hidden="true" /> Comments{#if openThreads}<span class="count" aria-label="{openThreads} open">{openThreads}</span>{/if}
+        </button>
+        <button class="btn" onclick={() => (sharing = true)} title="Share this production with your crew">
+          <Users size={16} aria-hidden="true" /> {syncing ? "Shared" : "Work together"}{#if syncing}<span class="live" aria-hidden="true"></span>{/if}
+        </button>
+      </div>
+      <div class="group">
+        <PackageButton label />
+        <Versions label current={s} onopen={(n) => { current = n; onsummary?.(n); }} />
+        <ProductionDetails iconOnly first={askDetails} />
+        <button class="btn" onclick={() => (proOpen = true)} title="Extra tools for bigger shoots, off unless you turn them on">
+          <SlidersHorizontal size={16} aria-hidden="true" /> Advanced Tools{#if s.pro.enabled}<span class="live" aria-hidden="true"></span>{/if}
+        </button>
+      </div>
+      <span class="grow"></span>
+      <div class="group">
+        <AccessibilityButton palette={s.categories.map((c) => c.category)} />
+        <button class="btn icon-only" onclick={() => prefs.toggleTheme()} aria-label="Switch to {prefs.theme === 'dark' ? 'light' : 'dark'} theme" title="Switch theme">
+          {#if prefs.theme === "dark"}<Sun size={17} />{:else}<Moon size={17} />{/if}
+        </button>
+        <button class="btn ghost" onclick={close} title="Close this production"><X size={16} aria-hidden="true" /> Close</button>
+      </div>
+    </nav>
   </header>
 
   {#if teamOpen}
@@ -453,7 +462,7 @@
   .you { display: flex; position: relative; grid-area: you; justify-self: end; }
   .cmts { position: relative; }
   .cmts .count {
-    position: absolute; top: -0.3rem; right: -0.3rem; min-width: 1.1rem; height: 1.1rem; padding: 0 0.25rem; border-radius: 999px;
+    min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem; border-radius: 999px;
     background: var(--accent); color: var(--accent-ink, #fff); font-size: 0.68rem; font-weight: 700; display: grid; place-items: center;
   }
   .tools .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
@@ -472,19 +481,27 @@
   .look img { width: 100%; height: 100%; object-fit: cover; }
   .look:hover { transform: translateY(-1px) rotate(-3deg); }
   .look:focus-visible { outline: none; box-shadow: var(--focus); }
-  /* Wide: title on the left, you above the tools on the right. Narrow: you stay level with the title and the tools wrap below. */
-  header { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who you" "who tools"; gap: 0.7rem 1rem; align-items: start; }
+  /* Title on the left, you on the right; the tools get their own full-width row underneath, so they never cover the title. */
+  header { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who you" "tools tools"; gap: 0.9rem 1rem; align-items: start; }
   .who { grid-area: who; align-self: center; }
-  .tools { grid-area: tools; justify-self: end; flex-wrap: wrap; justify-content: flex-end; }
-  @container home (max-width: 1150px) {
-    header { grid-template-areas: "who you" "tools tools"; }
-    .tools { justify-self: start; justify-content: flex-start; }
+  .who h1 { overflow-wrap: anywhere; }
+  .tools {
+    grid-area: tools; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem;
+    padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+  }
+  .group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+  .group + .group { padding-left: 0.9rem; border-left: 1px solid var(--border); }
+  .grow + .group { border-left: 0; padding-left: 0; }
+  .grow { flex: 1; }
+  .jump kbd { font-size: 0.72rem; padding: 0.05rem 0.35rem; border-radius: 5px; border: 1px solid var(--border); color: var(--muted); font-family: inherit; }
+  @container home (max-width: 760px) {
+    .group + .group { padding-left: 0; border-left: 0; }
+    .grow { display: none; }
   }
   .copy-note { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.9rem; margin: 0 0 1rem; flex-wrap: wrap; }
   .copy-note span { flex: 1; min-width: 14rem; }
   .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; font-weight: 700; color: var(--accent); }
   .path { max-width: 40rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tools { display: flex; gap: 0.5rem; align-items: center; }
   .layout { display: grid; grid-template-columns: 1fr 21rem; gap: 1.5rem; align-items: start; }
   @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
   .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 1rem; }

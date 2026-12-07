@@ -9,6 +9,7 @@
   import Modal from "./Modal.svelte";
   import Select from "./Select.svelte";
 
+  let { label = false }: { label?: boolean } = $props();
   let open = $state(false);
   let days = $state<BoardDay[]>([]);
   let pick = $state("");
@@ -44,8 +45,8 @@
   }
 </script>
 
-<button class="btn icon-only" onclick={show} aria-label="Save a package" title="Save a package: every PDF in one zip">
-  <Package size={17} aria-hidden="true" />
+<button class="btn" class:icon-only={!label} onclick={show} aria-label={label ? undefined : "Save a package"} title="Save a package: every PDF in one zip or one combined PDF">
+  <Package size={label ? 16 : 17} aria-hidden="true" />{#if label} Package{/if}
 </button>
 
 {#if open}

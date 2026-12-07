@@ -168,6 +168,13 @@
   });
 
   /** Goes to where a thread was left, then opens it there. */
+  /** From All Comments: just the page it was left on; pins show there. */
+  function goToComment(c: Comment) {
+    const to = c.link ? (JSON.parse(c.link) as Nav | null) : null;
+    thread.all = false;
+    if (c.link && JSON.stringify(nav) !== c.link) panes[active] = { nav: to, trail: [] };
+  }
+
   async function openFromAll(c: Comment) {
     const back = c.link ? (JSON.parse(c.link) as Nav | null) : null;
     if (c.link && JSON.stringify(nav) !== c.link) {
@@ -249,7 +256,7 @@
 {/if}
 
 {#if summary && thread.all && !thread.open}
-  <AllComments onclose={() => (thread.all = false)} onopen={openFromAll} />
+  <AllComments onclose={() => (thread.all = false)} ongo={goToComment} onchange={refreshCounts} />
 {/if}
 
 {#if summary && thread.open}

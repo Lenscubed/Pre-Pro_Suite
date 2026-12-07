@@ -10,7 +10,9 @@
   import Modal from "./Modal.svelte";
   import { cameFrom } from "$lib/nav.svelte";
 
-  let { onopen, current }: {
+  let { onopen, current, label = false }: {
+    /** Show the word beside the icon. */
+    label?: boolean;
     /** A copy was opened and is now the open production. */
     onopen: (s: ProjectSummary) => void;
     /** The production open now, to come back to from the copy. */
@@ -100,8 +102,8 @@
   }
 </script>
 
-<button class="btn icon-only" onclick={show} title="Saved versions: keep a copy of everything as it is now" aria-label="Saved versions">
-  <History size={17} />
+<button class="btn" class:icon-only={!label} onclick={show} title="Saved versions: keep a copy of everything as it is now" aria-label={label ? undefined : "Saved versions"}>
+  <History size={label ? 16 : 17} aria-hidden="true" />{#if label} Versions{/if}
 </button>
 
 {#if open}
