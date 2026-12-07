@@ -3,7 +3,7 @@
 // suggester live in crates/prepro-core; this one only handles the basics.
 
 import * as Y from "yjs";
-import type { DraftChanges, DepartmentItem, Element, Revision, Scene, SceneTag } from "./types";
+import type { DraftChanges, DepartmentItem, Element, Revision, Scene, SceneTag, TextHit } from "./types";
 
 const HEADING = /^(INT|EXT|EST|INT\.\/EXT|I\/E)[. ]/i;
 
@@ -268,6 +268,38 @@ export function acceptWords(doc: Y.Doc, words: Array<[string, string]>, resolve:
 function plain(t: Y.XmlText | null | undefined): string {
   if (!t) return "";
   return (t.toDelta() as Array<{ insert?: unknown }>).map((d) => (typeof d.insert === "string" ? d.insert : "")).join("");
+}
+
+/** Mirrors core script::search: lines holding every word, with a short snippet. */
+export function search(doc: Y.Doc, query: string, limit = 20): TextHit[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const out: TextHit[] = [];
+  let scene = -1;
+  let sid = "";
+  for (const b of blocks(doc)) {
+    const text = plain(b.text);
+    if (b.kind === "scene_heading") {
+      scene += 1;
+      sid = String(b.el.getAttribute("sid") ?? "");
+      continue;
+    }
+    if (b.kind === "character") continue;
+    const low = text.toLowerCase();
+    if (!words.every((w) => low.includes(w))) continue;
+    const chars = [...text];
+    const tidy = (c: string[]) => c.join("").split(/\s+/).filter(Boolean).join(" ");
+    let snip = tidy(chars);
+    if (chars.length > 90) {
+      const at = Math.min(chars.length, [...low.slice(0, Math.max(0, low.indexOf(words[0])))].length);
+      const start = Math.max(0, at - 30);
+      const end = Math.min(chars.length, start + 90);
+      snip = (start > 0 ? "…" : "") + tidy(chars.slice(start, end)) + (end < chars.length ? "…" : "");
+    }
+    out.push({ sid, scene: Math.max(0, scene), text: snip });
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 export function scenes(doc: Y.Doc): Scene[] {

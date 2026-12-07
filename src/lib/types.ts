@@ -85,6 +85,14 @@ export interface SceneTag {
   status: TagStatus;
 }
 
+/** A script line that matches a search (prepro_core::script::TextHit). */
+export interface TextHit {
+  sid: string;
+  /** The scene's place in the script, from 0. */
+  scene: number;
+  text: string;
+}
+
 export interface Scene {
   sid: string;
   number: string;

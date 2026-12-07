@@ -94,6 +94,7 @@ import type {
   ImportDraft,
   ProjectSummary,
   Scene,
+  TextHit,
 } from "./types";
 
 export const DEFAULT_PALETTE = palette as CategoryStyle[];
@@ -891,6 +892,9 @@ export const mock = {
     const before = Y.encodeStateVector(d);
     const count = script.suggest(d, need().elements);
     return { update: toBase64(Y.encodeStateAsUpdate(d, before)), count };
+  },
+  search_script({ id, query }: { id: string; query: string }): TextHit[] {
+    return script.search(doc(id), query);
   },
   list_scenes({ id }: { id: string }): Scene[] {
     const synopses = need().synopses;

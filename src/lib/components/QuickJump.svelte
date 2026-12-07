@@ -1,13 +1,14 @@
 <script lang="ts">
-  // Ctrl+K (Cmd+K on a Mac): type a few letters to jump to any page,
-  // department list, or scene.
+  // Ctrl+K (Cmd+K on a Mac): type a few letters to find anything in the
+  // production: pages, scenes, people, places, shots, gear, comments, and
+  // words in the script.
   import { Search, House } from "@lucide/svelte";
   import { onMount } from "svelte";
   import Modal from "./Modal.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import { api } from "$lib/api";
-  import { jumpTargets, searchJump, type JumpItem } from "$lib/jump";
-  import type { ProjectSummary, Scene } from "$lib/types";
+  import { jumpTargets, lineTargets, recordTargets, searchJump, type JumpItem, type JumpRecords } from "$lib/jump";
+  import type { ProjectSummary, Scene, TextHit } from "$lib/types";
 
   let { summary, onjump, onclose }: {
     summary: ProjectSummary;
@@ -18,13 +19,37 @@
   let query = $state("");
   let active = $state(0);
   let scenes = $state<Record<string, Scene[]>>({});
-  const items = $derived(jumpTargets(summary, scenes));
+  let records = $state<JumpRecords>({});
+  let lines = $state<JumpItem[]>([]);
+  const items = $derived([...jumpTargets(summary, scenes), ...recordTargets(summary, records, scenes), ...lines]);
   const hits = $derived(searchJump(items, query));
+  const scripts = $derived(summary.documents.filter((d) => d.kind === "script"));
 
   onMount(async () => {
-    const scripts = summary.documents.filter((d) => d.kind === "script");
     const lists = await Promise.all(scripts.map((d) => api.scenes(d.id).catch(() => [] as Scene[])));
     scenes = Object.fromEntries(scripts.map((d, i) => [d.id, lists[i]]));
+    // Anything that can't be read (no access, nothing there yet) is just left out.
+    const get = <T,>(p: Promise<T>) => p.catch(() => undefined);
+    const [cast, crew, locations, shots, equipment, overheads, comments] = await Promise.all([
+      get(api.castList()), get(api.crew()), get(api.locations()), get(api.shotList()), get(api.equipment()), get(api.overheads()), get(api.comments()),
+    ]);
+    records = { cast, crew, locations, shots, equipment, overheads, comments };
+  });
+
+  // Words in the script, looked up a moment after typing stops.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const q = query.trim();
+    clearTimeout(timer);
+    if (q.length < 3) {
+      lines = [];
+      return;
+    }
+    timer = setTimeout(async () => {
+      const found = await Promise.all(scripts.map((d) => api.searchScript(d.id, q).catch(() => [] as TextHit[])));
+      if (query.trim() !== q) return;
+      lines = scripts.flatMap((d, i) => lineTargets(summary, d.id, found[i], scenes[d.id]));
+    }, 180);
   });
 
   $effect(() => {
@@ -45,12 +70,12 @@
   }
 </script>
 
-<Modal title="Jump To" icon={Search} {onclose}>
+<Modal title="Find" icon={Search} {onclose} wide>
   <input
     class="field"
     type="search"
-    placeholder="Page, department, or scene…"
-    aria-label="Search pages, departments, and scenes"
+    placeholder="Search pages, scenes, people, gear, comments, or script lines…"
+    aria-label="Search the production"
     aria-controls="jump-list"
     aria-activedescendant={hits[active] ? `jump-${active}` : undefined}
     bind:value={query}
@@ -63,7 +88,7 @@
           <button class:active={i === active} onclick={() => onjump(item)} onmousemove={() => (active = i)} tabindex="-1">
             {#if item.section}<SectionIcon page={item.section} />{:else}<span class="home" aria-hidden="true"><House size={17} /></span>{/if}
             <span class="label">{item.label}</span>
-            <span class="muted small">{item.kind}</span>
+            <span class="muted small kind">{item.kind}</span>
           </button>
         </li>
       {/each}
@@ -75,7 +100,7 @@
 </Modal>
 
 <style>
-  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 50vh; overflow: auto; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-height: 50vh; overflow: auto; }
   button {
     width: 100%; display: flex; align-items: center; gap: 0.65rem; text-align: left;
     padding: 0.4rem 0.5rem; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer;
@@ -87,5 +112,6 @@
     background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
   }
   .keys { margin: 0; }
+  .kind { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   kbd { font: inherit; font-size: 0.8em; padding: 0 0.3em; border: 1px solid var(--border); border-radius: 4px; }
 </style>

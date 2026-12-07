@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jumpTargets, searchJump } from "./jump";
+import { jumpTargets, lineTargets, recordTargets, searchJump } from "./jump";
 import type { ProjectSummary, Scene } from "./types";
 
 const doc = { id: "s1", kind: "script", title: "Night Shift" } as ProjectSummary["documents"][number];
@@ -41,5 +41,19 @@ describe("quick jump", () => {
 
   it("lists pages, not scenes, before anything is typed", () => {
     expect(searchJump(items, "").every((i) => i.kind !== "Scene")).toBe(true);
+  });
+
+  it("searches people, gear, comments, and script lines too", () => {
+    const records = recordTargets(summary, {
+      crew: [{ id: "c", name: "Ana Ruiz", role: "Gaffer", department: "Lighting and grip", phone: "", email: "" }],
+      equipment: [{ id: "e", department: "Lighting and grip", name: "Aputure 300d", quantity: "1", vendor: "Rental House" } as never],
+      comments: [{ id: "m", target: "pin:x", author: "Sam", text: "Move the lamp left", at: "", resolved: false, mentions: [], parent: null, place: "Shot List", link: '{"kind":"shot_list"}' }],
+    });
+    const all = [...items, ...records, ...lineTargets(summary, "s1", [{ sid: "a", scene: 1, text: "Rain on the old truck." }], scenes.s1)];
+    expect(searchJump(all, "gaffer")[0]).toMatchObject({ label: "Ana Ruiz", to: { kind: "people", tab: "crew" } });
+    expect(searchJump(all, "rental")[0].label).toBe("Aputure 300d");
+    expect(searchJump(all, "lamp")[0].to).toEqual({ kind: "shot_list" });
+    expect(searchJump(all, "truck")[0]).toMatchObject({ kind: "Line · Scene 2", to: { kind: "script", doc, scene: 1 } });
+    expect(searchJump(all, "").some((i) => i.kind === "Shot" || i.kind.startsWith("Comment"))).toBe(false);
   });
 });

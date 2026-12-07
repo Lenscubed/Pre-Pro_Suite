@@ -417,6 +417,83 @@ pub fn blocks(doc: &Doc) -> Vec<Block> {
     out
 }
 
+/// A line of the script that matches a search.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextHit {
+    /// The scene it is in ("" before the first scene heading).
+    pub sid: String,
+    /// The scene's place in the script, counted from 0.
+    pub scene: usize,
+    /// The line, shortened around the first match.
+    pub text: String,
+}
+
+/// Lines that hold every word of `query` (any case), in script order.
+pub fn search(doc: &Doc, query: &str, limit: usize) -> Vec<TextHit> {
+    let words: Vec<String> = query.split_whitespace().map(|w| w.to_lowercase()).collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let mut scene: Option<usize> = None;
+    let mut sid = String::new();
+    for b in blocks(doc) {
+        if b.kind == ElementKind::SceneHeading {
+            scene = Some(scene.map_or(0, |n| n + 1));
+            sid = b.sid.clone().unwrap_or_default();
+            continue;
+        }
+        // A character's name over their lines would match every search for them.
+        if b.kind == ElementKind::Character {
+            continue;
+        }
+        let low = b.text.to_lowercase();
+        if !words.iter().all(|w| low.contains(w.as_str())) {
+            continue;
+        }
+        out.push(TextHit {
+            sid: sid.clone(),
+            scene: scene.unwrap_or(0),
+            text: snippet(&b.text, &low, &words[0]),
+        });
+        if out.len() >= limit {
+            break;
+        }
+    }
+    out
+}
+
+/// About 90 characters of `text` around the first `word`.
+fn snippet(text: &str, low: &str, word: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let line = |c: &[char]| {
+        c.iter()
+            .collect::<String>()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    if chars.len() <= 90 {
+        return line(&chars);
+    }
+    // Byte offset in the lowercase text, turned into a character index.
+    let at = low
+        .find(word)
+        .map(|b| low[..b].chars().count())
+        .unwrap_or(0)
+        .min(chars.len());
+    let start = at.saturating_sub(30);
+    let end = (start + 90).min(chars.len());
+    let mut s = line(&chars[start..end]);
+    if start > 0 {
+        s = format!("…{s}");
+    }
+    if end < chars.len() {
+        s.push('…');
+    }
+    s
+}
+
 /// Plain text of the whole script, one block per paragraph.
 pub fn plain_text(doc: &Doc) -> String {
     let frag = doc.get_or_insert_xml_fragment(FRAGMENT);
@@ -634,6 +711,28 @@ pub fn new_doc() -> Doc {
         offset_kind: yrs::OffsetKind::Utf16,
         ..Default::default()
     })
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::*;
+
+    #[test]
+    fn finds_lines_by_every_word() {
+        let doc = new_doc();
+        write(
+            &doc,
+            &crate::fountain::parse(
+                "INT. KITCHEN - NIGHT\n\nMara waits by the sink.\n\nEXT. YARD - NIGHT\n\nRain on the old truck.\n",
+            ),
+        );
+        let hits = search(&doc, "truck rain", 10);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].scene, 1);
+        assert_eq!(hits[0].text, "Rain on the old truck.");
+        assert!(search(&doc, "", 10).is_empty());
+        assert_eq!(search(&doc, "MARA", 10)[0].scene, 0);
+    }
 }
 
 #[cfg(test)]

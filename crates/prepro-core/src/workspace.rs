@@ -539,6 +539,11 @@ impl Workspace {
         Ok(script::place_tags(doc, &placements))
     }
 
+    /// Lines in a script that hold every word of `query`.
+    pub fn search_script(&self, id: Uuid, query: &str) -> Result<Vec<script::TextHit>> {
+        Ok(script::search(self.script(id)?, query, 20))
+    }
+
     pub fn scenes(&self, id: Uuid) -> Result<Vec<Scene>> {
         let synopses = self.synopses();
         let mut scenes = script::scenes(self.script(id)?);

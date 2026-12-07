@@ -389,6 +389,16 @@ fn list_scenes(state: State<AppState>, id: String) -> CmdResult<Vec<Scene>> {
 }
 
 #[tauri::command]
+fn search_script(
+    state: State<AppState>,
+    id: String,
+    query: String,
+) -> CmdResult<Vec<prepro_core::script::TextHit>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.search_script(id, &query))
+}
+
+#[tauri::command]
 fn script_revisions(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_core::Revision>> {
     let id = parse_id(&id)?;
     with_ws(&state, |ws| ws.revisions(id))
@@ -1635,6 +1645,7 @@ pub fn run() {
             apply_update,
             suggest_tags,
             list_scenes,
+            search_script,
             department,
             export_breakdown_pdf,
             export_department_pdf,
