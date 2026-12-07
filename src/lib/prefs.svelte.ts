@@ -1,6 +1,7 @@
 // Display preferences, kept in the browser's local storage.
 
 import type { Paper } from "./types";
+import type { PointerStyle } from "./pointer";
 
 type Theme = "light" | "dark";
 
@@ -45,6 +46,8 @@ class Prefs {
   scriptSide = $state<"suggestions" | "shots" | "storyboards">(load("prepro.scriptSide", "suggestions"));
   /** How big everything is drawn: 1 is 100%. */
   zoom = $state<number>(load("prepro.zoom", 1));
+  /** The mouse pointer: drawn in the page's color, or the system's own. */
+  pointer = $state<PointerStyle>(load("prepro.pointer", "rounded"));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
@@ -58,6 +61,7 @@ class Prefs {
     localStorage.setItem("prepro.onlineLookups", JSON.stringify(this.onlineLookups));
     localStorage.setItem("prepro.zoom", JSON.stringify(this.zoom));
     localStorage.setItem("prepro.scriptSide", JSON.stringify(this.scriptSide));
+    localStorage.setItem("prepro.pointer", JSON.stringify(this.pointer));
   }
 
   /** Steps the size up (1) or down (-1), or back to 100% (0). */

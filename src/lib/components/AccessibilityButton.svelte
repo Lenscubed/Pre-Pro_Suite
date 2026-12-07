@@ -7,6 +7,7 @@
   import { prefs } from "$lib/prefs.svelte";
   import Mark from "./Mark.svelte";
   import Modal from "./Modal.svelte";
+  import { POINTER_STYLES, pointerSvg } from "$lib/pointer";
 
   let { palette }: { palette: CategoryStyle[] } = $props();
   let open = $state(false);
@@ -39,6 +40,22 @@
         <button class="btn small icon-only" onclick={() => { prefs.stepZoom(1); prefs.apply(); }} aria-label="Bigger" title="Bigger"><Plus size={15} /></button>
       </span>
     </div>
+    <div class="pointer">
+      <span>
+        <strong>Pointer</strong>
+        <span class="small muted">Drawn in the color of the page you're on.</span>
+      </span>
+      <div class="pointers" role="radiogroup" aria-label="Pointer">
+        {#each POINTER_STYLES as p (p.value)}
+          {@const pic = pointerSvg(p.value, "#6e56cf")}
+          <button class="pick" class:on={prefs.pointer === p.value} role="radio" aria-checked={prefs.pointer === p.value}
+            onclick={() => { prefs.pointer = p.value; prefs.apply(); }}>
+            <span class="pic" aria-hidden="true">{#if pic}{@html pic.svg.replaceAll("#6e56cf", "var(--accent)")}{:else}<span class="sys">OS</span>{/if}</span>
+            {p.label}
+          </button>
+        {/each}
+      </div>
+    </div>
   </Modal>
 {/if}
 
@@ -51,5 +68,12 @@
   .size { margin-top: 1.1rem; cursor: default; justify-content: space-between; align-items: center; }
   .stepper { display: flex !important; align-items: center; gap: 0.3rem; flex: none; }
   .pct { min-width: 4.2rem; justify-content: center; }
+  .pointer { margin-top: 1.1rem; display: grid; gap: 0.5rem; }
+  .pointer > span { display: grid; gap: 0.15rem; }
+  .pointers { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .pick { display: grid; justify-items: center; gap: 0.2rem; padding: 0.4rem 0.6rem; min-width: 4.4rem; border: 1px solid var(--btn-edge); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.8rem; cursor: pointer; }
+  .pick.on { border-color: var(--accent); box-shadow: var(--focus); }
+  .pic { width: 32px; height: 32px; display: grid; place-items: center; }
+  .sys { font-size: 0.7rem; font-weight: 700; color: var(--muted, #888); }
   .preview { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.8rem; }
 </style>

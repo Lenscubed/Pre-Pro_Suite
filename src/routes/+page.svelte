@@ -34,6 +34,7 @@
   import Pictures from "$lib/components/Pictures.svelte";
   import { prefs } from "$lib/prefs.svelte";
   import { sectionCard, sectionStyle } from "$lib/sections";
+  import { pointerCss } from "$lib/pointer";
   import { shown } from "$lib/paperwork";
   import { back, jump } from "$lib/nav.svelte";
   import QuickJump from "$lib/components/QuickJump.svelte";
@@ -140,6 +141,14 @@
       const [k, v] = decl.split(/:(.*)/s).map((x) => x?.trim());
       if (k && v) root.setProperty(k, v);
     }
+    // The pointer takes the same color.
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    const want = prefs.pointer;
+    void pointerCss(want, accent).then((css) => {
+      if (prefs.pointer !== want) return;
+      if (css) root.setProperty("--app-cursor", css);
+      else root.removeProperty("--app-cursor");
+    }).catch(() => root.removeProperty("--app-cursor"));
   });
 
   /** The open production was just made with New production. */
