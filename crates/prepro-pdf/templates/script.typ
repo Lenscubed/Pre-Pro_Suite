@@ -46,7 +46,7 @@
     let y1 = tm + (s.to + 1) * lh - 3pt
     place(top + left, line(start: (x, y0), end: (x, y1), stroke: 1.2pt + rgb("#c2185b")))
     if s.label {
-      place(top + left, dx: x - 0.2in, dy: y0 - 10pt, box(width: 0.4in, align(center, text(7pt, font: "Atkinson Hyperlegible", weight: "bold", fill: rgb("#c2185b"), s.shot))))
+      place(top + left, dx: x - 0.2in, dy: y0 - 10pt, box(width: 0.4in, align(center, image(bytes(s.svg), format: "svg", width: s.w * 1pt))))
     } else {
       place(top + left, line(start: (x - 3pt, y0), end: (x + 3pt, y0), stroke: 1.2pt + rgb("#c2185b")))
     }
