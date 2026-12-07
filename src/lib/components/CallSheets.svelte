@@ -179,6 +179,12 @@
         <span>Notes</span>
         <Cell value={sheet.times.notes} placeholder="Closed set, bring rain gear…" label="Notes" onsave={(v) => setTime("notes", v)} />
       </label>
+      <div class="sides">
+        <span>Sides</span>
+        <p class="hint">The day's script pages for cast and crew, with other scenes crossed out.</p>
+        <PdfButton quiet paperPicker={false} what="sides" date={sheet.date} name={`Sides - ${dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })}`}
+          title="Save the script pages for this day's scenes" write={(path, paper) => api.exportSidesPdf(sheet!.day, path, paper)} />
+      </div>
       {#if sheet.sun}
         <p class="hint">Sunrise and sunset worked out for {sheet.sun.set}{sheet.info.time_zone ? ` (${sheet.info.time_zone.replace(/_/g, " ")})` : ""}.</p>
       {:else if sheet.locations.length}
@@ -330,6 +336,8 @@
   .panel h3 { margin: 0 0 0.2rem; }
   .field-row { display: grid; gap: 0.1rem; }
   .field-row > span { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+  .sides { display: grid; gap: 0.3rem; justify-items: start; border-top: 1px solid var(--border); padding-top: 0.6rem; margin-top: 0.2rem; }
+  .sides > span { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
   .hint { margin: 0; font-size: 0.76rem; color: var(--ink-3); }
   .suggest { text-align: left; border: 1px dashed var(--ink-3); background: var(--surface-2); color: inherit; border-radius: 6px; padding: 0.3rem 0.5rem; cursor: pointer; font: inherit; font-size: 0.8rem; }
   .get-fc { justify-self: start; display: inline-flex; gap: 0.3rem; align-items: center; }

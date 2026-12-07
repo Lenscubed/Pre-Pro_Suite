@@ -1122,6 +1122,88 @@ fn export_shot_list_pdf(state: State<AppState>, path: String, paper: Paper) -> C
 }
 
 #[tauri::command]
+fn pages_info(state: State<AppState>, script: String) -> CmdResult<prepro_core::paging::PagesInfo> {
+    let id = parse_id(&script)?;
+    with_ws(&state, |ws| ws.pages_info(id))
+}
+
+#[tauri::command]
+fn lock_pages(
+    state: State<AppState>,
+    script: String,
+    lock: bool,
+) -> CmdResult<prepro_core::paging::PagesInfo> {
+    let id = parse_id(&script)?;
+    with_ws(&state, |ws| ws.lock_pages(id, lock))
+}
+
+/// The script as printed pages: "plain", "actor" (one character's lines
+/// highlighted), or "lined" (the script supervisor's lined script).
+#[tauri::command]
+fn export_script_pdf(
+    state: State<AppState>,
+    script: String,
+    kind: String,
+    actor: Option<String>,
+    path: String,
+    paper: Paper,
+) -> CmdResult<()> {
+    let id = parse_id(&script)?;
+    let (printed, note) = with_ws(&state, |ws| {
+        Ok(match kind.as_str() {
+            "lined" => (ws.lined_script(id)?, "Lined script".to_owned()),
+            "actor" => {
+                let a = actor.clone().unwrap_or_default();
+                (
+                    ws.printed_script(id, Some(&a))?,
+                    format!("Lines for {}", a.trim().to_uppercase()),
+                )
+            }
+            _ => (ws.printed_script(id, None)?, String::new()),
+        })
+    })?;
+    let pdf = marked(&state, || prepro_pdf::script_pages(&printed, &note, paper))?;
+    write_pdf(&path, &pdf)
+}
+
+/// Sides: the shoot day's script pages, other scenes crossed out.
+#[tauri::command]
+fn export_sides_pdf(
+    state: State<AppState>,
+    day: String,
+    path: String,
+    paper: Paper,
+) -> CmdResult<()> {
+    let day = parse_id(&day)?;
+    let (mut sets, label) = with_ws(&state, |ws| {
+        let sheet = ws.call_sheet(day)?;
+        let label = format!(
+            "Sides · {} {}",
+            if sheet.second_unit {
+                "2nd unit day"
+            } else {
+                "Day"
+            },
+            sheet.day_number
+        );
+        Ok((ws.sides(day)?, label))
+    })?;
+    if sets.is_empty() {
+        return Err("This day has no scenes yet.".into());
+    }
+    // Several scripts (TV episodes) print one after another.
+    let mut all = sets.remove(0);
+    for s in sets {
+        all.pages.extend(s.pages);
+        if let (Some(k), Some(more)) = (all.keep.as_mut(), s.keep) {
+            k.extend(more);
+        }
+    }
+    let pdf = marked(&state, || prepro_pdf::script_pages(&all, &label, paper))?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
 fn equipment(state: State<AppState>) -> CmdResult<Vec<EquipmentItem>> {
     with_ws(&state, |ws| Ok(ws.equipment()))
 }
@@ -1296,6 +1378,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            pages_info,
+            lock_pages,
+            export_script_pdf,
+            export_sides_pdf,
             sent_call_sheets,
             reorder_cast,
             reorder_crew,

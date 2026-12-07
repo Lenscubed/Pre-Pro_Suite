@@ -23,8 +23,9 @@
   import { withAlpha } from "$lib/color";
   import { BLOCKS, BLOCK_LABELS, schema, type BlockType } from "$lib/screenplay";
   import { currentBlockType, focusKey, popKey, revisionKey, revisionMarks, sceneNumbers, screenplayKeymap, tagFocus, tagPop, tagsIn, type TagHit } from "$lib/editorPlugins";
-  import type { CategoryStyle, DocumentMeta, Revision, Scene } from "$lib/types";
+  import type { CategoryStyle, DocumentMeta, PagesInfo, Revision, Scene } from "$lib/types";
   import Mark from "./Mark.svelte";
+  import ScriptPrint from "./ScriptPrint.svelte";
   import ProgressRing from "./ProgressRing.svelte";
 
   let { doc: meta, palette, onback, onbreakdown, readOnly = false, revisionsOn = false, scene: startScene }: {
@@ -115,6 +116,24 @@
 
   // --- Revisions (pro tool) ---------------------------------------------------
   let revisions = $state<Revision[]>([]);
+  // Printed pages: whether page numbers are locked (with script revisions on).
+  let pages = $state<PagesInfo | null>(null);
+
+  $effect(() => {
+    if (!revisionsOn) return;
+    void version; // recount after edits, once typing pauses
+    const t = setTimeout(() => api.pagesInfo(meta.id).then((p) => (pages = p), () => {}), 800);
+    return () => clearTimeout(t);
+  });
+
+  async function lockPages(lock: boolean) {
+    try {
+      pages = await api.lockPages(meta.id, lock);
+      notice = lock ? `Page numbers locked across ${pages.count} pages. Changes now go on A and B pages instead of renumbering.` : "Page numbers unlocked.";
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
   // Plain copies the editor plugin reads without tracking.
   let revCurrent: string | null = null;
   let revColors = new Map<string, { name: string; color: string }>();
@@ -526,6 +545,7 @@
         <FileDown size={15} aria-hidden="true" /> Final Draft
       </button>
     {/if}
+    <ScriptPrint scriptId={meta.id} title={meta.title} />
     {#if inDesktopApp && !readOnly}<TaggingModel bind:this={model} bind:installed={modelInstalled} scriptId={meta.id} />{/if}
     <button class="btn" onclick={findSuggestions} disabled={finding}>{finding ? "Finding…" : "Find suggestions"}</button>
     <button class="btn primary" onclick={startReview} disabled={!suggestions.length}>Review {suggestions.length}</button>
@@ -549,6 +569,14 @@
         <button class="btn small" onclick={startRevision} title="Start the next round of changes">Start {nextRevisionName} revision</button>
         {#if currentRevision}
           <button class="btn ghost small" onclick={cancelRevision} title="Started it by mistake? This removes it and its stars. Your text stays.">Cancel this revision</button>
+        {/if}
+      {/if}
+      {#if pages}
+        {#if pages.locked_at}
+          <span class="small muted" title="Revised pages keep their numbers; text that grows past a page goes on A and B pages">Page numbers locked {short(pages.locked_at)}{pages.added.length ? ` · added ${pages.added.join(", ")}` : ""}</span>
+          {#if !readOnly}<button class="btn ghost small" onclick={() => lockPages(false)} title="Number pages 1, 2, 3 again">Unlock</button>{/if}
+        {:else if !readOnly}
+          <button class="btn ghost small" onclick={() => lockPages(true)} title="Once the script goes out, lock page numbers so changes never renumber pages: new text goes on pages like 12A">Lock page numbers</button>
         {/if}
       {/if}
       {#if currentRevision}

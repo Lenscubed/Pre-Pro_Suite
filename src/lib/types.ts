@@ -322,6 +322,15 @@ export interface CallSheet {
   sun?: SunTimes | null;
 }
 
+/** Mirrors prepro_core::paging::PagesInfo: the script as printed pages. */
+export interface PagesInfo {
+  count: number;
+  /** YYYY-MM-DD when page numbers were locked, or null. */
+  locked_at: string | null;
+  /** Pages added since locking, such as 12A. */
+  added: string[];
+}
+
 /** Mirrors prepro_core::SunTimes. */
 export interface SunTimes {
   sunrise: string;

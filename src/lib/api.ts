@@ -6,6 +6,7 @@ import { formalName, rememberFolder, suggestPath } from "./fileNames";
 import { mock } from "./mock";
 import type {
   Hospital,
+  PagesInfo,
   Place,
   TaggingModelStatus,
   TaggingResult,
@@ -213,6 +214,12 @@ export const api = {
   removeShot: (id: string) => call<SceneShots[]>("remove_shot", { id }),
   moveShot: (id: string, to: number) => call<SceneShots[]>("move_shot", { id, to }),
   exportShotListPdf: (path: string, paper: Paper) => call<void>("export_shot_list_pdf", { path, paper }),
+  /** Printed pages: locked page numbers, and PDFs of the script as pages. */
+  pagesInfo: (script: string) => call<PagesInfo>("pages_info", { script }),
+  lockPages: (script: string, lock: boolean) => call<PagesInfo>("lock_pages", { script, lock }),
+  exportScriptPdf: (script: string, kind: "plain" | "actor" | "lined", actor: string | null, path: string, paper: Paper) =>
+    call<void>("export_script_pdf", { script, kind, actor, path, paper }),
+  exportSidesPdf: (day: string, path: string, paper: Paper) => call<void>("export_sides_pdf", { day, path, paper }),
   equipment: () => call<EquipmentItem[]>("equipment"),
   addEquipment: (patch: EquipmentPatch) => call<EquipmentItem[]>("add_equipment", { patch }),
   updateEquipment: (id: string, patch: EquipmentPatch) => call<EquipmentItem[]>("update_equipment", { id, patch }),

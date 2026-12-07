@@ -9,7 +9,9 @@
   import { prefs } from "$lib/prefs.svelte";
   import type { Paper } from "$lib/types";
 
-  let { name, title = "Save every page as a PDF you can print, email, or share", write, what = "", quiet = false, date = "" }: {
+  let { name, title = "Save every page as a PDF you can print, email, or share", write, what = "", quiet = false, date = "", paperPicker = true }: {
+    /** Show the paper size choice (it's shared, so a second button on a page can leave it out). */
+    paperPicker?: boolean;
     /** What the file is, such as "Call sheet - Day 3". The production's name and a date get added. */
     name: string;
     /** The day the paperwork is for (YYYY-MM-DD), used in the file name instead of today. */
@@ -57,7 +59,7 @@
 </script>
 
 {#if status}<span class="small" class:error={failed} class:ok={!failed} role="status">{status}</span>{/if}
-{#if inDesktopApp}
+{#if inDesktopApp && paperPicker}
   <Select class="paper" bind:value={prefs.paper} label="Paper size" options={[{ value: "us-letter", label: "US Letter" }, { value: "a4", label: "A4" }]} />
 {/if}
 <button class="btn pdf" class:primary={!quiet} onclick={start} disabled={busy} {title}>

@@ -449,6 +449,135 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
     render(include_str!("../templates/callsheet.typ"), &data)
 }
 
+/// A script as printed pages: plain, with one actor's lines highlighted,
+/// as sides (other scenes crossed out), or as a lined script. `note` goes at
+/// the top of every page, such as "Sides · Day 3".
+pub fn script_pages(
+    p: &prepro_core::paging::PrintedScript,
+    note: &str,
+    paper: Paper,
+) -> Result<Vec<u8>> {
+    use prepro_core::paging::LINES_PER_PAGE;
+    let current = p.revision.as_ref().map(|(id, _)| id.as_str());
+    let kept = |sid: &Option<String>| match (&p.keep, sid) {
+        (None, _) => true,
+        (Some(k), Some(s)) => k.contains(s),
+        (Some(_), None) => false,
+    };
+    let pages: Vec<_> = p
+        .pages
+        .iter()
+        .enumerate()
+        .map(|(pi, page)| {
+            let lines: Vec<_> = page
+                .lines
+                .iter()
+                .enumerate()
+                .filter_map(|(row, l)| l.as_ref().map(|l| (row, l)))
+                .map(|(row, l)| {
+                    let w = l.text.chars().count();
+                    let x = match l.align.as_str() {
+                        "right" => 60usize.saturating_sub(w),
+                        "center" => 60usize.saturating_sub(w) / 2,
+                        _ => l.indent,
+                    };
+                    serde_json::json!({
+                        "row": row,
+                        "t": l.text,
+                        "x": x,
+                        "w": w,
+                        "num": l.scene_number.clone().unwrap_or_default(),
+                        "star": current.is_some() && l.rev.as_deref() == current,
+                        "hl": p.highlight.is_some() && l.speaker == p.highlight,
+                        "gray": !kept(&l.sid),
+                        "bold": false,
+                    })
+                })
+                .collect();
+            // Sides: runs of rows from scenes not shot today get a cross.
+            let mut cross: Vec<(usize, usize)> = Vec::new();
+            if p.keep.is_some() {
+                let mut run: Option<(usize, usize)> = None;
+                for (row, l) in page.lines.iter().enumerate().take(LINES_PER_PAGE) {
+                    match l {
+                        Some(l) if !kept(&l.sid) => {
+                            run = Some(run.map_or((row, row), |(a, _)| (a, row)));
+                        }
+                        Some(_) => {
+                            if let Some(r) = run.take() {
+                                cross.push(r);
+                            }
+                        }
+                        None => {}
+                    }
+                }
+                cross.extend(run);
+            }
+            // Lined script: a line per shot down the rows of its scene.
+            let mut shots = Vec::new();
+            for (sid, numbers) in &p.shots {
+                let rows: Vec<usize> = page
+                    .lines
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, l)| l.as_ref().is_some_and(|l| l.sid.as_ref() == Some(sid)))
+                    .map(|(r, _)| r)
+                    .collect();
+                let (Some(&from), Some(&to)) = (rows.first(), rows.last()) else {
+                    continue;
+                };
+                let starts = page
+                    .lines
+                    .iter()
+                    .flatten()
+                    .any(|l| l.sid.as_ref() == Some(sid) && l.scene_number.is_some());
+                let more = p.pages.get(pi + 1).is_some_and(|next| {
+                    next.lines
+                        .iter()
+                        .flatten()
+                        .any(|l| l.sid.as_ref() == Some(sid))
+                });
+                for (k, n) in numbers.iter().enumerate() {
+                    shots.push(serde_json::json!({
+                        "shot": n,
+                        "x": 4.9 + (k % 12) as f64 * 0.22,
+                        "from": from,
+                        "to": to,
+                        "label": starts,
+                        "more": more,
+                    }));
+                }
+            }
+            let header = match &p.revision {
+                Some((id, name))
+                    if page
+                        .lines
+                        .iter()
+                        .flatten()
+                        .any(|l| l.rev.as_deref() == Some(id)) =>
+                {
+                    name.clone()
+                }
+                _ => String::new(),
+            };
+            serde_json::json!({
+                "number": page.number,
+                "header": header,
+                "lines": lines,
+                "cross": cross.iter().map(|(a, b)| [a, b]).collect::<Vec<_>>(),
+                "shots": shots,
+            })
+        })
+        .collect();
+    let title = if note.is_empty() {
+        p.title.clone()
+    } else {
+        format!("{} · {note}", p.title)
+    };
+    let data = serde_json::json!({ "title": title, "note": note, "paper": paper, "pages": pages });
+    render(include_str!("../templates/script.typ"), &data)
+}
+
 /// The shot list: each scene that has shots, with its shots in order.
 pub fn shot_list(production: &str, list: &[SceneShots], paper: Paper) -> Result<Vec<u8>> {
     let scenes: Vec<_> = list
@@ -1064,6 +1193,68 @@ mod tests {
         let pdf = call_sheet(&sheet, Paper::UsLetter).unwrap();
         assert!(pdf.starts_with(b"%PDF"));
         out("callsheet.pdf", &pdf);
+    }
+
+    #[test]
+    fn renders_script_pages() {
+        use prepro_core::fountain::ElementKind;
+        use prepro_core::paging::{PrintedScript, paginate};
+        use prepro_core::script::Block;
+        let b = |kind, text: &str| Block {
+            kind,
+            text: text.into(),
+            spans: vec![],
+            sid: None,
+            number: None,
+            rev: None,
+        };
+        let mut blocks = Vec::new();
+        for n in 1..=8 {
+            blocks.push(Block {
+                sid: Some(format!("s{n}")),
+                number: Some(n.to_string()),
+                ..b(ElementKind::SceneHeading, "INT. DINER - NIGHT")
+            });
+            blocks.push(Block {
+                rev: (n == 2).then(|| "r1".into()),
+                ..b(
+                    ElementKind::Action,
+                    &"Rain runs down the window of the empty diner. ".repeat(6),
+                )
+            });
+            blocks.push(b(ElementKind::Character, "MARA"));
+            blocks.push(b(ElementKind::Parenthetical, "(quietly)"));
+            blocks.push(b(
+                ElementKind::Dialogue,
+                "We close at two. You can stay till then.",
+            ));
+            blocks.push(b(ElementKind::Character, "HALE"));
+            blocks.push(b(ElementKind::Dialogue, "Thanks."));
+            blocks.push(b(ElementKind::Transition, "CUT TO:"));
+        }
+        let pages = paginate(&blocks, &[]);
+        let mut p = PrintedScript {
+            title: "The Long Night".into(),
+            pages,
+            revision: Some(("r1".into(), "Blue revision, 2027-01-04".into())),
+            highlight: Some("MARA".into()),
+            keep: None,
+            shots: vec![
+                ("s1".into(), vec!["1A".into(), "1B".into()]),
+                ("s3".into(), vec!["3A".into()]),
+            ],
+        };
+        let pdf = script_pages(&p, "", Paper::UsLetter).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("script.pdf", &pdf);
+        p.keep = Some(vec!["s2".into()]);
+        p.pages.retain(|pg| pg.scenes().contains(&"s2".to_owned()));
+        p.highlight = None;
+        p.shots.clear();
+        out(
+            "sides.pdf",
+            &script_pages(&p, "Sides · Day 1", Paper::A4).unwrap(),
+        );
     }
 
     #[test]

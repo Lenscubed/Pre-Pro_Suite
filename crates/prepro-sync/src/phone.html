@@ -43,6 +43,10 @@
   .linkbox { display:flex; gap:.4rem; margin-top:.4rem; }
   .linkbox input { flex:1; min-width:0; font:inherit; font-size:.8rem; padding:.4rem .5rem; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
   .linkbox button { font:inherit; font-size:.85rem; padding:.4rem .7rem; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+.sides { overflow-x: auto; margin-top: .6rem; }
+.side-page { font-family: "Courier Prime", "Courier New", monospace; font-size: 9px; line-height: 1.25; white-space: pre; background: #fff; color: #111; padding: 10px 12px; border: 1px solid #ddd; margin-bottom: 8px; width: max-content; min-width: 60ch; }
+.side-num { text-align: right; }
+.side-line.out { color: #bbb; text-decoration: line-through; }
 </style>
 </head>
 <body>
@@ -140,6 +144,14 @@ function render(data, offline) {
           el("b", {}, sc.number), sc.heading,
           sc.cast.length ? el("div", { class: "small", style: "opacity:.75" }, sc.cast.join(", ")) : null)))
         : el("p", { class: "muted", style: "margin:0" }, "No scenes on this day yet.")));
+    if (data.sides && data.sides.length) {
+      // Sides: the day's script pages, other scenes faded. Tap to open.
+      const pages = data.sides.map((pg) => el("div", { class: "side-page" },
+        el("div", { class: "side-num" }, `${pg.number}.`),
+        pg.lines.map((l) => l ? el("div", { class: l[2] ? "side-line out" : "side-line" }, " ".repeat(l[0]) + l[1]) : el("div", { class: "side-line" }, " "))));
+      const box = el("details", { class: "card" }, el("summary", {}, el("h2", { style: "display:inline" }, `Sides · ${data.sides.length} page${data.sides.length === 1 ? "" : "s"}`)), el("div", { class: "sides" }, pages));
+      app.append(box);
+    }
     if (s.locations.length) {
       app.append(el("section", { class: "card" }, el("h2", {}, "Locations"),
         s.locations.map((l) => el("div", { class: "row", style: "display:block" },

@@ -95,7 +95,7 @@ pub fn short_size(v: &str) -> String {
 }
 
 /// A, B, … Z, AA, AB…
-fn letters(mut n: usize) -> String {
+pub(crate) fn letters(mut n: usize) -> String {
     let mut s = Vec::new();
     loop {
         s.push(b'A' + (n % 26) as u8);

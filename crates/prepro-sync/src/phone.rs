@@ -56,8 +56,48 @@ struct PhoneData {
     published: Option<PublishedInfo>,
     /// Call sheets reach phones only once published.
     publishing: bool,
+    /// The day's script pages (sides), once its call sheet is sent.
+    sides: Vec<SidePage>,
     /// When the server built this, so the page can say how fresh it is.
     at: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct SidePage {
+    number: String,
+    /// (characters from the left margin, text, crossed out) per line; None is a blank line.
+    lines: Vec<Option<(usize, String, bool)>>,
+}
+
+/// The sides for a day, as plain lines for a phone to show.
+fn sides_for(ws: &Workspace, day: Uuid) -> Vec<SidePage> {
+    let Ok(sets) = ws.sides(day) else {
+        return Vec::new();
+    };
+    sets.into_iter()
+        .flat_map(|p| {
+            let keep = p.keep.unwrap_or_default();
+            p.pages.into_iter().map(move |page| SidePage {
+                number: page.number,
+                lines: page
+                    .lines
+                    .into_iter()
+                    .map(|l| {
+                        l.map(|l| {
+                            let w = l.text.chars().count();
+                            let x = match l.align.as_str() {
+                                "right" => 60usize.saturating_sub(w),
+                                "center" => 60usize.saturating_sub(w) / 2,
+                                _ => l.indent,
+                            };
+                            let out = !l.sid.as_ref().is_some_and(|s| keep.contains(s));
+                            (x, l.text, out)
+                        })
+                    })
+                    .collect(),
+            })
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -226,7 +266,12 @@ async fn data(State(server): ServerState, token: TokenPath, Query(q): Query<DayQ
         Some(d) => ws.call_sheet(d).ok(),
     };
     let mine = sheet.as_ref().and_then(|s| my_call(s, &name));
+    let sides = match (&sheet, day) {
+        (Some(_), Some(d)) => sides_for(&ws, d),
+        _ => Vec::new(),
+    };
     let body = PhoneData {
+        sides,
         production: ws.project().manifest().title.clone(),
         name,
         days,

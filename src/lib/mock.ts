@@ -15,6 +15,7 @@ import { accessForRole } from "./roles";
 import { compareEpisodes, dayLabel, sceneNum } from "./strips";
 import type {
   Hospital,
+  PagesInfo,
   Place,
   TaggingModelStatus,
   TaggingResult,
@@ -112,6 +113,8 @@ interface MockProject {
   versions: Record<string, { name: string; saved: string; days: MockProject["days"] }>;
   /** Published call sheets keyed "<day>|<version>" and first opens keyed "<day>|<version>|<name>", like the core. */
   published: Record<string, { day: string; version: number; published_at: string; by: string; sheet: CallSheet }>;
+  /** Script id → date its page numbers were locked. */
+  pagesLocked: Record<string, string>;
   opened: Record<string, Opened>;
   /** Daily report fields by day id, like the core's "reports" map. */
   reports: Record<string, Record<string, string>>;
@@ -653,6 +656,7 @@ export const mock = {
       rules: { ...DEFAULT_RULES },
       versions: {},
       published: {},
+      pagesLocked: {},
       opened: {},
       reports: {},
       scheduleName: "",
@@ -1329,6 +1333,23 @@ export const mock = {
     return true;
   },
   sent_call_sheets: (): string[] => [...new Set(Object.values(need().published).map((x) => x.day))],
+  // Printed pages: the mock counts about 54 lines a page and keeps the lock date.
+  pages_info({ script: id }: { script: string }): PagesInfo {
+    const lines = script.scenes(doc(id)).reduce((n, s) => n + Math.max(1, s.eighths) * 7, 0);
+    const lockedAt = need().pagesLocked[id] ?? null;
+    return { count: Math.max(1, Math.ceil(lines / 54)), locked_at: lockedAt, added: [] };
+  },
+  lock_pages({ script: id, lock }: { script: string; lock: boolean }): PagesInfo {
+    if (lock) need().pagesLocked[id] = new Date().toISOString().slice(0, 10);
+    else delete need().pagesLocked[id];
+    return mock.pages_info({ script: id });
+  },
+  export_script_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
+  export_sides_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
   export_published_call_sheet_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
   },

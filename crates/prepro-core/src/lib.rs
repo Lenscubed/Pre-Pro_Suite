@@ -31,6 +31,7 @@ pub mod layout;
 pub mod lexicon;
 pub mod model_tags;
 pub mod packets;
+pub mod paging;
 pub mod pdf;
 pub mod people;
 pub mod production;
