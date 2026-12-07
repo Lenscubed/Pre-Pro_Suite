@@ -29,7 +29,7 @@ use prepro_core::{Access, DocumentKind, Manifest, Uuid, Workspace};
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast;
 
-use crate::alerts::{MailSettings, Pending, compose, compose_published};
+use crate::alerts::{MailSettings, Pending, compose, compose_mention, compose_published};
 use crate::protocol::{self, ClientMsg, Member, PROTOCOL, Present, ServerMsg};
 
 /// How the server presents itself and where it keeps things.
@@ -100,6 +100,8 @@ pub(crate) struct Room {
     pending: Mutex<Pending>,
     /// Call sheets just published (day, version), to email out.
     pub(crate) announce: Mutex<Vec<(Uuid, u32)>>,
+    /// New comments that mention someone with `@`, to email them.
+    mentioned: Mutex<Vec<prepro_core::Comment>>,
     /// People asking to join from the same network. Kept in memory only.
     knocks: Mutex<Vec<Knock>>,
 }
@@ -373,6 +375,7 @@ impl Server {
             mail: Mutex::new(None),
             pending: Mutex::new(Pending::default()),
             announce: Mutex::new(Vec::new()),
+            mentioned: Mutex::new(Vec::new()),
             knocks: Mutex::new(Vec::new()),
         };
         let members = Members {
@@ -432,6 +435,7 @@ fn open_room(dir: &Path) -> Result<Room, String> {
         mail: Mutex::new(mail),
         pending: Mutex::new(Pending::default()),
         announce: Mutex::new(Vec::new()),
+        mentioned: Mutex::new(Vec::new()),
         knocks: Mutex::new(Vec::new()),
     })
 }
@@ -470,7 +474,12 @@ async fn alert_loop(server: Arc<Server>) {
                 .lock()
                 .map(|mut a| std::mem::take(&mut *a))
                 .unwrap_or_default();
-            if by.is_none() && published.is_empty() {
+            let mentioned: Vec<prepro_core::Comment> = room
+                .mentioned
+                .lock()
+                .map(|mut a| std::mem::take(&mut *a))
+                .unwrap_or_default();
+            if by.is_none() && published.is_empty() && mentioned.is_empty() {
                 continue;
             }
             let Some(mail) = room.mail.lock().ok().and_then(|m| m.clone()) else {
@@ -503,6 +512,17 @@ async fn alert_loop(server: Arc<Server>) {
                     for m in recipients.iter().filter(|m| m.name != p.by) {
                         let (subject, body) =
                             compose_published(&p, &m.name, &server.link(&m.token));
+                        out.push((m.email.clone(), m.name.clone(), subject, body));
+                    }
+                }
+                let title = ws.project().manifest().title.clone();
+                for c in &mentioned {
+                    for m in recipients.iter().filter(|m| {
+                        !m.name.eq_ignore_ascii_case(&c.author)
+                            && c.mentions.iter().any(|n| n.eq_ignore_ascii_case(&m.name))
+                    }) {
+                        let (subject, body) =
+                            compose_mention(&title, c, &m.name, &server.link(&m.token));
                         out.push((m.email.clone(), m.name.clone(), subject, body));
                     }
                 }
@@ -823,8 +843,25 @@ fn on_message(
                 }];
             }
             let before = ws.published_keys();
+            let old_comments: std::collections::HashSet<Uuid> = if kind == DocumentKind::Comments {
+                ws.comments(None).into_iter().map(|c| c.id).collect()
+            } else {
+                Default::default()
+            };
             match ws.apply_remote(&[(doc, bytes.clone())]) {
                 Ok(applied) if !applied.changed.is_empty() => {
+                    if kind == DocumentKind::Comments {
+                        let new: Vec<_> = ws
+                            .comments(None)
+                            .into_iter()
+                            .filter(|c| !old_comments.contains(&c.id) && !c.mentions.is_empty())
+                            .collect();
+                        if !new.is_empty()
+                            && let Ok(mut m) = room.mentioned.lock()
+                        {
+                            m.extend(new);
+                        }
+                    }
                     let published: Vec<(Uuid, u32)> = if true {
                         ws.published_keys().difference(&before).copied().collect()
                     } else {

@@ -6,6 +6,7 @@
 //! Changes are gathered until things have been quiet for a few minutes, so
 //! a producer moving ten strips sends one email, not ten.
 
+use prepro_core::Comment;
 use std::time::{Duration, Instant};
 
 use lettre::message::{Mailbox, header::ContentType};
@@ -204,6 +205,30 @@ pub(crate) fn compose(
     (subject, body)
 }
 
+/// The email to someone mentioned with `@` in a comment.
+pub(crate) fn compose_mention(
+    title: &str,
+    c: &Comment,
+    to_name: &str,
+    link: &str,
+) -> (String, String) {
+    let place = if c.place.is_empty() {
+        String::new()
+    } else {
+        format!(" on {}", c.place)
+    };
+    let subject = format!("{title}: {} mentioned you{place}", c.author);
+    let quote: String = c.text.lines().map(|l| format!("> {l}\n")).collect();
+    let body = format!(
+        "Hi {to_name},\n\n{} mentioned you in a comment{place}:\n\n{quote}\n\
+         Open the production in Pre-Pro Suite to reply. Your call sheet: {link}\n\n\
+         To stop these emails, ask your producer to turn off alerts for you.\n\
+         Sent by your production's Pre-Pro Suite sync server.\n",
+        c.author
+    );
+    (subject, body)
+}
+
 /// The email that goes out when a call sheet is published.
 pub(crate) fn compose_published(p: &PublishedSheet, to_name: &str, link: &str) -> (String, String) {
     let sheet = &p.sheet;
@@ -277,6 +302,26 @@ mod tests {
             Some(vec!["Jo".into(), "Ana".into()])
         );
         assert!(p.take_if_ready(Duration::ZERO).is_none());
+    }
+
+    #[test]
+    fn writes_a_mention_note() {
+        let c = Comment {
+            id: prepro_core::Uuid::new_v4(),
+            target: "scene:a".into(),
+            author: "Dana".into(),
+            text: "@Sam can we get the blue van?\nThanks".into(),
+            at: String::new(),
+            resolved: false,
+            mentions: vec!["Sam".into()],
+            parent: None,
+            place: "Scene 3: Road".into(),
+            link: String::new(),
+        };
+        let (subject, body) = compose_mention("Night", &c, "Sam", "https://x/join/t");
+        assert_eq!(subject, "Night: Dana mentioned you on Scene 3: Road");
+        assert!(body.contains("> @Sam can we get the blue van?\n> Thanks"));
+        assert!(body.contains("https://x/join/t"));
     }
 
     #[test]

@@ -4257,6 +4257,7 @@ version = "0.5.0"
 dependencies = [
  "base64 0.22.1",
  "glib",
+ "lopdf",
  "mdns-sd",
  "prepro-core",
  "prepro-model",

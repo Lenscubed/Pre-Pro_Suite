@@ -338,20 +338,21 @@ export async function savePdf(suggestedName: string, write: (path: string) => Pr
 
 /**
  * "Save a package": every PDF for one shoot day (or, with no day, the whole
- * production) in one zip. Returns the path and how many PDFs went in, or
+ * production) in one zip, or joined into one PDF when `combined`. Returns the path and how many PDFs went in, or
  * null if the person cancelled. Needs the desktop app.
  */
-export async function savePackage(suggestedName: string, day: string | null, paper: Paper, date = ""): Promise<{ path: string; count: number } | null> {
+export async function savePackage(suggestedName: string, day: string | null, paper: Paper, date = "", combined = false): Promise<{ path: string; count: number } | null> {
   if (!inDesktopApp) throw new Error("saving a package needs the desktop app");
   const { save } = await import("@tauri-apps/plugin-dialog");
+  const ext = combined ? "pdf" : "zip";
   const path = await save({
-    defaultPath: suggestPath(formalName(suggestedName, date) + ".zip"),
-    filters: [{ name: "Zip", extensions: ["zip"] }],
+    defaultPath: suggestPath(formalName(suggestedName, date) + "." + ext),
+    filters: [combined ? { name: "PDF", extensions: ["pdf"] } : { name: "Zip", extensions: ["zip"] }],
   });
   if (!path) return null;
   rememberFolder(path);
   await call<void>("set_pdf_watermark", { name: null });
-  const count = await call<number>("export_package", { day, path, paper });
+  const count = await call<number>("export_package", { day, path, paper, combined });
   return { path, count };
 }
 

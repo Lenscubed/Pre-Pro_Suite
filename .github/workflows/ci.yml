@@ -17,9 +17,9 @@ jobs:
     steps:
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -55,9 +55,9 @@ jobs:
       # version checks in native code (llama.cpp's Metal) get linked here too.
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -81,10 +81,10 @@ jobs:
       MODEL_URL: https://huggingface.co/unsloth/granite-4.1-3b-GGUF/resolve/2a1d477796614869e2912712b07c6929290ae83b/granite-4.1-3b-Q4_K_M.gguf
       MODEL_SHA256: ac08a622126e1feec0e3ae6b08505c8ecdd90d9d4002f07ac8820fd6169eb979
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/models
           key: granite-4.1-3b-q4km-${{ env.MODEL_SHA256 }}
@@ -103,7 +103,7 @@ jobs:
     needs: checks
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -f server/Dockerfile -t prepro-server .
       - name: Server starts and answers
         run: |
