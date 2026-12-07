@@ -72,6 +72,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn:focus-visible, input:focus-visible, select:focus-visible, button.field:focus-visible { outline: none; box-shadow: var(--focus); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .btn.ghost { background: transparent; border-color: var(--btn-edge); }
+.btn.icon-only { padding: 0.45rem; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
 
 .field {

@@ -70,6 +70,8 @@ import type {
   MailView,
   Comment,
   NewComment,
+  Profile,
+  ProfilePatch,
 } from "./types";
 
 export const inDesktopApp = isTauri();
@@ -159,6 +161,9 @@ export const api = {
   locations: () => call<Location[]>("locations"),
   updateLocation: (set: string, patch: LocationPatch) => call<Location[]>("update_location", { set, patch }),
   crew: () => call<CrewMember[]>("crew"),
+  /** You, on this computer; `knownAs` is the name a sync server knows you by. */
+  me: (knownAs?: string) => call<Profile | null>("me", { knownAs: knownAs || null }),
+  setMe: (patch: ProfilePatch) => call<Profile>("set_me", { patch }),
   addCrew: (patch: CrewPatch) => call<CrewMember[]>("add_crew", { patch }),
   updateCrew: (id: string, patch: CrewPatch) => call<CrewMember[]>("update_crew", { id, patch }),
   removeCrew: (id: string) => call<CrewMember[]>("remove_crew", { id }),

@@ -40,6 +40,8 @@ import type {
   ProTools,
   Comment,
   NewComment,
+  Profile,
+  ProfilePatch,
   InviteInfo,
   MailView,
   Member,
@@ -132,6 +134,8 @@ interface MockProject {
   blobs: Record<string, string>;
   /** Profile pictures: lowercased name → blob. */
   avatars: Record<string, string>;
+  /** This computer's crew line ("You"), like `.device/` in the core. */
+  me?: string;
 }
 
 let project: MockProject | null = null;
@@ -1132,6 +1136,41 @@ export const mock = {
     return locationList();
   },
   crew: (): CrewMember[] => crewList(),
+  me({ knownAs }: { knownAs?: string | null }): Profile | null {
+    const crew = crewList();
+    const same = (n: string) => (c: CrewMember) => !!n.trim() && c.name.trim().toLowerCase() === n.trim().toLowerCase();
+    const main = crew.find((c) => c.id === need().me) ?? (knownAs ? crew.find(same(knownAs)) : undefined);
+    if (!main) return knownAs?.trim() ? { id: "00000000-0000-0000-0000-000000000000", name: knownAs.trim(), roles: [] } : null;
+    const roles = [main.role, ...crew.filter((c) => same(main.name)(c) && c.id !== main.id).map((c) => c.role)];
+    return { id: main.id, name: main.name, roles: [...new Set(roles.filter((r) => r.trim()))] };
+  },
+  set_me({ patch }: { patch: ProfilePatch }): Profile {
+    const p = need();
+    const name = patch.name?.trim();
+    if (patch.name !== undefined && !name) throw new Error("type your name");
+    const same = (n: string) => (c: CrewMember) => c.name.trim().toLowerCase() === n.trim().toLowerCase();
+    let main = crewList().find((c) => c.id === p.me);
+    if (!main) {
+      if (!name) throw new Error("type your name");
+      main = crewList().find(same(name));
+      if (!main) {
+        const id = uuid();
+        writeRecord(p.crew, id, { name, role: "Producer", department: "Production" });
+        main = crewList().find((c) => c.id === id)!;
+      }
+      p.me = main.id;
+    }
+    const old = main.name;
+    if (name && name !== old) for (const c of crewList().filter(same(old))) writeRecord(p.crew, c.id, { name });
+    const now = name ?? old;
+    if (patch.director !== undefined) {
+      const dirs = crewList().filter((c) => same(now)(c) && c.id !== main!.id && c.role.toLowerCase() === "director");
+      if (patch.director && !dirs.length && main.role.toLowerCase() !== "director") {
+        writeRecord(p.crew, uuid(), { name: now, role: "Director", department: "Direction", phone: main.phone, email: main.email });
+      } else if (!patch.director) for (const d of dirs) delete p.crew[d.id];
+    }
+    return mock.me({})!;
+  },
   add_crew({ patch }: { patch: CrewPatch }): CrewMember[] {
     if (!patch.name?.trim()) throw new Error("a crew member needs a name");
     writeRecord(need().crew, uuid(), patch);

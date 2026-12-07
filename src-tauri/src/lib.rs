@@ -689,6 +689,20 @@ fn update_location(
     with_ws(&state, |ws| ws.update_location(&set, &patch))
 }
 
+/// You (this computer's person); `known_as` is the name a sync server uses.
+#[tauri::command]
+fn me(state: State<AppState>, known_as: Option<String>) -> CmdResult<Option<prepro_core::Profile>> {
+    with_ws(&state, |ws| Ok(ws.me_or(known_as.as_deref())))
+}
+
+#[tauri::command]
+fn set_me(
+    state: State<AppState>,
+    patch: prepro_core::ProfilePatch,
+) -> CmdResult<prepro_core::Profile> {
+    with_ws(&state, |ws| ws.set_me(&patch))
+}
+
 #[tauri::command]
 fn crew(state: State<AppState>) -> CmdResult<Vec<CrewMember>> {
     with_ws(&state, |ws| Ok(ws.crew()))
@@ -1520,6 +1534,8 @@ pub fn run() {
             update_production_info,
             set_production_banner,
             set_production_photo,
+            me,
+            set_me,
             set_synopsis,
             export_contacts_pdf,
             remove_crew,

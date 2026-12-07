@@ -31,6 +31,9 @@ pub struct DeviceSettings {
     /// This computer hosts the sync server itself ("Host from this computer").
     #[serde(default)]
     pub hosting: bool,
+    /// Which crew line is the person using this computer ("You").
+    #[serde(default)]
+    pub me: Option<Uuid>,
 }
 
 /// How this computer signs in to a sync server. The token is a secret: it
@@ -61,6 +64,7 @@ pub fn load(project_root: &Path) -> Result<DeviceSettings> {
         shared_folder: old.as_ref().and_then(|s| s.shared_folder.clone()),
         server: old.as_ref().and_then(|s| s.server.clone()),
         hosting: false,
+        me: old.as_ref().and_then(|s| s.me),
     };
     save(project_root, &fresh)?;
     Ok(fresh)

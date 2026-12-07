@@ -18,6 +18,7 @@
 <script lang="ts">
   import AccessibilityButton from "./AccessibilityButton.svelte";
   import ProductionDetails from "./ProductionDetails.svelte";
+  import Me from "./Me.svelte";
   import { cameFrom, jump } from "$lib/nav.svelte";
   import { onMount, untrack } from "svelte";
   import { remote } from "$lib/remote.svelte";
@@ -26,7 +27,7 @@
   import { PAPERWORK, nextSteps } from "$lib/paperwork";
   import { proOn } from "$lib/pro";
   import { prefs } from "$lib/prefs.svelte";
-  import type { ProductionInfo, ProjectSummary } from "$lib/types";
+  import type { Access, ProductionInfo, ProjectSummary } from "$lib/types";
   import ProductionLook from "./ProductionLook.svelte";
   import Modal from "./Modal.svelte";
   import Select from "./Select.svelte";
@@ -63,11 +64,13 @@
   let sharing = $state(false);
   let proOpen = $state(false);
   let syncing = $state(false);
+  let myAccess = $state<Access | null>(null);
 
   async function checkSync() {
     try {
       const [f, srv] = await Promise.all([api.syncStatus(), api.serverStatus()]);
       syncing = !!f.folder || !!srv.url;
+      myAccess = srv.url ? srv.access : null;
     } catch {
       syncing = false;
     }
@@ -245,6 +248,7 @@
 
 <div class="home">
   {#if bannerUrl}<img class="banner" src={bannerUrl} alt="" />{/if}
+  <div class="you"><Me access={myAccess} onteam={() => (sharing = true)} /></div>
   <header>
     <div class="who">
       <button class="look" style:--c={look.color} style:--on={textOn(look.color)} onclick={() => (lookOpen = true)}
@@ -404,6 +408,7 @@
 {/if}
 
 <style>
+  .you { display: flex; margin: 0 0 0.6rem -0.25rem; position: relative; }
   .cmts { position: relative; }
   .cmts .count {
     position: absolute; top: -0.3rem; right: -0.3rem; min-width: 1.1rem; height: 1.1rem; padding: 0 0.25rem; border-radius: 999px;

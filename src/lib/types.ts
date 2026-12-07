@@ -249,6 +249,22 @@ export interface Location {
 
 export type LocationPatch = Partial<Omit<Location, "set" | "scenes">>;
 
+/** Mirrors prepro_core::Profile: the person using this computer. */
+export interface Profile {
+  /** Their main crew line (all zeros when only a sync server knows them). */
+  id: string;
+  name: string;
+  /** Every job they hold, main one first. */
+  roles: string[];
+}
+
+/** Mirrors prepro_core::ProfilePatch. */
+export interface ProfilePatch {
+  name?: string;
+  /** Also directs. */
+  director?: boolean;
+}
+
 export interface CrewMember {
   id: string;
   name: string;

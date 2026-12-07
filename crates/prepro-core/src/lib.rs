@@ -35,6 +35,7 @@ pub mod paging;
 pub mod pdf;
 pub mod people;
 pub mod production;
+pub mod profile;
 pub mod project;
 pub mod published;
 pub mod report;
@@ -74,6 +75,7 @@ pub use model_tags::{ModelCategory, ModelLabel, ModelOutcome, ModelPhrase, Model
 pub use packets::{LocationPacket, PacketDay};
 pub use people::{CastMember, CastPatch, CrewMember, CrewPatch, Location, LocationPatch};
 pub use production::{ContactSheet, KeyContact, ProductionInfo, ProductionInfoPatch};
+pub use profile::{Profile, ProfilePatch};
 pub use project::{
     DocumentKind, DocumentMeta, Manifest, ProFeature, ProTools, Project, pro_features,
 };
