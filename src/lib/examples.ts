@@ -2,7 +2,7 @@
 // They come from the app's sample scenes, never from a production's script.
 
 export const CATEGORY_EXAMPLES: Record<string, string> = {
-  cast: "MARA",
+  cast: "Mara",
   stunts: "Mara's fall down the stairs",
   extras_silent: "Waitress who hands Mara a note",
   extras_atmosphere: "Diner customers",

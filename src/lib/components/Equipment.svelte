@@ -13,6 +13,7 @@
   import type { CategoryStyle, EquipmentItem, EquipmentPatch } from "$lib/types";
   import Cell from "./Cell.svelte";
   import { formatMoney } from "$lib/money";
+  import { readPlan } from "$lib/overhead";
   import PdfButton from "./PdfButton.svelte";
 
   let { palette, onback, costs = false }: {
@@ -48,7 +49,14 @@
     void remote.settled; // reload after changes from another computer
     void run(api.equipment());
     api.unusedElements().then((u) => (unused = new Set(u)), () => {});
+    api.overheads().then((list) => {
+      const m = new Map<string, number>();
+      for (const o of list) for (const g of readPlan(o.plan).gear) if (g.equipment) m.set(g.equipment, (m.get(g.equipment) ?? 0) + 1);
+      onOverheads = m;
+    }, () => {});
   });
+  /** Equipment rows placed on overheads, and on how many. */
+  let onOverheads = $state<Map<string, number>>(new Map());
   // Rows whose breakdown element no script tags any more.
   let unused = $state<Set<string>>(new Set());
 
@@ -142,7 +150,7 @@
         <tbody>
           {#each g.items as i (i.id)}
             <tr data-pin="equipment:{i.id}" data-pin-label="{i.name || 'Equipment item'}">
-              <td class="strong"><Cell value={i.name} label="Item name" onsave={(v) => save(i, { name: v })} />{#if i.element && unused.has(i.element)}<span class="from gone" title="This is no longer in the script: the words were changed or the scene was cut. Check you still need it.">not in script</span>{:else if i.element}<span class="from" title="Added from the script breakdown">from script</span>{/if}</td>
+              <td class="strong"><Cell value={i.name} label="Item name" onsave={(v) => save(i, { name: v })} />{#if i.element && unused.has(i.element)}<span class="from gone" title="This is no longer in the script: the words were changed or the scene was cut. Check you still need it.">not in script</span>{:else if i.element}<span class="from" title="Added from the script breakdown">from script</span>{/if}{#if onOverheads.get(i.id)}<span class="from" title="Placed on {onOverheads.get(i.id)} overhead{onOverheads.get(i.id) === 1 ? '' : 's'}">on overhead</span>{/if}</td>
               <td><Cell value={i.quantity} numeric="whole" label="Quantity of {i.name}" width="3.5rem" onsave={(v) => save(i, { quantity: v })} /></td>
               <td><Cell value={i.vendor} placeholder="Where from" label="Vendor of {i.name}" onsave={(v) => save(i, { vendor: v })} /></td>
               <td><Cell type="date" value={i.pickup} label="Pickup date of {i.name}" onsave={(v) => save(i, { pickup: v })} /></td>

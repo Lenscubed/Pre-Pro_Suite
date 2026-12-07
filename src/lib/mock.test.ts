@@ -186,3 +186,23 @@ describe("sample production", () => {
     expect(mock.shot_list()[0].shots.length).toBe(3);
   });
 });
+
+describe("overheads", () => {
+  it("belong to scenes, check links, and keep plans", () => {
+    mock.create_project({ path: "/tmp/oh", title: "Oh" });
+    mock.import_script({ source: "INT. KITCHEN - NIGHT\n\nMara waits.\n\nEXT. YARD - NIGHT\n\nRain.\n", fileName: "s.fountain" });
+    const [kitchen, yard] = mock.board().unscheduled.map((s) => s.sid);
+    const shot = mock.add_shot({ sid: kitchen, patch: {} })[0].shots[0].id;
+    expect(() => mock.add_overhead({ sid: "nope", patch: {} })).toThrow();
+    expect(() => mock.add_overhead({ sid: yard, patch: { shot } })).toThrow();
+    const y = mock.add_overhead({ sid: yard, patch: {} });
+    const k = mock.add_overhead({ sid: kitchen, patch: { title: " Wide ", shot, plan: '{"v":1,"gear":[]}', picture: "<svg></svg>" } });
+    expect(k.title).toBe("Wide");
+    expect(mock.overheads({}).map((o) => o.id)).toEqual([k.id, y.id]);
+    expect(() => mock.update_overhead({ id: k.id, patch: { plan: "[1]" } })).toThrow();
+    expect(() => mock.update_overhead({ id: k.id, patch: { picture: "<script>" } })).toThrow();
+    expect(mock.update_overhead({ id: k.id, patch: { shot: "" } }).shot).toBeNull();
+    mock.remove_overhead({ id: k.id });
+    expect(mock.overheads({ sid: kitchen })).toEqual([]);
+  });
+});
