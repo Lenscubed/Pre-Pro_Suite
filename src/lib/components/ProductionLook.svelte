@@ -1,7 +1,8 @@
 <script lang="ts">
-  // A production's own icon, color, and banner picture, so it's easy to
-  // spot on Home and in the start screen's Recent list.
+  // A production's own icon (a preset or a photo), color, and banner
+  // picture, so it's easy to spot on Home and in the start screen's list.
   import { ImagePlus, Palette, Trash2 } from "@lucide/svelte";
+  import { avatarData } from "$lib/comments.svelte";
   import { api, errorText } from "$lib/api";
   import { pictureUrl, shrink } from "$lib/pictures.svelte";
   import { PRODUCTION_COLORS, PRODUCTION_ICONS, lookOf } from "$lib/productionLook";
@@ -21,6 +22,20 @@
   let busy = $state(false);
   let banner = $state("");
   let file = $state<HTMLInputElement>();
+  let photoFile = $state<HTMLInputElement>();
+  let photo = $state("");
+  $effect(() => {
+    const p = info.photo;
+    photo = "";
+    if (p) pictureUrl(p).then((u) => info.photo === p && (photo = u), () => {});
+  });
+
+  async function addPhoto(e: Event) {
+    const f = (e.currentTarget as HTMLInputElement).files?.[0];
+    (e.currentTarget as HTMLInputElement).value = "";
+    if (!f) return;
+    await save(avatarData(f, 256).then((d) => api.setProductionPhoto(d)));
+  }
   const look = $derived(lookOf(info, title));
   const Icon = $derived(PRODUCTION_ICONS[look.icon]);
 
@@ -53,16 +68,22 @@
 <Modal title="Production Look" icon={Palette} {onclose}>
   <div class="preview" style:--c={look.color} style:--on={textOn(look.color)}>
     {#if banner}<img src={banner} alt="" />{/if}
-    <span class="tile" aria-hidden="true"><Icon size={22} /></span>
+    <span class="tile" aria-hidden="true">{#if photo}<img src={photo} alt="" />{:else}<Icon size={22} />{/if}</span>
     <strong>{title}</strong>
   </div>
 
   <fieldset disabled={readOnly || busy}>
     <legend>Icon</legend>
     <div class="icons">
+      <button type="button" class="photo" class:on={!!info.photo} aria-pressed={!!info.photo} title={info.photo ? "Change the photo" : "Use a photo"}
+        aria-label={info.photo ? "Change the photo" : "Use a photo"} style:--c={look.color} onclick={() => photoFile?.click()}>
+        {#if photo}<img src={photo} alt="" />{:else}<ImagePlus size={18} aria-hidden="true" />{/if}
+      </button>
+      <input bind:this={photoFile} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={addPhoto} />
       {#each Object.entries(PRODUCTION_ICONS) as [key, I] (key)}
-        <button type="button" class:on={look.icon === key} aria-pressed={look.icon === key} aria-label={key} title={key}
-          style:--c={look.color} style:--on={textOn(look.color)} onclick={() => save(api.updateProductionInfo({ icon: key }))}>
+        {@const on = !info.photo && look.icon === key}
+        <button type="button" class:on aria-pressed={on} aria-label={key} title={key}
+          style:--c={look.color} style:--on={textOn(look.color)} onclick={() => save(api.updateProductionInfo({ icon: key, photo: "" }))}>
           <I size={18} aria-hidden="true" />
         </button>
       {/each}
@@ -109,12 +130,16 @@
   .preview .tile, .preview strong { position: relative; }
   .preview strong { background: var(--surface); padding: 0.15rem 0.5rem; border-radius: 6px; }
   .tile { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--c); color: var(--on); box-shadow: var(--shadow); }
-  .icons { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.35rem; }
+  .icons { display: grid; grid-template-columns: repeat(9, 1fr); gap: 0.35rem; }
   .icons button {
     aspect-ratio: 1; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2);
     display: grid; place-items: center; cursor: pointer;
   }
   .icons button.on { background: var(--c); border-color: var(--c); color: var(--on); }
+  .icons .photo { overflow: hidden; padding: 0; border-style: dashed; }
+  .icons .photo.on { border-style: solid; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }
+  .icons .photo img, .tile img { width: 100%; height: 100%; object-fit: cover; }
+  .tile { overflow: hidden; }
   .colors { display: flex; flex-wrap: wrap; gap: 0.45rem; }
   .colors button { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--c); cursor: pointer; }
   .colors button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }

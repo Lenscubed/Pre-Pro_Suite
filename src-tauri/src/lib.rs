@@ -760,6 +760,17 @@ fn set_production_banner(
 }
 
 #[tauri::command]
+fn set_production_photo(
+    state: State<AppState>,
+    data: String,
+) -> CmdResult<prepro_core::ProductionInfo> {
+    let bytes = B64
+        .decode(data.as_bytes())
+        .map_err(|_| "the picture arrived damaged".to_string())?;
+    with_ws(&state, |ws| ws.set_production_photo(&bytes))
+}
+
+#[tauri::command]
 fn set_synopsis(state: State<AppState>, sid: String, text: String) -> CmdResult<()> {
     with_ws(&state, |ws| ws.set_synopsis(&sid, &text))
 }
@@ -1508,6 +1519,7 @@ pub fn run() {
             production_info,
             update_production_info,
             set_production_banner,
+            set_production_photo,
             set_synopsis,
             export_contacts_pdf,
             remove_crew,

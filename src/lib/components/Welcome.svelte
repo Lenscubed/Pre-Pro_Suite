@@ -174,7 +174,7 @@
           {@const RI = PRODUCTION_ICONS[lk.icon]}
           <li class="pcard" style:--c={lk.color}>
             <button class="open" onclick={() => openRecent(r)} disabled={busy} title={r.path}>
-              <span class="band" aria-hidden="true"><span class="pbadge"><RI size={22} /></span></span>
+              <span class="band" aria-hidden="true"><span class="pbadge">{#if r.photo}<img src={r.photo} alt="" />{:else}<RI size={22} />{/if}</span></span>
               <span class="body">
                 <strong class="ptitle">{r.title}</strong>
                 <span class="small muted">{r.next ? `Next shoot ${niceDate(r.next)}` : "No shoot day coming up"}</span>
@@ -349,6 +349,7 @@
     height: 4.5rem; display: flex; align-items: flex-end; padding: 0 1rem;
     background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, white));
   }
+  .pbadge img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
   .pbadge {
     width: 3rem; height: 3rem; border-radius: 14px; display: grid; place-items: center; margin-bottom: -1.2rem;
     background: var(--surface); color: var(--c); box-shadow: var(--shadow); border: 2px solid var(--surface);

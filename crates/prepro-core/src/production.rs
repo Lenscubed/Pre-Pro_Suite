@@ -42,6 +42,10 @@ pub struct ProductionInfo {
     /// A banner picture across the top of Home: a blob hash, or empty.
     #[serde(default)]
     pub banner: String,
+    /// A photo used as the production's icon instead of the preset one: a
+    /// blob hash, or empty.
+    #[serde(default)]
+    pub photo: String,
     /// Where the shoot happens, as a time zone name ("America/Los_Angeles"),
     /// for sunrise and sunset. Filled from the computer when empty.
     #[serde(default)]
@@ -62,6 +66,9 @@ pub struct ProductionInfoPatch {
     /// set with `set_production_banner`.
     #[serde(default)]
     pub banner: Option<String>,
+    /// Only clearing, like `banner`; photos are set with `set_production_photo`.
+    #[serde(default)]
+    pub photo: Option<String>,
     #[serde(default)]
     pub time_zone: Option<String>,
 }
@@ -121,6 +128,7 @@ fn info(doc: &Doc) -> ProductionInfo {
         icon: get(&f, "icon"),
         color: get(&f, "color"),
         banner: get(&f, "banner"),
+        photo: get(&f, "photo"),
         time_zone: get(&f, "time_zone"),
     }
 }
@@ -185,6 +193,10 @@ impl Workspace {
                     "banner",
                     &patch.banner.as_ref().filter(|b| b.is_empty()).cloned(),
                 ),
+                (
+                    "photo",
+                    &patch.photo.as_ref().filter(|b| b.is_empty()).cloned(),
+                ),
             ],
         );
         self.persist_catalog()?;
@@ -197,6 +209,16 @@ impl Workspace {
         let doc = self.catalog.doc();
         let map = doc.get_or_insert_map(PRODUCTION);
         write(doc, &map, INFO, &[("banner", &Some(blob))]);
+        self.persist_catalog()?;
+        Ok(self.production_info())
+    }
+
+    /// Uses a photo as the production's icon.
+    pub fn set_production_photo(&mut self, bytes: &[u8]) -> Result<ProductionInfo> {
+        let blob = crate::images::store_image(&self.project, bytes)?;
+        let doc = self.catalog.doc();
+        let map = doc.get_or_insert_map(PRODUCTION);
+        write(doc, &map, INFO, &[("photo", &Some(blob))]);
         self.persist_catalog()?;
         Ok(self.production_info())
     }
@@ -312,6 +334,16 @@ mod tests {
         .unwrap();
         assert_eq!(ws.production_info().banner, "");
         assert_eq!(ws.production_info().icon, "moon");
+
+        // A photo as the icon, and back to the preset.
+        let i = ws.set_production_photo(PNG).unwrap();
+        assert!(ws.referenced_blobs().contains(&i.photo));
+        ws.update_production_info(&ProductionInfoPatch {
+            photo: Some(String::new()),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(ws.production_info().photo, "");
     }
 
     #[test]

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BackButton from "./BackButton.svelte";
   import PageInfo from "./PageInfo.svelte";
   import Select from "./Select.svelte";
   import SectionIcon from "./SectionIcon.svelte";
@@ -67,7 +68,7 @@
 
 <div class="sheet-view">
   <header class="bar no-print">
-    <button class="btn ghost" onclick={onback}>← {backTo}</button>
+    <BackButton {onback} label={backTo} />
     <SectionIcon page="breakdown" />
     <h2>Breakdown Sheets · {doc.title}</h2>
     <PageInfo page="breakdown" />

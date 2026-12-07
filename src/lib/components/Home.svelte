@@ -162,6 +162,12 @@
   let info = $state<ProductionInfo | null>(null);
   let lookOpen = $state(false);
   let bannerUrl = $state("");
+  let photoUrl = $state("");
+  $effect(() => {
+    const p = info?.photo ?? "";
+    photoUrl = "";
+    if (p) pictureUrl(p).then((u) => info?.photo === p && (photoUrl = u), () => {});
+  });
   const look = $derived(lookOf(info, s.title));
   const LookIcon = $derived(PRODUCTION_ICONS[look.icon]);
   $effect(() => {
@@ -177,7 +183,7 @@
     if (!info || !inDesktopApp) return;
     const st = nextSteps(s.element_total, scripts.length, shootDays, sentDays);
     rememberProduction(s.path, s.title, {
-      icon: look.icon, color: look.color, next: nextShoot,
+      icon: look.icon, color: look.color, photo: photoUrl, next: nextShoot,
       steps: [st.filter((x) => x.done).length, st.length],
     });
   });
@@ -243,7 +249,7 @@
     <div class="who">
       <button class="look" style:--c={look.color} style:--on={textOn(look.color)} onclick={() => (lookOpen = true)}
         aria-label="Change this production's icon, color, and banner" title="Icon, color, and banner">
-        <LookIcon size={24} aria-hidden="true" />
+        {#if photoUrl}<img src={photoUrl} alt="" />{:else}<LookIcon size={24} aria-hidden="true" />{/if}
       </button>
       <div>
       <p class="eyebrow">Production</p>
@@ -414,6 +420,8 @@
     width: 3.2rem; height: 3.2rem; border-radius: 14px; flex: none; display: grid; place-items: center; border: 0; cursor: pointer;
     background: var(--c); color: var(--on); box-shadow: var(--shadow); transition: transform 0.12s ease;
   }
+  .look { overflow: hidden; padding: 0; }
+  .look img { width: 100%; height: 100%; object-fit: cover; }
   .look:hover { transform: translateY(-1px) rotate(-3deg); }
   .look:focus-visible { outline: none; box-shadow: var(--focus); }
   header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; }

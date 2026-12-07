@@ -8,6 +8,8 @@
   --surface: #ffffff;
   --surface-2: #f1f1ed;
   --border: #e3e3dc;
+  /* Every button gets a visible edge, even on a background of its own color. */
+  --btn-edge: #cdcdc4;
   --ink: #1c2024;
   --ink-2: #60646c;
   --ink-3: #8b8d98;
@@ -38,6 +40,7 @@
   --surface: #1a1b1e;
   --surface-2: #222326;
   --border: #2e3035;
+  --btn-edge: #44474e;
   --ink: #eceef0;
   --ink-2: #b0b4ba;
   --ink-3: #777b84;
@@ -60,7 +63,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .btn {
   display: inline-flex; align-items: center; gap: 0.4rem;
-  border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+  border: 1px solid var(--btn-edge); background: var(--surface); color: var(--ink);
   border-radius: 999px; padding: 0.5rem 1rem; font-weight: 600; cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
 }
@@ -68,7 +71,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn:active { transform: translateY(0); }
 .btn:focus-visible, input:focus-visible, select:focus-visible, button.field:focus-visible { outline: none; box-shadow: var(--focus); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-.btn.ghost { background: transparent; border-color: transparent; }
+.btn.ghost { background: transparent; border-color: var(--btn-edge); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
 
 .field {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { back } from "$lib/nav.svelte";
+  import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   // Storyboards: a picture of each planned shot, so everyone sees the same
   // frame. Draw it here or add a picture (a sketch, a photo, a phone snap of
@@ -102,7 +102,7 @@
 
 <div class="view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← {back.label}</button>
+    <BackButton {onback} />
     <SectionIcon page="storyboards" />
     <h2>Storyboards</h2>
     <PageInfo page="storyboards" />

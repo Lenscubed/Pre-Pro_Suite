@@ -399,6 +399,8 @@ export interface ProductionInfo {
   color: string;
   /** A banner picture across the top of Home: a blob hash, or empty. */
   banner: string;
+  /** A photo used as the production's icon instead of the preset one: a blob hash, or empty. */
+  photo: string;
   /** The shoot's time zone ("America/Los_Angeles"), for sunrise and sunset. */
   time_zone: string;
 }

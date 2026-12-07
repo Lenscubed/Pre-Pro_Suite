@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BackButton from "./BackButton.svelte";
   import ShotCoverage from "./ShotCoverage.svelte";
   import PageInfo from "./PageInfo.svelte";
   import Select from "./Select.svelte";
@@ -558,7 +559,7 @@
 
 <div class="script-view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← {back.label}</button>
+    <BackButton {onback} />
     <SectionIcon page="script" />
     <h2>{meta.title}</h2>
     <PageInfo page="script" />

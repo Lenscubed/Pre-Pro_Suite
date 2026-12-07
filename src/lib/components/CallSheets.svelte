@@ -1,6 +1,6 @@
 <script lang="ts">
+  import BackButton from "./BackButton.svelte";
   import Select from "./Select.svelte";
-  import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import PageInfo from "./PageInfo.svelte";
   import Checks from "./Checks.svelte";
@@ -141,7 +141,7 @@
 
 <div class="view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← {back.label}</button>
+    <BackButton {onback} />
     <SectionIcon page="call_sheets" />
     <h2>Call Sheets</h2>
     <PageInfo page="call_sheets" />

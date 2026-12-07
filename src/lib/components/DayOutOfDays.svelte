@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { back } from "$lib/nav.svelte";
+  import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import PageInfo from "./PageInfo.svelte";
   // Day out of days: which shoot days each cast member works, worked out
@@ -65,7 +65,7 @@
 
 <div class="view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← {back.label}</button>
+    <BackButton {onback} />
     <SectionIcon page="day_out_of_days" />
     <h2>Day Out of Days</h2>
     <PageInfo page="day_out_of_days" />

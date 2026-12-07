@@ -1,7 +1,7 @@
 <script lang="ts">
+  import BackButton from "./BackButton.svelte";
   import Select from "./Select.svelte";
   import DatePicker from "./DatePicker.svelte";
-  import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import { Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
@@ -185,7 +185,7 @@
 
 <div class="view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← {back.label}</button>
+    <BackButton {onback} />
     <SectionIcon page="stripboard" />
     <h2>Stripboard</h2>
     <PageInfo page="stripboard" />

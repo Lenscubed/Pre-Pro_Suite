@@ -1,6 +1,6 @@
 <script lang="ts">
+  import BackButton from "./BackButton.svelte";
   import Select from "./Select.svelte";
-  import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import PageInfo from "./PageInfo.svelte";
   // Daily production reports (pro tool): the end-of-day record of one shoot
@@ -82,7 +82,7 @@
 
 <div class="view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← {back.label}</button>
+    <BackButton {onback} />
     <SectionIcon page="daily_report" />
     <h2>Production Reports</h2>
     <PageInfo page="daily_report" />

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { back } from "$lib/nav.svelte";
+  import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import { FileX2, Trash2, WandSparkles } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
@@ -62,7 +62,7 @@
 
 <div class="view">
   <header class="bar">
-    <button class="btn ghost" onclick={onback}>← {back.label}</button>
+    <BackButton {onback} />
     <SectionIcon page="shot_list" />
     <h2>Shot List</h2>
     <PageInfo page="shot_list" />

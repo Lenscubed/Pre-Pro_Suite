@@ -9,6 +9,8 @@ export interface RecentProduction {
   /** Its icon and color (see productionLook.ts), once known. */
   icon?: string;
   color?: string;
+  /** A photo used as its icon, as a small data URL, or "" for none. */
+  photo?: string;
   /** The next shoot day's date (YYYY-MM-DD), if one is set. */
   next?: string;
   /** Getting-started steps done, out of how many. */
@@ -39,7 +41,7 @@ function store(list: RecentProduction[]) {
 export function rememberProduction(
   path: string,
   title: string,
-  more?: Partial<Pick<RecentProduction, "icon" | "color" | "next" | "steps">>,
+  more?: Partial<Pick<RecentProduction, "icon" | "color" | "photo" | "next" | "steps">>,
   now = new Date(),
 ) {
   if (!path) return;
