@@ -103,6 +103,17 @@
   const open = $derived(people.find((p) => p.key === openKey) ?? null);
   const producers = $derived(people.filter((p) => p.home === "producer"));
   const directors = $derived(people.filter((p) => p.home === "director"));
+  /** Producers who also direct: a small "Also" card in the director row. */
+  const alsoDirect = $derived(people.filter((p) => p.home === "producer" && p.jobs.some((j) => isRole(j, "Director"))));
+  /** Only the jobs that belong to one spot on the chart: "producer", "director", or a department. */
+  const jobsIn = (p: Person, spot: string) =>
+    p.jobs
+      .filter((j) =>
+        spot === "producer" ? isRole(j, "Producer")
+        : spot === "director" ? isRole(j, "Director")
+        : j.department === spot && !isRole(j, "Producer") && !isRole(j, "Director"))
+      .map((j) => j.role || "No job yet")
+      .join(" · ") || roles(p);
   /** Each department: the people whose card sits there, and others who also work in it. */
   const departments = $derived.by(() => {
     const groups = new Map<string, { here: Person[]; also: Person[] }>();
@@ -166,12 +177,12 @@
   const roleOptions = ROLE_GROUPS.flatMap((g) => g.roles.map((r) => ({ value: r.role, label: `${r.role} (${g.department})` })));
 </script>
 
-{#snippet card(p: Person)}
+{#snippet card(p: Person, label: string)}
   {@const a = accessOf(p)}
   <button class="person" class:faded={shared && !p.member} onclick={() => (openKey = p.key)} title={iProduce ? "Change jobs or access" : "See what they can change"}>
     <span class="pic"><Avatar name={p.name} size={40} />{#if online(p)}<span class="dot" title="Online now"></span>{/if}</span>
     <strong>{p.name}</strong>
-    <span class="role">{roles(p)}</span>
+    <span class="role">{label}</span>
     <span class="chips">
       {#if a.producer}
         <span class="chip on">Everything</span>
@@ -184,18 +195,32 @@
   </button>
 {/snippet}
 
+{#snippet mini(p: Person, label: string)}
+  <button class="person mini" onclick={() => (openKey = p.key)} title="{p.name} also works here. Their main card is higher up.">
+    <span class="pic"><Avatar name={p.name} size={28} />{#if online(p)}<span class="dot" title="Online now"></span>{/if}</span>
+    <span class="mini-who">
+      <strong>{p.name}</strong>
+      <span class="role">{label}</span>
+    </span>
+    <span class="tag">Also</span>
+  </button>
+{/snippet}
+
 <Modal title="Team" icon={Network} huge {onclose}>
   {#if !crew.length && !members.length}
     <p class="muted">No one on the crew list yet. Add people under Cast, Crew, and Locations, or add your name on your profile.</p>
   {/if}
   <div class="chart">
     {#if producers.length}
-      <div class="tier">{#each producers as c (c.key)}{@render card(c)}{/each}</div>
+      <div class="tier">{#each producers as c (c.key)}{@render card(c, jobsIn(c, "producer"))}{/each}</div>
     {/if}
-    {#if directors.length}
+    {#if directors.length || alsoDirect.length}
       {#if producers.length}<div class="link" aria-hidden="true"></div>{/if}
-      <div class="tier">{#each directors as c (c.key)}{@render card(c)}{/each}</div>
-    {:else if iProduce && onCrew.length && !people.some((p) => p.jobs.some((j) => isRole(j, "Director")))}
+      <div class="tier">
+        {#each directors as c (c.key)}{@render card(c, jobsIn(c, "director"))}{/each}
+        {#each alsoDirect as c (c.key)}<div class="also-slot">{@render mini(c, jobsIn(c, "director"))}</div>{/each}
+      </div>
+    {:else if iProduce && onCrew.length}
       {#if producers.length}<div class="link" aria-hidden="true"></div>{/if}
       <div class="tier">
         <button class="person empty" onclick={() => (pickDirector = true)} title="Pick who directs, yourself included">
@@ -206,22 +231,13 @@
       </div>
     {/if}
     {#if departments.length}
-      {#if producers.length || directors.length}<div class="link" aria-hidden="true"></div>{/if}
+      {#if producers.length || directors.length || alsoDirect.length}<div class="link" aria-hidden="true"></div>{/if}
       <div class="depts">
         {#each departments as [dept, g] (dept)}
           <section class="dept">
             <h4>{dept}</h4>
-            {#each g.here as c (c.key)}{@render card(c)}{/each}
-            {#each g.also as p (p.key)}
-              <button class="person mini" onclick={() => (openKey = p.key)} title="{p.name} also works here. Their main card is higher up.">
-                <span class="pic"><Avatar name={p.name} size={28} />{#if online(p)}<span class="dot" title="Online now"></span>{/if}</span>
-                <span class="mini-who">
-                  <strong>{p.name}</strong>
-                  <span class="role">{p.jobs.filter((j) => j.department === dept).map((j) => j.role).join(" · ")}</span>
-                </span>
-                <span class="tag">Also</span>
-              </button>
-            {/each}
+            {#each g.here as c (c.key)}{@render card(c, jobsIn(c, dept))}{/each}
+            {#each g.also as p (p.key)}{@render mini(p, jobsIn(p, dept))}{/each}
           </section>
         {/each}
       </div>
@@ -333,6 +349,8 @@
   .areas { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
   .areas label { display: flex; align-items: center; gap: 0.45rem; }
   .note { margin-top: 0.5rem; }
+  .also-slot { width: 11.5rem; align-self: center; }
+  .also-slot .person.mini { width: 100%; }
   .person.mini { display: flex; align-items: center; gap: 0.55rem; text-align: left; padding: 0.45rem 0.6rem; }
   .mini-who { display: grid; min-width: 0; flex: 1; }
   .mini-who strong { font-size: 0.88rem; overflow-wrap: anywhere; }
