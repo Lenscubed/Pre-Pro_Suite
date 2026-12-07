@@ -9,6 +9,10 @@ export interface RecentProduction {
   /** Its icon and color (see productionLook.ts), once known. */
   icon?: string;
   color?: string;
+  /** The next shoot day's date (YYYY-MM-DD), if one is set. */
+  next?: string;
+  /** Getting-started steps done, out of how many. */
+  steps?: [number, number];
 }
 
 const KEY = "prepro.recent";
@@ -32,11 +36,15 @@ function store(list: RecentProduction[]) {
 }
 
 /** Puts a production at the top of the list. */
-export function rememberProduction(path: string, title: string, look?: { icon: string; color: string }, now = new Date()) {
+export function rememberProduction(
+  path: string,
+  title: string,
+  more?: Partial<Pick<RecentProduction, "icon" | "color" | "next" | "steps">>,
+  now = new Date(),
+) {
   if (!path) return;
   const old = recentProductions().find((r) => r.path === path);
-  const { icon, color } = look ?? old ?? {};
-  store([{ path, title, opened: now.toISOString(), icon, color }, ...recentProductions().filter((r) => r.path !== path)]);
+  store([{ ...old, ...more, path, title, opened: now.toISOString() }, ...recentProductions().filter((r) => r.path !== path)]);
 }
 
 /** Takes one off the list (it doesn't touch the files). */

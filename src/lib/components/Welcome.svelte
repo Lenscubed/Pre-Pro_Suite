@@ -127,6 +127,11 @@
     recent = recentProductions();
   }
 
+  function niceDate(iso: string): string {
+    const d = new Date(`${iso}T12:00:00`);
+    return isNaN(d.getTime()) ? iso : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  }
+
   async function openSample() {
     error = "";
     busy = true;
@@ -151,14 +156,49 @@
   }
 </script>
 
-<main class="welcome">
+<main class="welcome" class:has-recent={recent.length > 0 && mode === "choose"}>
   <div class="update"><UpdateButton /></div>
-  <img class="logo" src="/app-logo.svg" alt="" width="132" height="132" />
+  <img class="logo" src="/app-logo.svg" alt="" width={recent.length ? 84 : 132} height={recent.length ? 84 : 132} />
 
   <h1>Pre-Pro Suite</h1>
-  <p class="muted tagline">Your production paperwork, linked together. You make the film; we handle the forms.</p>
+  {#if !recent.length}
+    <p class="muted tagline">Your production paperwork, linked together. You make the film; we handle the forms.</p>
+  {/if}
 
-  {#if mode === "choose"}
+  {#if mode === "choose" && recent.length}
+    <section class="yours" aria-label="Your productions">
+      <h2>Your Productions</h2>
+      <ul class="cards">
+        {#each recent as r (r.path)}
+          {@const lk = lookOf(r, r.title)}
+          {@const RI = PRODUCTION_ICONS[lk.icon]}
+          <li class="pcard" style:--c={lk.color}>
+            <button class="open" onclick={() => openRecent(r)} disabled={busy} title={r.path}>
+              <span class="band" aria-hidden="true"><span class="pbadge"><RI size={22} /></span></span>
+              <span class="body">
+                <strong class="ptitle">{r.title}</strong>
+                <span class="small muted">{r.next ? `Next shoot ${niceDate(r.next)}` : "No shoot day coming up"}</span>
+                {#if r.steps}
+                  <span class="progress" aria-label="{r.steps[0]} of {r.steps[1]} getting-started steps done">
+                    <span style:width="{(r.steps[0] / Math.max(1, r.steps[1])) * 100}%"></span>
+                  </span>
+                {/if}
+                <span class="small muted when">Opened {openedAgo(r.opened).replace(/^(Today|Yesterday|\d+ days ago)$/, (m) => m.toLowerCase())}</span>
+              </span>
+            </button>
+            <button class="btn ghost icon-only forget" onclick={() => forget(r)} title="Remove from this list (the files stay)" aria-label="Remove {r.title} from this list"><X size={15} /></button>
+          </li>
+        {/each}
+      </ul>
+    </section>
+    <div class="actions-row">
+      <button class="btn primary" onclick={() => (mode = "new")}><FilePlus2 size={16} aria-hidden="true" /> New production</button>
+      <button class="btn" onclick={openExisting} disabled={!inDesktopApp}><FolderOpen size={16} aria-hidden="true" /> Open production</button>
+      <button class="btn" onclick={() => (mode = "invite")} disabled={!inDesktopApp}><Link2 size={16} aria-hidden="true" /> Join with an invite</button>
+      <button class="btn" onclick={() => (mode = "join")} disabled={!inDesktopApp}><FolderSync size={16} aria-hidden="true" /> Open a shared folder</button>
+      <button class="btn ghost" onclick={openSample} disabled={busy}><Sparkles size={16} aria-hidden="true" /> Explore a sample</button>
+    </div>
+  {:else if mode === "choose"}
     <div class="tiles">
       <button class="tile main" onclick={() => (mode = "new")}>
         <span class="ic" aria-hidden="true"><FilePlus2 size={22} /></span>
@@ -184,29 +224,6 @@
     <button class="btn ghost sample" onclick={openSample} disabled={busy}>
       <Sparkles size={16} /> Explore a sample production
     </button>
-
-    {#if recent.length}
-      <section class="recent" aria-label="Recent productions">
-        <h2>Recent</h2>
-        <ul>
-          {#each recent as r (r.path)}
-            {@const lk = lookOf(r, r.title)}
-            {@const RI = PRODUCTION_ICONS[lk.icon]}
-            <li>
-              <button class="row" onclick={() => openRecent(r)} disabled={busy} title={r.path}>
-                <span class="badge" style:--c={lk.color} aria-hidden="true"><RI size={17} /></span>
-                <span class="what">
-                  <strong>{r.title}</strong>
-                  <span class="small muted path">{r.path}</span>
-                </span>
-                <span class="small muted when">{openedAgo(r.opened)}</span>
-              </button>
-              <button class="btn ghost icon-only forget" onclick={() => forget(r)} title="Remove from this list (the files stay)" aria-label="Remove {r.title} from recent"><X size={15} /></button>
-            </li>
-          {/each}
-        </ul>
-      </section>
-    {/if}
   {:else if mode === "invite"}
     <form class="card new" onsubmit={joinLink}>
       <h2>Join With an Invite Link</h2>
@@ -311,20 +328,38 @@
   .tile.main .ic { background: rgb(255 255 255 / 0.18); color: inherit; }
   @media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, minmax(0, 13rem)); } }
   .sample { margin-top: 0.6rem; }
-  .recent { width: min(48rem, 100%); text-align: left; margin-top: 1rem; }
-  .recent h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); margin: 0 0 0.4rem 0.2rem; }
-  .recent ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
-  .recent li { display: flex; align-items: center; gap: 0.3rem; }
-  .row {
-    flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.7rem; cursor: pointer;
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--ink); font: inherit; text-align: left;
+  .welcome::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.5;
+    background-image: url("/confetti.svg"); background-size: 640px 640px;
   }
-  .row:hover:not(:disabled) { border-color: var(--accent); }
-  .badge { width: 34px; height: 34px; border-radius: 10px; flex: none; display: grid; place-items: center; font-weight: 800; background: color-mix(in srgb, var(--c) 20%, transparent); color: color-mix(in srgb, var(--c) 75%, var(--ink)); }
-  .what { display: grid; min-width: 0; flex: 1; }
-  .path { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .when { white-space: nowrap; }
-  .forget { padding: 0.35rem; }
+  :global([data-theme="dark"]) .welcome::before { opacity: 0.28; }
+  .has-recent { justify-content: flex-start; padding-top: 3rem; }
+  .has-recent h1 { font-size: 2rem; margin-top: -0.4rem; }
+  .yours { width: min(68rem, 100%); text-align: left; margin-top: 0.4rem; }
+  .yours h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); margin: 0 0 0.6rem; text-align: center; }
+  .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 16.5rem)); justify-content: center; gap: 1rem; }
+  .pcard { position: relative; }
+  .open {
+    width: 100%; display: grid; padding: 0; text-align: left; cursor: pointer; overflow: hidden; font: inherit; color: var(--ink);
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .open:hover:not(:disabled) { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+  .band {
+    height: 4.5rem; display: flex; align-items: flex-end; padding: 0 1rem;
+    background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, white));
+  }
+  .pbadge {
+    width: 3rem; height: 3rem; border-radius: 14px; display: grid; place-items: center; margin-bottom: -1.2rem;
+    background: var(--surface); color: var(--c); box-shadow: var(--shadow); border: 2px solid var(--surface);
+  }
+  .body { display: grid; gap: 0.3rem; padding: 1.6rem 1rem 1rem; }
+  .ptitle { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .progress { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin: 0.2rem 0; }
+  .progress span { display: block; height: 100%; background: var(--c); border-radius: inherit; }
+  .forget { position: absolute; top: 0.45rem; right: 0.45rem; padding: 0.3rem; background: color-mix(in srgb, var(--surface) 80%, transparent); }
+  .actions-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 1.2rem; }
+  .actions-row .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
   .new { padding: 1.5rem; display: grid; gap: 0.9rem; width: min(28rem, 100%); text-align: left; }
   label, .where { display: grid; gap: 0.3rem; font-weight: 600; }
   .where .btn { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

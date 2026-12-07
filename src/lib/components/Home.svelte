@@ -167,11 +167,18 @@
     bannerUrl = "";
     if (b) pictureUrl(b).then((u) => info?.banner === b && (bannerUrl = u), () => {});
   });
-  $effect(() => {
-    if (info && inDesktopApp) rememberProduction(s.path, s.title, look);
-  });
   let shootDays = $state(0);
   let sentDays = $state(0);
+  let nextShoot = $state<string | undefined>(undefined);
+  // What the start screen's card shows for this production.
+  $effect(() => {
+    if (!info || !inDesktopApp) return;
+    const st = nextSteps(s.element_total, scripts.length, shootDays, sentDays);
+    rememberProduction(s.path, s.title, {
+      icon: look.icon, color: look.color, next: nextShoot,
+      steps: [st.filter((x) => x.done).length, st.length],
+    });
+  });
   // Counts may have changed while another screen was open.
   onMount(refresh);
   $effect(() => {
@@ -187,6 +194,8 @@
       info = await api.productionInfo().catch(() => info);
       const days = (await api.board()).days;
       shootDays = days.length;
+      const today = new Date().toISOString().slice(0, 10);
+      nextShoot = days.map((d) => d.date).filter((d) => d && d >= today).sort()[0];
       const sent = new Set(await api.sentCallSheets().catch(() => [] as string[]));
       sentDays = days.filter((d) => sent.has(d.id)).length;
     } catch (e) {
