@@ -1,3 +1,5 @@
+import type { ProTools } from "./types";
+
 // The paperwork Production Home shows, with plain-English explanations for
 // first-time crews. `phase` is the roadmap phase that brings the editor.
 
@@ -27,6 +29,13 @@ export const PAPERWORK: PaperworkCard[] = [
   { key: "exhibit_g", title: "Actor Time Sheets", explains: "Each actor's real times on a shoot day, meal breaks, and meal penalties, for union shoots.", accent: "#8e4ec6", phase: 6, ready: true, pro: "union_paperwork" },
   { key: "storyboards", title: "Storyboards", explains: "Drawings or photos for each shot, linked to the shot list.", accent: "#e93d82", phase: 4, ready: true },
 ];
+
+/** Whether Production Home and the jump list show this card. */
+export function shown(card: PaperworkCard, pro: ProTools): boolean {
+  if (!card.ready) return false;
+  if (card.pro && !(pro.enabled && pro.features.includes(card.pro))) return false;
+  return !(pro.hidden ?? []).includes(card.key);
+}
 
 export interface NextStep {
   title: string;

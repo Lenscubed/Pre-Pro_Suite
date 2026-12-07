@@ -173,6 +173,7 @@ mod tests {
         ws.set_pro(ProTools {
             enabled: true,
             features: vec![FEATURE.into()],
+            ..Default::default()
         })
         .unwrap();
         let board = ws.board();

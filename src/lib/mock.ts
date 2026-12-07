@@ -1696,7 +1696,8 @@ export const mock = {
       if (!PRO_FEATURES.some((k) => k.key === f)) throw new Error(`there's no advanced production tool called "${f}"`);
       if (!features.includes(f)) features.push(f);
     }
-    need().pro = { enabled: pro.enabled, features };
+    const hidden = [...new Set((pro.hidden ?? []).filter((h) => h && h !== "script"))];
+    need().pro = { enabled: pro.enabled, features, hidden };
     return summary();
   },
   set_palette({ palette }: { palette: CategoryStyle[] }): ProjectSummary {

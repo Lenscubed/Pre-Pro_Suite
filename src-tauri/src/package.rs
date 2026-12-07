@@ -20,6 +20,14 @@ struct Plan {
     dood: bool,
     equipment: bool,
     time_sheets: bool,
+    /// Paperwork the production hid (Production Home card keys).
+    hidden: Vec<String>,
+}
+
+impl Plan {
+    fn shows(&self, key: &str) -> bool {
+        !self.hidden.iter().any(|h| h == key)
+    }
 }
 
 /// Joins PDFs into one, in order, with a bookmark for each.
@@ -170,6 +178,7 @@ pub fn export_package(
             dood: ws.pro_on("day_out_of_days"),
             equipment: !ws.equipment().is_empty(),
             time_sheets: ws.pro_on("union_paperwork"),
+            hidden: ws.project().manifest().pro.hidden.clone(),
         })
     })?;
     if day.is_some() && plan.days.is_empty() {
@@ -194,18 +203,20 @@ pub fn export_package(
         } else {
             "Call sheets/".into()
         };
-        add(format!("{folder}Call sheet - {label}"), &mut |p| {
-            crate::export_call_sheet_pdf(s(), id.to_string(), p, paper)
-        });
-        let folder = if day.is_some() {
-            String::new()
-        } else {
-            "Sides/".into()
-        };
-        add(format!("{folder}Sides - {label}"), &mut |p| {
-            crate::export_sides_pdf(s(), id.to_string(), p, paper)
-        });
-        if plan.time_sheets {
+        if plan.shows("call_sheets") {
+            add(format!("{folder}Call sheet - {label}"), &mut |p| {
+                crate::export_call_sheet_pdf(s(), id.to_string(), p, paper)
+            });
+            let folder = if day.is_some() {
+                String::new()
+            } else {
+                "Sides/".into()
+            };
+            add(format!("{folder}Sides - {label}"), &mut |p| {
+                crate::export_sides_pdf(s(), id.to_string(), p, paper)
+            });
+        }
+        if plan.time_sheets && plan.shows("exhibit_g") {
             let folder = if day.is_some() {
                 String::new()
             } else {
@@ -216,48 +227,58 @@ pub fn export_package(
             });
         }
     }
-    if day.is_none() {
+    if day.is_none() && plan.shows("script") {
         for (id, title) in &plan.scripts {
             add(format!("Script - {title}"), &mut |p| {
                 crate::export_script_pdf(s(), id.to_string(), "plain".into(), None, None, p, paper)
             });
         }
     }
-    add("Shooting schedule".into(), &mut |p| {
-        crate::export_schedule_pdf(s(), p, paper)
-    });
-    add("Shot list".into(), &mut |p| {
-        crate::export_shot_list_pdf(s(), p, paper)
-    });
-    if plan.frames {
+    if plan.shows("stripboard") {
+        add("Shooting schedule".into(), &mut |p| {
+            crate::export_schedule_pdf(s(), p, paper)
+        });
+    }
+    if plan.shows("shot_list") {
+        add("Shot list".into(), &mut |p| {
+            crate::export_shot_list_pdf(s(), p, paper)
+        });
+    }
+    if plan.frames && plan.shows("storyboards") {
         add("Storyboards".into(), &mut |p| {
             crate::export_storyboard_pdf(s(), p, paper)
         });
     }
-    for (id, title) in &plan.scripts {
+    for (id, title) in plan.scripts.iter().filter(|_| plan.shows("breakdown")) {
         add(format!("Breakdown sheets - {title}"), &mut |p| {
             crate::export_breakdown_pdf(s(), id.to_string(), p, false, paper)
         });
     }
-    for (id, label) in &plan.departments {
+    for (id, label) in plan
+        .departments
+        .iter()
+        .filter(|_| plan.shows("departments"))
+    {
         add(format!("Department lists/{label}"), &mut |p| {
             crate::export_department_pdf(s(), id.clone(), p, paper)
         });
     }
-    if plan.equipment {
+    if plan.equipment && plan.shows("equipment") {
         add("Equipment list".into(), &mut |p| {
             crate::export_equipment_pdf(s(), p, paper)
         });
     }
-    add("Contact sheet".into(), &mut |p| {
-        crate::export_contacts_pdf(s(), p, paper)
-    });
-    if plan.packets {
+    if plan.shows("people") {
+        add("Contact sheet".into(), &mut |p| {
+            crate::export_contacts_pdf(s(), p, paper)
+        });
+    }
+    if plan.packets && plan.shows("people") {
         add("Location packets".into(), &mut |p| {
             crate::export_location_packets_pdf(s(), None, p, paper)
         });
     }
-    if plan.dood && day.is_none() {
+    if plan.dood && day.is_none() && plan.shows("day_out_of_days") {
         add("Day out of days".into(), &mut |p| {
             crate::export_dood_pdf(s(), p, paper)
         });

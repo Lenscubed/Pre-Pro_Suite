@@ -348,6 +348,7 @@ async fn producer_and_crew_sync_through_a_server() {
         w.set_pro(prepro_core::ProTools {
             enabled: true,
             features: vec!["publish_call_sheets".into()],
+            ..Default::default()
         })
     })
     .unwrap();

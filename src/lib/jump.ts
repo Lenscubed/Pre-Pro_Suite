@@ -2,7 +2,7 @@
 // production, found by typing a few letters.
 
 import type { Nav } from "./components/Home.svelte";
-import { PAPERWORK } from "./paperwork";
+import { PAPERWORK, shown } from "./paperwork";
 import { proOn } from "./pro";
 import type { ProjectSummary, Scene } from "./types";
 
@@ -21,7 +21,7 @@ export function jumpTargets(s: ProjectSummary, scenes: Record<string, Scene[]> =
   const scripts = s.documents.filter((d) => d.kind === "script");
   const items: JumpItem[] = [{ label: "Production Home", kind: "Page", section: "", to: null }];
   for (const card of PAPERWORK) {
-    if (!card.ready || (card.pro && !proOn(s.pro, card.pro))) continue;
+    if (!shown(card, s.pro)) continue;
     if (card.key === "script" || card.key === "breakdown") {
       if (!scripts[0]) continue;
       const kind = card.key === "script" ? "script" : "breakdown";

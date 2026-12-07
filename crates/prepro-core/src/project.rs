@@ -113,6 +113,10 @@ pub struct ProTools {
     /// Keys from `pro_features.json` that are turned on.
     #[serde(default)]
     pub features: Vec<String>,
+    /// Paperwork (Production Home card keys) this production doesn't use,
+    /// hidden from Home and the jump list. Nothing in them is deleted.
+    #[serde(default)]
+    pub hidden: Vec<String>,
 }
 
 /// One pro feature, for the settings screen.
@@ -359,9 +363,17 @@ impl Project {
                 features.push(f);
             }
         }
+        let mut hidden: Vec<String> = Vec::new();
+        for h in pro.hidden {
+            // The script is where everything starts, so it can't be hidden.
+            if h != "script" && !h.is_empty() && !hidden.contains(&h) {
+                hidden.push(h);
+            }
+        }
         self.manifest.pro = ProTools {
             enabled: pro.enabled,
             features,
+            hidden,
         };
         self.manifest.updated_at = Some(Utc::now());
         self.write_manifest()
@@ -559,6 +571,7 @@ mod tests {
             a.set_pro(ProTools {
                 enabled: true,
                 features: vec!["teleporter".into()],
+                ..Default::default()
             })
             .is_err()
         );
@@ -567,6 +580,7 @@ mod tests {
         a.set_pro(ProTools {
             enabled: true,
             features: vec!["day_out_of_days".into(), "day_out_of_days".into()],
+            ..Default::default()
         })
         .unwrap();
         assert_eq!(a.manifest().pro.features.len(), 1);
@@ -576,6 +590,14 @@ mod tests {
         assert!(reopened.manifest().pro.on("day_out_of_days"));
         b.merge_manifest(a.manifest()).unwrap();
         assert!(b.manifest().pro.on("day_out_of_days"));
+        // Hidden paperwork rides along; the script can't be hidden.
+        a.set_pro(ProTools {
+            hidden: vec!["script".into(), "equipment".into(), "equipment".into()],
+            ..a.manifest().pro.clone()
+        })
+        .unwrap();
+        assert_eq!(a.manifest().pro.hidden, ["equipment"]);
+        assert!(a.manifest().pro.on("day_out_of_days"));
         // Every feature has a title and explanation for the settings screen.
         assert!(
             pro_features()

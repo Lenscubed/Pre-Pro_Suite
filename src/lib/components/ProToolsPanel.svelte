@@ -60,7 +60,7 @@
 
   function toggle(key: string, on: boolean) {
     const features = on ? [...pro.features, key] : pro.features.filter((f) => f !== key);
-    change({ enabled: pro.enabled, features });
+    change({ ...pro, features });
   }
 </script>
 
@@ -70,7 +70,7 @@
 
   <label class="master">
     <input type="checkbox" checked={pro.enabled} disabled={locked}
-      onchange={(e) => change({ enabled: (e.currentTarget as HTMLInputElement).checked, features: pro.features })} />
+      onchange={(e) => change({ ...pro, enabled: (e.currentTarget as HTMLInputElement).checked })} />
     <strong>Use advanced production tools</strong>
   </label>
 

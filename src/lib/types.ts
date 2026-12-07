@@ -53,6 +53,8 @@ export interface ProTools {
   enabled: boolean;
   /** Keys from crates/prepro-core/src/pro_features.json. */
   features: string[];
+  /** Paperwork card keys (paperwork.ts) this production doesn't use. */
+  hidden?: string[];
 }
 
 export interface Element {

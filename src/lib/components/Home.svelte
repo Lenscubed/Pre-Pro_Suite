@@ -27,14 +27,15 @@
   import { remote } from "$lib/remote.svelte";
   import { api, errorText, inDesktopApp } from "$lib/api";
   import { toBase64 } from "$lib/base64";
-  import { PAPERWORK, nextSteps } from "$lib/paperwork";
+  import { PAPERWORK, nextSteps, shown } from "$lib/paperwork";
+  import ChoosePaperwork from "./ChoosePaperwork.svelte";
   import { proOn } from "$lib/pro";
   import { prefs } from "$lib/prefs.svelte";
   import type { Access, ProductionInfo, ProjectSummary } from "$lib/types";
   import ProductionLook from "./ProductionLook.svelte";
   import Modal from "./Modal.svelte";
   import Select from "./Select.svelte";
-  import { Columns2, FileUp, MessagesSquare } from "@lucide/svelte";
+  import { Columns2, EyeOff, FileUp, MessagesSquare } from "@lucide/svelte";
   import { thread } from "$lib/comments.svelte";
   import type { ImportDraft } from "$lib/types";
   import { PRODUCTION_ICONS, lookOf } from "$lib/productionLook";
@@ -69,6 +70,7 @@
   let sharing = $state(false);
   let teamOpen = $state(false);
   let proOpen = $state(false);
+  let choosing = $state(false);
   let syncing = $state(false);
   let myAccess = $state<Access | null>(null);
 
@@ -337,7 +339,7 @@
 
   <div class="layout">
     <section class="papers" aria-label="Paperwork">
-      {#each PAPERWORK.filter((c) => c.ready && (!c.pro || proOn(s.pro, c.pro))) as card (card.key)}
+      {#each PAPERWORK.filter((c) => shown(c, s.pro)) as card (card.key)}
         {#if card.key === "script"}
           <PaperworkCard {card} place="script">
             {#if proOn(s.pro, "tv_episodes") && scripts.length}
@@ -397,7 +399,17 @@
           <PaperworkCard {card} />
         {/if}
       {/each}
+      {#if !s.access || s.access.startsWith("Producer")}
+        <button class="choose-papers" onclick={() => (choosing = true)} title="Hide paperwork this production won't use">
+          <EyeOff size={18} aria-hidden="true" />
+          <span>Choose paperwork</span>
+          {#if s.pro.hidden?.length}<span class="small muted">{s.pro.hidden.length} hidden</span>{/if}
+        </button>
+      {/if}
     </section>
+    {#if choosing}
+      <ChoosePaperwork summary={s} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (choosing = false)} />
+    {/if}
     <aside>
       <NextSteps steps={nextSteps(s.element_total, scripts.length, shootDays, sentDays)} />
       <Palette categories={s.categories} />
@@ -473,6 +485,12 @@
   .layout { display: grid; grid-template-columns: 1fr 21rem; gap: 1.5rem; align-items: start; }
   @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
   .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 1rem; }
+  .choose-papers {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; min-height: 7rem;
+    border: 1.5px dashed var(--border); border-radius: var(--radius); background: none; color: var(--muted); font: inherit; cursor: pointer;
+  }
+  .choose-papers:hover { color: var(--text); border-color: var(--accent); }
+  .choose-papers:focus-visible { outline: none; box-shadow: var(--focus); }
   aside { display: grid; gap: 1rem; }
   .error { color: var(--danger); font-weight: 600; }
   .script-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.2rem; }
