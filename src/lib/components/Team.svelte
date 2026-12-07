@@ -3,7 +3,7 @@
   // director under them, then each department with its people. Each card
   // shows what that person can change. The producer clicks a card to change
   // someone's job or access, or to invite them.
-  import { Check, Network, Send, UserPlus } from "@lucide/svelte";
+  import { Check, Network, Plus, Send, Trash2, UserPlus } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { api, errorText } from "$lib/api";
   import { AREAS, canEdit, withArea } from "$lib/access";
@@ -38,6 +38,8 @@
   let error = $state("");
   let open = $state<Card | null>(null);
   let busy = $state(false);
+  /** Picking who directs, from the empty director spot. */
+  let pickDirector = $state(false);
 
   async function load() {
     try {
@@ -94,6 +96,8 @@
     busy = true;
     try {
       await task();
+      // The profile and other screens show jobs too.
+      remote.settled++;
       await load();
       if (open) open = cards.find((c) => c.key === open!.key || (open!.member && c.member?.id === open!.member.id)) ?? null;
       error = "";
@@ -113,6 +117,17 @@
   const setArea = (c: Card, area: (typeof AREAS)[number]["area"], on: boolean) =>
     run(() => api.updateMember(c.member!.id, { access: withArea(c.member!.access, area, on) }));
   const invite = (c: Card) => run(() => api.invite(c.name, c.crew?.email ?? "", c.role));
+  /** Gives the same person another job: a second crew line with their contact details. */
+  const addJob = (c: Card, role: string) =>
+    run(() => api.addCrew({ name: c.name, role, department: findRole(role)?.department ?? "Other", phone: c.crew?.phone ?? "", email: c.crew?.email ?? "" }));
+  const removeJob = (c: Card) =>
+    run(async () => {
+      await api.removeCrew(c.crew!.id);
+      open = null;
+    });
+  /** Everyone on the crew list once, by name. */
+  const people = $derived([...new Map(cards.filter((c) => c.crew).map((c) => [c.name.trim().toLowerCase(), c])).values()]);
+  const jobsOf = (c: Card) => cards.filter((x) => x.crew && same(x.name, c.name));
   const roleOptions = ROLE_GROUPS.flatMap((g) => g.roles.map((r) => ({ value: r.role, label: `${r.role} (${g.department})` })));
 </script>
 
@@ -145,6 +160,15 @@
     {#if directors.length}
       <div class="link" aria-hidden="true"></div>
       <div class="tier">{#each directors as c (c.key)}{@render card(c)}{/each}</div>
+    {:else if iProduce && people.length}
+      <div class="link" aria-hidden="true"></div>
+      <div class="tier">
+        <button class="person empty" onclick={() => (pickDirector = true)} title="Pick who directs, yourself included">
+          <span class="plus"><Plus size={20} aria-hidden="true" /></span>
+          <strong>Add the director</strong>
+          <span class="role">Director</span>
+        </button>
+      </div>
     {/if}
     {#if departments.length}
       <div class="link" aria-hidden="true"></div>
@@ -192,6 +216,16 @@
       </ul>
       <p class="small muted">Anyone can view everything and comment.</p>
     {/if}
+    {#if iProduce && c.crew}
+      <div class="field-row">
+        <span class="small muted">Also works as</span>
+        <Select label="Add another job" value="" placeholder="Add another job…"
+          options={roleOptions.filter((o) => !jobsOf(c).some((x) => same(x.role, o.value)))} onchange={(v) => addJob(c, v)} />
+      </div>
+      {#if jobsOf(c).length > 1}
+        <button class="btn ghost small" disabled={busy} onclick={() => removeJob(c)}><Trash2 size={15} aria-hidden="true" /> Remove the {c.role || "job"} job</button>
+      {/if}
+    {/if}
     {#if iProduce && !c.member}
       {#if shared}
         <button class="btn primary small" disabled={busy} onclick={() => invite(c)}><Send size={15} aria-hidden="true" /> Invite {c.name.split(" ")[0]}</button>
@@ -201,6 +235,22 @@
       {/if}
     {/if}
     {#if error}<p class="small error" role="alert">{error}</p>{/if}
+  </Modal>
+{/if}
+
+{#if pickDirector}
+  <Modal title="Add the Director" icon={Network} onclose={() => (pickDirector = false)}>
+    <p class="small muted">Pick who directs. You can pick yourself.</p>
+    <ul class="pick">
+      {#each people as p (p.key)}
+        <li>
+          <button class="btn ghost" disabled={busy} onclick={async () => { await addJob(p, "Director"); pickDirector = false; }}>
+            <Avatar name={p.name} size={28} /> {p.name} <span class="role">{jobsOf(p).map((x) => x.role).join(" · ")}</span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+    <p class="small muted">Someone new? Add them under Cast, Crew, and Locations first.</p>
   </Modal>
 {/if}
 
@@ -221,6 +271,11 @@
   }
   .dept .person { width: 100%; }
   .person:hover { border-color: var(--accent); box-shadow: var(--shadow); }
+  .person.empty { border-style: dashed; color: var(--muted); }
+  .plus { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 1px dashed var(--btn-edge); }
+  .pick { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+  .pick .btn { width: 100%; justify-content: start; display: flex; align-items: center; gap: 0.5rem; }
+  .pick .role { margin-left: auto; }
   .person.faded { opacity: 0.6; border-style: dashed; }
   .pic { position: relative; display: inline-flex; }
   .dot { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--ok, #2f9e5b); border: 2px solid var(--surface); }

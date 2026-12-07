@@ -2,7 +2,7 @@
   // "You", top left of Production Home: your picture, name, and job in
   // capitals. Click it to change your name and picture, and to see what you
   // can change in this production. Whoever made the production is its
-  // producer and can also make themselves the director.
+  // producer. Other jobs, like director, are added on the team chart.
   import { Camera, Check, Minus, UserRound, Users } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { api, errorText } from "$lib/api";
@@ -49,7 +49,7 @@
     open = true;
   }
 
-  async function save(patch: { name?: string; director?: boolean }) {
+  async function save(patch: { name?: string }) {
     busy = true;
     try {
       me = await api.setMe(patch);
@@ -77,8 +77,6 @@
   // On this computer alone you can change everything; through a sync server,
   // what the producer gave you.
   const can = $derived(access ?? { producer: true, script: true, breakdown: true, schedule: true });
-  const producer = $derived(!!me?.roles.some((r) => r.toLowerCase() === "producer"));
-  const directs = $derived(!!me?.roles.some((r) => r.toLowerCase() === "director"));
   const local = $derived(!presence.me);
 </script>
 
@@ -116,12 +114,6 @@
     {/if}
     {#if !me}
       <p class="small muted">You made this production, so you're its producer.</p>
-    {/if}
-    {#if producer}
-      <label class="check">
-        <input type="checkbox" checked={directs} disabled={busy} onchange={(e) => save({ director: (e.currentTarget as HTMLInputElement).checked })} />
-        I'm also the director
-      </label>
     {/if}
 
     <h4>What You Can Change</h4>
@@ -169,7 +161,6 @@
   .name { flex: 1; display: grid; gap: 0.25rem; }
   .row { display: flex; gap: 0.4rem; }
   .row .field { flex: 1; }
-  .check { display: flex; align-items: center; gap: 0.45rem; font-weight: 600; }
   h4 { margin: 0.4rem 0 0; font-size: 0.9rem; }
   .areas { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; font-size: 0.9rem; }
   .areas li { display: flex; gap: 0.4rem; align-items: center; }
