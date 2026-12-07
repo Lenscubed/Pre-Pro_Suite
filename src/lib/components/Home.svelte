@@ -488,15 +488,20 @@
   .who h1 { overflow-wrap: anywhere; }
   .tools {
     grid-area: tools; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem;
-    padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+    padding: 0.45rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
   }
   .group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
-  .group + .group { padding-left: 0.9rem; border-left: 1px solid var(--border); }
-  .grow + .group { border-left: 0; padding-left: 0; }
+  /* Dividers sit in the middle of the gap. When a group wraps to a new
+     row, its divider lands exactly on the bar's own edge and disappears. */
+  .group + .group { position: relative; }
+  .group + .group::before {
+    content: ""; position: absolute; left: calc(-0.45rem - 1px); top: 0.3rem; bottom: 0.3rem; width: 1px; background: var(--border);
+  }
+  .grow + .group::before { display: none; }
   .grow { flex: 1; }
   .jump kbd { font-size: 0.72rem; padding: 0.05rem 0.35rem; border-radius: 5px; border: 1px solid var(--border); color: var(--muted); font-family: inherit; }
   @container home (max-width: 760px) {
-    .group + .group { padding-left: 0; border-left: 0; }
+    .group + .group::before { display: none; }
     .grow { display: none; }
   }
   .copy-note { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.9rem; margin: 0 0 1rem; flex-wrap: wrap; }

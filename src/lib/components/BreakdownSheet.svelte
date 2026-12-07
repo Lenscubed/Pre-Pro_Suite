@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tidyName } from "$lib/tidyName";
   import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
   import PageInfo from "./PageInfo.svelte";
@@ -116,7 +117,7 @@
             {#if g.items.length}
               <ul>
                 {#each g.items as t}
-                  <li class:pending={t.status === "suggested"}><Mark category={g.c} position={g.position} text={t.name} /></li>
+                  <li class:pending={t.status === "suggested"}><Mark category={g.c} position={g.position} text={tidyName(g.c.id, t.name)} /></li>
                 {/each}
               </ul>
             {:else}

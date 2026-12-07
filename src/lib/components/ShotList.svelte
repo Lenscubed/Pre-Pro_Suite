@@ -96,6 +96,7 @@
         <span class="cmt"><LinkedButton sid={s.scene.sid} /><CommentButton target="scene:{s.scene.sid}" title="Scene {sceneNum(s.scene)}: {s.scene.set}" /></span>
       </h3>
       {#if s.shots.length}
+        <div class="table-scroll">
         <table>
           <thead>
             <tr><th class="c">Done</th><th class="num-col">Shot</th><th>Size</th><th>Angle</th><th>Movement</th><th class="lens">Lens</th><th class="wide">Description</th><th>Notes</th><th class="tools-col"></th></tr>
@@ -123,6 +124,7 @@
             {/each}
           </tbody>
         </table>
+        </div>
       {/if}
       <button class="btn ghost small add" onclick={() => run(api.addShot(s.scene.sid, {}))}>+ Add shot to scene {sceneNum(s.scene)}</button>
     </section>
@@ -139,8 +141,10 @@
   h3 .cmt { margin-left: auto; }
   h3 .cmt :global(.btn) { color: #1c2024; }
   .num { font-weight: 800; }
-  /* Fixed layout keeps the table inside its card, so no sideways scroll bar. */
-  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; table-layout: fixed; }
+  /* Fixed layout keeps the table inside its card on wide windows; narrow
+     ones scroll it sideways instead of squashing the columns together. */
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; min-width: 54rem; border-collapse: collapse; font-size: 0.88rem; table-layout: fixed; }
   .num-col { width: 3.4rem; }
   .lens { width: 6rem; }
   .tools-col { width: 11.5rem; }

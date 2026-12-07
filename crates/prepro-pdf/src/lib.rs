@@ -51,7 +51,7 @@ pub fn breakdown_sheets(
     struct Group<'a> {
         label: &'a str,
         color: &'a str,
-        items: Vec<&'a str>,
+        items: Vec<String>,
     }
     #[derive(Serialize)]
     struct SheetScene<'a> {
@@ -89,7 +89,8 @@ pub fn breakdown_sheets(
                         .iter()
                         .filter(|t| t.category == c.id)
                         .filter(|t| include_suggested || t.status == TagStatus::Accepted)
-                        .map(|t| t.name.as_str())
+                        // Names as the catalog spells them, not the script's capitals.
+                        .map(|t| prepro_core::tidy_name(&t.category, &t.name))
                         .collect(),
                 })
                 .collect(),
