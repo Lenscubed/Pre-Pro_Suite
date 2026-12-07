@@ -114,3 +114,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
   background-image: radial-gradient(circle, var(--ink-2) 2.5px, transparent 3px);
 }
 html.autoscrolling, html.autoscrolling * { cursor: all-scroll !important; user-select: none; }
+
+/* A scene the linked panel jumped to. */
+@keyframes scene-flash {
+  0%, 40% { box-shadow: 0 0 0 3px var(--accent); }
+  100% { box-shadow: 0 0 0 3px transparent; }
+}
+.flash { animation: scene-flash 1.6s ease-out; border-radius: var(--radius-sm); }
+
+/* Room for the linked panel beside the page on wide screens. */
+@media (min-width: 1200px) {
+  html.side-open body { padding-right: 23rem; }
+}

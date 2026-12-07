@@ -14,6 +14,7 @@
   import ScheduleVersions from "./ScheduleVersions.svelte";
   import { api, errorText } from "$lib/api";
   import { formatDuration, parseDuration } from "$lib/dayPlan";
+  import { showLinked } from "$lib/linked.svelte";
   import { dayLabel, formatPages, sceneNum, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
   import { proOn } from "$lib/pro";
   import { proState } from "$lib/proState.svelte";
@@ -147,6 +148,7 @@
   <li
     class="strip"
     data-pin="strip:{s.sid}"
+    data-scene={s.sid}
     data-pin-label="Scene {s.number} strip"
     class:dragging={dragging === s.sid}
     class:gap-before={drop?.day === day && drop.index === index && dragging !== s.sid}
@@ -158,7 +160,7 @@
     ondragover={(e) => dragOverRow(e, day, index)}
     ondrop={dropHere}
   >
-    <span class="num">{#if s.episode}<span class="ep" title="Episode {s.episode}">{s.episode}/</span>{/if}{s.number}</span>
+    <button class="num" draggable="false" onclick={() => showLinked(s.sid)} title="Everything tied to scene {sceneNum(s)}">{#if s.episode}<span class="ep" title="Episode {s.episode}">{s.episode}/</span>{/if}{s.number}</button>
     <span class="ie">{s.int_ext ?? ""}</span>
     <span class="set">{s.set}{#if s.time}<span class="time">&nbsp;·&nbsp;{s.time}</span>{/if}{#if s.synopsis}<span class="syn" title={s.synopsis}>{s.synopsis}</span>{/if}</span>
     <span class="cast" title={castTitle(s)}>{#each s.cast as name, i}{i ? ", " : ""}{#if s.cast_ids[i] != null}<b class="id">{s.cast_ids[i]}</b>{/if}{name}{/each}</span>
@@ -319,7 +321,8 @@
   .strip:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
   .strip.dragging { opacity: 0.4; }
   .gap-before { box-shadow: 0 -3px 0 0 var(--accent); }
-  .num { font-weight: 800; }
+  .num { font-weight: 800; font: inherit; font-weight: 800; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  .num:hover { color: var(--accent); text-decoration: underline; }
   .num .ep { font-weight: 600; opacity: 0.65; }
   .ep-filter { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; }
   .ep-filter :global(.field) { padding: 0.2rem 0.4rem; }

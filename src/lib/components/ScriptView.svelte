@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
   import ShotCoverage from "./ShotCoverage.svelte";
   import PageInfo from "./PageInfo.svelte";
@@ -741,7 +742,7 @@
         <section class="card scene-box">
           <div class="row">
             <h3>Scene {scene.number}</h3>
-            <button class="btn ghost small" onclick={() => onbreakdown(scene.sid)}>Breakdown sheet →</button>
+            <span><LinkedButton sid={scene.sid} /><button class="btn ghost small" onclick={() => onbreakdown(scene.sid)}>Breakdown sheet →</button></span>
           </div>
           <p class="small muted">{scene.heading}</p>
           {#if scene.tags.length === 0}

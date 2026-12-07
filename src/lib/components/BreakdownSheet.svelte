@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
   import PageInfo from "./PageInfo.svelte";
   import Select from "./Select.svelte";
@@ -76,6 +77,7 @@
     <button class="btn" disabled={index <= 0} onclick={() => index--}>← Prev</button>
     <Select value={String(index)} label="Scene" options={scenes.map((s, i) => ({ value: String(i), label: `Scene ${s.number}: ${s.set}` }))} onchange={(v) => (index = Number(v))} />
     <button class="btn" disabled={index >= scenes.length - 1} onclick={() => index++}>Next →</button>
+    {#if scene}<LinkedButton sid={scene.sid} small={false} />{/if}
     {#if scene}<CommentButton small={false} target="scene:{scene.sid}" title="Scene {scene.number}: {scene.set}" />{/if}
     <PdfButton
       sheet={{ table: "breakdown", name: "Breakdown" }}

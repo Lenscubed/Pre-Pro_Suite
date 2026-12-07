@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   // Storyboards: a picture of each planned shot, so everyone sees the same
@@ -121,8 +122,8 @@
 
   {#each scenes as s (s.scene.sid)}
     {@const k = STRIP_KINDS[stripKind(s.scene.int_ext, s.scene.time)]}
-    <section class="scene">
-      <h3 style:--strip={k.color}><span>Scene {sceneNum(s.scene)}</span> {s.scene.heading}</h3>
+    <section class="scene" data-scene={s.scene.sid}>
+      <h3 style:--strip={k.color}><span>Scene {sceneNum(s.scene)}</span> {s.scene.heading} <LinkedButton sid={s.scene.sid} /></h3>
       {#each s.shots as shot (shot.id)}
         {@const mine = framesOf(shot.id)}
         <div class="shot">

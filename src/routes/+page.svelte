@@ -21,6 +21,8 @@
   import Comments from "$lib/components/Comments.svelte";
   import AllComments from "$lib/components/AllComments.svelte";
   import PinLayer from "$lib/components/PinLayer.svelte";
+  import LinkedPanel from "$lib/components/LinkedPanel.svelte";
+  import { focusScene, linked } from "$lib/linked.svelte";
   import { openThread, refreshCounts, thread } from "$lib/comments.svelte";
   import { pictures, refreshPictureCounts } from "$lib/pictures.svelte";
   import Pictures from "$lib/components/Pictures.svelte";
@@ -147,6 +149,15 @@
     if (summary) void api.setPlace(nav?.kind ?? "home").catch(() => {});
   });
 
+  /** Opens a page from the linked panel and scrolls to the scene there. */
+  async function fromLinked(to: Nav, focus?: string) {
+    if (JSON.stringify(nav) !== JSON.stringify(to)) {
+      follow(to);
+      await tick();
+    }
+    if (focus) focusScene(focus);
+  }
+
   async function refresh() {
     if (!summary) return;
     if (isEditing()) {
@@ -176,6 +187,10 @@
 
 {#if summary && nav}
   <PinLayer />
+{/if}
+
+{#if summary && linked.sid && !thread.open && !thread.all}
+  <LinkedPanel sid={linked.sid} {palette} documents={summary.documents} onnav={fromLinked} onclose={() => (linked.sid = null)} />
 {/if}
 
 {#if summary && thread.all && !thread.open}
@@ -217,5 +232,5 @@
 {:else if nav?.kind === "department"}
   <DepartmentList {palette} category={nav.category} onback={goBack} />
 {:else}
-  <Home {summary} askDetails={justCreated} onsummary={(s) => (summary = s)} onclose={() => { summary = null; thread.open = null; pictures.open = null; }} onnav={(n) => { trail = []; nav = n; justCreated = false; }} />
+  <Home {summary} askDetails={justCreated} onsummary={(s) => (summary = s)} onclose={() => { summary = null; thread.open = null; pictures.open = null; linked.sid = null; }} onnav={(n) => { trail = []; nav = n; justCreated = false; }} />
 {/if}

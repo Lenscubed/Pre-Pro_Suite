@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import { FileX2, Trash2, WandSparkles } from "@lucide/svelte";
@@ -96,10 +97,10 @@
   {/if}
 
   {#each shown as s (s.scene.sid)}
-    <section class="card scene">
+    <section class="card scene" data-scene={s.scene.sid}>
       <h3 style:--strip={STRIP_KINDS[stripKind(s.scene.int_ext, s.scene.time)].color}>
         <span class="num">{sceneNum(s.scene)}</span><span class="heading">{s.scene.heading}</span>
-        <span class="cmt"><CommentButton target="scene:{s.scene.sid}" title="Scene {sceneNum(s.scene)}: {s.scene.set}" /></span>
+        <span class="cmt"><LinkedButton sid={s.scene.sid} /><CommentButton target="scene:{s.scene.sid}" title="Scene {sceneNum(s.scene)}: {s.scene.set}" /></span>
       </h3>
       {#if s.shots.length}
         <table>
