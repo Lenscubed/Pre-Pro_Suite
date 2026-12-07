@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
-use prepro_core::{ModelLabel, Uuid};
+use prepro_core::{ModelLabel, ModelPhrase, Uuid};
 use prepro_model::{Choice, MODEL, Tagger};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -55,7 +55,12 @@ struct Progress {
 pub(crate) struct TaggingResult {
     /// Yjs update for the open editor, base64.
     update: String,
+    /// New suggestions for phrases nothing tagged.
     count: usize,
+    /// Word-list suggestions the model agreed with, moved, or dropped.
+    kept: usize,
+    moved: usize,
+    dropped: usize,
     /// Scenes the model looked at.
     scenes: usize,
 }
@@ -213,8 +218,8 @@ async fn fetch(
     Ok(())
 }
 
-/// Asks the model about every untagged phrase in a script and adds its
-/// picks as suggestions.
+/// Double-checks the word list's suggestions in each scene and asks the
+/// model about every untagged phrase, adding its picks as suggestions.
 #[tauri::command]
 pub(crate) async fn run_tagging_model(
     app: AppHandle,
@@ -270,30 +275,53 @@ pub(crate) async fn run_tagging_model(
                 total,
             },
         );
-        let phrases: Vec<String> = scene
-            .phrases
-            .iter()
+        // Word-list suggestions get double-checked; untagged phrases get a pick.
+        let (checks, fresh): (Vec<_>, Vec<_>) =
+            scene.phrases.iter().partition(|p| p.current.is_some());
+        let checks: Vec<ModelPhrase> = checks
+            .into_iter()
             .take(prepro_model::MAX_PHRASES)
-            .map(|p| p.name.clone())
+            .cloned()
             .collect();
+        let fresh: Vec<ModelPhrase> = fresh
+            .into_iter()
+            .take(prepro_model::MAX_PHRASES)
+            .cloned()
+            .collect();
+        let flagged: Vec<(String, String)> = checks
+            .iter()
+            .map(|p| (p.name.clone(), p.current.clone().unwrap_or_default()))
+            .collect();
+        let names: Vec<String> = fresh.iter().map(|p| p.name.clone()).collect();
         let (t, text, ch) = (tagger.clone(), scene.text.clone(), choices.clone());
-        let picks = tauri::async_runtime::spawn_blocking(move || t.label(&text, &phrases, &ch))
-            .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e.to_string())?;
-        for (phrase, pick) in scene.phrases.iter().zip(picks) {
-            if let Some(category) = pick {
+        let (checked, picked) = tauri::async_runtime::spawn_blocking(move || {
+            Ok::<_, prepro_model::Error>((
+                t.check(&text, &flagged, &ch)?,
+                t.label(&text, &names, &ch)?,
+            ))
+        })
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+        for (phrase, category) in checks.into_iter().zip(checked) {
+            labels.push(ModelLabel { phrase, category });
+        }
+        for (phrase, pick) in fresh.into_iter().zip(picked) {
+            if pick.is_some() {
                 labels.push(ModelLabel {
-                    phrase: phrase.clone(),
-                    category,
+                    phrase,
+                    category: pick,
                 });
             }
         }
     }
-    let (update, count) = with_ws(&state, |ws| ws.apply_model_labels(id, &labels))?;
+    let out = with_ws(&state, |ws| ws.apply_model_labels(id, &labels))?;
     Ok(TaggingResult {
-        update: B64.encode(update),
-        count,
+        update: B64.encode(out.update),
+        count: out.added,
+        kept: out.kept,
+        moved: out.moved,
+        dropped: out.dropped,
         scenes: work.len(),
     })
 }

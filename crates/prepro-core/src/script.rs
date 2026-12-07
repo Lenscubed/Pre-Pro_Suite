@@ -39,6 +39,20 @@ pub enum TagStatus {
     Accepted,
 }
 
+/// What the tagging model said when it double-checked a word-list
+/// suggestion in its scene.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TagCheck {
+    /// The model agreed.
+    Kept,
+    /// The model picked another category.
+    Moved,
+    /// The model thinks it's nothing to supply here; hidden unless a person
+    /// asks to see what the model dropped.
+    Dropped,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tag {
     pub category: String,
@@ -47,6 +61,9 @@ pub struct Tag {
     /// Catalog element id once linked (always set when accepted).
     pub element: Option<String>,
     pub status: TagStatus,
+    /// Set once the tagging model has double-checked a suggestion.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<TagCheck>,
 }
 
 impl Tag {
@@ -65,7 +82,22 @@ impl Tag {
                 TagStatus::Accepted => "accepted",
             }),
         );
+        if let Some(c) = self.check {
+            m.insert(
+                "check".to_owned(),
+                Any::from(match c {
+                    TagCheck::Kept => "kept",
+                    TagCheck::Moved => "moved",
+                    TagCheck::Dropped => "dropped",
+                }),
+            );
+        }
         Any::Map(Arc::new(m))
+    }
+
+    /// A suggestion the model dropped: kept in the text, left out everywhere else.
+    pub fn dropped(&self) -> bool {
+        self.status == TagStatus::Suggested && self.check == Some(TagCheck::Dropped)
     }
 
     fn from_any(v: &Any) -> Option<Self> {
@@ -81,6 +113,12 @@ impl Tag {
             status: match s("status").as_deref() {
                 Some("accepted") => TagStatus::Accepted,
                 _ => TagStatus::Suggested,
+            },
+            check: match s("check").as_deref() {
+                Some("kept") => Some(TagCheck::Kept),
+                Some("moved") => Some(TagCheck::Moved),
+                Some("dropped") => Some(TagCheck::Dropped),
+                _ => None,
             },
         })
     }
@@ -560,7 +598,9 @@ pub fn scenes(doc: &Doc) -> Vec<Scene> {
             }
         }
         for span in &b.spans {
-            let Some(tag) = &span.tag else { continue };
+            let Some(tag) = span.tag.as_ref().filter(|t| !t.dropped()) else {
+                continue;
+            };
             let st = SceneTag {
                 category: tag.category.clone(),
                 name: tag.name.clone(),
@@ -641,6 +681,7 @@ mod tests {
             name: "BARKS".into(),
             element: None,
             status: TagStatus::Suggested,
+            check: None,
         };
         assert_eq!(
             place_tags(

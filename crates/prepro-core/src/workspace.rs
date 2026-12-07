@@ -451,6 +451,7 @@ impl Workspace {
                         name: t.label.trim().to_owned(),
                         element: None,
                         status: script::TagStatus::Suggested,
+                        check: None,
                     },
                 }
             })
@@ -748,6 +749,7 @@ mod tests {
                             name: "REVOLVER".into(),
                             element: Some(gun.id.to_string()),
                             status: script::TagStatus::Accepted,
+                            check: None,
                         },
                     })
             })

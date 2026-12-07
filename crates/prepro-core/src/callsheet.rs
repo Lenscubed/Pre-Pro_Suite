@@ -613,6 +613,7 @@ mod tests {
                             name: name.into(),
                             element: Some(el.id.to_string()),
                             status: TagStatus::Accepted,
+                            check: None,
                         },
                     });
                 }

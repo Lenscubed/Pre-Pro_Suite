@@ -64,7 +64,10 @@
     void version;
     return view ? tagsIn(view.state.doc) : [];
   });
-  const suggestions = $derived(tags.filter((t) => t.status === "suggested"));
+  // Suggestions the model set aside stay hidden unless asked for.
+  let showDropped = $state(false);
+  const dropped = $derived(tags.filter((t) => t.status === "suggested" && t.check === "dropped").length);
+  const suggestions = $derived(tags.filter((t) => t.status === "suggested" && (showDropped || t.check !== "dropped")));
   const accepted = $derived(tags.filter((t) => t.status === "accepted").length);
   const current = $derived(suggestions[Math.min(reviewIndex, suggestions.length - 1)] ?? null);
 
@@ -475,15 +478,19 @@
       const r = await api.suggestTags(meta.id);
       Y.applyUpdate(ydoc, fromBase64(r.update), "core");
       let count = r.count;
+      let setAside = 0;
       if (modelInstalled && model) {
         flush();
         const m = await model.run();
         if (m) {
           Y.applyUpdate(ydoc, fromBase64(m.update), "core");
           count += m.count;
+          setAside = m.dropped;
+          count -= m.dropped;
         }
       }
-      notice = count ? `Found ${count} new suggestion${count === 1 ? "" : "s"}` : "No new suggestions";
+      notice = count > 0 ? `Found ${count} new suggestion${count === 1 ? "" : "s"}` : "No new suggestions";
+      if (setAside) notice += `. The model set aside ${setAside} that don't fit their scene.`;
       await refreshScenes();
     } catch (e) {
       error = errorText(e);
@@ -650,7 +657,7 @@
           {/each}
         </div>
       {/if}
-      <div bind:this={host} class="editor-host"></div>
+      <div bind:this={host} class="editor-host" class:show-dropped={showDropped}></div>
     </main>
 
     <aside class="side">
@@ -679,12 +686,18 @@
           <h3>Suggestions</h3>
           <span class="muted small">{suggestions.length} to review · {accepted} accepted</span>
         </div>
+        {#if dropped}
+          <button class="btn ghost small" onclick={() => { showDropped = !showDropped; reviewIndex = 0; }} title="Word-list suggestions the model thinks don't fit their scene">
+            {showDropped ? "Hide" : "Show"} what the model dropped ({dropped})
+          </button>
+        {/if}
         {#if reviewMode && current}
           {@const cat = catById.get(current.category)}
           <p class="small muted">{reviewIndex + 1} of {suggestions.length}</p>
           <p class="current">
             {#if cat}<Mark category={cat.c} position={cat.i} text={current.text} />{:else}{current.text}{/if}
           </p>
+          {#if current.check === "dropped"}<p class="small muted">The model thinks this isn't something to supply in this scene.</p>{/if}
           <div class="as">
             <span class="muted small">as</span>
             <Select
@@ -849,6 +862,8 @@
     background: color-mix(in srgb, var(--c) 10%, transparent);
     text-decoration: underline dotted 2px var(--c); text-underline-offset: 4px;
   }
+  .editor-host :global(.tag-dropped) { background: none; text-decoration: none; }
+  .editor-host.show-dropped :global(.tag-dropped) { background: none; text-decoration: line-through 1.5px color-mix(in srgb, var(--c) 60%, transparent); }
   .editor-host :global(.tag-pop) { animation: tag-pop 0.45s ease-out; display: inline-block; }
   @keyframes tag-pop {
     0% { transform: scale(1); }

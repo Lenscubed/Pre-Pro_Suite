@@ -379,7 +379,12 @@ export interface TaggingModelStatus {
 export interface TaggingResult {
   /** Yjs update for the editor, base64. */
   update: string;
+  /** New suggestions for phrases nothing tagged. */
   count: number;
+  /** Word-list suggestions the model agreed with, moved, or set aside. */
+  kept: number;
+  moved: number;
+  dropped: number;
   scenes: number;
 }
 

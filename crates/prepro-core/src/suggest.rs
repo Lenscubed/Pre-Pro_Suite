@@ -175,6 +175,7 @@ pub fn suggest(
                     name: name.to_owned(),
                     element,
                     status: TagStatus::Suggested,
+                    check: None,
                 },
             });
         };

@@ -16,6 +16,8 @@ export interface TagHit {
   name: string;
   element: string | null;
   status: "suggested" | "accepted";
+  /** Set once the tagging model double-checked a word-list suggestion. */
+  check: "kept" | "moved" | "dropped" | null;
   text: string;
 }
 
@@ -28,11 +30,11 @@ export function tagsIn(doc: PMNode): TagHit[] {
     if (!mark) return;
     const last = out.at(-1);
     const a = mark.attrs;
-    if (last && last.to === pos && last.category === a.category && last.name === a.name && last.status === a.status) {
+    if (last && last.to === pos && last.category === a.category && last.name === a.name && last.status === a.status && last.check === a.check) {
       last.to = pos + node.nodeSize;
       last.text += node.text ?? "";
     } else {
-      out.push({ from: pos, to: pos + node.nodeSize, category: a.category, name: a.name, element: a.element, status: a.status, text: node.text ?? "" });
+      out.push({ from: pos, to: pos + node.nodeSize, category: a.category, name: a.name, element: a.element, status: a.status, check: a.check ?? null, text: node.text ?? "" });
     }
   });
   return out;

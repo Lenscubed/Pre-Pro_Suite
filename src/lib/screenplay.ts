@@ -84,6 +84,8 @@ export const schema = new Schema({
         name: { default: "" },
         element: { default: null },
         status: { default: "suggested" },
+        /** What the tagging model said when it double-checked a word-list suggestion. */
+        check: { default: null },
       },
       inclusive: false,
       parseDOM: [
@@ -96,6 +98,7 @@ export const schema = new Schema({
               name: el.dataset.name ?? "",
               element: el.dataset.element || null,
               status: el.dataset.status ?? "suggested",
+              check: el.dataset.check || null,
             };
           },
         },
@@ -103,11 +106,12 @@ export const schema = new Schema({
       toDOM: (mark) => [
         "span",
         {
-          class: `tag tag-${mark.attrs.status}`,
+          class: `tag tag-${mark.attrs.status}${mark.attrs.status === "suggested" && mark.attrs.check === "dropped" ? " tag-dropped" : ""}`,
           "data-category": mark.attrs.category,
           "data-name": mark.attrs.name,
           "data-element": mark.attrs.element ?? "",
           "data-status": mark.attrs.status,
+          "data-check": mark.attrs.check ?? "",
         },
         0,
       ],

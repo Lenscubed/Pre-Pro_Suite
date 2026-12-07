@@ -75,6 +75,7 @@ impl Workspace {
                             name: word.to_owned(),
                             element: Some(e.id.to_string()),
                             status: TagStatus::Accepted,
+                            check: None,
                         },
                     });
                 }

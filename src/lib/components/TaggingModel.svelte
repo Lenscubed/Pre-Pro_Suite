@@ -1,6 +1,8 @@
 <script lang="ts">
-  // The optional tagging model. It reads each scene and picks a category for
-  // phrases the word list doesn't know ("the glock" → Props). It can only
+  // The optional tagging model. It reads each scene, double-checks the word
+  // list's suggestions there (keeping, moving, or setting them aside), and
+  // picks a category for phrases the word list doesn't know ("the glock" →
+  // Props). It can only
   // answer with a category name, never write text, and its picks land as
   // suggestions to review. Desktop app only; a one-time download.
   //
@@ -76,12 +78,12 @@
    * Returns the new suggestions as a Yjs update, or null if it's not installed,
    * was stopped, or failed (the pop-up then stays open with the error).
    */
-  export async function run(): Promise<{ update: string; count: number } | null> {
+  export async function run(): Promise<{ update: string; count: number; dropped: number } | null> {
     if (!installed) return null;
     open = true;
     const r = await work(() => api.runTaggingModel(scriptId));
     if (r && !error) open = false;
-    return r ? { update: r.update, count: r.count } : null;
+    return r ? { update: r.update, count: r.count, dropped: r.dropped } : null;
   }
 
   const remove = () => work(() => api.removeTaggingModel());
@@ -106,7 +108,7 @@
 {#if open}
   <Modal title="Smarter Suggestions" icon={Sparkles} onclose={() => !running && (open = false)}>
     {#if running && installed}
-      <p class="small muted">Reading each scene for things the word list misses. Works offline.</p>
+      <p class="small muted">Reading each scene to check the word list's picks and find what it missed. Works offline.</p>
       <div class="bar" role="progressbar" aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100"><span style:width="{percent}%"></span></div>
       <div class="row">
         <span class="small muted">{progress?.stage === "tagging" ? `Scene ${progress.done + 1} of ${progress.total}` : "Loading the model…"}</span>
@@ -114,8 +116,9 @@
       </div>
     {:else}
       <p class="small muted">
-        An optional model on this computer reads each scene and suggests a category for things the word list misses, like
-        “the glock” → Props. It only picks categories. It never writes anything, and you review every pick.
+        An optional model on this computer reads each scene. It double-checks the word list's suggestions, so “fire” in “fire in
+        his eyes” is set aside, and finds things the word list misses, like “the glock” → Props. It only picks categories. It
+        never writes anything, and you review every pick.
       </p>
       {#if status && !status.installed}
         <p class="small">{status.name} · {gb(status.bytes)} download, once · {status.license}, free for paid films</p>

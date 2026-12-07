@@ -70,7 +70,7 @@ pub use error::{Error, Result};
 pub use folder::{FolderStatus, FolderSync, SharedProject};
 pub use images::{RefImage, image_mime};
 pub use index::ElementUsage;
-pub use model_tags::{ModelCategory, ModelLabel, ModelPhrase, ModelScene};
+pub use model_tags::{ModelCategory, ModelLabel, ModelOutcome, ModelPhrase, ModelScene};
 pub use packets::{LocationPacket, PacketDay};
 pub use people::{CastMember, CastPatch, CrewMember, CrewPatch, Location, LocationPatch};
 pub use production::{ContactSheet, KeyContact, ProductionInfo, ProductionInfoPatch};

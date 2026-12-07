@@ -1,6 +1,8 @@
 //! The optional tagging model: a small language model, run on this computer
 //! with llama.cpp, that picks a breakdown category for phrases the writer
-//! wrote ("the glock" → props, "heavy rain" → special effects).
+//! wrote ("the glock" → props, "heavy rain" → special effects), and
+//! double-checks the word list's suggestions in their scene ("fire" in
+//! "you're fired" is nothing to supply).
 //!
 //! It never writes text. A grammar limits every answer to one line per
 //! phrase of the form `3: props`, where the category must be one of the
@@ -128,6 +130,32 @@ impl Tagger {
         }
         let phrases = &phrases[..phrases.len().min(MAX_PHRASES)];
         let (system, user) = prompt(scene, phrases, choices);
+        self.ask(system, user, phrases.len(), choices)
+    }
+
+    /// Double-checks word-list suggestions, given as (phrase, suggested
+    /// category): for each, the category it belongs in here, or none.
+    pub fn check(
+        &self,
+        scene: &str,
+        flagged: &[(String, String)],
+        choices: &[Choice],
+    ) -> Result<Vec<Option<String>>> {
+        if flagged.is_empty() || choices.is_empty() {
+            return Ok(vec![None; flagged.len()]);
+        }
+        let flagged = &flagged[..flagged.len().min(MAX_PHRASES)];
+        let (system, user) = check_prompt(scene, flagged, choices);
+        self.ask(system, user, flagged.len(), choices)
+    }
+
+    fn ask(
+        &self,
+        system: String,
+        user: String,
+        n: usize,
+        choices: &[Choice],
+    ) -> Result<Vec<Option<String>>> {
         let template = self
             .model
             .chat_template(None)
@@ -141,12 +169,8 @@ impl Tagger {
             .model
             .apply_chat_template(&template, &chat, true)
             .map_err(|e| Error::Run(e.to_string()))?;
-        let out = self.generate(
-            &text,
-            &grammar(phrases.len(), choices),
-            12 * phrases.len() + 16,
-        )?;
-        Ok(parse(&out, phrases.len(), choices))
+        let out = self.generate(&text, &grammar(n, choices), 12 * n + 16)?;
+        Ok(parse(&out, n, choices))
     }
 
     fn generate(&self, prompt: &str, grammar: &str, max_tokens: usize) -> Result<String> {
@@ -215,6 +239,35 @@ pub fn prompt(scene: &str, phrases: &[String], choices: &[Choice]) -> (String, S
     let mut user = format!("Scene:\n{scene}\n\nPhrases:\n");
     for (i, p) in phrases.iter().enumerate() {
         user.push_str(&format!("{}. {p}\n", i + 1));
+    }
+    (system, user)
+}
+
+/// The instructions and the question for double-checking the word list's
+/// suggestions in one scene.
+pub fn check_prompt(
+    scene: &str,
+    flagged: &[(String, String)],
+    choices: &[Choice],
+) -> (String, String) {
+    let mut system = String::from(
+        "You help a film crew break down a script. A word list flagged each numbered \
+         phrase from the scene with the department that would supply it, but a word list \
+         can't read. Check each one in the scene. Keep the flagged department when the \
+         phrase really is something that department must bring, build, rent, cast, or \
+         perform on the day. Pick another department when it is something to supply but \
+         belongs elsewhere. Answer none when, in this scene, the words don't mean a thing \
+         to supply: a figure of speech, part of a name, an action or verb, a description of \
+         how something looks or moves, a body part, a place, or a time.\nDepartments:\n",
+    );
+    for c in choices {
+        system.push_str(&format!("- {}: {}\n", c.id, c.hint));
+    }
+    system.push_str("- none: nothing to supply\nAnswer one line per phrase, like `1: props`.");
+    let scene: String = scene.chars().take(MAX_SCENE_CHARS).collect();
+    let mut user = format!("Scene:\n{scene}\n\nFlagged phrases:\n");
+    for (i, (p, cat)) in flagged.iter().enumerate() {
+        user.push_str(&format!("{}. {p} (flagged: {cat})\n", i + 1));
     }
     (system, user)
 }
@@ -300,6 +353,17 @@ mod tests {
         assert!(user.ends_with("Phrases:\n1. glock\n"));
     }
 
+    #[test]
+    fn check_prompt_shows_the_flag() {
+        let (system, user) = check_prompt(
+            "INT. OFFICE - DAY\nYou're fired, says Hale.",
+            &[("fired".into(), "special_effects".into())],
+            &choices(),
+        );
+        assert!(system.contains("a word list can't read"));
+        assert!(user.ends_with("1. fired (flagged: special_effects)\n"));
+    }
+
     /// Runs the real model when PREPRO_MODEL points at the file.
     #[test]
     fn labels_with_the_real_model() {
@@ -342,5 +406,21 @@ mod tests {
         let got = t.label(scene, &phrases, &all).unwrap();
         eprintln!("{got:?}");
         assert!(got.iter().all(Option::is_none), "{got:?}");
+
+        // Double-checking the word list: real things stay, figures of speech go.
+        let scene = "INT. BAR - NIGHT\nMara sets her revolver on the counter. Her dog sleeps by the door. Hale looks at her with fire in his eyes.";
+        let flagged: Vec<(String, String)> = [
+            ("revolver", "props"),
+            ("dog", "vehicles_animals"),
+            ("fire", "special_effects"),
+        ]
+        .iter()
+        .map(|(p, c)| ((*p).into(), (*c).into()))
+        .collect();
+        let got = t.check(scene, &flagged, &all).unwrap();
+        eprintln!("{got:?}");
+        assert_eq!(got[0].as_deref(), Some("props"));
+        assert_eq!(got[1].as_deref(), Some("vehicles_animals"));
+        assert_eq!(got[2], None, "fire in his eyes is a figure of speech");
     }
 }
