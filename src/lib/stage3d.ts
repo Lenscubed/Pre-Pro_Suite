@@ -1,20 +1,47 @@
 // Draws a blocking stage (blocking.ts) with three.js: mannequins and props
 // made from simple shapes, so there are no model files or licenses involved.
+// The look is a clean sketch: flat two-tone shading, ink outlines, paper
+// floor, and a sky that shows the time of day.
 
 import * as THREE from "three";
-import { aspectRatio, fovs, personHeight, type Stage, type Thing } from "./blocking";
+import { aspectRatio, fovs, personHeight, skyOf, type Stage, type Thing } from "./blocking";
 
 const rad = (d: number) => (d * Math.PI) / 180;
 
-function mat(color: string, rough = 0.75): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.02 });
+const INK = "#2a2723";
+/** Outline thickness, in meters. */
+const LINE = 0.012;
+
+// Three flat tones per color instead of smooth shading, like marker on paper.
+let tones: THREE.DataTexture | null = null;
+function toneMap(): THREE.DataTexture {
+  if (tones) return tones;
+  tones = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255, 200, 200, 200, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
+  tones.minFilter = THREE.NearestFilter;
+  tones.magFilter = THREE.NearestFilter;
+  tones.generateMipmaps = false;
+  tones.needsUpdate = true;
+  return tones;
 }
+
+function mat(color: string, _rough = 0.75): THREE.MeshToonMaterial {
+  return new THREE.MeshToonMaterial({ color, gradientMap: toneMap() });
+}
+
+const inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 
 function mesh(geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
   const o = new THREE.Mesh(geo, m);
   o.position.set(x, y, z);
   o.castShadow = true;
   o.receiveShadow = true;
+  // The ink line: the same shape, a hair bigger, showing only its inside.
+  geo.computeBoundingBox();
+  const size = geo.boundingBox!.getSize(new THREE.Vector3());
+  const hull = new THREE.Mesh(geo, inkMat);
+  hull.scale.set(1 + (2 * LINE) / Math.max(size.x, 0.01), 1 + (2 * LINE) / Math.max(size.y, 0.01), 1 + (2 * LINE) / Math.max(size.z, 0.01));
+  hull.userData.ink = true;
+  o.add(hull);
   return o;
 }
 
@@ -190,7 +217,7 @@ export function buildThing(t: Thing, names: boolean): THREE.Group {
 function dispose(o: THREE.Object3D) {
   o.traverse((x) => {
     if (x instanceof THREE.Mesh || x instanceof THREE.Sprite) {
-      x.geometry?.dispose();
+      if (!x.userData.ink) x.geometry?.dispose();
       const m = x.material as THREE.Material & { map?: THREE.Texture };
       m.map?.dispose();
       m.dispose();
@@ -205,29 +232,66 @@ export class StageView {
   camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.05, 200);
   private objects = new Map<string, { key: string; obj: THREE.Group }>();
 
+  private sky: THREE.Mesh;
+  private skyName = "?";
+  private sun: THREE.DirectionalLight;
+  private fill: THREE.HemisphereLight;
+
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.scene.background = new THREE.Color("#e9ecef");
-    this.scene.fog = new THREE.Fog("#e9ecef", 30, 90);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8d877f, 1.7));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(6, 12, 8);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 });
-    sun.shadow.bias = -0.0005;
-    this.scene.add(sun);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: "#d4d0c8", roughness: 1 }));
+    // A dome around everything, shaded from the horizon up.
+    this.sky = new THREE.Mesh(
+      new THREE.SphereGeometry(150, 32, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } },
+        vertexShader: "varying vec3 v; void main() { v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader:
+          "uniform vec3 top;\nuniform vec3 horizon;\nvarying vec3 v;\nvoid main() {\n  float k = pow(clamp(v.y, 0.0, 1.0), 0.55);\n  gl_FragColor = vec4(mix(horizon, top, k), 1.0);\n  #include <colorspace_fragment>\n}",
+      }),
+    );
+    this.scene.add(this.sky);
+    this.scene.fog = new THREE.Fog("#eceae4", 30, 110);
+    this.fill = new THREE.HemisphereLight(0xffffff, 0x8d877f, 1.7);
+    this.scene.add(this.fill);
+    this.sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    this.sun.position.set(6, 12, 8);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 });
+    this.sun.shadow.bias = -0.0005;
+    this.scene.add(this.sun);
+    // Paper floor with pencil grid lines.
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshToonMaterial({ color: "#f1ede4", gradientMap: toneMap() }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.scene.add(floor);
-    const grid = new THREE.GridHelper(40, 40, 0xb3aea5, 0xc4c0b8);
+    const grid = new THREE.GridHelper(40, 40, 0x9c9486, 0xb9b2a5);
     grid.position.y = 0.002;
     this.scene.add(grid);
     this.camera.rotation.order = "YXZ";
+    this.setSky("");
+  }
+
+  private setSky(name: string) {
+    if (name === this.skyName) return;
+    this.skyName = name;
+    const k = skyOf(name);
+    const m = this.sky.material as THREE.ShaderMaterial;
+    (m.uniforms.top.value as THREE.Color).set(k.top);
+    (m.uniforms.horizon.value as THREE.Color).set(k.horizon);
+    (this.scene.fog as THREE.Fog).color.set(k.horizon);
+    this.sun.color.set(k.sun);
+    this.sun.intensity = k.sunLevel;
+    this.fill.intensity = k.fill;
+    // A low sun for golden hour, dawn, and dusk; high at midday.
+    const low = name === "golden" || name === "dawn" || name === "dusk";
+    this.sun.position.set(low ? 12 : 6, low ? 4 : 12, low ? 4 : 8);
   }
 
   /** Brings the scene in line with the stage; only changed things are rebuilt. */
@@ -253,8 +317,10 @@ export class StageView {
         this.objects.delete(id);
       }
     }
+    this.setSky(stage.sky ?? "");
     const c = stage.camera;
     this.camera.position.set(c.x, c.height, c.z);
+    this.sky.position.set(c.x, 0, c.z);
     this.camera.rotation.set(rad(c.tilt), -rad(c.pan), -rad(c.roll));
     this.camera.fov = (fovs(c).v * 180) / Math.PI;
     this.camera.aspect = aspectRatio(c.aspect);
@@ -279,6 +345,8 @@ export class StageView {
 
   dispose() {
     for (const o of this.objects.values()) dispose(o.obj);
+    this.sky.geometry.dispose();
+    (this.sky.material as THREE.Material).dispose();
     this.objects.clear();
     this.renderer.dispose();
   }

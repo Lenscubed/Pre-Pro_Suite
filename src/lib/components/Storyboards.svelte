@@ -36,7 +36,12 @@
   let drawing = $state<{ shot: Shot; frame?: Frame; start?: string | null } | null>(null);
   let confirmDelete = $state<Frame | null>(null);
   /** The 3D blocking stage, open for a shot (and the frame it remakes). */
-  let blocking = $state<{ shot: Shot; frame?: Frame; cast: string[] } | null>(null);
+  let blocking = $state<{ shot: Shot; frame?: Frame; cast: string[]; sid: string; time: string | null } | null>(null);
+  /** The weather typed on the call sheet of the day this scene shoots. */
+  async function weatherFor(sid: string): Promise<string> {
+    const day = (await api.board()).days.find((d) => d.strips.some((x) => x.kind === "scene" && x.scene.sid === sid));
+    return day ? (await api.callSheet(day.id)).times.weather : "";
+  }
   // three.js is big, so it loads the first time someone opens the stage.
   const Blocking = $derived(blocking ? import("./Blocking.svelte").then((m) => m.default) : null);
 
@@ -173,7 +178,7 @@
                     <button class="btn icon-only" disabled={i === 0} onclick={() => run(api.moveFrame(f.id, i - 1), shot.id)} title="Move earlier" aria-label="Move frame earlier"><ChevronLeft size={15} /></button>
                     <button class="btn icon-only" disabled={i === mine.length - 1} onclick={() => run(api.moveFrame(f.id, i + 1), shot.id)} title="Move later" aria-label="Move frame later"><ChevronRight size={15} /></button>
                     {#if f.stage}
-                      <button class="btn icon-only" onclick={() => (blocking = { shot, frame: f, cast: s.scene.cast })} title="Change the 3D blocking" aria-label="Edit 3D blocking"><Box size={15} /></button>
+                      <button class="btn icon-only" onclick={() => (blocking = { shot, frame: f, cast: s.scene.cast, sid: s.scene.sid, time: s.scene.time })} title="Change the 3D blocking" aria-label="Edit 3D blocking"><Box size={15} /></button>
                       {#if onoverhead}<button class="btn icon-only" onclick={() => onoverhead(f)} title="Make an overhead from this blocking, for camera, lighting, grip, and sound" aria-label="Make an overhead"><MapIcon size={15} /></button>{/if}
                     {:else if f.drawn}
                       <button class="btn icon-only" onclick={() => (drawing = { shot, frame: f, start: urls[f.blob] ?? null })} title="Keep drawing" aria-label="Edit drawing"><Pencil size={15} /></button>
@@ -188,7 +193,7 @@
             <div class="add" class:alone={mine.length === 0}>
               <button class="btn small" onclick={() => (drawing = { shot })}><Brush size={16} aria-hidden="true" /> Draw</button>
               <button class="btn small" onclick={() => pick({ shot: shot.id })}><ImagePlus size={16} aria-hidden="true" /> Add picture</button>
-              <button class="btn small" onclick={() => (blocking = { shot, cast: s.scene.cast })} title="Place people and props in 3D and frame the shot"><Box size={16} aria-hidden="true" /> Block in 3D</button>
+              <button class="btn small" onclick={() => (blocking = { shot, cast: s.scene.cast, sid: s.scene.sid, time: s.scene.time })} title="Place people and props in 3D and frame the shot"><Box size={16} aria-hidden="true" /> Block in 3D</button>
             </div>
           </div>
         </div>
@@ -204,6 +209,7 @@
 {#if blocking && Blocking}
   {#await Blocking then B}
     <B title="Shot {blocking.shot.number}: 3D Blocking" shotNumber={blocking.shot.number} start={blocking.frame?.stage ?? ""} cast={blocking.cast}
+      time={blocking.time} weather={() => weatherFor(blocking!.sid)}
       onsave={saveBlocking} onclose={() => (blocking = null)} />
   {/await}
 {/if}

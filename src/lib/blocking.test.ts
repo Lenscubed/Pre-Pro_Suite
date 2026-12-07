@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeThing, newStage, readStage, shotAngle, shotSize, type Stage } from "./blocking";
+import { autoSky, makeThing, newStage, readStage, shotAngle, shotSize, type Stage } from "./blocking";
 
 function withPerson(dist: number, lens = 35): Stage {
   const s = newStage();
@@ -50,5 +50,16 @@ describe("blocking", () => {
     expect(readStage(JSON.stringify(s))).toEqual(s);
     expect(readStage("nope").things).toEqual([]);
     expect(readStage('{"things":[{"kind":"dragon"}]}').things).toEqual([]);
+  });
+});
+
+describe("sky", () => {
+  it("follows the time of day and the weather", () => {
+    expect(autoSky("NIGHT")).toBe("night");
+    expect(autoSky("DAY")).toBe("day");
+    expect(autoSky("DAY", "Rain likely, 12°C")).toBe("overcast");
+    expect(autoSky("CONTINUOUS")).toBe("");
+    expect(readStage('{"things":[],"sky":"<b>"}').sky).toBe("");
+    expect(readStage('{"things":[],"sky":"dusk"}').sky).toBe("dusk");
   });
 });

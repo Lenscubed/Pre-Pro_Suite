@@ -55,6 +55,40 @@ export interface Stage {
   camera: StageCamera;
   /** Draw names over people in the saved picture. */
   names: boolean;
+  /** Sky preset (SKIES); "" is the plain studio backdrop. */
+  sky: SkyName | "";
+}
+
+export type SkyName = "day" | "overcast" | "golden" | "dusk" | "night" | "dawn";
+
+/** Sky colors for the 3D view, to show the time of day at a glance. */
+export const SKIES: Array<{ value: SkyName | ""; label: string; top: string; horizon: string; sun: string; sunLevel: number; fill: number }> = [
+  { value: "", label: "Plain", top: "#eceae4", horizon: "#eceae4", sun: "#ffffff", sunLevel: 1.6, fill: 1.7 },
+  { value: "day", label: "Day", top: "#6fa6dc", horizon: "#dcebf5", sun: "#fff6e8", sunLevel: 1.7, fill: 1.6 },
+  { value: "overcast", label: "Overcast", top: "#a3abb3", horizon: "#dadcdd", sun: "#f2f4f6", sunLevel: 0.7, fill: 2 },
+  { value: "golden", label: "Golden hour", top: "#8ea2cf", horizon: "#f7c88a", sun: "#ffc07a", sunLevel: 1.5, fill: 1.3 },
+  { value: "dusk", label: "Dusk", top: "#2c3566", horizon: "#d3889a", sun: "#ff9f8a", sunLevel: 0.7, fill: 1 },
+  { value: "dawn", label: "Dawn", top: "#7489bd", horizon: "#f4c2ad", sun: "#ffd7c2", sunLevel: 1, fill: 1.3 },
+  { value: "night", label: "Night", top: "#070b1d", horizon: "#1f2b4d", sun: "#9db4ff", sunLevel: 0.6, fill: 1.05 },
+];
+
+export function skyOf(name: string) {
+  return SKIES.find((s) => s.value === name) ?? SKIES[0];
+}
+
+/**
+ * A sky to start with, from the scene heading's time of day ("NIGHT",
+ * "DUSK") and the call sheet's weather when someone typed it.
+ */
+export function autoSky(time: string | null | undefined, weather = ""): SkyName | "" {
+  const t = (time ?? "").toUpperCase();
+  const grey = /rain|cloud|overcast|storm|fog|mist|snow|drizzle|shower|grey|gray/i.test(weather);
+  if (/NIGHT|MIDNIGHT/.test(t)) return "night";
+  if (/DUSK|EVENING|TWILIGHT/.test(t)) return "dusk";
+  if (/SUNSET|MAGIC HOUR|GOLDEN/.test(t)) return grey ? "overcast" : "golden";
+  if (/DAWN|SUNRISE/.test(t)) return grey ? "overcast" : "dawn";
+  if (/DAY|MORNING|NOON|AFTERNOON/.test(t)) return grey ? "overcast" : "day";
+  return "";
 }
 
 export const KINDS: Array<{ kind: ThingKind; label: string }> = [
@@ -121,6 +155,7 @@ export function newStage(): Stage {
     things: [],
     camera: { x: 0, z: 5, height: 1.6, pan: 0, tilt: 0, roll: 0, lens: 35, aspect: "16:9" },
     names: false,
+    sky: "",
   };
 }
 
@@ -138,6 +173,7 @@ export function readStage(json: string): Stage {
     return {
       v: 1,
       names: !!v.names,
+      sky: SKIES.some((k) => k.value === v.sky) ? v.sky : "",
       camera: {
         x: num(c.x, fresh.camera.x),
         z: num(c.z, fresh.camera.z),

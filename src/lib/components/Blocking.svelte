@@ -8,15 +8,19 @@
   import DiscardChanges from "./DiscardChanges.svelte";
   import Select from "./Select.svelte";
   import {
-    ASPECTS, FOOTPRINT, KINDS, LENSES, POSES, fovs, lensText, makeThing, newStage, readStage, shotAngle, shotSize,
+    ASPECTS, FOOTPRINT, KINDS, LENSES, POSES, SKIES, autoSky, fovs, lensText, makeThing, newStage, readStage, shotAngle, shotSize,
     aspectRatio, type Stage, type Thing, type ThingKind,
   } from "$lib/blocking";
   import { fullSize } from "$lib/shotSizes";
   import type { StageView } from "$lib/stage3d";
 
-  let { title, shotNumber, start = "", cast = [], onsave, onclose }: {
+  let { title, shotNumber, start = "", cast = [], time = null, weather, onsave, onclose }: {
     title: string;
     shotNumber: string;
+    /** The scene heading's time of day, such as "NIGHT", for the first sky. */
+    time?: string | null;
+    /** Looks up the shoot day's weather, if the call sheet has it. */
+    weather?: () => Promise<string>;
     /** A saved stage (JSON) to keep working on. */
     start?: string;
     /** Names from the scene, offered as quick "add" buttons. */
@@ -33,7 +37,11 @@
   // Read once: the stage is edited here, then saved back.
   const first = untrack(() => start);
   let stage = $state<Stage>(first ? readStage(first) : newStage());
-  const opened = untrack(() => JSON.stringify($state.snapshot(stage)));
+  // A stage saved before skies existed (or a new one) starts with the
+  // scene's time of day; the person can change it.
+  const fresh = untrack(() => !first || !JSON.parse(first).sky);
+  if (fresh) untrack(() => (stage.sky = autoSky(time)));
+  let opened = untrack(() => JSON.stringify($state.snapshot(stage)));
   let asking = $state(false);
   function tryClose() {
     if (JSON.stringify($state.snapshot(stage)) !== opened) asking = true;
@@ -73,6 +81,20 @@
   }
 
   onMount(() => {
+    // Rain or clouds on the call sheet turn a day sky grey.
+    if (fresh && weather) {
+      const before = stage.sky;
+      weather()
+        .then((w) => {
+          const next = autoSky(time, w);
+          if (next !== before && stage.sky === before) {
+            const untouched = JSON.stringify($state.snapshot(stage)) === opened;
+            stage.sky = next;
+            if (untouched) opened = JSON.stringify($state.snapshot(stage));
+          }
+        })
+        .catch(() => {});
+    }
     let ro: ResizeObserver | undefined;
     import("$lib/stage3d").then(({ StageView }) => {
       try {
@@ -199,9 +221,112 @@
     drag = null;
   }
 
+  // The camera view moves like Blender's viewport: drag (or middle-drag)
+  // to orbit, Shift+drag to pan, scroll or Ctrl+drag to move in and out,
+  // and the number pad for front, side, and top views.
+  type Look = { x: number; y: number; z: number };
+  const r1 = (v: number) => Math.round(v * 100) / 100;
+  function forward(pan: number, tilt: number): Look {
+    const p = (pan * Math.PI) / 180;
+    const t = (tilt * Math.PI) / 180;
+    return { x: Math.sin(p) * Math.cos(t), y: Math.sin(t), z: -Math.cos(p) * Math.cos(t) };
+  }
+  /** How far ahead the camera turns around: the selected thing, or what's in front. */
+  function pivotDistance(): number {
+    const c = stage.camera;
+    const f = forward(c.pan, c.tilt);
+    const target = sel ?? stage.things
+      .map((t) => ({ t, ahead: (t.x - c.x) * f.x + (t.z - c.z) * f.z }))
+      .filter((o) => o.ahead > 0.5)
+      .sort((a, b) => a.ahead - b.ahead)[0]?.t;
+    if (!target) return 4;
+    return Math.max(0.6, Math.hypot(target.x - c.x, 1 - c.height, target.z - c.z));
+  }
+  function setCamera(pos: Look, pan: number, tilt: number) {
+    const c = stage.camera;
+    c.x = r1(pos.x);
+    c.z = r1(pos.z);
+    c.height = r1(Math.min(30, Math.max(0.05, pos.y)));
+    c.pan = Math.round((((pan % 360) + 360) % 360) * 10) / 10;
+    c.tilt = Math.round(Math.min(89, Math.max(-89, tilt)) * 10) / 10;
+  }
+  function orbit(dPan: number, dTilt: number, dist = pivotDistance()) {
+    const c = stage.camera;
+    const f = forward(c.pan, c.tilt);
+    const p = { x: c.x + f.x * dist, y: c.height + f.y * dist, z: c.z + f.z * dist };
+    const pan = c.pan + dPan;
+    const tilt = Math.min(89, Math.max(-89, c.tilt + dTilt));
+    const g = forward(pan, tilt);
+    setCamera({ x: p.x - g.x * dist, y: p.y - g.y * dist, z: p.z - g.z * dist }, pan, tilt);
+  }
+  function lookFrom(pan: number, tilt: number) {
+    orbit(pan - stage.camera.pan, tilt - stage.camera.tilt);
+  }
+  function dolly(by: number) {
+    const c = stage.camera;
+    const f = forward(c.pan, c.tilt);
+    setCamera({ x: c.x + f.x * by, y: c.height + f.y * by, z: c.z + f.z * by }, c.pan, c.tilt);
+  }
+  let nav: { mode: "orbit" | "pan" | "dolly"; x: number; y: number; dist: number } | null = null;
+  let moving = $state(false);
+  function navDown(e: PointerEvent) {
+    if (e.button !== 0 && e.button !== 1) return;
+    e.preventDefault();
+    const mode = e.shiftKey ? "pan" : e.ctrlKey || e.metaKey ? "dolly" : "orbit";
+    nav = { mode, x: e.clientX, y: e.clientY, dist: pivotDistance() };
+    moving = true;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+  function navMove(e: PointerEvent) {
+    if (!nav) return;
+    const dx = e.clientX - nav.x;
+    const dy = e.clientY - nav.y;
+    nav.x = e.clientX;
+    nav.y = e.clientY;
+    const c = stage.camera;
+    if (nav.mode === "orbit") orbit(dx * 0.3, -dy * 0.3, nav.dist);
+    else if (nav.mode === "dolly") dolly(-dy * 0.01 * nav.dist);
+    else {
+      // Slide sideways and up, at a speed that keeps the pivot under the mouse.
+      const k = (nav.dist * 2 * Math.tan(fovs(c).v / 2)) / Math.max(1, size.h);
+      const p = (c.pan * Math.PI) / 180;
+      const t = (c.tilt * Math.PI) / 180;
+      const right = { x: Math.cos(p), z: Math.sin(p) };
+      const up = { x: -Math.sin(p) * Math.sin(t), y: Math.cos(t), z: Math.cos(p) * Math.sin(t) };
+      setCamera({ x: c.x - right.x * dx * k + up.x * dy * k, y: c.height + up.y * dy * k, z: c.z - right.z * dx * k + up.z * dy * k }, c.pan, c.tilt);
+    }
+  }
+  function navUp() {
+    nav = null;
+    moving = false;
+  }
+  function onwheel(e: WheelEvent) {
+    e.preventDefault();
+    dolly(-Math.sign(e.deltaY) * Math.min(1.5, pivotDistance() * 0.12));
+  }
+  function viewKey(e: KeyboardEvent): boolean {
+    const ctrl = e.ctrlKey || e.metaKey;
+    const c = stage.camera;
+    switch (e.code) {
+      case "Numpad1": lookFrom(ctrl ? 180 : 0, 0); break;
+      case "Numpad3": lookFrom(ctrl ? 90 : 270, 0); break;
+      case "Numpad7": lookFrom(c.pan, ctrl ? 89 : -89); break;
+      case "Numpad4": orbit(15, 0); break;
+      case "Numpad6": orbit(-15, 0); break;
+      case "Numpad8": orbit(0, 15); break;
+      case "Numpad2": orbit(0, -15); break;
+      case "NumpadAdd": dolly(0.5); break;
+      case "NumpadSubtract": dolly(-0.5); break;
+      default: return false;
+    }
+    e.preventDefault();
+    return true;
+  }
+
   function onkey(e: KeyboardEvent) {
     const el = e.target as HTMLElement;
-    if (el.closest("input, textarea, [role=listbox]") || !sel) return;
+    if (el.closest("input, textarea, [role=listbox]")) return;
+    if (viewKey(e) || !sel) return;
     const step = e.shiftKey ? 0.5 : 0.1;
     const k = e.key;
     if (k === "Delete" || k === "Backspace") remove(sel.id);
@@ -246,7 +371,12 @@
         {#if glError}
           <p class="muted gl">{glError}</p>
         {:else}
-          <canvas bind:this={canvas} style:width="{size.w}px" style:height="{size.h}px" aria-label="What the camera sees"></canvas>
+          <canvas bind:this={canvas} style:width="{size.w}px" style:height="{size.h}px" aria-label="What the camera sees. Drag to orbit, Shift+drag to pan, scroll to move in."
+            class:moving onpointerdown={navDown} onpointermove={navMove} onpointerup={navUp} onpointercancel={navUp} onwheel={onwheel}
+            onauxclick={(e) => e.preventDefault()}></canvas>
+          <span class="nav-tip" title="Number pad: 1 front, 3 side, 7 top (Ctrl for the other side), 2 4 6 8 turn around, + and − move in and out">
+            Drag to orbit · Shift+drag to pan · Scroll to move in
+          </span>
           {#if !stage.things.length}
             <p class="hint">Add people and props on the right, then move the camera to frame the shot.</p>
           {/if}
@@ -372,6 +502,15 @@
           <input type="range" min="-90" max="60" step="1" bind:value={stage.camera.tilt} /></label>
         <label>Lean (Dutch) <span class="small muted">{stage.camera.roll}°</span>
           <input type="range" min="-30" max="30" step="1" bind:value={stage.camera.roll} /></label>
+        <span class="lbl">Sky</span>
+        <div class="skies" role="radiogroup" aria-label="Sky">
+          {#each SKIES as k (k.value)}
+            <button class="sky" class:on={stage.sky === k.value} role="radio" aria-checked={stage.sky === k.value} title={k.label}
+              style:--top={k.top} style:--hz={k.horizon} onclick={() => (stage.sky = k.value)}>
+              <i></i><span>{k.label}</span>
+            </button>
+          {/each}
+        </div>
         <label class="check"><input type="checkbox" bind:checked={stage.names} /> Show names in the frame</label>
       </section>
     </aside>
@@ -386,7 +525,17 @@
   .blocking { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1rem; height: min(calc(100vh - 15rem), 52rem); min-height: 26rem; }
   .shot-col { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.7rem; min-width: 0; min-height: 0; }
   .view { position: relative; display: grid; place-items: center; min-height: 0; background: #1d1d1f; border-radius: var(--radius-sm); overflow: hidden; }
-  .view canvas { display: block; }
+  .view canvas { display: block; cursor: grab; touch-action: none; }
+  .view canvas.moving { cursor: grabbing; }
+  .nav-tip {
+    position: absolute; left: 0.6rem; bottom: 0.6rem; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.75rem;
+    background: rgb(0 0 0 / 0.45); color: #fff; pointer-events: auto; cursor: help; max-width: calc(100% - 1.2rem);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .skies { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .sky { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.5rem 0.2rem 0.25rem; border: 1px solid var(--btn-edge); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 0.8rem; cursor: pointer; }
+  .sky i { width: 1.1rem; height: 1.1rem; border-radius: 50%; background: linear-gradient(var(--top), var(--hz)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
+  .sky.on { border-color: var(--accent); box-shadow: var(--focus); }
   .gl { padding: 2rem; color: #ddd; text-align: center; }
   .hint {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 0.6rem 1rem; border-radius: 999px;
