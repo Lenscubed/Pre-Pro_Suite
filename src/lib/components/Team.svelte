@@ -212,11 +212,16 @@
           <section class="dept">
             <h4>{dept}</h4>
             {#each g.here as c (c.key)}{@render card(c)}{/each}
-            {#if g.also.length}
-              <p class="also small">Also here:
-                {#each g.also as p, i (p.key)}{i ? ", " : ""}<button class="link-btn" onclick={() => (openKey = p.key)}>{p.name}</button>{/each}
-              </p>
-            {/if}
+            {#each g.also as p (p.key)}
+              <button class="person mini" onclick={() => (openKey = p.key)} title="{p.name} also works here. Their main card is higher up.">
+                <span class="pic"><Avatar name={p.name} size={28} />{#if online(p)}<span class="dot" title="Online now"></span>{/if}</span>
+                <span class="mini-who">
+                  <strong>{p.name}</strong>
+                  <span class="role">{p.jobs.filter((j) => j.department === dept).map((j) => j.role).join(" · ")}</span>
+                </span>
+                <span class="tag">Also</span>
+              </button>
+            {/each}
           </section>
         {/each}
       </div>
@@ -328,7 +333,10 @@
   .areas { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
   .areas label { display: flex; align-items: center; gap: 0.45rem; }
   .note { margin-top: 0.5rem; }
-  .also { margin: 0; text-align: center; color: var(--muted); }
+  .person.mini { display: flex; align-items: center; gap: 0.55rem; text-align: left; padding: 0.45rem 0.6rem; }
+  .mini-who { display: grid; min-width: 0; flex: 1; }
+  .mini-who strong { font-size: 0.88rem; overflow-wrap: anywhere; }
+  .tag { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--btn-edge); border-radius: 999px; padding: 0.05rem 0.4rem; }
   .jobs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
   .jobs li { display: flex; gap: 0.3rem; align-items: center; }
   .jobs li :global(.select), .jobs li :global(button:first-child) { flex: 1; }
