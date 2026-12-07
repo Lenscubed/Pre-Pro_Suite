@@ -793,10 +793,12 @@ pub fn pages(eighths: u32) -> String {
     }
 }
 
+const FONT_BOLD: &[u8] = include_bytes!("../fonts/AtkinsonHyperlegible-Bold.ttf");
+
 static FONTS: LazyLock<(LazyHash<FontBook>, Vec<Font>)> = LazyLock::new(|| {
     let files: [&'static [u8]; 4] = [
         include_bytes!("../fonts/AtkinsonHyperlegible-Regular.ttf"),
-        include_bytes!("../fonts/AtkinsonHyperlegible-Bold.ttf"),
+        FONT_BOLD,
         include_bytes!("../fonts/CourierPrime-Regular.ttf"),
         include_bytes!("../fonts/CourierPrime-Bold.ttf"),
     ];
@@ -881,9 +883,63 @@ pub fn watermarked<T>(name: Option<&str>, f: impl FnOnce() -> T) -> T {
     out
 }
 
-/// Draws the watermark behind every page. The name comes from data.json,
-/// so it's never read as markup.
-const WATERMARK_PREAMBLE: &str = "#set page(background: place(center + horizon, rotate(-35deg, text(font: \"Atkinson Hyperlegible\", size: 44pt, weight: \"bold\", fill: luma(222), json(\"/data.json\").watermark))))\n";
+/// Draws the watermark behind every page. It's a picture of the name made
+/// of shapes, not text, so selecting text in a PDF editor picks the real
+/// words and never the watermark.
+fn watermark_preamble(width_pt: f64) -> String {
+    format!(
+        "#set page(background: place(center + horizon, rotate(-35deg, image(\"/watermark.svg\", width: {width_pt:.2}pt))))\n"
+    )
+}
+
+/// The name drawn as glyph outlines in bold Atkinson Hyperlegible, as an SVG,
+/// and its width in points at 44 pt.
+fn watermark_svg(name: &str) -> (String, f64) {
+    struct Path(String);
+    impl ttf_parser::OutlineBuilder for Path {
+        fn move_to(&mut self, x: f32, y: f32) {
+            self.0.push_str(&format!("M{x} {} ", -y));
+        }
+        fn line_to(&mut self, x: f32, y: f32) {
+            self.0.push_str(&format!("L{x} {} ", -y));
+        }
+        fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+            self.0.push_str(&format!("Q{x1} {} {x} {} ", -y1, -y));
+        }
+        fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+            self.0
+                .push_str(&format!("C{x1} {} {x2} {} {x} {} ", -y1, -y2, -y));
+        }
+        fn close(&mut self) {
+            self.0.push_str("Z ");
+        }
+    }
+    let face = ttf_parser::Face::parse(FONT_BOLD, 0).expect("the bundled font parses");
+    let em = f64::from(face.units_per_em());
+    let (ascent, descent) = (f64::from(face.ascender()), f64::from(face.descender()));
+    let mut x = 0.0f64;
+    let mut paths = String::new();
+    for c in name.chars() {
+        let Some(g) = face.glyph_index(c).or_else(|| face.glyph_index('?')) else {
+            continue;
+        };
+        let mut p = Path(String::new());
+        if face.outline_glyph(g, &mut p).is_some() {
+            paths.push_str(&format!(
+                "<path transform=\"translate({x} 0)\" d=\"{}\"/>",
+                p.0.trim_end()
+            ));
+        }
+        x += f64::from(face.glyph_hor_advance(g).unwrap_or(0));
+    }
+    let width = x.max(1.0);
+    let svg = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 {} {width} {}\"><g fill=\"#dedede\">{paths}</g></svg>",
+        -ascent,
+        ascent - descent
+    );
+    (svg, width / em * 44.0)
+}
 
 fn render(template: &str, data: &serde_json::Value) -> Result<Vec<u8>> {
     render_with(template, data, Vec::new())
@@ -895,17 +951,16 @@ fn render_with(
     files: Vec<(String, Vec<u8>)>,
 ) -> Result<Vec<u8>> {
     let mark = WATERMARK.with(|w| w.borrow().clone());
-    let (main, data) = match (mark, data) {
-        (Some(m), serde_json::Value::Object(o)) => {
-            let mut o = o.clone();
-            o.insert("watermark".into(), serde_json::Value::String(m));
-            (
-                format!("{WATERMARK_PREAMBLE}{template}"),
-                serde_json::Value::Object(o),
-            )
+    let mut files = files;
+    let main = match mark {
+        Some(m) => {
+            let (svg, width) = watermark_svg(&m);
+            files.push(("/watermark.svg".into(), svg.into_bytes()));
+            format!("{}{template}", watermark_preamble(width))
         }
-        _ => (template.to_owned(), data.clone()),
+        None => template.to_owned(),
     };
+    let data = data.clone();
     let world = Sheet {
         main: Source::new(file_id("/main.typ"), main),
         data_id: file_id("/data.json"),

@@ -47,9 +47,20 @@
     }
   }
 
+  // Turning off TV episodes with more than one script: say what happens
+  // first. Nothing is deleted; only "Add another script" goes away.
+  const scripts = $derived(summary.documents.filter((d) => d.kind === "script").length);
+  let confirmOff = $state<ProTools | null>(null);
+  const episodesOn = (t: ProTools) => t.enabled && t.features.includes("tv_episodes");
+
+  function change(next: ProTools) {
+    if (episodesOn(pro) && !episodesOn(next) && scripts > 1) confirmOff = next;
+    else void save(next);
+  }
+
   function toggle(key: string, on: boolean) {
     const features = on ? [...pro.features, key] : pro.features.filter((f) => f !== key);
-    save({ enabled: pro.enabled, features });
+    change({ enabled: pro.enabled, features });
   }
 </script>
 
@@ -59,7 +70,7 @@
 
   <label class="master">
     <input type="checkbox" checked={pro.enabled} disabled={locked}
-      onchange={(e) => save({ enabled: (e.currentTarget as HTMLInputElement).checked, features: pro.features })} />
+      onchange={(e) => change({ enabled: (e.currentTarget as HTMLInputElement).checked, features: pro.features })} />
     <strong>Use advanced production tools</strong>
   </label>
 
@@ -94,7 +105,19 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </Modal>
 
+{#if confirmOff}
+  <Modal title="Turn Off TV Episodes?" icon={Tv} onclose={() => (confirmOff = null)}>
+    <p>This production has {scripts} scripts. Nothing is deleted: every script stays on the Script card, on the stripboard, and in your paperwork.</p>
+    <p class="small muted">Only the episode numbers and "Add another script" are hidden. Turn TV Episodes back on to bring them back.</p>
+    <div class="actions">
+      <button class="btn" onclick={() => (confirmOff = null)}>Keep it on</button>
+      <button class="btn primary" onclick={() => { const next = confirmOff!; confirmOff = null; void save(next); }}>Turn off</button>
+    </div>
+  </Modal>
+{/if}
+
 <style>
+  .actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
   p { margin: 0; }
   label { display: flex; gap: 0.6rem; align-items: flex-start; cursor: pointer; }
   label input { margin-top: 0.25rem; }
