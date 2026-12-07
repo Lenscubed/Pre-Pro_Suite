@@ -960,7 +960,7 @@
   .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.2rem 0.5rem; }
   h3 { font-size: 0.98rem; }
   .current { font-size: 1.1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-  .actions { display: flex; gap: 0.4rem; }
+  .actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
   .keys { line-height: 1.8; }
   kbd {
     font: 600 0.72rem var(--font-ui); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px;

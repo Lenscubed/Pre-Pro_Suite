@@ -1,16 +1,6 @@
-- Work side by side: open any two pages next to each other, like two browser tabs. Use the button on Home, Ctrl+click a page, or press Ctrl+\.
-- The script's side panel can show the scene's shots or storyboards while you write.
-- The linked panel lists everything tied to a scene, including its shoot day, cast, props, shots, and storyboard frames. Click any of them to jump there.
-- Join on the same Wi-Fi: crew pick "Join a production", find the production nearby, and ask to join. The producer picks their job and lets them in, with no link to send.
-- Your name, picture, and job show at the top of Home. The team chart shows everyone by department, and the producer sets each person's job and access there.
-- Access can be set per kind of paperwork: script, breakdown, people, shot list, storyboards, equipment, schedule, and call sheets.
-- Comments have replies, profile pictures, and pins you can drop anywhere on a page. A new view lists every comment in the production.
-- The tagging model double-checks word-list suggestions and sets aside the ones that don't fit their sentence. You can still show what it set aside.
-- Give the production a photo as its icon.
-- Pages use the full window width, and you can zoom everything bigger or smaller.
-- Lined scripts are clearer, and their shot labels can't be selected or copied.
-- Export a production package with all its PDFs in one zip.
-- Buttons have a thin outline, so they never look like plain text.
-- Suggestions are grouped by scene in the side panel, and suggestions from the model carry a small sparkle.
-- All comments open in one pop-up, organized by page, with a tab for pinned comments.
-- Every production gets a colored banner on Home, and your own banner shows on its start screen card.
+- 3D blocking for storyboards: place posable mannequins and simple props (boxes, chairs, tables, doors, cars, and walls) on a stage, set the camera's lens, height, tilt, lean, and aspect ratio, and save what it sees as a frame. It can also fill in the shot's lens, size, and angle. Open any blocked frame again to change it.
+- Suggestion stats: see how many suggestions in each category were accepted, moved to another category, or rejected, for the word list and the model apart. Open it from the suggestions panel.
+- Union paperwork (an advanced tool): actor time sheets laid out like SAG-AFTRA's Exhibit G. Who works, their call, and start/work/finish fill in from the call sheet and day out of days; you type the real times, and late meals are counted as meal penalties. The PDF has a column for each actor to sign.
+- Save a package as one combined PDF with a bookmark for each paper, or as separate PDFs in a zip. Actor time sheets go in too when union paperwork is on.
+- Email alerts now go out when someone mentions you with @ in a comment.
+- Small fixes: shoot day headers wrap in narrow windows, and the review buttons wrap instead of running off the card.

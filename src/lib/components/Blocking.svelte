@@ -249,7 +249,7 @@
         <span class="chip">{measured.lens}</span>
         <span class="chip">{measured.size ? fullSize(measured.size) : "Nobody in frame"}</span>
         <span class="chip">{measured.angle}</span>
-        <label class="fill"><input type="checkbox" bind:checked={fill} /> Also set shot {shotNumber} to {fillText}</label>
+        <label class="fill" title="Sets shot {shotNumber} to {fillText}"><input type="checkbox" bind:checked={fill} /> Fill these in on shot {shotNumber}</label>
         <span class="grow"></span>
         <button class="btn ghost" onclick={onclose}>Cancel</button>
         <button class="btn primary" onclick={save} disabled={saving || !!glError}><Save size={16} aria-hidden="true" /> {saving ? "Saving…" : "Save frame"}</button>
@@ -372,7 +372,7 @@
 </Modal>
 
 <style>
-  .blocking { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1rem; height: min(78vh, 52rem); }
+  .blocking { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1rem; height: min(calc(100vh - 15rem), 52rem); min-height: 26rem; }
   .shot-col { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.7rem; min-width: 0; min-height: 0; }
   .view { position: relative; display: grid; place-items: center; min-height: 0; background: #1d1d1f; border-radius: var(--radius-sm); overflow: hidden; }
   .view canvas { display: block; }

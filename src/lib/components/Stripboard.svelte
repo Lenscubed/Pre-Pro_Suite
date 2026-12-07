@@ -300,7 +300,8 @@
   .pool { position: sticky; top: 1rem; max-height: calc(var(--pane-h, 100vh) - 2rem); overflow: auto; padding: 0.9rem; }
   .days { display: grid; gap: 1rem; }
   .day { padding: 0.9rem; display: grid; gap: 0.5rem; }
-  .day header { display: flex; align-items: center; gap: 0.5rem; }
+  .day header { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .day header h3, .day header > .small { white-space: nowrap; }
   .day.unit2 { border-left: 4px solid #0090ff; background: color-mix(in srgb, #0090ff 4%, var(--surface)); }
   :global(.select.unit) { width: auto; padding: 0.2rem 0.4rem; font-size: 0.85rem; }
   .day h3, .pool h3 { font-size: 1rem; }
