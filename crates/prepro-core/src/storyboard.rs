@@ -21,6 +21,8 @@ use crate::workspace::Workspace;
 
 const FRAMES: &str = "frames";
 pub const CAPTION_MAX: usize = 300;
+/// A blocking setup is a short list of things and a camera; this is plenty.
+pub const STAGE_MAX: usize = 256 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Frame {
@@ -36,6 +38,10 @@ pub struct Frame {
     pub caption: String,
     /// The picture is on this computer (it may still be copying).
     pub available: bool,
+    /// Set up on the 3D blocking stage: the placed people, props, and
+    /// camera as JSON, so it can be opened there again. Empty otherwise.
+    #[serde(default)]
+    pub stage: String,
 }
 
 fn picture(bytes: &[u8]) -> Result<&'static str> {
@@ -81,6 +87,7 @@ impl Workspace {
                         mime: get(&f, "mime"),
                         drawn: get(&f, "drawn") == "yes",
                         caption: get(&f, "caption"),
+                        stage: get(&f, "stage"),
                     },
                 ))
             })
@@ -150,8 +157,27 @@ impl Workspace {
                 ("blob", &Some(blob)),
                 ("mime", &Some(mime.to_owned())),
                 ("drawn", &Some(if drawn { "yes" } else { "" }.to_owned())),
+                // A new picture no longer matches an old blocking setup.
+                ("stage", &Some(String::new())),
             ],
         );
+        self.persist_catalog()?;
+        Ok(self.frames(Some(frame.shot)))
+    }
+
+    /// Keeps the 3D blocking setup a frame was made from, so it can be
+    /// opened and changed later. `stage` is the app's own JSON; "" clears it.
+    pub fn set_frame_stage(&mut self, id: Uuid, stage: &str) -> Result<Vec<Frame>> {
+        let frame = self.frame(id)?;
+        if stage.len() > STAGE_MAX {
+            return Err(Error::Invalid("that blocking setup is too big".into()));
+        }
+        if !stage.is_empty() && !matches!(serde_json::from_str::<serde_json::Value>(stage), Ok(serde_json::Value::Object(_))) {
+            return Err(Error::Invalid("that blocking setup couldn't be read".into()));
+        }
+        let doc = self.catalog.doc();
+        let map = doc.get_or_insert_map(FRAMES);
+        write(doc, &map, &id.to_string(), &[("stage", &Some(stage.to_owned()))]);
         self.persist_catalog()?;
         Ok(self.frames(Some(frame.shot)))
     }
@@ -251,6 +277,10 @@ mod tests {
 
         let moved = ws.move_frame(b, 0).unwrap();
         assert_eq!(moved.iter().map(|f| f.id).collect::<Vec<_>>(), [b, a]);
+        let staged = ws.set_frame_stage(a, r#"{"v":1,"things":[]}"#).unwrap();
+        assert_eq!(staged[1].stage, r#"{"v":1,"things":[]}"#);
+        assert!(ws.set_frame_stage(a, "not json").is_err());
+        assert!(ws.set_frame_stage(a, "[1]").is_err());
         let captioned = ws.set_frame_caption(a, " Mara turns. ").unwrap();
         assert_eq!(captioned[1].caption, "Mara turns.");
         assert!(

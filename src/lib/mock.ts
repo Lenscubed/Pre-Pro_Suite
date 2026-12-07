@@ -230,7 +230,7 @@ function frameList(shot: string | null): Frame[] {
   return Object.entries(p.frames)
     .filter(([, f]) => f.blob && (shot === null || f.shot === shot))
     .sort(([a, x], [b, y]) => x.shot.localeCompare(y.shot) || Number(x.pos) - Number(y.pos) || a.localeCompare(b))
-    .map(([id, f]) => ({ id, shot: f.shot, blob: f.blob, mime: f.mime, drawn: f.drawn === "yes", caption: f.caption ?? "", available: f.blob in p.blobs }));
+    .map(([id, f]) => ({ id, shot: f.shot, blob: f.blob, mime: f.mime, drawn: f.drawn === "yes", caption: f.caption ?? "", available: f.blob in p.blobs, stage: f.stage ?? "" }));
 }
 
 function frameRecord(id: string): Record<string, string> {
@@ -1570,7 +1570,7 @@ export const mock = {
   },
   replace_frame({ id, data, drawn }: { id: string; data: string; drawn: boolean }): Frame[] {
     const f = frameRecord(id);
-    Object.assign(f, mockPicture(data), { drawn: drawn ? "yes" : "" });
+    Object.assign(f, mockPicture(data), { drawn: drawn ? "yes" : "", stage: "" });
     return frameList(f.shot);
   },
   set_frame_caption({ id, caption }: { id: string; caption: string }): Frame[] {
@@ -1578,6 +1578,21 @@ export const mock = {
     const c = caption.trim();
     if ([...c].length > 300) throw new Error("keep the caption short (300 characters at most)");
     f.caption = c;
+    return frameList(f.shot);
+  },
+  set_frame_stage({ id, stage }: { id: string; stage: string }): Frame[] {
+    const f = frameRecord(id);
+    if (stage.length > 256 * 1024) throw new Error("that blocking setup is too big");
+    if (stage) {
+      let v: unknown;
+      try {
+        v = JSON.parse(stage);
+      } catch {
+        v = null;
+      }
+      if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("that blocking setup couldn't be read");
+    }
+    f.stage = stage;
     return frameList(f.shot);
   },
   move_frame({ id, index }: { id: string; index: number }): Frame[] {

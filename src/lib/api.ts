@@ -211,6 +211,7 @@ export const api = {
   addFrame: (shot: string, data: string, drawn: boolean) => call<Frame[]>("add_frame", { shot, data, drawn }),
   replaceFrame: (id: string, data: string, drawn: boolean) => call<Frame[]>("replace_frame", { id, data, drawn }),
   setFrameCaption: (id: string, caption: string) => call<Frame[]>("set_frame_caption", { id, caption }),
+  setFrameStage: (id: string, stage: string) => call<Frame[]>("set_frame_stage", { id, stage }),
   moveFrame: (id: string, index: number) => call<Frame[]>("move_frame", { id, index }),
   removeFrame: (id: string) => call<Frame[]>("remove_frame", { id }),
   exportStoryboardPdf: (path: string, paper: Paper) => call<void>("export_storyboard_pdf", { path, paper }),

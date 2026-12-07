@@ -382,6 +382,8 @@ export interface Frame {
   drawn: boolean;
   caption: string;
   available: boolean;
+  /** The 3D blocking setup it was made from (blocking.ts Stage as JSON), or "". */
+  stage: string;
 }
 
 /** The optional tagging model's state (src-tauri tagging.rs). */

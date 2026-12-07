@@ -6,7 +6,7 @@
   // frame. Draw it here or add a picture (a sketch, a photo, a phone snap of
   // a paper drawing). Every frame belongs to a shot on the shot list; the app
   // never draws or suggests one.
-  import { Brush, ImagePlus, Pencil, Trash2, ChevronLeft, ChevronRight, Clapperboard } from "@lucide/svelte";
+  import { Brush, ImagePlus, Pencil, Trash2, ChevronLeft, ChevronRight, Clapperboard, Box } from "@lucide/svelte";
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import { pictureUrl, shrink } from "$lib/pictures.svelte";
@@ -29,6 +29,31 @@
   let picking: { shot: string } | { frame: string } | null = null;
   let drawing = $state<{ shot: Shot; frame?: Frame; start?: string | null } | null>(null);
   let confirmDelete = $state<Frame | null>(null);
+  /** The 3D blocking stage, open for a shot (and the frame it remakes). */
+  let blocking = $state<{ shot: Shot; frame?: Frame; cast: string[] } | null>(null);
+  // three.js is big, so it loads the first time someone opens the stage.
+  const Blocking = $derived(blocking ? import("./Blocking.svelte").then((m) => m.default) : null);
+
+  async function saveBlocking(png: string, stage: string, fill: { lens: string; size: string; angle: string } | null) {
+    if (!blocking) return;
+    const { shot, frame } = blocking;
+    try {
+      let id = frame?.id;
+      if (frame) await api.replaceFrame(frame.id, png, false);
+      else {
+        const before = new Set(framesOf(shot.id).map((f) => f.id));
+        id = (await api.addFrame(shot.id, png, false)).find((f) => !before.has(f.id))?.id;
+      }
+      if (id) await run(api.setFrameStage(id, stage), shot.id);
+      if (fill) {
+        const patch = { lens: fill.lens, angle: fill.angle, ...(fill.size ? { size: fill.size } : {}) };
+        list = await api.updateShot(shot.id, patch);
+      }
+      if (!error) blocking = null;
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
 
   async function load() {
     try {
@@ -139,7 +164,9 @@
                   <div class="actions">
                     <button class="btn icon-only" disabled={i === 0} onclick={() => run(api.moveFrame(f.id, i - 1), shot.id)} title="Move earlier" aria-label="Move frame earlier"><ChevronLeft size={15} /></button>
                     <button class="btn icon-only" disabled={i === mine.length - 1} onclick={() => run(api.moveFrame(f.id, i + 1), shot.id)} title="Move later" aria-label="Move frame later"><ChevronRight size={15} /></button>
-                    {#if f.drawn}
+                    {#if f.stage}
+                      <button class="btn icon-only" onclick={() => (blocking = { shot, frame: f, cast: s.scene.cast })} title="Change the 3D blocking" aria-label="Edit 3D blocking"><Box size={15} /></button>
+                    {:else if f.drawn}
                       <button class="btn icon-only" onclick={() => (drawing = { shot, frame: f, start: urls[f.blob] ?? null })} title="Keep drawing" aria-label="Edit drawing"><Pencil size={15} /></button>
                     {:else}
                       <button class="btn icon-only" onclick={() => pick({ frame: f.id })} title="Use another picture" aria-label="Replace picture"><ImagePlus size={15} /></button>
@@ -152,6 +179,7 @@
             <div class="add" class:alone={mine.length === 0}>
               <button class="btn" onclick={() => (drawing = { shot })}><Brush size={16} aria-hidden="true" /> Draw</button>
               <button class="btn" onclick={() => pick({ shot: shot.id })}><ImagePlus size={16} aria-hidden="true" /> Add picture</button>
+              <button class="btn" onclick={() => (blocking = { shot, cast: s.scene.cast })} title="Place people and props in 3D and frame the shot"><Box size={16} aria-hidden="true" /> Block in 3D</button>
             </div>
           </div>
         </div>
@@ -162,6 +190,13 @@
 
 {#if drawing}
   <SketchPad title="Shot {drawing.shot.number}" start={drawing.start ?? null} onsave={saveDrawing} onclose={() => (drawing = null)} />
+{/if}
+
+{#if blocking && Blocking}
+  {#await Blocking then B}
+    <B title="Shot {blocking.shot.number}: 3D Blocking" shotNumber={blocking.shot.number} start={blocking.frame?.stage ?? ""} cast={blocking.cast}
+      onsave={saveBlocking} onclose={() => (blocking = null)} />
+  {/await}
 {/if}
 
 {#if confirmDelete}

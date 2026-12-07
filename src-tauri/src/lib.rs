@@ -1092,6 +1092,16 @@ fn set_frame_caption(
 }
 
 #[tauri::command]
+fn set_frame_stage(
+    state: State<AppState>,
+    id: String,
+    stage: String,
+) -> CmdResult<Vec<prepro_core::Frame>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.set_frame_stage(id, &stage))
+}
+
+#[tauri::command]
 fn move_frame(
     state: State<AppState>,
     id: String,
@@ -1564,6 +1574,7 @@ pub fn run() {
             add_frame,
             replace_frame,
             set_frame_caption,
+            set_frame_stage,
             move_frame,
             remove_frame,
             export_storyboard_pdf,
