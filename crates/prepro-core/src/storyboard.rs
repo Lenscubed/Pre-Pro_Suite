@@ -172,12 +172,24 @@ impl Workspace {
         if stage.len() > STAGE_MAX {
             return Err(Error::Invalid("that blocking setup is too big".into()));
         }
-        if !stage.is_empty() && !matches!(serde_json::from_str::<serde_json::Value>(stage), Ok(serde_json::Value::Object(_))) {
-            return Err(Error::Invalid("that blocking setup couldn't be read".into()));
+        if !stage.is_empty()
+            && !matches!(
+                serde_json::from_str::<serde_json::Value>(stage),
+                Ok(serde_json::Value::Object(_))
+            )
+        {
+            return Err(Error::Invalid(
+                "that blocking setup couldn't be read".into(),
+            ));
         }
         let doc = self.catalog.doc();
         let map = doc.get_or_insert_map(FRAMES);
-        write(doc, &map, &id.to_string(), &[("stage", &Some(stage.to_owned()))]);
+        write(
+            doc,
+            &map,
+            &id.to_string(),
+            &[("stage", &Some(stage.to_owned()))],
+        );
         self.persist_catalog()?;
         Ok(self.frames(Some(frame.shot)))
     }

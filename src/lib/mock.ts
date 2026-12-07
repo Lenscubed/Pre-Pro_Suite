@@ -12,6 +12,7 @@ import { PRO_FEATURES } from "./pro";
 import { doodCodes, WORK_CODES } from "./dood";
 import { rowTotal } from "./money";
 import { castText, DEFAULT_RULES, scheduleWarnings } from "./rest";
+import { penaltiesOf } from "./mealPenalties";
 import { accessForRole } from "./roles";
 import { compareEpisodes, dayLabel, sceneNum } from "./strips";
 import type {
@@ -25,6 +26,9 @@ import type {
   TaggingResult,
   Frame,
   ReviewStat,
+  ExhibitG,
+  ActorTimes,
+  ActorTimesPatch,
   KeyContact,
   ProductionInfo,
   ProductionInfoPatch,
@@ -126,6 +130,8 @@ interface MockProject {
   opened: Record<string, Opened>;
   /** Daily report fields by day id, like the core's "reports" map. */
   reports: Record<string, Record<string, string>>;
+  /** Actor time sheet fields by day id, like the core's "exhibit_g" map. */
+  exhibit?: Record<string, Record<string, string>>;
   scheduleName: string;
   /** Shots by id (fields incl. sid) and their order per scene, like the core. */
   shots: Record<string, Record<string, string>>;
@@ -522,6 +528,31 @@ function dailyReport(day: string): DailyReport {
       return { element: c.element, character: c.character, actor: c.actor, called: castText(sheet, c), arrived: f(`${k}:arrived`), wrapped: f(`${k}:wrapped`) };
     }),
     delays: f("delays"), incidents: f("incidents"), notes: f("notes"),
+  };
+}
+
+const TIME_FIELDS = ["makeup_in", "on_set", "meal1_out", "meal1_in", "meal2_out", "meal2_in", "dismissed", "makeup_out", "stunt", "outfits"] as const;
+
+function exhibitG(day: string): ExhibitG {
+  const sheet = callSheet(day);
+  const fields = (need().exhibit ??= {})[day] ?? {};
+  const dood = dayOutOfDays();
+  const col = dood.days.findIndex((d) => d.id === day);
+  const rows: ActorTimes[] = sheet.cast.map((c) => {
+    const k = `cast:${c.element ?? c.character.toUpperCase()}`;
+    const row = dood.rows.find((r) => (r.element && c.element ? r.element === c.element : r.character.toUpperCase() === c.character.toUpperCase()));
+    const r = {
+      element: c.element, number: c.number, character: c.character, actor: c.actor,
+      status: (col >= 0 ? row?.cells[col] : "") ?? "", called: castText(sheet, c),
+      ...Object.fromEntries(TIME_FIELDS.map((f) => [f, fields[`${k}:${f}`] ?? ""])),
+      penalties: null,
+    } as ActorTimes;
+    r.penalties = penaltiesOf(r);
+    return r;
+  });
+  return {
+    day, day_number: sheet.day_number, day_count: sheet.day_count, second_unit: sheet.second_unit, date: sheet.date, production: sheet.production,
+    rows, penalties: rows.reduce((n, r) => n + (r.penalties ?? 0), 0),
   };
 }
 
@@ -1510,6 +1541,18 @@ export const mock = {
     throw new Error("saving a PDF needs the desktop app");
   },
   daily_report: ({ day }: { day: string }): DailyReport => dailyReport(day),
+  exhibit_g: ({ day }: { day: string }): ExhibitG => exhibitG(day),
+  set_actor_times({ day, element, character, patch }: { day: string; element: string | null; character: string; patch: ActorTimesPatch }): ExhibitG {
+    if (!need().days.some((d) => d.id === day)) throw new Error(`no shoot day with id ${day}`);
+    const k = `cast:${element ?? character.toUpperCase()}`;
+    const keyed: Record<string, string> = {};
+    for (const f of TIME_FIELDS) if (typeof patch[f] === "string") keyed[`${k}:${f}`] = patch[f]!;
+    writeRecord((need().exhibit ??= {}), day, keyed);
+    return exhibitG(day);
+  },
+  export_exhibit_g_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
+  },
   update_daily_report: ({ day, patch }: { day: string; patch: DailyReportPatch }): DailyReport => changeReport(day, patch),
   set_report_scene: ({ day, sid, status }: { day: string; sid: string; status: SceneStatus }): DailyReport =>
     changeReport(day, { [`scene:${sid}`]: status === "unknown" ? "" : status }),

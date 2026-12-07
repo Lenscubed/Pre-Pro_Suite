@@ -851,3 +851,40 @@ export interface ReviewStat {
   changed: number;
   rejected: number;
 }
+
+/** One performer's times on an actor time sheet (core exhibit_g.rs). */
+export interface ActorTimes {
+  element: string | null;
+  number: number | null;
+  character: string;
+  actor: string;
+  /** From the day out of days: "SW", "W", "WF", "SWF", "PW", "PWF", or "H". */
+  status: string;
+  /** Planned, from the call sheet. */
+  called: string;
+  makeup_in: string;
+  on_set: string;
+  meal1_out: string;
+  meal1_in: string;
+  meal2_out: string;
+  meal2_in: string;
+  dismissed: string;
+  makeup_out: string;
+  stunt: string;
+  outfits: string;
+  /** Meal penalties from the typed times; null until there's a start time. */
+  penalties: number | null;
+}
+
+export interface ExhibitG {
+  day: string;
+  day_number: number;
+  day_count: number;
+  second_unit: boolean;
+  date: string;
+  production: string;
+  rows: ActorTimes[];
+  penalties: number;
+}
+
+export type ActorTimesPatch = Partial<Pick<ActorTimes, "makeup_in" | "on_set" | "meal1_out" | "meal1_in" | "meal2_out" | "meal2_in" | "dismissed" | "makeup_out" | "stunt" | "outfits">>;

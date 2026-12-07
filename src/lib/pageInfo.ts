@@ -71,6 +71,13 @@ export const PAGE_INFO: Record<string, PageInfoText> = {
       "Click an empty or hold day to mark travel, a hold, or a drop (releasing someone between work days instead of paying them to wait).",
     ],
   },
+  exhibit_g: {
+    title: "What is an actor time sheet?",
+    html: [
+      "Union shoots (SAG-AFTRA's Exhibit G) need a record of each actor's day: when they came in, their meal breaks, and when they were let go. Each actor signs it.",
+      "Who works and their call come from the call sheet; start, work, and finish come from the day out of days. Type the actual times as the day goes. Late meals are counted as meal penalties.",
+    ],
+  },
   daily_report: {
     title: "What is a production report?",
     html: [

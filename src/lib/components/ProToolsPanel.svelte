@@ -3,7 +3,7 @@
   // Saved in the project, so everyone it syncs with gets the same tools.
   // (In code these are still called "pro" tools.)
   import {
-    CalendarDays, Camera, ClipboardCheck, DollarSign, FileClock, GitBranch, Image, MapPinned, Moon,
+    CalendarDays, Camera, ClipboardCheck, DollarSign, FileClock, GitBranch, Image, MapPinned, Moon, Timer,
     SlidersHorizontal, Stamp, Tv, Users,
   } from "@lucide/svelte";
   import { api, errorText } from "$lib/api";
@@ -31,7 +31,7 @@
   const ICONS = {
     day_out_of_days: CalendarDays, revisions: FileClock, watermarks: Stamp, costs: DollarSign,
     rest_warnings: Moon, schedule_versions: GitBranch, second_unit: Users,
-    daily_report: ClipboardCheck, reference_images: Image, location_packets: MapPinned, tv_episodes: Tv,
+    daily_report: ClipboardCheck, union_paperwork: Timer, reference_images: Image, location_packets: MapPinned, tv_episodes: Tv,
   } as Record<string, typeof Camera>;
 
   let error = $state("");

@@ -962,6 +962,40 @@ fn export_daily_report_pdf(
 }
 
 #[tauri::command]
+fn exhibit_g(state: State<AppState>, day: String) -> CmdResult<prepro_core::ExhibitG> {
+    let day = parse_id(&day)?;
+    with_ws(&state, |ws| ws.exhibit_g(day))
+}
+
+#[tauri::command]
+fn set_actor_times(
+    state: State<AppState>,
+    day: String,
+    element: Option<String>,
+    character: String,
+    patch: prepro_core::ActorTimesPatch,
+) -> CmdResult<prepro_core::ExhibitG> {
+    let day = parse_id(&day)?;
+    let element = element.as_deref().map(parse_id).transpose()?;
+    with_ws(&state, |ws| {
+        ws.set_actor_times(day, element, &character, &patch)
+    })
+}
+
+#[tauri::command]
+fn export_exhibit_g_pdf(
+    state: State<AppState>,
+    day: String,
+    path: String,
+    paper: Paper,
+) -> CmdResult<()> {
+    let day = parse_id(&day)?;
+    let sheet = with_ws(&state, |ws| ws.exhibit_g(day))?;
+    let pdf = marked(&state, || prepro_pdf::exhibit_g(&sheet, paper))?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
 fn reference_images(
     state: State<AppState>,
     target: Option<String>,
@@ -1568,6 +1602,9 @@ pub fn run() {
             set_report_scene,
             set_report_cast,
             export_daily_report_pdf,
+            exhibit_g,
+            set_actor_times,
+            export_exhibit_g_pdf,
             reference_images,
             store_managed,
             tagging::tagging_model_status,

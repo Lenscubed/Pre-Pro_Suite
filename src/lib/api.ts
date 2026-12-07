@@ -12,6 +12,8 @@ import type {
   TaggingResult,
   Frame,
   ReviewStat,
+  ExhibitG,
+  ActorTimesPatch,
   ProductionInfo,
   ProductionInfoPatch,
   RestRules,
@@ -200,6 +202,10 @@ export const api = {
   setReportScene: (day: string, sid: string, status: SceneStatus) => call<DailyReport>("set_report_scene", { day, sid, status }),
   setReportCast: (day: string, element: string | null, character: string, arrived: string | null, wrapped: string | null) =>
     call<DailyReport>("set_report_cast", { day, element, character, arrived, wrapped }),
+  exhibitG: (day: string) => call<ExhibitG>("exhibit_g", { day }),
+  setActorTimes: (day: string, element: string | null, character: string, patch: ActorTimesPatch) =>
+    call<ExhibitG>("set_actor_times", { day, element, character, patch }),
+  exportExhibitGPdf: (day: string, path: string, paper: Paper) => call<void>("export_exhibit_g_pdf", { day, path, paper }),
   exportDailyReportPdf: (day: string, path: string, paper: Paper) => call<void>("export_daily_report_pdf", { day, path, paper }),
   referenceImages: (target: string | null) => call<RefImage[]>("reference_images", { target }),
   referenceImageCounts: () => call<Record<string, number>>("reference_image_counts"),

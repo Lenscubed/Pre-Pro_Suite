@@ -3,7 +3,7 @@
 
 import {
   CalendarDays, ClipboardCheck, ClipboardList, Clapperboard, FileText, LayoutList, ListChecks, Megaphone,
-  PanelsTopLeft, Users, Wrench,
+  PanelsTopLeft, Timer, Users, Wrench,
 } from "@lucide/svelte";
 import { PAPERWORK, type PaperworkCard } from "./paperwork";
 import { contrast, INK_DARK, INK_LIGHT, parseHex, textOn } from "./color";
@@ -11,7 +11,7 @@ import { contrast, INK_DARK, INK_LIGHT, parseHex, textOn } from "./color";
 export const SECTION_ICONS = {
   script: FileText, breakdown: ClipboardList, departments: ListChecks, stripboard: LayoutList,
   shot_list: Clapperboard, equipment: Wrench, call_sheets: Megaphone, people: Users,
-  day_out_of_days: CalendarDays, daily_report: ClipboardCheck, storyboards: PanelsTopLeft,
+  day_out_of_days: CalendarDays, daily_report: ClipboardCheck, storyboards: PanelsTopLeft, exhibit_g: Timer,
 } as Record<string, typeof FileText>;
 
 /** The Home card for a page, by page name (`department` is a department list). */

@@ -24,6 +24,7 @@ export const PAPERWORK: PaperworkCard[] = [
   { key: "people", title: "Cast, Crew, and Locations", explains: "Actors, crew contacts, and the real places you film, for call sheets.", accent: "#ffc53d", phase: 2, ready: true },
   { key: "day_out_of_days", title: "Day Out of Days", explains: "Which shoot days each actor works, travels, or is on hold. Fills in from the stripboard.", accent: "#d6409f", phase: 4, ready: true, pro: "day_out_of_days" },
   { key: "daily_report", title: "Production Reports", explains: "The end-of-day record of each shoot day: what got shot, actual times, delays, and notes.", accent: "#12a594", phase: 5, ready: true, pro: "daily_report" },
+  { key: "exhibit_g", title: "Actor Time Sheets", explains: "Each actor's real times on a shoot day, meal breaks, and meal penalties, for union shoots.", accent: "#8e4ec6", phase: 6, ready: true, pro: "union_paperwork" },
   { key: "storyboards", title: "Storyboards", explains: "Drawings or photos for each shot, linked to the shot list.", accent: "#e93d82", phase: 4, ready: true },
 ];
 

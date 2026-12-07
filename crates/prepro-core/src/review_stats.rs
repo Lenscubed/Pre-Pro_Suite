@@ -39,10 +39,14 @@ impl Workspace {
             let Ok(doc) = self.script(id) else { continue };
             // Read-only, so it is safe while a caller holds a transaction.
             let txn = doc.transact();
-            let Some(map) = txn.get_map(REVIEW_STATS) else { continue };
+            let Some(map) = txn.get_map(REVIEW_STATS) else {
+                continue;
+            };
             for (key, v) in map.iter(&txn) {
                 let mut parts = key.splitn(3, '|');
-                let (Some(source), Some(category), Some(outcome)) = (parts.next(), parts.next(), parts.next()) else {
+                let (Some(source), Some(category), Some(outcome)) =
+                    (parts.next(), parts.next(), parts.next())
+                else {
                     continue;
                 };
                 if !matches!(source, "words" | "model") {
@@ -76,8 +80,16 @@ mod tests {
     fn counts_add_up_across_scripts() {
         let dir = tempfile::tempdir().unwrap();
         let mut ws = Workspace::create(dir.path().join("p"), "Night").unwrap();
-        let a = ws.import_script("INT. KITCHEN - NIGHT\n\nMara waits.\n", "One").unwrap().document.id;
-        let b = ws.import_script("INT. BUS - NIGHT\n\nRain.\n", "Two").unwrap().document.id;
+        let a = ws
+            .import_script("INT. KITCHEN - NIGHT\n\nMara waits.\n", "One")
+            .unwrap()
+            .document
+            .id;
+        let b = ws
+            .import_script("INT. BUS - NIGHT\n\nRain.\n", "Two")
+            .unwrap()
+            .document
+            .id;
         for (id, n) in [(a, 2.0), (b, 3.0)] {
             let doc = ws.script(id).unwrap();
             let map = doc.get_or_insert_map(REVIEW_STATS);
@@ -90,8 +102,18 @@ mod tests {
         assert_eq!(
             stats,
             vec![
-                ReviewStat { category: "props".into(), source: "model".into(), rejected: 2, ..Default::default() },
-                ReviewStat { category: "props".into(), source: "words".into(), accepted: 5, ..Default::default() },
+                ReviewStat {
+                    category: "props".into(),
+                    source: "model".into(),
+                    rejected: 2,
+                    ..Default::default()
+                },
+                ReviewStat {
+                    category: "props".into(),
+                    source: "words".into(),
+                    accepted: 5,
+                    ..Default::default()
+                },
             ]
         );
     }

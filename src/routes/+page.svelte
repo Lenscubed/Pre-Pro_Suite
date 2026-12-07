@@ -4,6 +4,7 @@
   import Home, { type Nav } from "$lib/components/Home.svelte";
   import DayOutOfDays from "$lib/components/DayOutOfDays.svelte";
   import DailyReports from "$lib/components/DailyReports.svelte";
+  import ActorTimes from "$lib/components/ActorTimes.svelte";
   import Equipment from "$lib/components/Equipment.svelte";
   import ShotList from "$lib/components/ShotList.svelte";
   import Storyboards from "$lib/components/Storyboards.svelte";
@@ -55,7 +56,7 @@
     script: "Script", breakdown: "Breakdown", department: "Department Lists", stripboard: "Stripboard",
     people: "Cast, Crew, and Locations", call_sheets: "Call Sheets", shot_list: "Shot List",
     storyboards: "Storyboards", equipment: "Equipment", day_out_of_days: "Day Out of Days",
-    daily_report: "Production Reports",
+    daily_report: "Production Reports", exhibit_g: "Actor Time Sheets",
   };
   // Ctrl (Cmd on a Mac) held on the last click or key opens a page in the other pane.
   let besideAt = 0;
@@ -283,6 +284,8 @@
     <Stripboard onback={() => goBack(i)} />
   {:else if nav?.kind === "daily_report"}
     <DailyReports readOnly={summary.read_only.includes("stripboard")} onback={() => goBack(i)} onstripboard={() => follow({ kind: "stripboard" }, i)} />
+  {:else if nav?.kind === "exhibit_g"}
+    <ActorTimes readOnly={summary.read_only_areas.includes("call_sheets")} onback={() => goBack(i)} onstripboard={() => follow({ kind: "stripboard" }, i)} />
   {:else if nav?.kind === "day_out_of_days"}
     <DayOutOfDays readOnly={summary.read_only.includes("stripboard")} onback={() => goBack(i)} onstripboard={() => follow({ kind: "stripboard" }, i)} />
   {:else if nav?.kind === "department"}

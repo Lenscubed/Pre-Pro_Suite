@@ -9,8 +9,8 @@ use std::sync::LazyLock;
 
 use prepro_core::{
     Board, BoardStrip, CallSheet, CastMember, CategoryStyle, ContactSheet, DailyReport,
-    DayOutOfDays, DepartmentItem, EquipmentItem, Frame, LocationPacket, Scene, SceneShots,
-    SceneStatus, SceneStrip, TagStatus, fountain::ElementKind,
+    DayOutOfDays, DepartmentItem, EquipmentItem, ExhibitG, Frame, LocationPacket, Scene,
+    SceneShots, SceneStatus, SceneStrip, TagStatus, fountain::ElementKind,
 };
 use serde::Serialize;
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
@@ -233,6 +233,24 @@ pub fn schedule(
         "cast_key": key,
     });
     render(include_str!("../templates/schedule.typ"), &data)
+}
+
+/// An actor time sheet (Exhibit G style) for one shoot day, landscape.
+pub fn exhibit_g(sheet: &ExhibitG, paper: Paper) -> Result<Vec<u8>> {
+    let data = serde_json::json!({
+        "paper": paper,
+        "production": sheet.production,
+        "day_label": format!(
+            "{} {} of {}",
+            if sheet.second_unit { "2nd unit day" } else { "Day" },
+            sheet.day_number,
+            sheet.day_count
+        ),
+        "date": sheet.date,
+        "rows": sheet.rows,
+        "penalties": sheet.penalties,
+    });
+    render(include_str!("../templates/exhibit_g.typ"), &data)
 }
 
 /// A daily production report.
@@ -1430,6 +1448,7 @@ mod tests {
             drawn: true,
             caption: caption.into(),
             available: true,
+            stage: String::new(),
         };
         let frames = [frame("Mara turns"), frame("")];
         let pdf = storyboard(
@@ -1582,6 +1601,34 @@ mod tests {
                 .unwrap()
                 .starts_with(b"%PDF")
         );
+    }
+
+    #[test]
+    fn renders_exhibit_g() {
+        let sheet = prepro_core::ExhibitG {
+            day: Uuid::new_v4(),
+            day_number: 2,
+            day_count: 5,
+            second_unit: false,
+            date: "2027-01-05".into(),
+            production: "Night Shift".into(),
+            rows: vec![prepro_core::ActorTimes {
+                number: Some(1),
+                character: "MARA".into(),
+                actor: "Ana Ruiz".into(),
+                status: "SW".into(),
+                called: "6:30 AM".into(),
+                makeup_in: "6:30 AM".into(),
+                meal1_out: "1:15 PM".into(),
+                meal1_in: "1:45 PM".into(),
+                penalties: Some(2),
+                ..Default::default()
+            }],
+            penalties: 2,
+        };
+        let pdf = exhibit_g(&sheet, Paper::UsLetter).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("exhibit_g.pdf", &pdf);
     }
 
     #[test]

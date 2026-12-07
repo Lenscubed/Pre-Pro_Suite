@@ -101,7 +101,7 @@ impl Area {
                 _ => Area::Breakdown,
             },
             DocumentKind::Stripboard => match root {
-                "calls" | "published" | "reports" => Area::CallSheets,
+                "calls" | "published" | "reports" | "exhibit_g" => Area::CallSheets,
                 "opened" => return None,
                 _ => Area::Schedule,
             },
