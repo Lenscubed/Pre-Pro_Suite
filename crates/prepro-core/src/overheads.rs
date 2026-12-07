@@ -170,10 +170,8 @@ impl Workspace {
                 .find(|x| x.role.eq_ignore_ascii_case(r))
                 .map(|x| x.department.as_str())
                 .unwrap_or("");
-            match gear_departments(dept) {
-                None => return None,
-                Some(d) => out.extend(d.iter().map(|x| (*x).to_owned())),
-            }
+            let d = gear_departments(dept)?;
+            out.extend(d.iter().map(|x| (*x).to_owned()));
         }
         out.dedup();
         Some(out)
