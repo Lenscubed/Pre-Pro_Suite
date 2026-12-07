@@ -582,8 +582,11 @@ pub fn script_pages(
                 }
                 // Shots of one scene sit side by side; the columns repeat after 12.
                 let col = p.shots[..k].iter().filter(|s| s.sid == shot.sid).count();
+                let (svg, w) = text_svg(&shot.number, 7.0, if starts { "#c2185b" } else { "#969696" });
                 shots.push(serde_json::json!({
                     "shot": shot.number,
+                    "svg": svg,
+                    "w": w,
                     "x": 4.9 + (col % 12) as f64 * 0.22,
                     "from": from,
                     "to": to,
@@ -936,9 +939,9 @@ fn watermark_preamble(width_pt: f64) -> String {
     )
 }
 
-/// The name drawn as glyph outlines in bold Atkinson Hyperlegible, as an SVG,
-/// and its width in points at 44 pt.
-fn watermark_svg(name: &str) -> (String, f64) {
+/// Draws `text` as glyph outlines in an SVG, so PDF viewers can't select or
+/// copy it. Returns the SVG and its width in points at `size_pt`.
+fn text_svg(text: &str, size_pt: f64, fill: &str) -> (String, f64) {
     struct Path(String);
     impl ttf_parser::OutlineBuilder for Path {
         fn move_to(&mut self, x: f32, y: f32) {
@@ -963,7 +966,7 @@ fn watermark_svg(name: &str) -> (String, f64) {
     let (ascent, descent) = (f64::from(face.ascender()), f64::from(face.descender()));
     let mut x = 0.0f64;
     let mut paths = String::new();
-    for c in name.chars() {
+    for c in text.chars() {
         let Some(g) = face.glyph_index(c).or_else(|| face.glyph_index('?')) else {
             continue;
         };
@@ -978,11 +981,11 @@ fn watermark_svg(name: &str) -> (String, f64) {
     }
     let width = x.max(1.0);
     let svg = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 {} {width} {}\"><g fill=\"#dedede\">{paths}</g></svg>",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 {} {width} {}\"><g fill=\"{fill}\">{paths}</g></svg>",
         -ascent,
         ascent - descent
     );
-    (svg, width / em * 44.0)
+    (svg, width / em * size_pt)
 }
 
 fn render(template: &str, data: &serde_json::Value) -> Result<Vec<u8>> {
@@ -998,7 +1001,7 @@ fn render_with(
     let mut files = files;
     let main = match mark {
         Some(m) => {
-            let (svg, width) = watermark_svg(&m);
+            let (svg, width) = text_svg(&m, 44.0, "#dedede");
             files.push(("/watermark.svg".into(), svg.into_bytes()));
             format!("{}{template}", watermark_preamble(width))
         }

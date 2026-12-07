@@ -61,7 +61,7 @@
         place(top + left, line(start: (x, a), end: (x, b), stroke: 1.2pt + ink))
       }
     }
-    place(top + left, dx: x - 0.2in, dy: y0 - 10pt, box(width: 0.4in, align(center, text(7pt, font: "Atkinson Hyperlegible", weight: "bold", fill: if s.label { ink } else { luma(150) }, s.shot))))
+    place(top + left, dx: x - 0.2in, dy: y0 - 10pt, box(width: 0.4in, align(center, image(bytes(s.svg), format: "svg", width: s.w * 1pt))))
     if s.more {
       place(top + left, line(start: (x - 3pt, y1 - 4pt), end: (x, y1), stroke: 1.2pt + ink))
       place(top + left, line(start: (x + 3pt, y1 - 4pt), end: (x, y1), stroke: 1.2pt + ink))
