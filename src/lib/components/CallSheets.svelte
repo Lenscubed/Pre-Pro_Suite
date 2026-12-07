@@ -8,13 +8,13 @@
   // department needs are filled in from the rest of the project; people type
   // the call times, weather, and notes.
   import { remote } from "$lib/remote.svelte";
-  import { api, errorText } from "$lib/api";
+  import { api, errorText, inDesktopApp, savePackage } from "$lib/api";
   import { STRIP_KINDS, dayLabel, formatPages, sceneNum, shortDate, stripKind } from "$lib/strips";
   import type { BoardDay, CallSheet, CallTimes } from "$lib/types";
   import DatePicker from "./DatePicker.svelte";
   import Modal from "./Modal.svelte";
   import OnlineConsent from "./OnlineConsent.svelte";
-  import { CloudSun } from "@lucide/svelte";
+  import { CloudSun, Package } from "@lucide/svelte";
   import { prefs } from "$lib/prefs.svelte";
   import { deviceTimeZone, locationPosition } from "$lib/geo";
   import Cell from "./Cell.svelte";
@@ -123,6 +123,20 @@
       forecastBusy = false;
     }
   }
+
+  // "Everything for this day / production": every PDF in one zip.
+  let packStatus = $state("");
+  async function pack(day: string | null) {
+    packStatus = "Saving package…";
+    try {
+      const label = day && sheet ? dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number }) : "";
+      const r = await savePackage(day ? `Package - ${label}` : "Production package", day, prefs.paper, day ? (sheet?.date ?? "") : "");
+      packStatus = r ? `Saved ${r.count} PDFs in ${r.path.split(/[\\/]/).pop()}` : "";
+    } catch (e) {
+      packStatus = "";
+      error = errorText(e);
+    }
+  }
 </script>
 
 <div class="view">
@@ -138,7 +152,12 @@
       <Checks day={sheet.day} version={sheet} />
       <CommentButton small={false} target="day:{sheet.day}" title="{dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })} call sheet" />
       <PdfButton date={sheet.date} name={`Call sheet - ${dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })}`} title="Save this day's call sheet as a PDF to send to cast and crew"
-        write={(path, paper) => api.exportCallSheetPdf(sheet!.day, path, paper)} />
+        write={(path, paper) => api.exportCallSheetPdf(sheet!.day, path, paper)}
+        more={inDesktopApp ? [
+          { label: "Everything for this day (zip)", icon: Package, title: "Call sheet, sides, schedule, shot list, breakdowns, and lists, as separate PDFs in one zip", run: () => pack(sheet!.day) },
+          { label: "Everything for the production (zip)", icon: Package, title: "Every day's call sheet and sides, the script, and all other paperwork, in one zip", run: () => pack(null) },
+        ] : []} />
+      {#if packStatus}<span class="small" role="status">{packStatus}</span>{/if}
     {/if}
   </header>
   {#if error}<p class="error" role="alert">{error}</p>{/if}

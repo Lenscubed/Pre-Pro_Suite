@@ -4238,6 +4238,7 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-updater",
  "tokio",
+ "zip 4.6.1",
 ]
 
 [[package]]

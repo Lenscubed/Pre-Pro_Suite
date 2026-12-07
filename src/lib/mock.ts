@@ -1387,6 +1387,9 @@ export const mock = {
   export_sides_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
   },
+  export_package(): number {
+    throw new Error("saving a package needs the desktop app");
+  },
   export_published_call_sheet_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");
   },

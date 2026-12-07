@@ -17,6 +17,7 @@ use prepro_pdf::Paper;
 use tauri::State;
 
 mod lookups;
+mod package;
 mod remote;
 mod sync;
 mod tagging;
@@ -1451,6 +1452,7 @@ pub fn run() {
             create_project,
             open_project,
             open_sample,
+            package::export_package,
             close_project,
             project_summary,
             list_elements,
