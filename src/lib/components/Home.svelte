@@ -34,6 +34,7 @@
   import { prefs } from "$lib/prefs.svelte";
   import type { Access, ProductionInfo, ProjectSummary } from "$lib/types";
   import ProductionLook from "./ProductionLook.svelte";
+  import { setWallpaper } from "$lib/wallpaper.svelte";
   import Modal from "./Modal.svelte";
   import Select from "./Select.svelte";
   import { Columns2, EyeOff, FileUp, MessagesSquare } from "@lucide/svelte";
@@ -330,7 +331,7 @@
   {/if}
 
   {#if lookOpen && info}
-    <ProductionLook {info} title={s.title} readOnly={s.read_only.includes("catalog")} onchange={(n) => (info = n)} onclose={() => (lookOpen = false)} />
+    <ProductionLook {info} title={s.title} readOnly={s.read_only.includes("catalog")} onchange={(n) => { info = n; setWallpaper(n.wallpaper ?? ""); }} onclose={() => (lookOpen = false)} />
   {/if}
   {#if proOpen}
     <ProToolsPanel summary={s} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (proOpen = false)} onshow={showTool} />

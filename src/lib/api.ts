@@ -184,6 +184,7 @@ export const api = {
   updateProductionInfo: (patch: ProductionInfoPatch) => call<ProductionInfo>("update_production_info", { patch }),
   setProductionBanner: (data: string) => call<ProductionInfo>("set_production_banner", { data }),
   setProductionPhoto: (data: string) => call<ProductionInfo>("set_production_photo", { data }),
+  setProductionWallpaper: (data: string) => call<ProductionInfo>("set_production_wallpaper", { data }),
   setSynopsis: (sid: string, text: string) => call<void>("set_synopsis", { sid, text }),
   setEstimate: (sid: string, minutes: number | null) => call<void>("set_estimate", { sid, minutes }),
   exportContactsPdf: (path: string, paper: Paper) => call<void>("export_contacts_pdf", { path, paper }),

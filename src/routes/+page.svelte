@@ -35,6 +35,7 @@
   import { prefs } from "$lib/prefs.svelte";
   import { sectionCard, sectionStyle } from "$lib/sections";
   import { pointerCss } from "$lib/pointer";
+  import { setWallpaper, wallpaper } from "$lib/wallpaper.svelte";
   import { shown } from "$lib/paperwork";
   import { back, jump } from "$lib/nav.svelte";
   import QuickJump from "$lib/components/QuickJump.svelte";
@@ -149,6 +150,13 @@
       if (css) root.setProperty("--app-cursor", css);
       else root.removeProperty("--app-cursor");
     }).catch(() => root.removeProperty("--app-cursor"));
+  });
+
+  // The production's wallpaper, behind every page.
+  $effect(() => {
+    void remote.settled;
+    if (!summary) return untrack(() => setWallpaper(""));
+    untrack(() => api.productionInfo().then((i) => setWallpaper(i.wallpaper ?? ""), () => {}));
   });
 
   /** The open production was just made with New production. */
@@ -345,12 +353,23 @@
   </div>
 {/if}
 
+{#if summary && wallpaper.url}
+  <div class="wallpaper" aria-hidden="true" style:background-image="url({wallpaper.url})"></div>
+{/if}
+
 <style>
+  /* Blurred and covered with the page color, so it sets a mood without
+     getting in the way of reading. */
+  .wallpaper {
+    position: fixed; inset: -48px; z-index: -1; pointer-events: none;
+    background-size: cover; background-position: center; filter: blur(18px) saturate(1.1);
+  }
+  .wallpaper::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 74%, transparent); }
   .panes.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; padding: 0.5rem; height: 100vh; box-sizing: border-box; }
   .col { min-width: 0; }
   .panes.split .col {
     position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 0; border-radius: 14px; overflow: hidden;
-    background: var(--bg); border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg) 60%, transparent); border: 1px solid var(--border);
   }
   /* The outline sits on top of everything in the column (sticky bars included), around the tab too. */
   .panes.split .col::after {

@@ -209,6 +209,7 @@ impl Workspace {
             .chain(self.frames(None).into_iter().map(|f| f.blob))
             .chain(Some(self.production_info().banner).filter(|b| !b.is_empty()))
             .chain(Some(self.production_info().photo).filter(|b| !b.is_empty()))
+            .chain(Some(self.production_info().wallpaper).filter(|b| !b.is_empty()))
             .chain(self.avatars().into_values())
             .collect()
     }

@@ -46,6 +46,10 @@ pub struct ProductionInfo {
     /// blob hash, or empty.
     #[serde(default)]
     pub photo: String,
+    /// A picture behind Home and every page, dimmed and blurred by the app:
+    /// a blob hash, or empty.
+    #[serde(default)]
+    pub wallpaper: String,
     /// Where the shoot happens, as a time zone name ("America/Los_Angeles"),
     /// for sunrise and sunset. Filled from the computer when empty.
     #[serde(default)]
@@ -69,6 +73,9 @@ pub struct ProductionInfoPatch {
     /// Only clearing, like `banner`; photos are set with `set_production_photo`.
     #[serde(default)]
     pub photo: Option<String>,
+    /// Only clearing; wallpapers are set with `set_production_wallpaper`.
+    #[serde(default)]
+    pub wallpaper: Option<String>,
     #[serde(default)]
     pub time_zone: Option<String>,
 }
@@ -129,6 +136,7 @@ fn info(doc: &Doc) -> ProductionInfo {
         color: get(&f, "color"),
         banner: get(&f, "banner"),
         photo: get(&f, "photo"),
+        wallpaper: get(&f, "wallpaper"),
         time_zone: get(&f, "time_zone"),
     }
 }
@@ -197,6 +205,10 @@ impl Workspace {
                     "photo",
                     &patch.photo.as_ref().filter(|b| b.is_empty()).cloned(),
                 ),
+                (
+                    "wallpaper",
+                    &patch.wallpaper.as_ref().filter(|b| b.is_empty()).cloned(),
+                ),
             ],
         );
         self.persist_catalog()?;
@@ -219,6 +231,16 @@ impl Workspace {
         let doc = self.catalog.doc();
         let map = doc.get_or_insert_map(PRODUCTION);
         write(doc, &map, INFO, &[("photo", &Some(blob))]);
+        self.persist_catalog()?;
+        Ok(self.production_info())
+    }
+
+    /// Puts a picture behind Home and the pages.
+    pub fn set_production_wallpaper(&mut self, bytes: &[u8]) -> Result<ProductionInfo> {
+        let blob = crate::images::store_image(&self.project, bytes)?;
+        let doc = self.catalog.doc();
+        let map = doc.get_or_insert_map(PRODUCTION);
+        write(doc, &map, INFO, &[("wallpaper", &Some(blob))]);
         self.persist_catalog()?;
         Ok(self.production_info())
     }
@@ -344,6 +366,18 @@ mod tests {
         })
         .unwrap();
         assert_eq!(ws.production_info().photo, "");
+        let i = ws.set_production_wallpaper(PNG).unwrap();
+        assert!(ws.referenced_blobs().contains(&i.wallpaper));
+        ws.update_production_info(&ProductionInfoPatch {
+            wallpaper: Some("someone-elses-blob".into()),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(
+            ws.production_info().wallpaper,
+            i.wallpaper,
+            "only clearing goes through a patch"
+        );
     }
 
     #[test]

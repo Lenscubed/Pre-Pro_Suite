@@ -22,7 +22,7 @@
       void show();
     }
   });
-  let info = $state<ProductionInfo>({ company: "", address: "", phone: "", email: "", icon: "", color: "", banner: "", photo: "", time_zone: "" });
+  let info = $state<ProductionInfo>({ company: "", address: "", phone: "", email: "", icon: "", color: "", banner: "", photo: "", wallpaper: "", time_zone: "" });
   let keys = $state<KeyContact[]>([]);
   let error = $state("");
 

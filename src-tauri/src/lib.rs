@@ -784,6 +784,18 @@ fn set_production_banner(
     with_ws(&state, |ws| ws.set_production_banner(&bytes))
 }
 
+/// Puts a picture behind Home and the pages.
+#[tauri::command]
+fn set_production_wallpaper(
+    state: State<AppState>,
+    data: String,
+) -> CmdResult<prepro_core::ProductionInfo> {
+    let bytes = B64
+        .decode(data.as_bytes())
+        .map_err(|_| "the picture arrived damaged".to_string())?;
+    with_ws(&state, |ws| ws.set_production_wallpaper(&bytes))
+}
+
 #[tauri::command]
 fn set_production_photo(
     state: State<AppState>,
@@ -1668,6 +1680,7 @@ pub fn run() {
             production_info,
             update_production_info,
             set_production_banner,
+            set_production_wallpaper,
             set_production_photo,
             me,
             set_me,
