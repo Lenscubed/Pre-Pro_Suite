@@ -56,27 +56,42 @@ pub async fn lookup_address(address: String) -> CmdResult<Vec<Place>> {
     ))
 }
 
-/// Hospitals near a position, ones with an emergency room first.
+/// Hospitals near a position, ones with an emergency room first. Busy
+/// servers are common, so each public server is tried in turn.
 #[tauri::command]
 pub async fn find_hospitals(lat: f64, lon: f64) -> CmdResult<Vec<Hospital>> {
     let at = LatLon { lat, lon };
-    let r = client()?
-        .post(geo::OVERPASS_URL)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(format!(
-            "data={}",
-            geo::url_encode(&geo::hospitals_query(at))
-        ))
-        .send()
-        .await
-        .map_err(offline)?;
-    if !r.status().is_success() {
-        return Err(format!(
-            "The hospital search is busy (error {}). Try again in a minute.",
-            r.status().as_u16()
-        ));
+    let c = client()?;
+    let body = format!("data={}", geo::url_encode(&geo::hospitals_query(at)));
+    let mut busy = false;
+    for url in geo::OVERPASS_URLS {
+        let sent = c
+            .post(url)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(body.clone())
+            .timeout(Duration::from_secs(20))
+            .send()
+            .await;
+        match sent {
+            Ok(r) if r.status().is_success() => {
+                if let Ok(text) = r.text().await
+                    && text.trim_start().starts_with('{')
+                {
+                    return Ok(geo::parse_hospitals(&text, at));
+                }
+                busy = true;
+            }
+            // Busy, timed out, or down: try the next server.
+            Ok(_) => busy = true,
+            Err(e) if e.is_timeout() => busy = true,
+            Err(_) => {}
+        }
     }
-    Ok(geo::parse_hospitals(&r.text().await.map_err(offline)?, at))
+    Err(if busy {
+        "The hospital search servers are busy right now. Try again in a few minutes, or type the hospital in yourself.".into()
+    } else {
+        "Couldn't reach the internet. Check your connection and try again.".into()
+    })
 }
 
 /// The forecast for a date at a position, in the US only. None when the

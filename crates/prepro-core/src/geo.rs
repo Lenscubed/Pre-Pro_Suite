@@ -223,12 +223,17 @@ pub struct Hospital {
     pub emergency: Option<bool>,
 }
 
-pub const OVERPASS_URL: &str = "https://overpass-api.de/api/interpreter";
+/// Public Overpass servers, tried in order: the main one is often busy.
+pub const OVERPASS_URLS: [&str; 3] = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+];
 
 /// The Overpass query for hospitals within 30 km.
 pub fn hospitals_query(at: LatLon) -> String {
     format!(
-        "[out:json][timeout:25];nwr[\"amenity\"=\"hospital\"](around:30000,{:.5},{:.5});out center tags 40;",
+        "[out:json][timeout:15];nwr[\"amenity\"=\"hospital\"](around:30000,{:.5},{:.5});out center tags 40;",
         at.lat, at.lon
     )
 }
