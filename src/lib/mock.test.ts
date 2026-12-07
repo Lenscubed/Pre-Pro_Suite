@@ -42,8 +42,9 @@ describe("browser mock mirrors the core's rules", () => {
     expect(() => mock.add_comment({ comment: { target: "nonsense", author: "Jo", text: "x" } })).toThrow();
     expect(() => mock.add_comment({ comment: { target: "scene:abc", author: "Jo", text: "  " } })).toThrow();
     const reply = mock.add_comment({ comment: { target: "", author: "Ana", text: "Yes", parent: list[0].id } });
-    expect(reply.at(-1)?.parent).toBe(list[0].id);
-    expect(reply.at(-1)?.target).toBe("scene:abc");
+    const r = reply.find((c) => c.author === "Ana");
+    expect(r?.parent).toBe(list[0].id);
+    expect(r?.target).toBe("scene:abc");
     mock.remove_comment({ id: list[0].id });
     expect(mock.comments({ target: "scene:abc" })).toHaveLength(0);
   });
