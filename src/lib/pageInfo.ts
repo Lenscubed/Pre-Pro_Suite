@@ -78,6 +78,13 @@ export const PAGE_INFO: Record<string, PageInfoText> = {
       "Who works and their call come from the call sheet; start, work, and finish come from the day out of days. Type the actual times as the day goes. Late meals are counted as meal penalties.",
     ],
   },
+  overheads: {
+    title: "What is an overhead?",
+    html: [
+      "A plan of the set seen from above, showing where the camera, lights, grip gear, and sound go for a shot. Crews use it to set up fast and know what to bring.",
+      "Start one from a shot's 3D blocking (its people, props, and camera come along) or from an empty floor. Each piece of gear gets a number for the key, and can be linked to the equipment list.",
+    ],
+  },
   daily_report: {
     title: "What is a production report?",
     html: [

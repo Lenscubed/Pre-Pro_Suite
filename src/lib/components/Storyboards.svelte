@@ -6,7 +6,7 @@
   // frame. Draw it here or add a picture (a sketch, a photo, a phone snap of
   // a paper drawing). Every frame belongs to a shot on the shot list; the app
   // never draws or suggests one.
-  import { Brush, ImagePlus, Pencil, Trash2, ChevronLeft, ChevronRight, Clapperboard, Box } from "@lucide/svelte";
+  import { Brush, ImagePlus, Pencil, Trash2, ChevronLeft, ChevronRight, Clapperboard, Box, Map as MapIcon } from "@lucide/svelte";
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import { pictureUrl, shrink } from "$lib/pictures.svelte";
@@ -18,7 +18,12 @@
   import PdfButton from "./PdfButton.svelte";
   import SketchPad from "./SketchPad.svelte";
 
-  let { onback, onshotlist }: { onback: () => void; onshotlist: () => void } = $props();
+  let { onback, onshotlist, onoverhead }: {
+    onback: () => void;
+    onshotlist: () => void;
+    /** Opens Overheads to start one from this frame's 3D blocking. */
+    onoverhead?: (frame: Frame) => void;
+  } = $props();
 
   let list = $state<SceneShots[]>([]);
   let frames = $state<Frame[]>([]);
@@ -166,6 +171,7 @@
                     <button class="btn icon-only" disabled={i === mine.length - 1} onclick={() => run(api.moveFrame(f.id, i + 1), shot.id)} title="Move later" aria-label="Move frame later"><ChevronRight size={15} /></button>
                     {#if f.stage}
                       <button class="btn icon-only" onclick={() => (blocking = { shot, frame: f, cast: s.scene.cast })} title="Change the 3D blocking" aria-label="Edit 3D blocking"><Box size={15} /></button>
+                      {#if onoverhead}<button class="btn icon-only" onclick={() => onoverhead(f)} title="Make an overhead from this blocking, for camera, lighting, grip, and sound" aria-label="Make an overhead"><MapIcon size={15} /></button>{/if}
                     {:else if f.drawn}
                       <button class="btn icon-only" onclick={() => (drawing = { shot, frame: f, start: urls[f.blob] ?? null })} title="Keep drawing" aria-label="Edit drawing"><Pencil size={15} /></button>
                     {:else}

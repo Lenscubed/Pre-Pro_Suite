@@ -26,6 +26,8 @@ import type {
   TaggingModelStatus,
   TaggingResult,
   Frame,
+  Overhead,
+  OverheadPatch,
   ReviewStat,
   ExhibitG,
   ActorTimes,
@@ -115,6 +117,8 @@ interface MockProject {
   production: Record<string, string>;
   /** Storyboard frames by id (fields shot, blob, mime, drawn, caption, pos), like the core. */
   frames: Record<string, Record<string, string>>;
+  /** Overheads by id (fields sid, shot, frame, title, plan, picture, pos), like the core. */
+  overheads?: Record<string, Record<string, string>>;
   synopses: Record<string, string>;
   /** Estimated minutes per scene, by scene id. */
   estimates: Record<string, number>;
@@ -325,6 +329,34 @@ function writeShot(id: string, patch: ShotPatch, sid?: string) {
     text.covers = m ? `${Math.min(+m[1], +m[2])}-${Math.max(+m[1], +m[2])}` : "";
   }
   writeRecord(need().shots, id, { ...text, ...(sid ? { sid } : {}), ...(done === undefined ? {} : { done: done ? "yes" : "" }), ...(vfx === undefined ? {} : { vfx: vfx ? "yes" : "" }) });
+}
+
+function checkOverhead(sid: string, p: OverheadPatch) {
+  if (p.title !== undefined && p.title.trim().length > 120) throw new Error("keep the name short (120 characters at most)");
+  if (p.shot && !shotList().some((s) => s.scene.sid === sid && s.shots.some((x) => x.id === p.shot)))
+    throw new Error("that shot isn't on this scene's shot list");
+  if (p.frame && !frameList(null).some((f) => f.id === p.frame)) throw new Error("that storyboard frame is gone");
+  if (p.plan !== undefined) {
+    if (p.plan.length > 256 * 1024) throw new Error("that overhead is too big");
+    if (p.plan) {
+      let v: unknown = null;
+      try {
+        v = JSON.parse(p.plan);
+      } catch {
+        v = null;
+      }
+      if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("that overhead couldn't be read");
+    }
+  }
+  if (p.picture !== undefined) {
+    if (p.picture.length > 2 * 1024 * 1024) throw new Error("that drawing is too big");
+    if (p.picture && !p.picture.trimStart().startsWith("<svg")) throw new Error("that drawing couldn't be read");
+  }
+}
+
+function writeOverhead(id: string, p: OverheadPatch) {
+  const r = need().overheads![id];
+  for (const k of ["title", "shot", "frame", "plan", "picture"] as const) if (p[k] !== undefined) r[k] = p[k]!.trim();
 }
 
 function shotList(): SceneShots[] {
@@ -1668,6 +1700,44 @@ export const mock = {
     const f = frameRecord(id);
     delete need().frames[id];
     return frameList(f.shot);
+  },
+  overheads({ sid }: { sid?: string | null }): Overhead[] {
+    const scriptOrder = allStrips().map((s) => s.sid);
+    return Object.entries(need().overheads ?? {})
+      .filter(([, f]) => f.sid && (!sid || f.sid === sid))
+      .map(([id, f]) => ({ id, f }))
+      .sort((a, b) => {
+        const sa = scriptOrder.indexOf(a.f.sid), sb = scriptOrder.indexOf(b.f.sid);
+        return (sa < 0 ? Infinity : sa) - (sb < 0 ? Infinity : sb) || Number(a.f.pos || 0) - Number(b.f.pos || 0) || a.id.localeCompare(b.id);
+      })
+      .map(({ id, f }) => ({
+        id, sid: f.sid, shot: f.shot || null, frame: f.frame || null, title: f.title ?? "", plan: f.plan ?? "", picture: f.picture ?? "",
+      }));
+  },
+  add_overhead({ sid, patch }: { sid: string; patch: OverheadPatch }): Overhead {
+    if (!allStrips().some((s) => s.sid === sid)) throw new Error("that scene isn't in the script any more");
+    checkOverhead(sid, patch);
+    const id = uuid();
+    const p = need();
+    p.overheads ??= {};
+    p.overheads[id] = { sid, pos: String(mock.overheads({ sid }).length) };
+    writeOverhead(id, patch);
+    return mock.overheads({}).find((o) => o.id === id)!;
+  },
+  update_overhead({ id, patch }: { id: string; patch: OverheadPatch }): Overhead {
+    const o = mock.overheads({}).find((x) => x.id === id);
+    if (!o) throw new Error("that overhead is gone");
+    checkOverhead(o.sid, patch);
+    writeOverhead(id, patch);
+    return mock.overheads({}).find((x) => x.id === id)!;
+  },
+  remove_overhead({ id }: { id: string }): void {
+    const p = need();
+    if (!p.overheads?.[id]) throw new Error("that overhead is gone");
+    delete p.overheads[id];
+  },
+  export_overheads_pdf(): void {
+    throw new Error("saving a PDF needs the desktop app");
   },
   export_storyboard_pdf(): void {
     throw new Error("saving a PDF needs the desktop app");

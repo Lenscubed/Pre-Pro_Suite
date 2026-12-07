@@ -724,6 +724,50 @@ pub fn storyboard(
     render_with(include_str!("../templates/storyboard.typ"), &data, files)
 }
 
+/// One overhead plan for the PDF: its scene, names, drawing, and key.
+#[derive(Debug, Clone, Serialize)]
+pub struct OverheadPage {
+    pub scene_number: String,
+    pub heading: String,
+    pub int_ext: Option<String>,
+    pub time: Option<String>,
+    pub title: String,
+    /// The shot it's for, such as "1A WS", or empty.
+    pub shot: String,
+    /// The drawing as SVG.
+    pub picture: String,
+    pub gear: Vec<prepro_core::OverheadGear>,
+}
+
+/// Overheads: one plan per page, with its numbered gear key.
+pub fn overheads(production: &str, list: &[OverheadPage], paper: Paper) -> Result<Vec<u8>> {
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    let pages: Vec<_> = list
+        .iter()
+        .enumerate()
+        .map(|(i, o)| {
+            let path = if o.picture.is_empty() {
+                String::new()
+            } else {
+                let path = format!("/overheads/{i}.svg");
+                files.push((path.clone(), o.picture.as_bytes().to_vec()));
+                path
+            };
+            serde_json::json!({
+                "number": o.scene_number,
+                "heading": o.heading,
+                "color": strip_color(o.int_ext.as_deref(), o.time.as_deref()),
+                "title": o.title,
+                "shot": o.shot,
+                "path": path,
+                "gear": o.gear,
+            })
+        })
+        .collect();
+    let data = serde_json::json!({ "production": production, "paper": paper, "pages": pages });
+    render_with(include_str!("../templates/overheads.typ"), &data, files)
+}
+
 /// The equipment list, grouped by department.
 pub fn equipment(
     production: &str,
@@ -1769,6 +1813,30 @@ mod tests {
         )
         .unwrap();
         assert!(pdf.starts_with(b"%PDF"));
+    }
+
+    #[test]
+    fn renders_overheads() {
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><rect x="10" y="10" width="30" height="20" fill="#ccc"/><text x="12" y="50" font-size="8">Key</text></svg>"##;
+        let page = OverheadPage {
+            scene_number: "1".into(),
+            heading: "INT. KITCHEN - NIGHT".into(),
+            int_ext: Some("INT.".into()),
+            time: Some("NIGHT".into()),
+            title: "Wide #panic()".into(),
+            shot: "1A WS".into(),
+            picture: svg.into(),
+            gear: vec![prepro_core::OverheadGear {
+                number: 1,
+                label: "Key light".into(),
+                department: "Lighting".into(),
+                equipment: "Aputure 300d".into(),
+            }],
+        };
+        let pdf = overheads("The Long Night", &[page], Paper::UsLetter).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        out("overheads.pdf", &pdf);
+        assert!(overheads("X", &[], Paper::A4).unwrap().starts_with(b"%PDF"));
     }
 
     #[test]

@@ -158,7 +158,8 @@ export function readStage(json: string): Stage {
           z: num(t.z, 0),
           turn: num(t.turn, 0),
           scale: Math.min(3, Math.max(0.3, num(t.scale, 1))),
-          color: typeof t.color === "string" ? t.color : PROP_COLOR,
+          // Only a plain hex color: these go into drawings as markup.
+          color: typeof t.color === "string" && /^#[0-9a-f]{3,8}$/i.test(t.color) ? t.color : PROP_COLOR,
           ...(t.kind === "person"
             ? { pose: poses.has(t.pose as PoseName) ? t.pose : "stand", head: num(t.head, 0), leftArm: num(t.leftArm, 0), rightArm: num(t.rightArm, 0) }
             : {}),

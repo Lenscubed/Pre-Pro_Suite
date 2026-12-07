@@ -28,6 +28,7 @@ export const PAPERWORK: PaperworkCard[] = [
   { key: "daily_report", title: "Production Reports", explains: "The end-of-day record of each shoot day: what got shot, actual times, delays, and notes.", accent: "#12a594", phase: 5, ready: true, pro: "daily_report" },
   { key: "exhibit_g", title: "Actor Time Sheets", explains: "Each actor's real times on a shoot day, meal breaks, and meal penalties, for union shoots.", accent: "#8e4ec6", phase: 6, ready: true, pro: "union_paperwork" },
   { key: "storyboards", title: "Storyboards", explains: "Drawings or photos for each shot, linked to the shot list.", accent: "#e93d82", phase: 4, ready: true },
+  { key: "overheads", title: "Overheads", explains: "Top-down plans of each setup: where the camera, lights, grip gear, and sound go.", accent: "#c2780a", phase: 6, ready: true },
 ];
 
 /** Whether Production Home and the jump list show this card. */

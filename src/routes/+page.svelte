@@ -5,6 +5,7 @@
   import DayOutOfDays from "$lib/components/DayOutOfDays.svelte";
   import DailyReports from "$lib/components/DailyReports.svelte";
   import ActorTimes from "$lib/components/ActorTimes.svelte";
+  import Overheads from "$lib/components/Overheads.svelte";
   import Equipment from "$lib/components/Equipment.svelte";
   import ShotList from "$lib/components/ShotList.svelte";
   import Storyboards from "$lib/components/Storyboards.svelte";
@@ -32,7 +33,8 @@
   import { pictures, refreshPictureCounts } from "$lib/pictures.svelte";
   import Pictures from "$lib/components/Pictures.svelte";
   import { prefs } from "$lib/prefs.svelte";
-  import { sectionStyle } from "$lib/sections";
+  import { sectionCard, sectionStyle } from "$lib/sections";
+  import { shown } from "$lib/paperwork";
   import { back, jump } from "$lib/nav.svelte";
   import QuickJump from "$lib/components/QuickJump.svelte";
   import FieldHelp from "$lib/components/FieldHelp.svelte";
@@ -56,7 +58,7 @@
     script: "Script", breakdown: "Breakdown", department: "Department Lists", stripboard: "Stripboard",
     people: "Cast, Crew, and Locations", call_sheets: "Call Sheets", shot_list: "Shot List",
     storyboards: "Storyboards", equipment: "Equipment", day_out_of_days: "Day Out of Days",
-    daily_report: "Production Reports", exhibit_g: "Actor Time Sheets",
+    daily_report: "Production Reports", exhibit_g: "Actor Time Sheets", overheads: "Overheads",
   };
   // Ctrl (Cmd on a Mac) held on the last click or key opens a page in the other pane.
   let besideAt = 0;
@@ -273,7 +275,13 @@
   {:else if nav?.kind === "shot_list"}
     <ShotList onback={() => goBack(i)} />
   {:else if nav?.kind === "storyboards"}
-    <Storyboards onback={() => goBack(i)} onshotlist={() => follow({ kind: "shot_list" }, i)} />
+    <Storyboards onback={() => goBack(i)} onshotlist={() => follow({ kind: "shot_list" }, i)}
+      onoverhead={shown(sectionCard("overheads")!, summary.pro) ? (f) => follow({ kind: "overheads", frame: f.id }, i) : undefined} />
+  {:else if nav?.kind === "overheads"}
+    {#key nav}
+    <Overheads frame={nav.frame ?? null} readOnly={summary.read_only_areas.includes("equipment")} onback={() => goBack(i)}
+      onstoryboards={() => follow({ kind: "storyboards" }, i)} onequipment={() => follow({ kind: "equipment" }, i)} />
+    {/key}
   {:else if nav?.kind === "equipment"}
     <Equipment {palette} costs={proOn(summary.pro, "costs")} onback={() => goBack(i)} />
   {:else if nav?.kind === "people"}

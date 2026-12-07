@@ -1185,6 +1185,75 @@ fn export_storyboard_pdf(state: State<AppState>, path: String, paper: Paper) -> 
 }
 
 #[tauri::command]
+fn overheads(state: State<AppState>, sid: Option<String>) -> CmdResult<Vec<prepro_core::Overhead>> {
+    with_ws(&state, |ws| Ok(ws.overheads(sid.as_deref())))
+}
+
+#[tauri::command]
+fn add_overhead(
+    state: State<AppState>,
+    sid: String,
+    patch: prepro_core::OverheadPatch,
+) -> CmdResult<prepro_core::Overhead> {
+    with_ws(&state, |ws| ws.add_overhead(&sid, &patch))
+}
+
+#[tauri::command]
+fn update_overhead(
+    state: State<AppState>,
+    id: String,
+    patch: prepro_core::OverheadPatch,
+) -> CmdResult<prepro_core::Overhead> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.update_overhead(id, &patch))
+}
+
+#[tauri::command]
+fn remove_overhead(state: State<AppState>, id: String) -> CmdResult<()> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.remove_overhead(id))
+}
+
+#[tauri::command]
+fn export_overheads_pdf(
+    state: State<AppState>,
+    sid: Option<String>,
+    path: String,
+    paper: Paper,
+) -> CmdResult<()> {
+    let (production, pages) = with_ws(&state, |ws| {
+        let list = ws.shot_list();
+        let strips: Vec<&prepro_core::SceneStrip> = list.iter().map(|s| &s.scene).collect();
+        let shots: Vec<&prepro_core::Shot> = list.iter().flat_map(|s| &s.shots).collect();
+        let pages = ws
+            .overheads(sid.as_deref())
+            .into_iter()
+            .filter_map(|o| {
+                let scene = strips.iter().find(|s| s.sid == o.sid)?;
+                let shot = o
+                    .shot
+                    .and_then(|id| shots.iter().find(|s| s.id == id))
+                    .map(|s| format!("{} {}", s.number, s.size).trim().to_owned())
+                    .unwrap_or_default();
+                Some(prepro_pdf::OverheadPage {
+                    scene_number: scene.shown_number(),
+                    heading: scene.heading.clone(),
+                    int_ext: scene.int_ext.clone(),
+                    time: scene.time.clone(),
+                    title: o.title.clone(),
+                    shot,
+                    gear: ws.overhead_gear(&o),
+                    picture: o.picture,
+                })
+            })
+            .collect::<Vec<_>>();
+        Ok((ws.project().manifest().title.clone(), pages))
+    })?;
+    let pdf = marked(&state, || prepro_pdf::overheads(&production, &pages, paper))?;
+    write_pdf(&path, &pdf)
+}
+
+#[tauri::command]
 fn shot_list(state: State<AppState>) -> CmdResult<Vec<SceneShots>> {
     with_ws(&state, |ws| Ok(ws.shot_list()))
 }
@@ -1617,6 +1686,11 @@ pub fn run() {
             replace_frame,
             set_frame_caption,
             set_frame_stage,
+            overheads,
+            add_overhead,
+            update_overhead,
+            remove_overhead,
+            export_overheads_pdf,
             review_stats,
             move_frame,
             remove_frame,

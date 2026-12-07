@@ -16,6 +16,7 @@ struct Plan {
     scripts: Vec<(Uuid, String)>,
     departments: Vec<(String, String)>,
     frames: bool,
+    overheads: bool,
     packets: bool,
     dood: bool,
     equipment: bool,
@@ -174,6 +175,7 @@ pub fn export_package(
             scripts,
             departments,
             frames: !ws.frames(None).is_empty(),
+            overheads: !ws.overheads(None).is_empty(),
             packets: ws.pro_on("location_packets") && !ws.location_packets(None).is_empty(),
             dood: ws.pro_on("day_out_of_days"),
             equipment: !ws.equipment().is_empty(),
@@ -247,6 +249,11 @@ pub fn export_package(
     if plan.frames && plan.shows("storyboards") {
         add("Storyboards".into(), &mut |p| {
             crate::export_storyboard_pdf(s(), p, paper)
+        });
+    }
+    if plan.overheads && plan.shows("overheads") {
+        add("Overheads".into(), &mut |p| {
+            crate::export_overheads_pdf(s(), None, p, paper)
         });
     }
     for (id, title) in plan.scripts.iter().filter(|_| plan.shows("breakdown")) {

@@ -388,6 +388,28 @@ export interface Frame {
   stage: string;
 }
 
+/** Mirrors prepro_core::Overhead: a top-down plan of one setup (overhead.ts Plan as JSON). */
+export interface Overhead {
+  id: string;
+  sid: string;
+  shot: string | null;
+  /** The storyboard frame whose 3D blocking it started from. */
+  frame: string | null;
+  title: string;
+  plan: string;
+  /** The drawing as SVG, kept for PDFs. */
+  picture: string;
+}
+
+/** Mirrors prepro_core::OverheadPatch. An empty shot or frame clears the link. */
+export interface OverheadPatch {
+  title?: string;
+  shot?: string;
+  frame?: string;
+  plan?: string;
+  picture?: string;
+}
+
 /** The optional tagging model's state (src-tauri tagging.rs). */
 export interface TaggingModelStatus {
   name: string;

@@ -96,7 +96,7 @@ impl Area {
                 "cast" | "crew" | "locations" => Area::People,
                 "shots" | "shot_order" => Area::ShotList,
                 "frames" => Area::Storyboards,
-                "equipment" => Area::Equipment,
+                "equipment" | "overheads" => Area::Equipment,
                 "estimates" => Area::Schedule,
                 _ => Area::Breakdown,
             },

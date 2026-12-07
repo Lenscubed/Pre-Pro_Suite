@@ -13,7 +13,8 @@
     | { kind: "equipment" }
     | { kind: "day_out_of_days" }
     | { kind: "daily_report" }
-    | { kind: "exhibit_g" };
+    | { kind: "exhibit_g" }
+    | { kind: "overheads"; frame?: string };
 </script>
 
 <script lang="ts">
@@ -389,6 +390,8 @@
           <PaperworkCard {card} place="stripboard" onopen={() => onnav({ kind: "stripboard" })} />
         {:else if card.key === "daily_report"}
           <PaperworkCard {card} place="daily_report" onopen={() => onnav({ kind: "daily_report" })} />
+        {:else if card.key === "overheads"}
+          <PaperworkCard {card} place="overheads" onopen={() => onnav({ kind: "overheads" })} />
         {:else if card.key === "exhibit_g"}
           <PaperworkCard {card} place="exhibit_g" onopen={() => onnav({ kind: "exhibit_g" })} />
         {:else if card.key === "day_out_of_days"}
