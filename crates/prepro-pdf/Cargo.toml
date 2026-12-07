@@ -13,4 +13,5 @@ thiserror.workspace = true
 typst = "0.15"
 typst-pdf = "0.15"
 typst-layout = "0.15"
+ttf-parser = "0.25"
 prepro-core.workspace = true
