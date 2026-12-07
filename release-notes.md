@@ -1,18 +1,13 @@
-- Try the app with a sample production, right from the welcome screen.
-- Review mode: pick a different category for a suggestion from a dropdown, undo a step, and click any tag to change it.
-- The tagging model is offered when you add your first script, so it can help from the start.
-- Cancel a script revision you started by mistake. Revised pages get a light tint so they stand out.
-- Importing a new draft keeps your tags, schedule, and shots for scenes that stayed. New scenes get numbers like 3A, and old numbers are never reused.
-- Elements and shots whose script text was removed are flagged so you can review them.
-- Add a time estimate to each scene. Call sheets then show start times, about when lunch is, and about when you wrap.
-- Call sheets fill themselves in: sunrise and sunset, the time zone, the nearest hospital, and (in the US) the weather forecast. Online lookups stay off until you allow them.
-- Set a map pin for each location, then find hospitals near it.
-- Call sheets have a "This Day" panel for times and notes, next to the finished sheet.
-- Drag cast, crew, and locations into order. Dragging the cast renumbers cast IDs.
-- Shot sizes show short forms (WS, MCU, CU).
-- Equipment can pull in everything from the breakdown at once.
-- New Visual Effects category. Mark any element or shot as "Done in post" to keep it off on-set lists and call sheets, with plate notes for VFX shots.
-- Sending call sheets out is now standard, and crew phones only show sent copies.
-- The cost column hides when costs are off. The watermark name is asked in a pop-up when you print.
-- Print the script as real pages: lock page numbers (new pages become 12A, 12B), print an actor's lines highlighted, or print a lined script from the shot list.
-- Print sides (just the day's scenes) from a call sheet, and crew get them on their phones once it's sent.
+- Work side by side: open any two pages next to each other, like two browser tabs. Use the button on Home, Ctrl+click a page, or press Ctrl+\.
+- The script's side panel can show the scene's shots or storyboards while you write.
+- The linked panel lists everything tied to a scene, including its shoot day, cast, props, shots, and storyboard frames. Click any of them to jump there.
+- Join on the same Wi-Fi: crew pick "Join a production", find the production nearby, and ask to join. The producer picks their job and lets them in, with no link to send.
+- Your name, picture, and job show at the top of Home. The team chart shows everyone by department, and the producer sets each person's job and access there.
+- Access can be set per kind of paperwork: script, breakdown, people, shot list, storyboards, equipment, schedule, and call sheets.
+- Comments have replies, profile pictures, and pins you can drop anywhere on a page. A new view lists every comment in the production.
+- The tagging model double-checks word-list suggestions and sets aside the ones that don't fit their sentence. You can still show what it set aside.
+- Give the production a photo as its icon.
+- Pages use the full window width, and you can zoom everything bigger or smaller.
+- Lined scripts are clearer, and their shot labels can't be selected or copied.
+- Export a production package with all its PDFs in one zip.
+- Buttons have a thin outline, so they never look like plain text.

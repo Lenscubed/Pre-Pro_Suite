@@ -1,6 +1,6 @@
 {
   "name": "pre-pro-suite",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Film pre-production paperwork, linked together",
   "type": "module",
   "scripts": {
