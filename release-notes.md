@@ -6,4 +6,15 @@
 - Union paperwork (an advanced tool): actor time sheets laid out like SAG-AFTRA's Exhibit G. Who works, their call, and start/work/finish fill in from the call sheet and day out of days; you type the real times, and late meals are counted as meal penalties. The PDF has a column for each actor to sign.
 - Save a package as one combined PDF with a bookmark for each paper, or as separate PDFs in a zip. Actor time sheets go in too when union paperwork is on.
 - Email alerts now go out when someone mentions you with @ in a comment.
+- Overheads, round two: turn snapping on or off (a finer grid shows while it's on), drag gear and set pieces straight onto the floor, and each department changes only its own gear. Overheads made from a storyboard frame stay linked both ways: move the set or camera on the overhead and the frame is redrawn, re-block the frame and the overhead follows.
+- 3D blocking now moves like Blender: drag to orbit, Shift+drag to pan, scroll to move in, and the number pad for front, side, and top views. Mannequins and props have a clean sketched look, and the sky shows the time of day (day, overcast, golden hour, dusk, dawn, or night), picked from the scene heading and the call sheet's weather.
+- Drawing: smoother strokes (circles come out round), a bigger drawing window, and room for all three buttons on empty storyboard tiles.
+- Closing an overhead, a 3D blocking, or a drawing with unsaved changes now asks first.
+- Production Home: the tools sit on their own row under the title in labeled groups, and the paperwork follows the order of the work. The Home button shows a back arrow and the app icon.
+- Comments: reply, resolve, and jump to the spot right from the all-comments view, with a tab for each paper.
+- Find (Ctrl+K) searches the whole production: people, locations, gear, shots, overheads, comments, and words in the script.
+- Production Look: add a wallpaper behind Home and every page (dimmed and blurred so text stays readable). Colors now sit above the photo button.
+- A pointer in the color of the page you're on, with four styles to pick from in Accessibility (or keep your system pointer).
+- The last producer can't be removed by accident, and a production with no producer offers "Make me the producer".
+- "Linked" buttons now read "See linked", and the dark-mode overhead buttons are readable.
 - Small fixes: shoot day headers wrap in narrow windows, and the review buttons wrap instead of running off the card.
