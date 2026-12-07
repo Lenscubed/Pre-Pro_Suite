@@ -10,6 +10,7 @@
   import { untrack } from "svelte";
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
+  import { pushPlanToFrame } from "$lib/stageSync";
   import { STRIP_KINDS, sceneNum, stripKind } from "$lib/strips";
   import { fromStage, planSvg, readPlan } from "$lib/overhead";
   import type { EquipmentItem, Frame, Overhead, OverheadPatch, SceneShots } from "$lib/types";
@@ -32,6 +33,7 @@
   let frames = $state<Frame[]>([]);
   let equipment = $state<EquipmentItem[]>([]);
   let error = $state("");
+  let notice = $state("");
   let loaded = $state(false);
   /** The "New overhead" pop-up for a scene. */
   let starting = $state<{ sid: string; from: string } | null>(null);
@@ -39,10 +41,12 @@
   let editing = $state<{ sid: string; overhead?: Overhead; plan: string; frame: string | null; shot: string | null; title: string } | null>(null);
   let confirmDelete = $state<Overhead | null>(null);
   let offered = false;
+  // Departments whose gear this person may change (null = all of it).
+  let myDepts = $state<string[] | null>(null);
 
   async function load() {
     try {
-      [list, overheads, frames, equipment] = await Promise.all([api.shotList(), api.overheads(), api.frames(), api.equipment()]);
+      [list, overheads, frames, equipment, myDepts] = await Promise.all([api.shotList(), api.overheads(), api.frames(), api.equipment(), api.myGearDepartments()]);
       error = "";
       loaded = true;
     } catch (e) {
@@ -59,6 +63,8 @@
     if (!loaded || offered || !startFrame) return;
     offered = true;
     untrack(() => {
+      const linked = overheads.find((o) => o.frame === startFrame);
+      if (linked) return edit(linked);
       const f = frames.find((x) => x.id === startFrame);
       const s = f && list.find((x) => x.shots.some((sh) => sh.id === f.shot));
       if (f && s) begin(s.scene.sid, f.id);
@@ -112,6 +118,15 @@
     if (e.overhead) await api.updateOverhead(e.overhead.id, patch);
     else await api.addOverhead(e.sid, { ...patch, frame: e.frame ?? "" });
     editing = null;
+    // Moving the set or camera here redraws the linked storyboard frame.
+    const f = e.frame ? framesById.get(e.frame) : undefined;
+    if (f?.stage && patch.plan) {
+      try {
+        if (await pushPlanToFrame(patch.plan, f.id, f.stage)) notice = "Storyboard frame redrawn to match.";
+      } catch (err) {
+        error = `Saved, but the storyboard frame didn't update: ${errorText(err)}`;
+      }
+    }
     await load();
   }
 
@@ -158,6 +173,7 @@
     <PdfButton name="Overheads" title="Save the overheads as a PDF, one plan per page with its key" write={(path, paper) => api.exportOverheadsPdf(path, paper)} />
   </header>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if notice}<p class="notice small muted" role="status">{notice}</p>{/if}
 
   {#if loaded && scenes.length === 0}
     <article class="card empty">
@@ -180,7 +196,7 @@
             <figcaption>
               <span class="what">
                 <strong>{o.title || (shot ? `Shot ${shot.number}` : "Whole scene")}</strong>
-                <span class="small muted">{o.title ? (shot ? `Shot ${shot.number} · ` : "Whole scene · ") : ""}{gearCount(o)} piece{gearCount(o) === 1 ? "" : "s"} of gear{o.frame ? " · from 3D blocking" : ""}</span>
+                <span class="small muted">{o.title ? (shot ? `Shot ${shot.number} · ` : "Whole scene · ") : ""}{gearCount(o)} piece{gearCount(o) === 1 ? "" : "s"} of gear{o.frame ? " · linked to a storyboard frame" : ""}</span>
               </span>
               <span class="actions">
                 <button class="btn icon-only" onclick={() => edit(o)} title={readOnly ? "Open" : "Edit"} aria-label="Edit overhead"><Pencil size={15} /></button>
@@ -210,10 +226,10 @@
       <label class="pick">
         <input type="radio" name="oh-from" checked={st.from !== ""} onchange={() => (st.from = staged[0]?.id ?? "")} />
         <span>
-          <strong>From a 3D blocking</strong>
+          <strong>From a storyboard frame’s 3D blocking</strong>
           <Select label="Which blocking" value={st.from || staged[0]?.id} options={staged.map((f) => ({ value: f.id, label: `Shot ${shotOf(f.shot)?.number ?? ""}${f.caption ? `: ${f.caption}` : ""}` }))}
             onchange={(v) => (st.from = v)} />
-          <span class="small muted">Its people, props, and camera come along. Add gear around them.</span>
+          <span class="small muted">Pulls in the people, props, and camera from Storyboards → Block in 3D. Moving them here updates that frame.</span>
         </span>
       </label>
       <label class="pick">
@@ -239,6 +255,7 @@
     cast={editScene.scene.cast}
     {equipment}
     {readOnly}
+    mine={myDepts}
     onaddequipment={addEquipment}
     onsave={save}
     onclose={() => (editing = null)}
@@ -260,6 +277,7 @@
   .view { min-height: var(--pane-h, 100vh); }
   .bar .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
   .error { color: var(--danger); font-weight: 600; max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
+  .notice { max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 40rem; margin: 2rem auto; padding: 1.5rem; display: grid; gap: 0.75rem; justify-items: start; }
   .empty p { margin: 0; }
   .scene { max-width: var(--page); margin: 1.2rem auto; padding: 0 1.2rem; }

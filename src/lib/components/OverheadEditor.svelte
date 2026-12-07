@@ -4,8 +4,9 @@
   // floor; people place everything, and each piece can be linked to the
   // equipment list.
   import { onMount, untrack } from "svelte";
-  import { Armchair, Box, Car, DoorOpen, Eye, EyeOff, Map as MapIcon, Minus, PersonStanding, Plus, RectangleHorizontal, RefreshCw, Save, Table2, Trash2 } from "@lucide/svelte";
+  import { Armchair, Box, Car, DoorOpen, Eye, EyeOff, Magnet, Map as MapIcon, Minus, PersonStanding, Plus, RectangleHorizontal, RefreshCw, Save, Table2, Trash2 } from "@lucide/svelte";
   import Modal from "./Modal.svelte";
+  import DiscardChanges from "./DiscardChanges.svelte";
   import Select from "./Select.svelte";
   import { FOOTPRINT, KINDS, LENSES, type Thing, type ThingKind } from "$lib/blocking";
   import {
@@ -24,6 +25,7 @@
     cast = [],
     equipment,
     readOnly = false,
+    mine = null,
     onaddequipment,
     onsave,
     onclose,
@@ -41,6 +43,8 @@
     cast?: string[];
     equipment: EquipmentItem[];
     readOnly?: boolean;
+    /** Departments whose gear this person places; null = all. */
+    mine?: string[] | null;
     /** Adds a row to the equipment list and returns its id. */
     onaddequipment: (department: string, name: string) => Promise<string | null>;
     onsave: (patch: OverheadPatch) => Promise<void> | void;
@@ -54,6 +58,13 @@
   let plan = $state<Plan>(untrack(() => readPlan(start)));
   let title = $state(untrack(() => firstTitle));
   let shot = $state<string>(untrack(() => firstShot ?? ""));
+  // What was there when the editor opened, to ask before losing changes.
+  const opened = untrack(() => JSON.stringify([title, shot, $state.snapshot(plan)]));
+  let asking = $state(false);
+  function tryClose() {
+    if (!readOnly && JSON.stringify([title, shot, $state.snapshot(plan)]) !== opened) asking = true;
+    else onclose();
+  }
   let selected = $state<string | null>(null);
   let hidden = $state<Dept[]>([]);
   let saving = $state(false);
@@ -100,14 +111,14 @@
     return { x: center.x, z: center.z };
   }
 
-  function addGear(kind: GearKind) {
-    const g = makeGear(kind, freeSpot(), plan);
+  function addGear(kind: GearKind, at = freeSpot()) {
+    const g = makeGear(kind, { x: snap(at.x), z: snap(at.z) }, plan);
     plan.gear.push(g);
     hidden = hidden.filter((d) => d !== g.dept);
     selected = g.id;
   }
-  function addSet(kind: ThingKind, label = "") {
-    const t = makeSetPiece(kind, freeSpot(), plan, label);
+  function addSet(kind: ThingKind, label = "", at = freeSpot()) {
+    const t = makeSetPiece(kind, { x: snap(at.x), z: snap(at.z) }, plan, label);
     plan.set.push(t);
     selected = t.id;
   }
@@ -135,14 +146,18 @@
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
     return { x: p.x, z: p.y };
   }
-  const snap = (v: number) => Math.round(v * 20) / 20;
+  /** On: positions land on a 25 cm grid and turns on 15° steps. */
+  let snapping = $state(true);
+  const snap = (v: number) => (snapping ? Math.round(v * 4) / 4 : Math.round(v * 100) / 100);
+  const snapTurn = (a: number) => ((snapping ? Math.round(a / 15) * 15 : Math.round(a)) + 360) % 360;
   const angleTo = (from: { x: number; z: number }, to: { x: number; z: number }) =>
     ((Math.atan2(to.x - from.x, -(to.z - from.z)) * 180) / Math.PI + 360) % 360;
 
   function down(e: PointerEvent, what: "move" | "turn", id: string) {
     e.stopPropagation();
     selected = id;
-    if (readOnly) return;
+    const g = plan.gear.find((x) => x.id === id);
+    if (readOnly || (g ? !canGear(g) : !canSet)) return;
     const p = point(e);
     const it = item(id)!;
     drag = { what, id, dx: it.x - p.x, dz: it.z - p.z };
@@ -167,12 +182,36 @@
       it.x = snap(p.x + drag.dx);
       it.z = snap(p.z + drag.dz);
     } else {
-      it.turn = (Math.round(angleTo(it, p) / 5) * 5) % 360;
+      it.turn = snapTurn(angleTo(it, p));
     }
   }
   function up() {
     drag = null;
   }
+  // Drag a button from the side straight onto the floor.
+  const DND = "application/x-prepro-overhead";
+  function dragStart(e: DragEvent, what: string) {
+    e.dataTransfer?.setData(DND, what);
+    e.dataTransfer?.setData("text/plain", what);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = "copy";
+  }
+  function dragOver(e: DragEvent) {
+    if (readOnly || !e.dataTransfer?.types.includes(DND)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  }
+  function drop(e: DragEvent) {
+    const what = e.dataTransfer?.getData(DND);
+    if (!what || readOnly) return;
+    e.preventDefault();
+    const m = svg!.getScreenCTM();
+    if (!m) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    const [type, kind, ...rest] = what.split(":");
+    if (type === "set" && canSet) addSet(kind as ThingKind, rest.join(":"), { x: p.x, z: p.y });
+    else if (canAdd(gearInfo(kind as GearKind).dept)) addGear(kind as GearKind, { x: p.x, z: p.y });
+  }
+
   function wheel(e: WheelEvent) {
     e.preventDefault();
     span = Math.min(60, Math.max(4, span * (e.deltaY > 0 ? 1.12 : 1 / 1.12)));
@@ -182,15 +221,16 @@
     const el = e.target as HTMLElement;
     const it = selected ? item(selected) : undefined;
     if (readOnly || el.closest("input, textarea, [role=listbox]") || !it) return;
-    const step = e.shiftKey ? 0.5 : 0.1;
+    if ("dept" in it ? !canGear(it as Gear) : !canSet) return;
+    const step = e.shiftKey ? 0.5 : snapping ? 0.25 : 0.05;
     const k = e.key;
     if (k === "Delete" || k === "Backspace") remove(it.id);
     else if (k === "ArrowLeft") it.x = snap(it.x - step);
     else if (k === "ArrowRight") it.x = snap(it.x + step);
     else if (k === "ArrowUp") it.z = snap(it.z - step);
     else if (k === "ArrowDown") it.z = snap(it.z + step);
-    else if (k === "q" || k === "Q") it.turn = (it.turn + 345) % 360;
-    else if (k === "e" || k === "E") it.turn = (it.turn + 15) % 360;
+    else if (k === "q" || k === "Q") it.turn = snapTurn(it.turn - 15);
+    else if (k === "e" || k === "E") it.turn = snapTurn(it.turn + 15);
     else return;
     e.preventDefault();
   }
@@ -221,12 +261,16 @@
     const sorted = [...equipment].sort((a, b) => Number(b.department.toLowerCase() === dept) - Number(a.department.toLowerCase() === dept) || a.name.localeCompare(b.name));
     return [{ value: "", label: "Not linked" }, ...sorted.map((e) => ({ value: e.id, label: e.department ? `${e.name} (${e.department})` : e.name }))];
   };
+  /** Gear this person may move or change: their own department's. */
+  const canGear = (g: Gear) => !readOnly && (mine === null || mine.includes(g.dept));
+  const canAdd = (d: Dept) => !readOnly && (mine === null || mine.includes(d));
+  const canSet = $derived(!readOnly && mine === null);
   const reach = (t: Thing) => -0.75 * Math.max(1, t.scale) - (t.kind === "car" ? 2 : 0);
 </script>
 
 <svelte:window onkeydown={onkey} />
 
-<Modal title="Overhead · {heading}" icon={MapIcon} {onclose} huge>
+<Modal title="Overhead · {heading}" icon={MapIcon} onclose={tryClose} huge>
   <div class="overhead">
     <div class="main">
       <div class="floor-wrap">
@@ -239,14 +283,20 @@
           onpointercancel={up}
           onpointerdown={panStart}
           onwheel={wheel}
+          ondragover={dragOver}
+          ondrop={drop}
           role="application"
           aria-label="The set seen from above"
         >
           <defs>
+            <pattern id="oh-fine" width="0.25" height="0.25" patternUnits="userSpaceOnUse">
+              <path d="M0.25 0H0V0.25" fill="none" stroke="#e8e8ed" stroke-width="0.012" />
+            </pattern>
             <pattern id="oh-grid" width="1" height="1" patternUnits="userSpaceOnUse">
-              <path d="M1 0H0V1" fill="none" stroke="#e4e4e7" stroke-width="0.015" />
+              <path d="M1 0H0V1" fill="none" stroke="#d6d6dc" stroke-width="0.02" />
             </pattern>
           </defs>
+          {#if snapping}<rect x={center.x - span * 3} y={center.z - span * 3} width={span * 6} height={span * 6} fill="url(#oh-fine)" />{/if}
           <rect x={center.x - span * 3} y={center.z - span * 3} width={span * 6} height={span * 6} fill="url(#oh-grid)" />
           {#each plan.gear as g (g.id)}
             {#if !hidden.includes(g.dept)}
@@ -257,7 +307,7 @@
             <g transform="translate({t.x} {t.z}) rotate({t.turn})" class="it" class:on={t.id === selected}
               onpointerdown={(e) => down(e, "move", t.id)} role="button" tabindex="-1" aria-label={t.label || t.kind}>
               {@html setPieceSvg(t)}
-              {#if t.id === selected && !readOnly}
+              {#if t.id === selected && canSet}
                 <line y2={reach(t)} class="arm" />
                 <circle cy={reach(t)} r="0.14" class="handle" role="slider" aria-label="Turn" aria-valuenow={t.turn} tabindex="-1"
                   onpointerdown={(e) => down(e, "turn", t.id)} />
@@ -275,7 +325,7 @@
                 onpointerdown={(e) => down(e, "move", g.id)} role="button" tabindex="-1" aria-label={g.label}>
                 <circle r={g.kind === "track" || g.kind === "arrow" ? 0.35 : 0.45} class="hit" />
                 {@html gearSvg(g)}
-                {#if g.id === selected && !readOnly}
+                {#if g.id === selected && canGear(g)}
                   <line y2={r} class="arm" />
                   <circle cy={r} r="0.14" class="handle" role="slider" aria-label="Turn" aria-valuenow={g.turn} tabindex="-1"
                     onpointerdown={(e) => down(e, "turn", g.id)} />
@@ -303,6 +353,10 @@
         </span>
         <span class="tip small">Drag to move. The round handle turns. Drag the floor to look around.</span>
         <span class="zoom">
+          <button class="btn small snap" class:on={snapping} aria-pressed={snapping} onclick={() => (snapping = !snapping)}
+            title={snapping ? "Snapping: things land on a 25 cm grid and turn in 15° steps. Click to place freely." : "Placing freely. Click to snap to a 25 cm grid."}>
+            <Magnet size={14} aria-hidden="true" /> Snap
+          </button>
           <button class="btn icon-only small" onclick={() => (span = Math.min(60, span * 1.4))} aria-label="Show more of the floor"><Minus size={14} /></button>
           <button class="btn icon-only small" onclick={() => (span = Math.max(4, span / 1.4))} aria-label="Show less of the floor"><Plus size={14} /></button>
         </span>
@@ -310,7 +364,7 @@
       <div class="foot">
         <span class="grow"></span>
         {#if error}<span class="error" role="alert">{error}</span>{/if}
-        <button class="btn ghost" onclick={onclose}>Cancel</button>
+        <button class="btn ghost" onclick={tryClose}>Cancel</button>
         {#if !readOnly}
           <button class="btn primary" onclick={save} disabled={saving}><Save size={16} aria-hidden="true" /> {saving ? "Saving…" : "Save overhead"}</button>
         {/if}
@@ -322,7 +376,7 @@
         <input class="field" bind:value={title} maxlength="120" placeholder="Name, such as “Wide, lamp side”" aria-label="Name" disabled={readOnly} />
         <span class="lbl">For</span>
         <Select label="Shot" value={shot} options={shotOptions} onchange={(v) => (shot = v)} disabled={readOnly} />
-        {#if frame?.stage && !readOnly}
+        {#if frame?.stage && canSet}
           <button class="btn small" onclick={refresh} title="Bring in the people, props, and camera from the 3D blocking again. Gear stays where it is.">
             <RefreshCw size={14} aria-hidden="true" /> Update from shot {fromShot?.number ?? ""} blocking
           </button>
@@ -331,21 +385,23 @@
 
       {#if !readOnly}
         <section class="adds">
+          {#if canSet}
           <h3>Set</h3>
           <div class="btns">
             {#each KINDS as k (k.kind)}
               {@const I = SET_ICONS[k.kind]}
-              <button class="btn small" onclick={() => addSet(k.kind)}><I size={14} aria-hidden="true" /> {k.label}</button>
+              <button class="btn small" draggable="true" ondragstart={(e) => dragStart(e, `set:${k.kind}`)} onclick={() => addSet(k.kind)}><I size={14} aria-hidden="true" /> {k.label}</button>
             {/each}
             {#each unplaced as name (name)}
-              <button class="btn small ghost" onclick={() => addSet("person", name)}><Plus size={13} aria-hidden="true" /> {name}</button>
+              <button class="btn small ghost" draggable="true" ondragstart={(e) => dragStart(e, `set:person:${name}`)} onclick={() => addSet("person", name)}><Plus size={13} aria-hidden="true" /> {name}</button>
             {/each}
           </div>
-          {#each DEPTS as d (d.id)}
+          {/if}
+          {#each DEPTS.filter((d) => canAdd(d.id)) as d (d.id)}
             <h3 style:--c={d.color}><i class="dot"></i>{d.label}</h3>
             <div class="btns">
               {#each GEAR.filter((x) => x.dept === d.id) as g (g.kind)}
-                <button class="btn small" onclick={() => addGear(g.kind)}>
+                <button class="btn small" draggable="true" ondragstart={(e) => dragStart(e, `gear:${g.kind}`)} onclick={() => addGear(g.kind)}>
                   <svg viewBox="-0.6 -0.6 1.2 1.2" width="16" height="16" aria-hidden="true">{@html gearSvg({ ...makeGear(g.kind, { x: 0, z: 0 }, { v: 1, set: [], gear: [] }), size: g.kind === "track" || g.kind === "arrow" ? 1 : 1 })}</svg>
                   {g.label}
                 </button>
@@ -360,26 +416,26 @@
         <section class="box" style:--c={deptOf(g.dept).color}>
           <div class="row">
             <span class="num">{plan.gear.indexOf(g) + 1}</span>
-            <input class="field" value={g.label} maxlength="60" aria-label="Name" disabled={readOnly} oninput={(e) => (g.label = e.currentTarget.value)} />
-            {#if !readOnly}<button class="btn icon-only" onclick={() => remove(g.id)} aria-label="Remove" title="Remove (Delete)"><Trash2 size={15} /></button>{/if}
+            <input class="field" value={g.label} maxlength="60" aria-label="Name" disabled={!canGear(g)} oninput={(e) => (g.label = e.currentTarget.value)} />
+            {#if canGear(g)}<button class="btn icon-only" onclick={() => remove(g.id)} aria-label="Remove" title="Remove (Delete)"><Trash2 size={15} /></button>{/if}
           </div>
-          <label>Facing <input type="range" min="0" max="355" step="5" bind:value={g.turn} disabled={readOnly} /></label>
+          <label>Facing <input type="range" min="0" max="355" step="5" bind:value={g.turn} disabled={!canGear(g)} /></label>
           {#if g.kind === "track" || g.kind === "arrow"}
-            <label>Length <span class="small muted">{g.size.toFixed(1)} m</span><input type="range" min="1" max="15" step="0.5" bind:value={g.size} disabled={readOnly} /></label>
+            <label>Length <span class="small muted">{g.size.toFixed(1)} m</span><input type="range" min="1" max="15" step="0.5" bind:value={g.size} disabled={!canGear(g)} /></label>
           {:else}
-            <label>Size <input type="range" min="0.5" max="2.5" step="0.1" bind:value={g.size} disabled={readOnly} /></label>
+            <label>Size <input type="range" min="0.5" max="2.5" step="0.1" bind:value={g.size} disabled={!canGear(g)} /></label>
           {/if}
           {#if isLight(g.kind)}
-            <label>Beam <span class="small muted">{g.spread}°</span><input type="range" min="10" max="150" step="5" bind:value={g.spread} disabled={readOnly} /></label>
+            <label>Beam <span class="small muted">{g.spread}°</span><input type="range" min="10" max="150" step="5" bind:value={g.spread} disabled={!canGear(g)} /></label>
           {/if}
           {#if g.kind === "camera"}
             <span class="lbl">Lens</span>
-            <Select label="Lens" value={String(g.lens ?? 35)} options={LENSES.map((l) => ({ value: String(l), label: `${l}mm` }))} onchange={(v) => (g.lens = Number(v))} disabled={readOnly} />
+            <Select label="Lens" value={String(g.lens ?? 35)} options={LENSES.map((l) => ({ value: String(l), label: `${l}mm` }))} onchange={(v) => (g.lens = Number(v))} disabled={!canGear(g)} />
           {/if}
           {#if g.dept !== "notes"}
             <span class="lbl">On the equipment list</span>
-            <Select label="Equipment list row" value={g.equipment ?? ""} options={equipmentOptions(g)} onchange={(v) => (g.equipment = v || undefined)} disabled={readOnly} />
-            {#if !g.equipment && !readOnly}
+            <Select label="Equipment list row" value={g.equipment ?? ""} options={equipmentOptions(g)} onchange={(v) => (g.equipment = v || undefined)} disabled={!canGear(g)} />
+            {#if !g.equipment && canGear(g)}
               <button class="btn small" onclick={() => linkNew(g)}><Plus size={13} aria-hidden="true" /> Add “{g.label || gearInfo(g.kind).label}” to the equipment list</button>
             {/if}
           {/if}
@@ -388,12 +444,12 @@
         {@const t = selSet}
         <section class="box">
           <div class="row">
-            <input class="field" value={t.label} maxlength="60" placeholder={t.kind === "person" ? "Name (optional)" : "Label (optional)"} aria-label="Name" disabled={readOnly}
+            <input class="field" value={t.label} maxlength="60" placeholder={t.kind === "person" ? "Name (optional)" : "Label (optional)"} aria-label="Name" disabled={!canSet}
               oninput={(e) => (t.label = e.currentTarget.value)} />
-            {#if !readOnly}<button class="btn icon-only" onclick={() => remove(t.id)} aria-label="Remove" title="Remove (Delete)"><Trash2 size={15} /></button>{/if}
+            {#if canSet}<button class="btn icon-only" onclick={() => remove(t.id)} aria-label="Remove" title="Remove (Delete)"><Trash2 size={15} /></button>{/if}
           </div>
-          <label>Facing <input type="range" min="0" max="355" step="5" bind:value={t.turn} disabled={readOnly} /></label>
-          <label>Size <input type="range" min="0.4" max="{FOOTPRINT[t.kind][0] > 2 ? 4 : 2.5}" step="0.05" bind:value={t.scale} disabled={readOnly} /></label>
+          <label>Facing <input type="range" min="0" max="355" step="5" bind:value={t.turn} disabled={!canSet} /></label>
+          <label>Size <input type="range" min="0.4" max="{FOOTPRINT[t.kind][0] > 2 ? 4 : 2.5}" step="0.05" bind:value={t.scale} disabled={!canSet} /></label>
         </section>
       {/if}
 
@@ -417,6 +473,10 @@
   </div>
 </Modal>
 
+{#if asking}
+  <DiscardChanges onkeep={() => (asking = false)} ondiscard={onclose} onsave={() => { asking = false; void save(); }} />
+{/if}
+
 <style>
   .overhead { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1rem; height: min(calc(100vh - 15rem), 54rem); min-height: 26rem; }
   .main { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.6rem; min-width: 0; min-height: 0; }
@@ -429,7 +489,9 @@
   .tip { position: absolute; left: 0.6rem; top: 0.55rem; color: #666; pointer-events: none; background: rgb(255 255 255 / 0.85); padding: 0.1rem 0.35rem; border-radius: 4px; }
   .zoom { position: absolute; right: 0.5rem; top: 0.5rem; display: inline-flex; gap: 0.25rem; }
   .it { cursor: grab; }
-  .it.on :global(:is(rect, ellipse, path, line:not(.arm), circle:not(.handle):not(.hit))) { filter: drop-shadow(0 0 0.04px #000); }
+  .snap.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+  /* A filter here draws as a big dark blob in some engines, so outline instead. */
+  .it.on :global(:is(rect, ellipse)) { stroke: var(--accent); stroke-width: 0.04; }
   .it.on .hit { fill: color-mix(in srgb, var(--accent) 18%, transparent); stroke: var(--accent); stroke-width: 0.03; }
   .hit { fill: transparent; }
   .under { pointer-events: none; }

@@ -230,6 +230,8 @@ export const api = {
     call<void>("export_published_call_sheet_pdf", { day, version, path, paper }),
   shotList: () => call<SceneShots[]>("shot_list"),
   overheads: (sid?: string) => call<Overhead[]>("overheads", { sid: sid ?? null }),
+  /** Overhead departments this person places gear for; null = all. */
+  myGearDepartments: () => call<string[] | null>("my_gear_departments"),
   addOverhead: (sid: string, patch: OverheadPatch) => call<Overhead>("add_overhead", { sid, patch }),
   updateOverhead: (id: string, patch: OverheadPatch) => call<Overhead>("update_overhead", { id, patch }),
   removeOverhead: (id: string) => call<void>("remove_overhead", { id }),

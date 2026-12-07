@@ -1190,6 +1190,11 @@ fn overheads(state: State<AppState>, sid: Option<String>) -> CmdResult<Vec<prepr
 }
 
 #[tauri::command]
+fn my_gear_departments(state: State<AppState>) -> CmdResult<Option<Vec<String>>> {
+    with_ws(&state, |ws| Ok(ws.my_gear_departments()))
+}
+
+#[tauri::command]
 fn add_overhead(
     state: State<AppState>,
     sid: String,
@@ -1687,6 +1692,7 @@ pub fn run() {
             set_frame_caption,
             set_frame_stage,
             overheads,
+            my_gear_departments,
             add_overhead,
             update_overhead,
             remove_overhead,

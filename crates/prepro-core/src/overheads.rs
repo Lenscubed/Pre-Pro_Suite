@@ -87,7 +87,98 @@ fn check_picture(svg: &str) -> Result<()> {
     Ok(())
 }
 
+/// Which overhead departments ("camera", "lighting", "grip", "sound") a
+/// crew department places gear for. Production and direction place all.
+fn gear_departments(crew_department: &str) -> Option<&'static [&'static str]> {
+    match crew_department {
+        "Production" | "Direction" => None,
+        "Camera" => Some(&["camera", "notes"]),
+        "Lighting and grip" => Some(&["lighting", "grip", "notes"]),
+        "Sound" => Some(&["sound", "notes"]),
+        _ => Some(&["notes"]),
+    }
+}
+
+/// Whether the set (actors, furniture, walls) differs between two plans.
+fn set_changed(old: &str, new: &str) -> bool {
+    let set = |plan: &str| -> serde_json::Value {
+        serde_json::from_str::<serde_json::Value>(plan)
+            .ok()
+            .and_then(|v| v.get("set").cloned())
+            .unwrap_or(serde_json::Value::Null)
+    };
+    let (a, b) = (set(old), set(new));
+    let empty = |v: &serde_json::Value| v.is_null() || v.as_array().is_some_and(|a| a.is_empty());
+    !(a == b || (empty(&a) && empty(&b)))
+}
+
+/// Gear that differs between two plans, by id, with its department.
+fn changed_gear(old: &str, new: &str) -> Vec<String> {
+    let gear = |plan: &str| -> Vec<serde_json::Value> {
+        serde_json::from_str::<serde_json::Value>(plan)
+            .ok()
+            .and_then(|v| v.get("gear").and_then(|g| g.as_array()).cloned())
+            .unwrap_or_default()
+    };
+    let (a, b) = (gear(old), gear(new));
+    let id = |g: &serde_json::Value| {
+        g.get("id")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_owned()
+    };
+    let dept = |g: &serde_json::Value| {
+        g.get("dept")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_owned()
+    };
+    let mut out = Vec::new();
+    for g in &a {
+        match b.iter().find(|x| id(x) == id(g)) {
+            Some(n) if n == g => {}
+            Some(n) => {
+                out.push(dept(g));
+                out.push(dept(n));
+            }
+            None => out.push(dept(g)),
+        }
+    }
+    for g in &b {
+        if !a.iter().any(|x| id(x) == id(g)) {
+            out.push(dept(g));
+        }
+    }
+    out
+}
+
 impl Workspace {
+    /// The overhead departments this person may place gear for: `None` for
+    /// all (working alone, the producer, direction, or someone whose job
+    /// isn't known here).
+    pub fn my_gear_departments(&self) -> Option<Vec<String>> {
+        let access = self.access?;
+        if access.producer {
+            return None;
+        }
+        let me = self.me()?;
+        let roles = crate::access::crew_roles();
+        let mut out: Vec<String> = Vec::new();
+        for r in &me.roles {
+            let dept = roles
+                .iter()
+                .find(|x| x.role.eq_ignore_ascii_case(r))
+                .map(|x| x.department.as_str())
+                .unwrap_or("");
+            match gear_departments(dept) {
+                None => return None,
+                Some(d) => out.extend(d.iter().map(|x| (*x).to_owned())),
+            }
+        }
+        out.dedup();
+        Some(out)
+    }
+
     /// Overheads in scene order, then the order they were made; only one
     /// scene's when given.
     pub fn overheads(&self, sid: Option<&str>) -> Vec<Overhead> {
@@ -211,6 +302,22 @@ impl Workspace {
     pub fn update_overhead(&mut self, id: Uuid, p: &OverheadPatch) -> Result<Overhead> {
         let o = self.overhead(id)?;
         self.check_links(&o.sid, p)?;
+        if let (Some(plan), Some(_)) = (&p.plan, self.my_gear_departments())
+            && set_changed(&o.plan, plan)
+        {
+            return Err(Error::ReadOnly(
+                "only production and direction move the set on an overhead".into(),
+            ));
+        }
+        if let (Some(plan), Some(mine)) = (&p.plan, self.my_gear_departments())
+            && let Some(other) = changed_gear(&o.plan, plan)
+                .into_iter()
+                .find(|d| !mine.contains(d))
+        {
+            return Err(Error::ReadOnly(format!(
+                "only the {other} department changes its own gear on an overhead"
+            )));
+        }
         self.write_overhead(id, &[], p);
         self.persist_catalog()?;
         self.overhead(id)
@@ -264,6 +371,23 @@ mod tests {
     use super::*;
     use crate::equipment::EquipmentPatch;
     use crate::shots::ShotPatch;
+
+    #[test]
+    fn crew_change_only_their_own_gear() {
+        let old =
+            r#"{"gear":[{"id":"a","dept":"lighting","x":1},{"id":"b","dept":"sound","x":1}]}"#;
+        let moved =
+            r#"{"gear":[{"id":"a","dept":"lighting","x":2},{"id":"b","dept":"sound","x":1}]}"#;
+        assert_eq!(changed_gear(old, moved), ["lighting", "lighting"]);
+        let gone = r#"{"gear":[{"id":"a","dept":"lighting","x":1}]}"#;
+        assert_eq!(changed_gear(old, gone), ["sound"]);
+        assert_eq!(gear_departments("Sound"), Some(&["sound", "notes"][..]));
+        assert_eq!(gear_departments("Direction"), None);
+        assert!(!set_changed(old, moved), "no set on either side");
+        let with_set = r#"{"set":[{"id":"s","x":1}],"gear":[]}"#;
+        assert!(set_changed(old, with_set));
+        assert!(!set_changed(with_set, with_set));
+    }
 
     #[test]
     fn overheads_belong_to_scenes_and_link_gear() {

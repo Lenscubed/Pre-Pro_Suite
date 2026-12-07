@@ -5,6 +5,7 @@
   import { Brush, Eraser, Undo2, Trash2, Check } from "@lucide/svelte";
   import { onMount } from "svelte";
   import Modal from "./Modal.svelte";
+  import DiscardChanges from "./DiscardChanges.svelte";
 
   let { title, start = null, onsave, onclose }: {
     title: string;
@@ -27,7 +28,17 @@
   let busy = $state(false);
   let history: ImageData[] = [];
   let canUndo = $state(false);
-  let last: { x: number; y: number } | null = null;
+  type Pt = { x: number; y: number };
+  // The last two points of the stroke: lines are drawn as curves through
+  // the middles between points, so circles come out round, not cornered.
+  let last: Pt | null = null;
+  let prev: Pt | null = null;
+  let changed = $state(false);
+  let asking = $state(false);
+  function tryClose() {
+    if (changed) asking = true;
+    else onclose();
+  }
 
   const ctx = () => canvas!.getContext("2d", { willReadFrequently: true })!;
 
@@ -63,8 +74,10 @@
     history.push(ctx().getImageData(0, 0, W, H));
     if (history.length > 30) history.shift();
     canUndo = true;
+    changed = true;
     last = point(e);
-    stroke(e, last);
+    prev = null;
+    dot(e, last);
   }
 
   function move(e: PointerEvent) {
@@ -73,37 +86,71 @@
     const events = e.getCoalescedEvents?.() ?? [e];
     for (const ev of events.length ? events : [e]) {
       const p = point(ev);
+      if (Math.hypot(p.x - last.x, p.y - last.y) < 1.5) continue;
       stroke(ev, p);
       last = p;
     }
   }
 
-  function stroke(e: PointerEvent, to: { x: number; y: number }) {
+  const mid = (a: Pt, b: Pt): Pt => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
+  function pen(e: PointerEvent) {
     const c = ctx();
     const pressure = e.pointerType === "pen" && e.pressure > 0 ? 0.4 + e.pressure : 1;
     c.lineCap = "round";
     c.lineJoin = "round";
     c.strokeStyle = erasing ? "#ffffff" : ink;
+    c.fillStyle = c.strokeStyle;
     c.lineWidth = (erasing ? size * 3 : size) * pressure;
-    c.beginPath();
-    c.moveTo(last!.x, last!.y);
-    c.lineTo(to.x, to.y);
-    c.stroke();
+    return c;
   }
 
-  function up() {
+  function dot(e: PointerEvent, at: Pt) {
+    const c = pen(e);
+    c.beginPath();
+    c.arc(at.x, at.y, c.lineWidth / 2, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  function stroke(e: PointerEvent, to: Pt) {
+    const l = last!;
+    if (Math.hypot(to.x - l.x, to.y - l.y) < 1.5) return;
+    const c = pen(e);
+    c.beginPath();
+    // From the middle of the previous segment, bend through the last point
+    // to the middle of this one.
+    const from = prev ? mid(prev, l) : l;
+    c.moveTo(from.x, from.y);
+    const end = mid(l, to);
+    c.quadraticCurveTo(l.x, l.y, end.x, end.y);
+    c.stroke();
+    prev = l;
+  }
+
+  function up(e: PointerEvent) {
+    if (last && prev) {
+      const c = pen(e);
+      const m = mid(prev, last);
+      c.beginPath();
+      c.moveTo(m.x, m.y);
+      c.lineTo(last.x, last.y);
+      c.stroke();
+    }
     last = null;
+    prev = null;
   }
 
   function undo() {
     const prev = history.pop();
     if (prev) ctx().putImageData(prev, 0, 0);
     canUndo = history.length > 0;
+    changed = true;
   }
 
   function clear() {
     history.push(ctx().getImageData(0, 0, W, H));
     canUndo = true;
+    changed = true;
     blank();
   }
 
@@ -126,7 +173,7 @@
 
 <svelte:window onkeydown={keydown} />
 
-<Modal {title} icon={Brush} {onclose} wide>
+<Modal {title} icon={Brush} onclose={tryClose} huge>
   <div class="tools" role="toolbar" aria-label="Drawing tools">
     {#each INKS as c}
       <button class="swatch" class:on={!erasing && ink === c} style:--c={c} aria-label="Pen color {c}" onclick={() => { ink = c; erasing = false; }}></button>
@@ -158,6 +205,10 @@
   <p class="small muted">Stick figures are fine. Draw where the camera sees, not how it looks.</p>
 </Modal>
 
+{#if asking}
+  <DiscardChanges onkeep={() => (asking = false)} ondiscard={onclose} onsave={() => { asking = false; void save(); }} />
+{/if}
+
 <style>
   .tools { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
   .swatch { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--c); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border); cursor: pointer; }
@@ -168,6 +219,6 @@
   .sep { width: 1px; height: 1.4rem; background: var(--border); margin: 0 0.2rem; }
   .grow { flex: 1; }
   .btn.primary { display: inline-flex; align-items: center; gap: 0.3rem; }
-  canvas { width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; touch-action: none; cursor: crosshair; display: block; }
+  canvas { width: min(100%, calc((100vh - 14rem) * 16 / 9)); margin: 0 auto; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; touch-action: none; cursor: crosshair; display: block; }
   canvas.erasing { cursor: cell; }
 </style>

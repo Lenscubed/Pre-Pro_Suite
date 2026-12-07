@@ -1714,6 +1714,8 @@ export const mock = {
         id, sid: f.sid, shot: f.shot || null, frame: f.frame || null, title: f.title ?? "", plan: f.plan ?? "", picture: f.picture ?? "",
       }));
   },
+  // Working alone in the browser: every department.
+  my_gear_departments: (): string[] | null => null,
   add_overhead({ sid, patch }: { sid: string; patch: OverheadPatch }): Overhead {
     if (!allStrips().some((s) => s.sid === sid)) throw new Error("that scene isn't in the script any more");
     checkOverhead(sid, patch);

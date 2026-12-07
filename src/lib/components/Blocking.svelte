@@ -5,6 +5,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { Box, Camera, Car, DoorOpen, Armchair, PersonStanding, RectangleHorizontal, Table2, Trash2, Minus, Plus, Save } from "@lucide/svelte";
   import Modal from "./Modal.svelte";
+  import DiscardChanges from "./DiscardChanges.svelte";
   import Select from "./Select.svelte";
   import {
     ASPECTS, FOOTPRINT, KINDS, LENSES, POSES, fovs, lensText, makeThing, newStage, readStage, shotAngle, shotSize,
@@ -32,6 +33,12 @@
   // Read once: the stage is edited here, then saved back.
   const first = untrack(() => start);
   let stage = $state<Stage>(first ? readStage(first) : newStage());
+  const opened = untrack(() => JSON.stringify($state.snapshot(stage)));
+  let asking = $state(false);
+  function tryClose() {
+    if (JSON.stringify($state.snapshot(stage)) !== opened) asking = true;
+    else onclose();
+  }
   let selected = $state<string | null>(null);
   let fill = $state(true);
   let saving = $state(false);
@@ -232,7 +239,7 @@
 
 <svelte:window onkeydown={onkey} />
 
-<Modal {title} icon={Camera} {onclose} huge>
+<Modal {title} icon={Camera} onclose={tryClose} huge>
   <div class="blocking">
     <div class="shot-col">
       <div class="view" bind:this={viewBox}>
@@ -251,7 +258,7 @@
         <span class="chip">{measured.angle}</span>
         <label class="fill" title="Sets shot {shotNumber} to {fillText}"><input type="checkbox" bind:checked={fill} /> Fill these in on shot {shotNumber}</label>
         <span class="grow"></span>
-        <button class="btn ghost" onclick={onclose}>Cancel</button>
+        <button class="btn ghost" onclick={tryClose}>Cancel</button>
         <button class="btn primary" onclick={save} disabled={saving || !!glError}><Save size={16} aria-hidden="true" /> {saving ? "Saving…" : "Save frame"}</button>
       </div>
     </div>
@@ -370,6 +377,10 @@
     </aside>
   </div>
 </Modal>
+
+{#if asking}
+  <DiscardChanges onkeep={() => (asking = false)} ondiscard={onclose} onsave={() => { asking = false; void save(); }} />
+{/if}
 
 <style>
   .blocking { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1rem; height: min(calc(100vh - 15rem), 52rem); min-height: 26rem; }

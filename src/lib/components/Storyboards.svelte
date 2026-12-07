@@ -8,6 +8,7 @@
   // never draws or suggests one.
   import { Brush, ImagePlus, Pencil, Trash2, ChevronLeft, ChevronRight, Clapperboard, Box, Map as MapIcon } from "@lucide/svelte";
   import { remote } from "$lib/remote.svelte";
+  import { pushStageToOverheads } from "$lib/stageSync";
   import { api, errorText } from "$lib/api";
   import { pictureUrl, shrink } from "$lib/pictures.svelte";
   import { STRIP_KINDS, sceneNum, stripKind } from "$lib/strips";
@@ -50,6 +51,8 @@
         id = (await api.addFrame(shot.id, png, false)).find((f) => !before.has(f.id))?.id;
       }
       if (id) await run(api.setFrameStage(id, stage), shot.id);
+      // Overheads made from this frame follow the new positions.
+      if (id && frame) await pushStageToOverheads(id, stage);
       if (fill) {
         const patch = { lens: fill.lens, angle: fill.angle, ...(fill.size ? { size: fill.size } : {}) };
         list = await api.updateShot(shot.id, patch);
@@ -183,9 +186,9 @@
               </figure>
             {/each}
             <div class="add" class:alone={mine.length === 0}>
-              <button class="btn" onclick={() => (drawing = { shot })}><Brush size={16} aria-hidden="true" /> Draw</button>
-              <button class="btn" onclick={() => pick({ shot: shot.id })}><ImagePlus size={16} aria-hidden="true" /> Add picture</button>
-              <button class="btn" onclick={() => (blocking = { shot, cast: s.scene.cast })} title="Place people and props in 3D and frame the shot"><Box size={16} aria-hidden="true" /> Block in 3D</button>
+              <button class="btn small" onclick={() => (drawing = { shot })}><Brush size={16} aria-hidden="true" /> Draw</button>
+              <button class="btn small" onclick={() => pick({ shot: shot.id })}><ImagePlus size={16} aria-hidden="true" /> Add picture</button>
+              <button class="btn small" onclick={() => (blocking = { shot, cast: s.scene.cast })} title="Place people and props in 3D and frame the shot"><Box size={16} aria-hidden="true" /> Block in 3D</button>
             </div>
           </div>
         </div>
@@ -231,7 +234,8 @@
   figcaption { padding: 0.3rem; display: grid; gap: 0.2rem; }
   .actions { display: flex; gap: 0.2rem; justify-content: flex-end; }
   .add { aspect-ratio: 16 / 9; border: 2px dashed var(--border); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 0.4rem; align-items: center; justify-content: center; }
-  .add .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .add { padding: 0.6rem; min-height: fit-content; }
+  .add .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; width: min(100%, 11rem); white-space: nowrap; }
   .row { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
   .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
 </style>
