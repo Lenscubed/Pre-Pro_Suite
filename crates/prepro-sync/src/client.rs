@@ -41,6 +41,8 @@ pub enum ClientEvent {
         data: String,
     },
     Members(Vec<Member>),
+    /// People on the same network waiting to be let in (producers only).
+    Knocks(Vec<crate::protocol::KnockView>),
     /// The email account alerts go out from (producer only).
     Mail(Option<crate::alerts::MailView>),
     /// How a test email went.
@@ -499,6 +501,7 @@ async fn on_server_msg<H: Host>(
         ServerMsg::Presence { people } => host.event(ClientEvent::Presence(people)),
         ServerMsg::Cursor { doc, data } => host.event(ClientEvent::Cursor { doc, data }),
         ServerMsg::Members { members } => host.event(ClientEvent::Members(members)),
+        ServerMsg::Knocks { knocks } => host.event(ClientEvent::Knocks(knocks)),
         ServerMsg::Mail { settings } => host.event(ClientEvent::Mail(settings)),
         ServerMsg::MailSent { ok, message } => host.event(ClientEvent::MailSent { ok, message }),
         ServerMsg::Error { reason, fatal } => {

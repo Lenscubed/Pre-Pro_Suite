@@ -46,6 +46,9 @@ pub struct ServerConfig {
     pub setup_code: Option<String>,
     /// How long the schedule must stay unchanged before alerts go out.
     pub alert_quiet: Duration,
+    /// People on the same network may ask to join (`/knock`), and the
+    /// producer lets them in. On for "Host from this computer" only.
+    pub knocks: bool,
 }
 
 impl ServerConfig {
@@ -97,7 +100,24 @@ pub(crate) struct Room {
     pending: Mutex<Pending>,
     /// Call sheets just published (day, version), to email out.
     pub(crate) announce: Mutex<Vec<(Uuid, u32)>>,
+    /// People asking to join from the same network. Kept in memory only.
+    knocks: Mutex<Vec<Knock>>,
 }
+
+/// Someone asking to join from the same network.
+#[derive(Debug, Clone)]
+struct Knock {
+    id: Uuid,
+    name: String,
+    at: std::time::Instant,
+    /// `None` while waiting; then their link, or "" when turned away.
+    answer: Option<String>,
+}
+
+/// At most this many people wait at once, so a stray script can't flood the producer.
+const MAX_WAITING: usize = 8;
+/// Unanswered knocks, and answers nobody picked up, go away after this.
+const KNOCK_TTL: Duration = Duration::from_secs(15 * 60);
 
 impl Room {
     fn save_mail(&self, m: &Option<MailSettings>) -> std::io::Result<()> {
@@ -121,6 +141,42 @@ impl Room {
         let tmp = self.dir.join(".members.json.tmp");
         std::fs::write(&tmp, bytes)?;
         std::fs::rename(&tmp, self.dir.join("members.json"))
+    }
+
+    fn knocks_msg(&self) -> ServerMsg {
+        let knocks = self
+            .knocks
+            .lock()
+            .map(|k| {
+                k.iter()
+                    .filter(|k| k.answer.is_none() && k.at.elapsed() < KNOCK_TTL)
+                    .map(|k| protocol::KnockView {
+                        id: k.id,
+                        name: k.name.clone(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        ServerMsg::Knocks { knocks }
+    }
+
+    /// Tells every producer who is waiting.
+    fn send_knocks(&self) {
+        let producers: Vec<Uuid> = self
+            .members
+            .lock()
+            .map(|ms| {
+                ms.members
+                    .iter()
+                    .filter(|m| m.access.producer)
+                    .map(|m| m.id)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let msg = self.knocks_msg();
+        for p in producers {
+            self.send(0, Some(p), msg.clone());
+        }
     }
 
     fn member(&self, id: Uuid) -> Option<StoredMember> {
@@ -317,6 +373,7 @@ impl Server {
             mail: Mutex::new(None),
             pending: Mutex::new(Pending::default()),
             announce: Mutex::new(Vec::new()),
+            knocks: Mutex::new(Vec::new()),
         };
         let members = Members {
             members: vec![owner],
@@ -332,6 +389,8 @@ impl Server {
         Router::new()
             .route("/", get(home))
             .route("/sync", get(sync_socket))
+            .route("/knock", axum::routing::post(knock))
+            .route("/knock/{id}", get(knock_status))
             .merge(crate::phone::routes())
             .with_state(self.clone())
     }
@@ -373,6 +432,7 @@ fn open_room(dir: &Path) -> Result<Room, String> {
         mail: Mutex::new(mail),
         pending: Mutex::new(Pending::default()),
         announce: Mutex::new(Vec::new()),
+        knocks: Mutex::new(Vec::new()),
     })
 }
 
@@ -587,6 +647,11 @@ async fn handle(server: Arc<Server>, mut socket: WebSocket) {
         );
     }
     room.send(0, None, room.presence());
+    if room.member(member_id).is_some_and(|m| m.access.producer)
+        && !send(&mut socket, &room.knocks_msg()).await
+    {
+        return;
+    }
 
     loop {
         tokio::select! {
@@ -853,6 +918,7 @@ fn on_message(
         | ClientMsg::GetMail
         | ClientMsg::SetMail { .. }
         | ClientMsg::Invite { .. }
+        | ClientMsg::Answer { .. }
         | ClientMsg::UpdateMember { .. }
         | ClientMsg::RemoveMember { .. }
         | ClientMsg::NewLink { .. }
@@ -883,6 +949,47 @@ fn on_message(
             *current = next;
             drop(current);
             vec![mail_msg(room)]
+        }
+        ClientMsg::Answer { knock, role } => {
+            let Some(name) = room.knocks.lock().ok().and_then(|k| {
+                k.iter()
+                    .find(|k| k.id == knock && k.answer.is_none())
+                    .map(|k| k.name.clone())
+            }) else {
+                return vec![err("they stopped waiting")];
+            };
+            let mut replies = Vec::new();
+            let answer = match role {
+                Some(role) => {
+                    let token = new_token();
+                    let role = role.trim().to_owned();
+                    replies = change_members(server, room, |ms| {
+                        ms.members.push(StoredMember {
+                            id: Uuid::new_v4(),
+                            name,
+                            email: String::new(),
+                            access: Access::for_role(&role),
+                            role,
+                            token: token.clone(),
+                            alerts: true,
+                        });
+                        Ok(())
+                    });
+                    if replies.iter().any(|r| matches!(r, ServerMsg::Error { .. })) {
+                        return replies;
+                    }
+                    server.link(&token)
+                }
+                None => String::new(),
+            };
+            if let Ok(mut k) = room.knocks.lock()
+                && let Some(k) = k.iter_mut().find(|k| k.id == knock)
+            {
+                k.answer = Some(answer);
+                k.at = std::time::Instant::now();
+            }
+            room.send_knocks();
+            replies
         }
         ClientMsg::Invite {
             name,
@@ -1057,3 +1164,88 @@ pub(crate) fn room_for(server: &Server, token: &str) -> Option<(Arc<Room>, Strin
 
 pub(crate) type ServerState = State<Arc<Server>>;
 pub(crate) type TokenPath = UrlPath<String>;
+
+#[derive(Deserialize)]
+struct KnockRequest {
+    project: Uuid,
+    name: String,
+}
+
+/// Someone on the same network asks to join a production. The producer
+/// sees their name and lets them in or not; the answer is picked up from
+/// `/knock/{id}`.
+async fn knock(
+    State(server): State<Arc<Server>>,
+    axum::Json(req): axum::Json<KnockRequest>,
+) -> Response {
+    use axum::http::StatusCode;
+    if !server.cfg.knocks {
+        return (
+            StatusCode::FORBIDDEN,
+            "this server doesn't take requests to join",
+        )
+            .into_response();
+    }
+    let name: String = req.name.trim().chars().take(60).collect();
+    if name.is_empty() {
+        return (StatusCode::BAD_REQUEST, "give your name").into_response();
+    }
+    let Some(room) = server
+        .rooms
+        .lock()
+        .ok()
+        .and_then(|r| r.get(&req.project).cloned())
+    else {
+        return (StatusCode::NOT_FOUND, "that production isn't here anymore").into_response();
+    };
+    let id = Uuid::new_v4();
+    {
+        let Ok(mut k) = room.knocks.lock() else {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        };
+        k.retain(|k| k.at.elapsed() < KNOCK_TTL);
+        if k.iter().filter(|k| k.answer.is_none()).count() >= MAX_WAITING {
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                "too many people are waiting; try again in a minute",
+            )
+                .into_response();
+        }
+        k.push(Knock {
+            id,
+            name,
+            at: std::time::Instant::now(),
+            answer: None,
+        });
+    }
+    room.send_knocks();
+    axum::Json(serde_json::json!({ "id": id })).into_response()
+}
+
+/// "waiting", "in" with their invite link, or "out".
+async fn knock_status(State(server): State<Arc<Server>>, UrlPath(id): UrlPath<Uuid>) -> Response {
+    let rooms: Vec<Arc<Room>> = server
+        .rooms
+        .lock()
+        .map(|r| r.values().cloned().collect())
+        .unwrap_or_default();
+    for room in rooms {
+        let Ok(mut k) = room.knocks.lock() else {
+            continue;
+        };
+        let Some(i) = k.iter().position(|k| k.id == id) else {
+            continue;
+        };
+        let body = match &k[i].answer {
+            None => serde_json::json!({ "state": "waiting" }),
+            Some(link) if link.is_empty() => serde_json::json!({ "state": "out" }),
+            Some(link) => serde_json::json!({ "state": "in", "link": link }),
+        };
+        // An answer is picked up once.
+        if k[i].answer.is_some() {
+            k.remove(i);
+        }
+        return axum::Json(body).into_response();
+    }
+    (axum::http::StatusCode::NOT_FOUND, "no such request").into_response()
+}

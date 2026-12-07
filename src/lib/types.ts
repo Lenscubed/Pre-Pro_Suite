@@ -563,6 +563,27 @@ export interface ServerStatus {
   mail: MailView | null;
   mail_result: [boolean, string] | null;
   hosting: { address: string; setup_code: string } | null;
+  /** People on the same Wi-Fi asking to join (producers only). */
+  knocks: KnockView[];
+}
+
+/** Mirrors prepro_sync::protocol::KnockView: someone asking to join. */
+export interface KnockView {
+  id: string;
+  name: string;
+}
+
+/** Mirrors src-tauri lan.rs: a production hosted on this network. */
+export interface LanProduction {
+  id: string;
+  title: string;
+  url: string;
+}
+
+/** Whether the producer let you in: waiting, in (with an invite link), or out. */
+export interface KnockAnswer {
+  state: "waiting" | "in" | "out";
+  link: string | null;
 }
 
 /** What an invite link leads to, before joining. */

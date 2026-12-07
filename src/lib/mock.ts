@@ -15,6 +15,9 @@ import { castText, DEFAULT_RULES, scheduleWarnings } from "./rest";
 import { accessForRole } from "./roles";
 import { compareEpisodes, dayLabel, sceneNum } from "./strips";
 import type {
+  KnockAnswer,
+  KnockView,
+  LanProduction,
   Hospital,
   PagesInfo,
   Place,
@@ -179,7 +182,9 @@ function summary(): ProjectSummary {
   };
 }
 
-let demoServer: { me: string; members: Member[] } | null = null;
+let demoServer: { me: string; members: Member[]; knocks: KnockView[] } | null = null;
+/** Same-Wi-Fi requests this browser made: id → answer once the demo producer answers. */
+const demoKnocks = new Map<string, KnockAnswer>();
 
 function episodeNumber(id: string): string {
   const n = doc(id).getMap("episode").get("number");
@@ -1314,17 +1319,40 @@ export const mock = {
         url: "http://192.168.1.20:7878", connected: true, server_name: "This computer", my_name: demoServer.me, access: producer,
         access_text: "Producer", people: demoServer.members.slice(0, 1).map((m) => ({ member: m.id, name: m.name, place: "stripboard" })),
         members: demoServer.members, problem: null, mail: null, mail_result: null,
-        hosting: { address: "http://192.168.1.20:7878", setup_code: "4821-7730" },
+        hosting: { address: "http://192.168.1.20:7878", setup_code: "4821-7730" }, knocks: demoServer.knocks,
       };
     }
     return {
       url: null, connected: false, server_name: "", my_name: "", access: null, access_text: "",
-      people: [], members: [], problem: null, mail: null, mail_result: null, hosting: null,
+      people: [], members: [], problem: null, mail: null, mail_result: null, hosting: null, knocks: [],
     };
   },
   /** Screenshots and tests only: pretend this browser is hosting, so the crew screens can be seen. */
   demo_hosting({ me }: { me: string }): void {
-    demoServer = { me, members: [] };
+    demoServer = { me, members: [], knocks: [] };
+  },
+  /** Screenshots and tests only: someone on the same Wi-Fi asks to join the demo host. */
+  demo_knock({ name }: { name: string }): void {
+    demoServer?.knocks.push({ id: uuid(), name });
+  },
+  lan_productions(): LanProduction[] {
+    return [{ id: "demo-production", title: "The Long Night", url: "http://192.168.1.20:7878" }];
+  },
+  lan_knock({ name }: { url: string; project: string; name: string }): string {
+    if (!name.trim()) throw new Error("give your name");
+    const id = uuid();
+    demoKnocks.set(id, { state: "waiting", link: null });
+    return id;
+  },
+  lan_knock_status({ id }: { url: string; id: string }): KnockAnswer {
+    return demoKnocks.get(id) ?? { state: "out", link: null };
+  },
+  answer_knock({ knock, role }: { knock: string; role: string | null }): void {
+    if (!demoServer) throw new Error("needs the desktop app");
+    const k = demoServer.knocks.find((x) => x.id === knock);
+    if (!k) throw new Error("they stopped waiting");
+    demoServer.knocks = demoServer.knocks.filter((x) => x.id !== knock);
+    if (role !== null) mock.invite({ name: k.name, email: "", role, access: null });
   },
   host_here(): ServerStatus {
     throw new Error("hosting needs the desktop app");

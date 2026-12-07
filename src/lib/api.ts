@@ -37,6 +37,8 @@ import type {
   EquipmentItem,
   EquipmentPatch,
   SceneShots,
+  KnockAnswer,
+  LanProduction,
   Shot,
   ShotPatch,
   CallSheet,
@@ -252,6 +254,13 @@ export const api = {
   stopServerSync: () => call<ServerStatus>("stop_server_sync"),
   checkInvite: (link: string) => call<InviteInfo>("check_invite", { link }),
   joinWithLink: (link: string, path: string) => call<ProjectSummary>("join_with_link", { link, path }),
+  /** Productions hosted on this Wi-Fi (listens for a couple of seconds). */
+  lanProductions: () => call<LanProduction[]>("lan_productions"),
+  /** Asks to join one; returns the request id. */
+  lanKnock: (url: string, project: string, name: string) => call<string>("lan_knock", { url, project, name }),
+  lanKnockStatus: (url: string, id: string) => call<KnockAnswer>("lan_knock_status", { url, id }),
+  /** Producer: let someone in with a job, or turn them away (null). */
+  answerKnock: (knock: string, role: string | null) => call<void>("answer_knock", { knock, role }),
   setPlace: (place: string) => call<void>("set_place", { place }),
   sendCursor: (doc: string, data: string) => call<void>("send_cursor", { doc, data }),
   members: () => call<Member[]>("members"),

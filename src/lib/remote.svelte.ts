@@ -2,7 +2,7 @@
 // "remote-change" event; screens watch `remote.tick` and reload.
 
 import { api, inDesktopApp } from "./api";
-import type { Present, RemoteChange } from "./types";
+import type { KnockView, Present, RemoteChange } from "./types";
 
 export const remote = $state({
   /** Bumps the moment a change arrives. */
@@ -20,15 +20,17 @@ export function notifyRemote(change: RemoteChange) {
 }
 
 /** Who is connected through the sync server, and where. */
-export const presence = $state({ people: [] as Present[], me: "" });
+export const presence = $state({ people: [] as Present[], me: "", knocks: [] as KnockView[] });
 
-async function refreshPresence() {
+export async function refreshPresence() {
   try {
     const s = await api.serverStatus();
     presence.people = s.people;
     presence.me = s.my_name;
+    presence.knocks = s.knocks ?? [];
   } catch {
     presence.people = [];
+    presence.knocks = [];
   }
 }
 

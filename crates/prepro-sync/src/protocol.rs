@@ -145,6 +145,19 @@ pub enum ClientMsg {
     GetBlobs {
         hashes: Vec<String>,
     },
+    /// Producer only: lets in someone who asked to join on the same Wi-Fi,
+    /// with this job (its starting access), or turns them away (`None`).
+    Answer {
+        knock: Uuid,
+        role: Option<String>,
+    },
+}
+
+/// Someone on the same Wi-Fi asking to join, as producers see it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KnockView {
+    pub id: Uuid,
+    pub name: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -216,5 +229,9 @@ pub enum ServerMsg {
     /// Someone uploaded a picture; ask for it if it's still missing.
     BlobReady {
         hash: String,
+    },
+    /// Producers only: people waiting to be let in.
+    Knocks {
+        knocks: Vec<KnockView>,
     },
 }

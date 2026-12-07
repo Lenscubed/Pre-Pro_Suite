@@ -41,6 +41,8 @@ pub(crate) struct ServerStatus {
     pub mail_result: Option<(bool, String)>,
     /// Set while this computer hosts the server.
     pub hosting: Option<Hosting>,
+    /// People on the same Wi-Fi asking to join, for the producer.
+    pub knocks: Vec<prepro_sync::protocol::KnockView>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -61,6 +63,8 @@ pub(crate) struct RemoteState {
     rt: tokio::runtime::Runtime,
     running: Mutex<Option<Running>>,
     status: Arc<Mutex<ServerStatus>>,
+    /// The same-Wi-Fi announcement while hosting.
+    advert: Mutex<Option<crate::lan::Advert>>,
 }
 
 impl Default for RemoteState {
@@ -74,6 +78,7 @@ impl Default for RemoteState {
                 .expect("the sync runtime starts"),
             running: Mutex::new(None),
             status: Arc::new(Mutex::new(ServerStatus::default())),
+            advert: Mutex::new(None),
         }
     }
 }
@@ -129,6 +134,7 @@ impl Host for AppHost {
                     return;
                 }
                 ClientEvent::Members(m) => s.members = m,
+                ClientEvent::Knocks(k) => s.knocks = k,
                 ClientEvent::Mail(m) => s.mail = m,
                 ClientEvent::MailSent { ok, message } => s.mail_result = Some((ok, message)),
                 ClientEvent::Denied(reason) => s.problem = Some(reason),
@@ -166,6 +172,9 @@ impl RemoteState {
         if let Ok(mut r) = self.running.lock() {
             *r = None;
         }
+        if let Ok(mut a) = self.advert.lock() {
+            *a = None;
+        }
         if let Ok(mut s) = self.status.lock() {
             *s = ServerStatus::default();
         }
@@ -184,6 +193,7 @@ impl RemoteState {
             name: "the producer's computer".into(),
             setup_code: None,
             alert_quiet: ServerConfig::ALERT_QUIET,
+            knocks: true,
         })
         .map_err(|e| e.to_string())?;
         let busy = |e: std::io::Error| {
@@ -201,6 +211,14 @@ impl RemoteState {
         self.rt.spawn(server.clone().serve(listener, async {
             let _ = rx.await;
         }));
+        // Let computers on the same Wi-Fi find it. Hosting works without.
+        if let Some(ip) = lan_ip() {
+            let m = ws.project().manifest();
+            let advert = crate::lan::announce(ip, HOST_PORT, &m.id.to_string(), &m.title);
+            if let (Ok(a), Ok(mut slot)) = (advert, self.advert.lock()) {
+                *slot = Some(a);
+            }
+        }
         Ok((address, tx, server))
     }
 
@@ -264,6 +282,10 @@ impl RemoteState {
                 _server_stop: server_stop,
             });
         }
+    }
+
+    pub(crate) fn send_msg(&self, msg: ClientMsg) -> CmdResult<()> {
+        self.send(msg)
     }
 
     fn send(&self, msg: ClientMsg) -> CmdResult<()> {

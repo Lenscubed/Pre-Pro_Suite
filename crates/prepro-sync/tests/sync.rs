@@ -126,6 +126,7 @@ async fn producer_and_crew_sync_through_a_server() {
         name: "Test server".into(),
         setup_code: Some("letmein".into()),
         alert_quiet: std::time::Duration::from_millis(300),
+        knocks: true,
     })
     .unwrap();
     tokio::spawn(server.clone().serve(listener, std::future::pending()));
@@ -394,4 +395,149 @@ async fn producer_and_crew_sync_through_a_server() {
     .await;
     let blob = a.ws(|w| w.reference_images(None)[0].blob.clone());
     assert_eq!(a.ws(|w| w.image(&blob).unwrap().0), png);
+}
+
+async fn http_post(addr: std::net::SocketAddr, path: &str, body: &str) -> String {
+    let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
+    s.write_all(
+        format!(
+            "POST {path} HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .as_bytes(),
+    )
+    .await
+    .unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).await.unwrap();
+    out
+}
+
+fn json_body(response: &str) -> serde_json::Value {
+    let body = response.split("\r\n\r\n").nth(1).unwrap_or("");
+    serde_json::from_str(body).unwrap_or(serde_json::Value::Null)
+}
+
+/// Someone on the same Wi-Fi asks to join; the producer lets them in with
+/// a job, and they pick up an ordinary invite link.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn asking_to_join_on_the_same_network() {
+    let dir = tempfile::tempdir().unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let url = format!("http://{addr}");
+    let server = Server::open(ServerConfig {
+        data_dir: dir.path().join("server"),
+        public_url: url.clone(),
+        name: "Laptop".into(),
+        setup_code: Some("letmein".into()),
+        alert_quiet: ServerConfig::ALERT_QUIET,
+        knocks: true,
+    })
+    .unwrap();
+    tokio::spawn(server.clone().serve(listener, std::future::pending()));
+    let ws = Workspace::create(dir.path().join("a"), "The Long Night").unwrap();
+    let manifest = ws.project().manifest().clone();
+    let (token, _) = client::create_on_server(&url, "letmein", "Jo", "", &manifest)
+        .await
+        .unwrap();
+    let a = TestHost::new(ws);
+    let rt = tokio::runtime::Handle::current();
+    let a_client = client::connect(
+        &rt,
+        Connection {
+            url: url.clone(),
+            token,
+            device: prepro_core::Uuid::new_v4(),
+        },
+        a.clone(),
+    );
+    until("producer connects", || {
+        a.events()
+            .iter()
+            .any(|e| matches!(e, ClientEvent::Connected { .. }))
+    })
+    .await;
+
+    // A wrong production is refused; the right one waits for the producer.
+    let wrong = http_post(
+        addr,
+        "/knock",
+        &format!(
+            r#"{{"project":"{}","name":"Sam"}}"#,
+            prepro_core::Uuid::new_v4()
+        ),
+    )
+    .await;
+    assert!(wrong.starts_with("HTTP/1.1 404"), "{wrong}");
+    let r = http_post(
+        addr,
+        "/knock",
+        &format!(r#"{{"project":"{}","name":"Sam Lee"}}"#, manifest.id),
+    )
+    .await;
+    let id = json_body(&r)["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        json_body(&http_get(addr, &format!("/knock/{id}")).await)["state"],
+        "waiting"
+    );
+    until("producer sees the knock", || {
+        a.events()
+            .iter()
+            .any(|e| matches!(e, ClientEvent::Knocks(k) if k.len() == 1 && k[0].name == "Sam Lee"))
+    })
+    .await;
+
+    a_client.send(ClientMsg::Answer {
+        knock: id.parse().unwrap(),
+        role: Some("Sound mixer".into()),
+    });
+    until("producer sees the new member", || {
+        a.events().iter().any(|e| matches!(e, ClientEvent::Members(m) if m.iter().any(|m| m.name == "Sam Lee" && m.role == "Sound mixer")))
+    })
+    .await;
+    let answer = json_body(&http_get(addr, &format!("/knock/{id}")).await);
+    assert_eq!(answer["state"], "in");
+    let link = answer["link"].as_str().unwrap();
+    let (base, sam_token) = parse_link(link).unwrap();
+    assert_eq!(base, url);
+    let (_, name, _, _) = client::peek(&url, &sam_token).await.unwrap();
+    assert_eq!(name, "Sam Lee");
+    // The answer is picked up once.
+    assert!(
+        http_get(addr, &format!("/knock/{id}"))
+            .await
+            .starts_with("HTTP/1.1 404")
+    );
+
+    // Turned away.
+    let r = http_post(
+        addr,
+        "/knock",
+        &format!(r#"{{"project":"{}","name":"Stranger"}}"#, manifest.id),
+    )
+    .await;
+    let id = json_body(&r)["id"].as_str().unwrap().to_owned();
+    until("producer sees the second knock", || {
+        a.events()
+            .iter()
+            .any(|e| matches!(e, ClientEvent::Knocks(k) if k.iter().any(|k| k.name == "Stranger")))
+    })
+    .await;
+    a_client.send(ClientMsg::Answer {
+        knock: id.parse().unwrap(),
+        role: None,
+    });
+    let mut state = String::new();
+    for _ in 0..40 {
+        state = json_body(&http_get(addr, &format!("/knock/{id}")).await)["state"]
+            .as_str()
+            .unwrap_or("")
+            .to_owned();
+        if state != "waiting" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(state, "out");
 }

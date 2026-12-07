@@ -22,6 +22,7 @@
   import AllComments from "$lib/components/AllComments.svelte";
   import PinLayer from "$lib/components/PinLayer.svelte";
   import LinkedPanel from "$lib/components/LinkedPanel.svelte";
+  import KnockBar from "$lib/components/KnockBar.svelte";
   import { focusScene, linked } from "$lib/linked.svelte";
   import { openThread, refreshCounts, thread } from "$lib/comments.svelte";
   import { pictures, refreshPictureCounts } from "$lib/pictures.svelte";
@@ -187,6 +188,10 @@
 
 {#if summary && nav}
   <PinLayer />
+{/if}
+
+{#if summary}
+  <KnockBar />
 {/if}
 
 {#if summary && linked.sid && !thread.open && !thread.all}

@@ -16,6 +16,7 @@ use prepro_core::{
 use prepro_pdf::Paper;
 use tauri::State;
 
+mod lan;
 mod lookups;
 mod package;
 mod remote;
@@ -1601,6 +1602,10 @@ pub fn run() {
             sync::join_shared_project,
             remote::server_status,
             remote::host_here,
+            lan::lan_productions,
+            lan::lan_knock,
+            lan::lan_knock_status,
+            lan::answer_knock,
             remote::connect_server,
             remote::stop_server_sync,
             remote::check_invite,

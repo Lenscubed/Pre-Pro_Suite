@@ -1,11 +1,13 @@
 <script lang="ts">
   import { api, errorText, inDesktopApp } from "$lib/api";
   import UpdateButton from "./UpdateButton.svelte";
-  import type { InviteInfo, ProjectSummary, SharedProject } from "$lib/types";
+  import type { InviteInfo, LanProduction, ProjectSummary, SharedProject } from "$lib/types";
+  import { prefs } from "$lib/prefs.svelte";
   import { forgetProduction, openedAgo, recentProductions, type RecentProduction } from "$lib/recent";
   import { PRODUCTION_ICONS, lookOf } from "$lib/productionLook";
-  import { FilePlus2, FolderOpen, FolderSync, Link2, Sparkles, X } from "@lucide/svelte";
+  import { FilePlus2, FolderOpen, FolderSync, Link2, RefreshCw, Sparkles, Wifi, X } from "@lucide/svelte";
   import { addDays, toIso } from "$lib/dates";
+  import { onDestroy, untrack } from "svelte";
 
   let { onopen }: { onopen: (s: ProjectSummary, fresh?: boolean) => void } = $props();
 
@@ -77,6 +79,77 @@
       busy = false;
     }
   }
+
+  // Same Wi-Fi: productions hosted nearby, and asking to join one by name.
+  let lan = $state<LanProduction[] | null>(null);
+  let lanPick = $state<LanProduction | null>(null);
+  let myName = $state(prefs.myName);
+  let knock = $state<{ id: string; p: LanProduction } | null>(null);
+  let poll: ReturnType<typeof setInterval> | undefined;
+
+  async function scan() {
+    lan = null;
+    try {
+      lan = await api.lanProductions();
+      if (lan.length === 1) lanPick = lan[0];
+    } catch (err) {
+      lan = [];
+      error = errorText(err);
+    }
+  }
+
+  function stopWaiting() {
+    clearInterval(poll);
+    poll = undefined;
+    knock = null;
+  }
+
+  async function askToJoin() {
+    if (!lanPick || !myName.trim()) return;
+    error = "";
+    busy = true;
+    try {
+      const p = lanPick;
+      const id = await api.lanKnock(p.url, p.id, myName.trim());
+      prefs.myName = myName.trim();
+      prefs.apply();
+      knock = { id, p };
+      poll = setInterval(checkKnock, 1500);
+    } catch (err) {
+      error = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function checkKnock() {
+    if (!knock) return;
+    const { id, p } = knock;
+    try {
+      const a = await api.lanKnockStatus(p.url, id);
+      if (a.state === "waiting") return;
+      stopWaiting();
+      if (a.state === "out" || !a.link) {
+        error = "The producer didn't let you in this time.";
+        return;
+      }
+      busy = true;
+      const { join: joinPath } = await import("@tauri-apps/api/path");
+      const name = p.title.replace(/[\\/:*?"<>|]+/g, "-").trim() || "Production";
+      onopen(await api.joinWithLink(a.link, await joinPath(parent, name)));
+    } catch (err) {
+      stopWaiting();
+      error = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  $effect(() => {
+    if (mode === "invite") untrack(scan);
+    else untrack(stopWaiting);
+  });
+  onDestroy(() => clearInterval(poll));
 
   async function checkLink() {
     error = "";
@@ -194,7 +267,7 @@
     <div class="actions-row">
       <button class="btn primary" onclick={() => (mode = "new")}><FilePlus2 size={16} aria-hidden="true" /> New production</button>
       <button class="btn" onclick={openExisting} disabled={!inDesktopApp}><FolderOpen size={16} aria-hidden="true" /> Open production</button>
-      <button class="btn" onclick={() => (mode = "invite")} disabled={!inDesktopApp}><Link2 size={16} aria-hidden="true" /> Join with an invite</button>
+      <button class="btn" onclick={() => (mode = "invite")} disabled={!inDesktopApp}><Link2 size={16} aria-hidden="true" /> Join a production</button>
       <button class="btn" onclick={() => (mode = "join")} disabled={!inDesktopApp}><FolderSync size={16} aria-hidden="true" /> Open a shared folder</button>
       <button class="btn ghost" onclick={openSample} disabled={busy}><Sparkles size={16} aria-hidden="true" /> Explore a sample</button>
     </div>
@@ -212,8 +285,8 @@
       </button>
       <button class="tile" onclick={() => (mode = "invite")} disabled={!inDesktopApp} title={inDesktopApp ? "" : "Needs the desktop app"}>
         <span class="ic" aria-hidden="true"><Link2 size={22} /></span>
-        <strong>Join with an invite</strong>
-        <span class="small muted">Paste the link your producer sent you.</span>
+        <strong>Join a production</strong>
+        <span class="small muted">On your producer's Wi-Fi, or with their invite link.</span>
       </button>
       <button class="tile" onclick={() => (mode = "join")} disabled={!inDesktopApp} title={inDesktopApp ? "" : "Needs the desktop app"}>
         <span class="ic" aria-hidden="true"><FolderSync size={22} /></span>
@@ -226,8 +299,44 @@
     </button>
   {:else if mode === "invite"}
     <form class="card new" onsubmit={joinLink}>
-      <h2>Join With an Invite Link</h2>
-      <p class="muted small">Paste the link your producer sent you. You get your own copy that stays in step, even offline.</p>
+      <h2>Join a Production</h2>
+      <p class="muted small">You get your own copy that stays in step with everyone, even offline.</p>
+      <div class="where">
+        <span>Keep this computer's copy in</span>
+        <button type="button" class="btn" onclick={chooseParent}>{parent || "Choose a folder…"}</button>
+      </div>
+      <section class="lan" aria-label="On the same Wi-Fi">
+        <div class="lan-head">
+          <h3><Wifi size={16} aria-hidden="true" /> On the Same Wi-Fi</h3>
+          <button type="button" class="btn ghost small" onclick={scan} disabled={lan === null || !!knock}><RefreshCw size={14} aria-hidden="true" /> Look again</button>
+        </div>
+        {#if lan === null}
+          <p class="small muted">Looking for productions nearby…</p>
+        {:else if lan.length === 0}
+          <p class="small muted">Nothing found. Your producer can host from their computer under Work Together, then you look again.</p>
+        {:else if knock}
+          <p class="waiting small"><span class="spin" aria-hidden="true"></span> Waiting for the producer of <strong>{knock.p.title}</strong> to let you in…</p>
+          <button type="button" class="btn ghost small" onclick={stopWaiting}>Stop waiting</button>
+        {:else}
+          <div class="lan-list">
+            {#each lan as p (p.id)}
+              <label class="pick">
+                <input type="radio" name="lan" checked={lanPick?.id === p.id} onchange={() => (lanPick = p)} />
+                {p.title}
+              </label>
+            {/each}
+          </div>
+          {#if lanPick}
+            <label>
+              <span>Your name</span>
+              <input class="field" bind:value={myName} placeholder="How the crew knows you" />
+            </label>
+            <button type="button" class="btn primary" disabled={busy || !myName.trim() || !parent} onclick={askToJoin}
+              title={parent ? "" : "Choose where to keep your copy first"}>Ask to join</button>
+          {/if}
+        {/if}
+      </section>
+      <p class="or small muted">or paste the invite link your producer sent you</p>
       <label>
         <span>Invite link</span>
         <input class="field" bind:value={link} placeholder="http://…/join/…" onchange={checkLink} onpaste={() => setTimeout(checkLink, 0)} />
@@ -235,13 +344,9 @@
       {#if invite}
         <p class="found small">You're joining <strong>{invite.production}</strong> as <strong>{invite.name}</strong>. {invite.access}.</p>
       {/if}
-      <div class="where">
-        <span>Keep this computer's copy in</span>
-        <button type="button" class="btn" onclick={chooseParent}>{parent || "Choose a folder…"}</button>
-      </div>
       <div class="actions">
         <button type="button" class="btn ghost" onclick={() => (mode = "choose")}>Back</button>
-        <button class="btn primary" disabled={busy || !invite || !parent}>{busy ? "Joining…" : "Join production"}</button>
+        <button class="btn primary" disabled={busy || !invite || !parent}>{busy ? "Joining…" : "Join with link"}</button>
       </div>
     </form>
   {:else if mode === "join"}
@@ -328,6 +433,15 @@
   .tile.main .ic { background: rgb(255 255 255 / 0.18); color: inherit; }
   @media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, minmax(0, 13rem)); } }
   .sample { margin-top: 0.6rem; }
+  .lan { display: grid; gap: 0.5rem; padding: 0.8rem; border: 1px solid var(--btn-edge); border-radius: var(--radius-sm); }
+  .lan-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+  .lan h3 { display: flex; align-items: center; gap: 0.4rem; font-size: 0.95rem; margin: 0; }
+  .lan-list { display: grid; gap: 0.3rem; }
+  .lan .btn.primary { justify-self: start; }
+  .or { text-align: center; margin: 0.2rem 0 0; }
+  .waiting { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--btn-edge); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .welcome::before {
     content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.5;
     background-image: url("/confetti.svg"); background-size: 640px 640px;

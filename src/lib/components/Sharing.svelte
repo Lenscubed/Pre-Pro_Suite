@@ -115,7 +115,7 @@
           <button class="btn ghost small icon-btn" title="Crew in other places?" aria-label="Crew in other places?" onclick={() => (elsewhere = true)}><Info size={14} /></button>
           {#if copiedCode}<span class="small good">Copied</span>{/if}
         </div>
-        <p class="small muted">Keep the app open while your crew works.</p>
+        <p class="small muted">Crew on this Wi-Fi can pick Join a production in their app and ask to join; you let them in here. Keep the app open while your crew works.</p>
       {/if}
     </div>
 
