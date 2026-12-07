@@ -1,8 +1,10 @@
 <script lang="ts">
   // The production's people as a team chart: the producer on top, the
-  // director under them, then each department with its people. Each card
-  // shows what that person can change. The producer clicks a card to change
-  // someone's job or access, or to invite them.
+  // director under them, then each department with its people. One card per
+  // person, with every job they hold, placed at their highest spot; other
+  // departments they work in say "Also here". Each card shows what that
+  // person can change. The producer clicks a card to change someone's jobs
+  // or access, or to invite them.
   import { Check, Network, Plus, Send, Trash2, UserPlus } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { api, errorText } from "$lib/api";
@@ -36,7 +38,8 @@
   let shared = $state(false);
   let iProduce = $state(true);
   let error = $state("");
-  let open = $state<Card | null>(null);
+  /** The open person's key (their name, lowercased). */
+  let openKey = $state<string | null>(null);
   let busy = $state(false);
   /** Picking who directs, from the empty director spot. */
   let pickDirector = $state(false);
@@ -73,24 +76,57 @@
     return out;
   });
   const isRole = (c: Card, r: string) => same(c.role, r);
-  const producers = $derived(cards.filter((c) => isRole(c, "Producer")));
-  const directors = $derived(cards.filter((c) => isRole(c, "Director")));
-  const departments = $derived.by(() => {
-    const groups = new Map<string, Card[]>();
+  const order = ROLE_GROUPS.map((g) => g.department);
+  const deptRank = (d: string) => order.indexOf(d) + 1 || 99;
+
+  /** One person and every job they hold. */
+  interface Person {
+    key: string;
+    name: string;
+    jobs: Card[];
+    member: Member | null;
+    /** Where their card sits: "producer", "director", or a department. */
+    home: string;
+  }
+  const people = $derived.by(() => {
+    const by = new Map<string, Card[]>();
     for (const c of cards) {
-      if (isRole(c, "Producer") || isRole(c, "Director")) continue;
-      const list = groups.get(c.department) ?? [];
-      list.push(c);
-      groups.set(c.department, list);
+      const k = c.name.trim().toLowerCase();
+      by.set(k, [...(by.get(k) ?? []), c]);
     }
-    const order = ROLE_GROUPS.map((g) => g.department);
-    return [...groups.entries()].sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99));
+    return [...by.entries()].map(([key, jobs]): Person => {
+      jobs.sort((a, b) => (isRole(b, "Producer") ? 1 : 0) - (isRole(a, "Producer") ? 1 : 0) || (isRole(b, "Director") ? 1 : 0) - (isRole(a, "Director") ? 1 : 0) || deptRank(a.department) - deptRank(b.department));
+      const home = jobs.some((j) => isRole(j, "Producer")) ? "producer" : jobs.some((j) => isRole(j, "Director")) ? "director" : jobs[0].department;
+      return { key, name: jobs[0].name, jobs, member: jobs.find((j) => j.member)?.member ?? null, home };
+    });
+  });
+  const open = $derived(people.find((p) => p.key === openKey) ?? null);
+  const producers = $derived(people.filter((p) => p.home === "producer"));
+  const directors = $derived(people.filter((p) => p.home === "director"));
+  /** Each department: the people whose card sits there, and others who also work in it. */
+  const departments = $derived.by(() => {
+    const groups = new Map<string, { here: Person[]; also: Person[] }>();
+    const at = (d: string) => groups.get(d) ?? groups.set(d, { here: [], also: [] }).get(d)!;
+    for (const p of people) {
+      if (p.home !== "producer" && p.home !== "director") at(p.home).here.push(p);
+      for (const j of p.jobs) {
+        if (isRole(j, "Producer") || isRole(j, "Director") || j.department === p.home) continue;
+        const g = at(j.department);
+        if (!g.also.includes(p)) g.also.push(p);
+      }
+    }
+    return [...groups.entries()].sort((a, b) => deptRank(a[0]) - deptRank(b[0]));
   });
 
-  const online = (c: Card) => !!c.member && presence.people.some((p) => p.member === c.member!.id);
-  /** What a card's person can change: their invite's access, or their job's starting access. */
-  const accessOf = (c: Card): Access =>
-    c.member?.access ?? (producers.some((p) => same(p.name, c.name)) ? accessForRole("Producer") : accessForRole(c.role));
+  const online = (p: Person) => !!p.member && presence.people.some((x) => x.member === p.member!.id);
+  /** What a person can change: their invite's access, or what all their jobs start with together. */
+  const accessOf = (p: Person): Access => {
+    if (p.member) return p.member.access;
+    if (p.jobs.some((j) => isRole(j, "Producer"))) return accessForRole("Producer");
+    const each = p.jobs.map((j) => accessForRole(j.role));
+    return AREAS.reduce((a, x) => withArea(a, x.area, each.some((e) => canEdit(e, x.area))), { ...each[0] });
+  };
+  const roles = (p: Person) => p.jobs.map((j) => j.role || "No job yet").join(" · ");
 
   async function run(task: () => Promise<unknown>) {
     busy = true;
@@ -99,7 +135,6 @@
       // The profile and other screens show jobs too.
       remote.settled++;
       await load();
-      if (open) open = cards.find((c) => c.key === open!.key || (open!.member && c.member?.id === open!.member.id)) ?? null;
       error = "";
     } catch (e) {
       error = errorText(e);
@@ -114,29 +149,29 @@
       if (c.crew) await api.updateCrew(c.crew.id, { role, department });
       if (c.member) await api.updateMember(c.member.id, { role });
     });
-  const setArea = (c: Card, area: (typeof AREAS)[number]["area"], on: boolean) =>
-    run(() => api.updateMember(c.member!.id, { access: withArea(c.member!.access, area, on) }));
-  const invite = (c: Card) => run(() => api.invite(c.name, c.crew?.email ?? "", c.role));
+  const setArea = (p: Person, area: (typeof AREAS)[number]["area"], on: boolean) =>
+    run(() => api.updateMember(p.member!.id, { access: withArea(p.member!.access, area, on) }));
+  const invite = (p: Person) => {
+    const first = p.jobs[0];
+    return run(() => api.invite(p.name, p.jobs.find((j) => j.crew?.email)?.crew?.email ?? "", first.role));
+  };
   /** Gives the same person another job: a second crew line with their contact details. */
-  const addJob = (c: Card, role: string) =>
-    run(() => api.addCrew({ name: c.name, role, department: findRole(role)?.department ?? "Other", phone: c.crew?.phone ?? "", email: c.crew?.email ?? "" }));
-  const removeJob = (c: Card) =>
-    run(async () => {
-      await api.removeCrew(c.crew!.id);
-      open = null;
-    });
-  /** Everyone on the crew list once, by name. */
-  const people = $derived([...new Map(cards.filter((c) => c.crew).map((c) => [c.name.trim().toLowerCase(), c])).values()]);
-  const jobsOf = (c: Card) => cards.filter((x) => x.crew && same(x.name, c.name));
+  const addJob = (p: Person, role: string) => {
+    const from = p.jobs.find((j) => j.crew)?.crew;
+    return run(() => api.addCrew({ name: p.name, role, department: findRole(role)?.department ?? "Other", phone: from?.phone ?? "", email: from?.email ?? "" }));
+  };
+  const removeJob = (c: Card) => run(() => api.removeCrew(c.crew!.id));
+  /** People on the crew list, who can be picked as director. */
+  const onCrew = $derived(people.filter((p) => p.jobs.some((j) => j.crew)));
   const roleOptions = ROLE_GROUPS.flatMap((g) => g.roles.map((r) => ({ value: r.role, label: `${r.role} (${g.department})` })));
 </script>
 
-{#snippet card(c: Card)}
-  {@const a = accessOf(c)}
-  <button class="person" class:faded={shared && !c.member} onclick={() => (open = c)} title={iProduce ? "Change job or access" : "See what they can change"}>
-    <span class="pic"><Avatar name={c.name} size={40} />{#if online(c)}<span class="dot" title="Online now"></span>{/if}</span>
-    <strong>{c.name}</strong>
-    <span class="role">{c.role || "No job yet"}</span>
+{#snippet card(p: Person)}
+  {@const a = accessOf(p)}
+  <button class="person" class:faded={shared && !p.member} onclick={() => (openKey = p.key)} title={iProduce ? "Change jobs or access" : "See what they can change"}>
+    <span class="pic"><Avatar name={p.name} size={40} />{#if online(p)}<span class="dot" title="Online now"></span>{/if}</span>
+    <strong>{p.name}</strong>
+    <span class="role">{roles(p)}</span>
     <span class="chips">
       {#if a.producer}
         <span class="chip on">Everything</span>
@@ -145,7 +180,7 @@
         {#each mine as x (x.area)}<span class="chip on">{x.label}</span>{:else}<span class="chip">View only</span>{/each}
       {/if}
     </span>
-    {#if shared && !c.member}<span class="small muted">Not invited</span>{/if}
+    {#if shared && !p.member}<span class="small muted">Not invited</span>{/if}
   </button>
 {/snippet}
 
@@ -158,10 +193,10 @@
       <div class="tier">{#each producers as c (c.key)}{@render card(c)}{/each}</div>
     {/if}
     {#if directors.length}
-      <div class="link" aria-hidden="true"></div>
+      {#if producers.length}<div class="link" aria-hidden="true"></div>{/if}
       <div class="tier">{#each directors as c (c.key)}{@render card(c)}{/each}</div>
-    {:else if iProduce && people.length}
-      <div class="link" aria-hidden="true"></div>
+    {:else if iProduce && onCrew.length && !people.some((p) => p.jobs.some((j) => isRole(j, "Director")))}
+      {#if producers.length}<div class="link" aria-hidden="true"></div>{/if}
       <div class="tier">
         <button class="person empty" onclick={() => (pickDirector = true)} title="Pick who directs, yourself included">
           <span class="plus"><Plus size={20} aria-hidden="true" /></span>
@@ -171,12 +206,17 @@
       </div>
     {/if}
     {#if departments.length}
-      <div class="link" aria-hidden="true"></div>
+      {#if producers.length || directors.length}<div class="link" aria-hidden="true"></div>{/if}
       <div class="depts">
-        {#each departments as [dept, list] (dept)}
+        {#each departments as [dept, g] (dept)}
           <section class="dept">
             <h4>{dept}</h4>
-            {#each list as c (c.key)}{@render card(c)}{/each}
+            {#each g.here as c (c.key)}{@render card(c)}{/each}
+            {#if g.also.length}
+              <p class="also small">Also here:
+                {#each g.also as p, i (p.key)}{i ? ", " : ""}<button class="link-btn" onclick={() => (openKey = p.key)}>{p.name}</button>{/each}
+              </p>
+            {/if}
           </section>
         {/each}
       </div>
@@ -189,15 +229,26 @@
 </Modal>
 
 {#if open}
-  {@const c = open}
-  {@const a = accessOf(c)}
-  <Modal title={c.name} icon={Network} onclose={() => (open = null)}>
-    <div class="who"><Avatar name={c.name} size={48} /><div><strong>{c.name}</strong><p class="role">{c.role || "No job yet"}</p></div></div>
+  {@const p = open}
+  {@const a = accessOf(p)}
+  <Modal title={p.name} icon={Network} onclose={() => (openKey = null)}>
+    <div class="who"><Avatar name={p.name} size={48} /><div><strong>{p.name}</strong><p class="role">{roles(p)}</p></div></div>
     {#if iProduce}
-      <div class="field-row">
-        <span class="small muted">Job</span>
-        <Select label="Job" value={c.role} options={roleOptions} onchange={(v) => setRole(c, v)} />
-      </div>
+      <h4>{p.jobs.length > 1 ? "Jobs" : "Job"}</h4>
+      <ul class="jobs">
+        {#each p.jobs as j (j.key)}
+          <li>
+            <Select label="Job" value={j.role} options={roleOptions} onchange={(v) => setRole(j, v)} />
+            {#if p.jobs.length > 1 && j.crew}
+              <button class="btn ghost small icon-only" disabled={busy} onclick={() => removeJob(j)} aria-label="Remove the {j.role} job" title="Remove this job"><Trash2 size={15} /></button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      {#if p.jobs.some((j) => j.crew)}
+        <Select label="Add another job" value="" placeholder="+ Add another job"
+          options={roleOptions.filter((o) => !p.jobs.some((x) => same(x.role, o.value)))} onchange={(v) => addJob(p, v)} />
+      {/if}
     {/if}
     <h4>Can Change</h4>
     {#if a.producer}
@@ -208,7 +259,7 @@
           {@const on = canEdit(a, x.area)}
           <li>
             <label>
-              <input type="checkbox" checked={on} disabled={!iProduce || !c.member || busy} onchange={(e) => setArea(c, x.area, (e.currentTarget as HTMLInputElement).checked)} />
+              <input type="checkbox" checked={on} disabled={!iProduce || !p.member || busy} onchange={(e) => setArea(p, x.area, (e.currentTarget as HTMLInputElement).checked)} />
               {x.label}
             </label>
           </li>
@@ -216,22 +267,12 @@
       </ul>
       <p class="small muted">Anyone can view everything and comment.</p>
     {/if}
-    {#if iProduce && c.crew}
-      <div class="field-row">
-        <span class="small muted">Also works as</span>
-        <Select label="Add another job" value="" placeholder="Add another job…"
-          options={roleOptions.filter((o) => !jobsOf(c).some((x) => same(x.role, o.value)))} onchange={(v) => addJob(c, v)} />
-      </div>
-      {#if jobsOf(c).length > 1}
-        <button class="btn ghost small" disabled={busy} onclick={() => removeJob(c)}><Trash2 size={15} aria-hidden="true" /> Remove the {c.role || "job"} job</button>
-      {/if}
-    {/if}
-    {#if iProduce && !c.member}
+    {#if iProduce && !p.member}
       {#if shared}
-        <button class="btn primary small" disabled={busy} onclick={() => invite(c)}><Send size={15} aria-hidden="true" /> Invite {c.name.split(" ")[0]}</button>
-        <p class="small muted">They get their own link; their job sets what they start with.</p>
+        <button class="btn primary small" disabled={busy} onclick={() => invite(p)}><Send size={15} aria-hidden="true" /> Invite {p.name.split(" ")[0]}</button>
+        <p class="small muted">They get their own link; their jobs set what they start with.</p>
       {:else}
-        <button class="btn small" onclick={() => { open = null; onshare(); }}><UserPlus size={15} aria-hidden="true" /> Share the production to invite them</button>
+        <button class="btn small" onclick={() => { openKey = null; onshare(); }}><UserPlus size={15} aria-hidden="true" /> Share the production to invite them</button>
       {/if}
     {/if}
     {#if error}<p class="small error" role="alert">{error}</p>{/if}
@@ -242,10 +283,10 @@
   <Modal title="Add the Director" icon={Network} onclose={() => (pickDirector = false)}>
     <p class="small muted">Pick who directs. You can pick yourself.</p>
     <ul class="pick">
-      {#each people as p (p.key)}
+      {#each onCrew as p (p.key)}
         <li>
           <button class="btn ghost" disabled={busy} onclick={async () => { await addJob(p, "Director"); pickDirector = false; }}>
-            <Avatar name={p.name} size={28} /> {p.name} <span class="role">{jobsOf(p).map((x) => x.role).join(" · ")}</span>
+            <Avatar name={p.name} size={28} /> {p.name} <span class="role">{roles(p)}</span>
           </button>
         </li>
       {/each}
@@ -284,10 +325,13 @@
   .chip { font-size: 0.66rem; padding: 0.05rem 0.4rem; border-radius: 999px; border: 1px solid var(--btn-edge); color: var(--muted); }
   .chip.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
   .who { display: flex; gap: 0.7rem; align-items: center; }
-  .field-row { display: grid; gap: 0.2rem; }
   .areas { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
   .areas label { display: flex; align-items: center; gap: 0.45rem; }
   .note { margin-top: 0.5rem; }
+  .also { margin: 0; text-align: center; color: var(--muted); }
+  .jobs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+  .jobs li { display: flex; gap: 0.3rem; align-items: center; }
+  .jobs li :global(.select), .jobs li :global(button:first-child) { flex: 1; }
   .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
   .error { color: var(--danger); }
 </style>
