@@ -16,6 +16,7 @@
   let kind = $state<"plain" | "actor" | "lined">("plain");
   let cast = $state<CastMember[]>([]);
   let actor = $state("");
+  let filmedOnly = $state(false);
   let error = $state("");
 
   async function show() {
@@ -64,14 +65,19 @@
         <p class="small muted">No cast yet. Accept character names in the script first.</p>
       {/if}
     {/if}
+    {#if kind === "lined"}
+      <label class="small filmed"><input type="checkbox" bind:checked={filmedOnly} /> Filmed shots only (ticked on the Shot List)</label>
+      <p class="small muted">To line only part of a scene, select it in the script and use "Shot covers selection" in the scene panel.</p>
+    {/if}
     {#if error}<p class="error small" role="alert">{error}</p>{/if}
     <div class="go">
-      <PdfButton name={fileName} write={(path, paper) => api.exportScriptPdf(scriptId, kind, kind === "actor" ? actor : null, path, paper)} />
+      <PdfButton name={fileName} write={(path, paper) => api.exportScriptPdf(scriptId, kind, kind === "actor" ? actor : null, path, paper, kind === "lined" && filmedOnly)} />
     </div>
   </Modal>
 {/if}
 
 <style>
+  .filmed { display: flex; gap: 0.4rem; align-items: center; }
   .group { display: inline-flex; }
   .has-menu { border-top-right-radius: 0; border-bottom-right-radius: 0; }
   .kinds { display: grid; gap: 0.4rem; }

@@ -1174,13 +1174,17 @@ fn export_script_pdf(
     script: String,
     kind: String,
     actor: Option<String>,
+    filmed_only: Option<bool>,
     path: String,
     paper: Paper,
 ) -> CmdResult<()> {
     let id = parse_id(&script)?;
     let (printed, note) = with_ws(&state, |ws| {
         Ok(match kind.as_str() {
-            "lined" => (ws.lined_script(id)?, "Lined script".to_owned()),
+            "lined" => (
+                ws.lined_script(id, filmed_only.unwrap_or(false))?,
+                "Lined script".to_owned(),
+            ),
             "actor" => {
                 let a = actor.clone().unwrap_or_default();
                 (

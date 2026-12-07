@@ -188,3 +188,43 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod lined_tests {
+    use super::*;
+
+    #[test]
+    fn lined_script_uses_shot_coverage_and_filmed_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("s"), SAMPLE_TITLE).unwrap();
+        ws.fill_sample(["2027-01-04", "2027-01-05"]).unwrap();
+        let id = ws
+            .summary()
+            .unwrap()
+            .documents
+            .iter()
+            .find(|d| d.kind == crate::project::DocumentKind::Script)
+            .unwrap()
+            .id;
+        let shots = ws.shot_list()[0].shots.clone();
+        ws.update_shot(
+            shots[1].id,
+            &ShotPatch {
+                covers: Some("3-1".into()),
+                off_camera: Some("hale, ".into()),
+                done: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let all = ws.lined_script(id, false).unwrap();
+        assert_eq!(all.shots.len(), 3);
+        assert_eq!(all.shots[0].blocks, None);
+        // The kitchen heading is paragraph 0, so 1-3 are the next three.
+        assert_eq!(all.shots[1].blocks, Some((1, 3)));
+        assert_eq!(all.shots[1].off, ["HALE"]);
+        let filmed = ws.lined_script(id, true).unwrap();
+        assert_eq!(filmed.shots.len(), 1);
+        assert_eq!(filmed.shots[0].number, shots[1].number);
+    }
+}

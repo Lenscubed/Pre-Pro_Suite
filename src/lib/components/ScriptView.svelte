@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ShotCoverage from "./ShotCoverage.svelte";
   import PageInfo from "./PageInfo.svelte";
   import Select from "./Select.svelte";
   import { back } from "$lib/nav.svelte";
@@ -370,6 +371,21 @@
     if (targets.length) endStep({ from: targets[0].from, rejected: already ? undefined : key });
   }
 
+  /** The selected paragraphs, counted from their scene's heading, for the lined script. */
+  function selectedParagraphs(): { sid: string; from: number; to: number } | null {
+    if (!view) return null;
+    const { doc, selection } = view.state;
+    const a = doc.resolve(selection.from).index(0);
+    const b = doc.resolve(selection.to).index(0);
+    let h = a;
+    while (h > 0 && doc.child(h).type.name !== "scene_heading") h--;
+    const heading = doc.child(h);
+    if (heading.type.name !== "scene_heading" || !heading.attrs.sid) return null;
+    let end = b;
+    for (let i = h + 1; i <= b && i < doc.childCount; i++) if (doc.child(i).type.name === "scene_heading") { end = i - 1; break; }
+    return { sid: heading.attrs.sid, from: a - h, to: Math.max(a, end) - h };
+  }
+
   async function tagSelection(category: CategoryStyle) {
     if (!view || !selectionText) return;
     const { from, to } = view.state.selection;
@@ -728,6 +744,7 @@
             </ul>
           {/if}
           <button class="btn ghost small" onclick={untagAtCursor}>Remove tag at cursor</button>
+          <ShotCoverage selection={selectedParagraphs} speaking={scene.speaking} />
         </section>
       {/if}
     </aside>

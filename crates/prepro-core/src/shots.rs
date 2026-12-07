@@ -42,6 +42,14 @@ pub struct Shot {
     /// background or green screen.
     #[serde(default)]
     pub plate: String,
+    /// Lined script: which paragraphs of the scene it films, as "from-to"
+    /// counted from the scene heading (0). Empty means the whole scene.
+    #[serde(default)]
+    pub covers: String,
+    /// Lined script: characters who speak off camera in this shot, comma
+    /// separated. Their lines get a wavy line.
+    #[serde(default)]
+    pub off_camera: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -57,6 +65,10 @@ pub struct ShotPatch {
     pub vfx: Option<bool>,
     #[serde(default)]
     pub plate: Option<String>,
+    #[serde(default)]
+    pub covers: Option<String>,
+    #[serde(default)]
+    pub off_camera: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,6 +106,18 @@ pub fn short_size(v: &str) -> String {
         .map_or_else(|| v.trim().to_owned(), |(s, _)| (*s).to_owned())
 }
 
+/// "3-7" as given, "7-3" turned around, anything else (or "") cleared.
+fn clean_covers(v: &str) -> String {
+    covers_range(v).map_or_else(String::new, |(a, b)| format!("{a}-{b}"))
+}
+
+/// A shot's coverage as paragraph offsets from its scene heading, if set.
+pub fn covers_range(v: &str) -> Option<(usize, usize)> {
+    let (a, b) = v.trim().split_once('-')?;
+    let (a, b): (usize, usize) = (a.trim().parse().ok()?, b.trim().parse().ok()?);
+    Some((a.min(b), a.max(b)))
+}
+
 /// A, B, … Z, AA, AB…
 pub(crate) fn letters(mut n: usize) -> String {
     let mut s = Vec::new();
@@ -129,7 +153,7 @@ fn order_array(doc: &Doc, order: &MapRef, sid: &str) -> ArrayRef {
     }
 }
 
-fn shot_patch_fields(p: &ShotPatch) -> [(&'static str, Option<String>); 9] {
+fn shot_patch_fields(p: &ShotPatch) -> [(&'static str, Option<String>); 11] {
     [
         ("size", p.size.clone()),
         ("angle", p.angle.clone()),
@@ -143,6 +167,8 @@ fn shot_patch_fields(p: &ShotPatch) -> [(&'static str, Option<String>); 9] {
         ),
         ("vfx", p.vfx.map(|d| if d { "yes" } else { "" }.to_owned())),
         ("plate", p.plate.clone()),
+        ("covers", p.covers.as_deref().map(clean_covers)),
+        ("off_camera", p.off_camera.clone()),
     ]
 }
 
@@ -207,6 +233,8 @@ impl Workspace {
                         done: get(f, "done") == "yes",
                         vfx: get(f, "vfx") == "yes",
                         plate: get(f, "plate"),
+                        covers: get(f, "covers"),
+                        off_camera: get(f, "off_camera"),
                     })
                     .collect();
                 SceneShots { scene, shots }
@@ -244,6 +272,8 @@ impl Workspace {
                 done: get(&f, "done") == "yes",
                 vfx: get(&f, "vfx") == "yes",
                 plate: get(&f, "plate"),
+                covers: get(&f, "covers"),
+                off_camera: get(&f, "off_camera"),
             })
             .collect()
     }

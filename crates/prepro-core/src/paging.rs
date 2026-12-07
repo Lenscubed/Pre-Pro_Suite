@@ -621,8 +621,21 @@ pub struct PrintedScript {
     pub highlight: Option<String>,
     /// Sides: only these scenes are shown; the rest of each page is crossed out.
     pub keep: Option<Vec<String>>,
-    /// Lined script: each scene's shots, drawn as lines down its pages.
-    pub shots: Vec<(String, Vec<String>)>,
+    /// Lined script: a line per shot down the part of its scene it films.
+    pub shots: Vec<LinedShot>,
+}
+
+/// One shot's line on a lined script.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinedShot {
+    pub sid: String,
+    pub number: String,
+    /// First and last paragraph it films (indexes into the script's
+    /// paragraphs); None for the whole scene.
+    pub blocks: Option<(usize, usize)>,
+    /// Speakers off camera in this shot, as cue names (MARA). Lines from
+    /// cues marked O.S. or V.O. count as off camera too.
+    pub off: Vec<String>,
 }
 
 impl crate::workspace::Workspace {
@@ -708,19 +721,48 @@ impl crate::workspace::Workspace {
         Ok(p)
     }
 
-    /// The script supervisor's lined script: a line down the pages of each
-    /// scene for every shot on the shot list.
-    pub fn lined_script(&self, script: uuid::Uuid) -> crate::Result<PrintedScript> {
+    /// The script supervisor's lined script: a line for every shot down the
+    /// part of its scene it films (the whole scene unless the shot says
+    /// otherwise). With `filmed_only`, only shots ticked off as filmed.
+    pub fn lined_script(
+        &self,
+        script: uuid::Uuid,
+        filmed_only: bool,
+    ) -> crate::Result<PrintedScript> {
         let mut p = self.printed(script)?;
+        let blocks = crate::script::blocks(self.script_doc(script)?);
+        // Where each scene's paragraphs start and end.
+        let span = |sid: &str| -> Option<(usize, usize)> {
+            let start = blocks.iter().position(|b| b.sid.as_deref() == Some(sid))?;
+            let end = blocks[start + 1..]
+                .iter()
+                .position(|b| b.kind == ElementKind::SceneHeading)
+                .map_or(blocks.len() - 1, |n| start + n);
+            Some((start, end))
+        };
         p.shots = self
             .shot_list()
             .into_iter()
-            .filter(|s| s.scene.script == script && !s.shots.is_empty())
-            .map(|s| {
-                (
-                    s.scene.sid.clone(),
-                    s.shots.iter().map(|x| x.number.clone()).collect(),
-                )
+            .filter(|s| s.scene.script == script)
+            .flat_map(|s| {
+                let scene = span(&s.scene.sid);
+                s.shots
+                    .into_iter()
+                    .filter(|x| !filmed_only || x.done)
+                    .map(move |x| LinedShot {
+                        blocks: scene.and_then(|(a, b)| {
+                            let (f, t) = crate::shots::covers_range(&x.covers)?;
+                            Some(((a + f).min(b), (a + t).min(b)))
+                        }),
+                        off: x
+                            .off_camera
+                            .split(',')
+                            .map(speaker_name)
+                            .filter(|n| !n.is_empty())
+                            .collect(),
+                        sid: x.sid,
+                        number: x.number,
+                    })
             })
             .collect();
         Ok(p)

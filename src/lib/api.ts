@@ -218,8 +218,8 @@ export const api = {
   /** Printed pages: locked page numbers, and PDFs of the script as pages. */
   pagesInfo: (script: string) => call<PagesInfo>("pages_info", { script }),
   lockPages: (script: string, lock: boolean) => call<PagesInfo>("lock_pages", { script, lock }),
-  exportScriptPdf: (script: string, kind: "plain" | "actor" | "lined", actor: string | null, path: string, paper: Paper) =>
-    call<void>("export_script_pdf", { script, kind, actor, path, paper }),
+  exportScriptPdf: (script: string, kind: "plain" | "actor" | "lined", actor: string | null, path: string, paper: Paper, filmedOnly = false) =>
+    call<void>("export_script_pdf", { script, kind, actor, filmedOnly, path, paper }),
   exportSidesPdf: (day: string, path: string, paper: Paper) => call<void>("export_sides_pdf", { day, path, paper }),
   equipment: () => call<EquipmentItem[]>("equipment"),
   addEquipment: (patch: EquipmentPatch) => call<EquipmentItem[]>("add_equipment", { patch }),

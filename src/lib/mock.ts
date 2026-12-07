@@ -295,6 +295,11 @@ function scriptDocs(): Y.Doc[] {
 
 function writeShot(id: string, patch: ShotPatch, sid?: string) {
   const { done, vfx, ...text } = patch;
+  // Mirrors shots::clean_covers: "7-3" turns around, anything else clears.
+  if (text.covers !== undefined) {
+    const m = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(text.covers);
+    text.covers = m ? `${Math.min(+m[1], +m[2])}-${Math.max(+m[1], +m[2])}` : "";
+  }
   writeRecord(need().shots, id, { ...text, ...(sid ? { sid } : {}), ...(done === undefined ? {} : { done: done ? "yes" : "" }), ...(vfx === undefined ? {} : { vfx: vfx ? "yes" : "" }) });
 }
 
@@ -310,7 +315,7 @@ function shotList(): SceneShots[] {
       shots: mine.map(([id, f], i) => ({
         id, sid: scene.sid, number: `${scene.number}${letters(i)}`, size: f.size ?? "", angle: f.angle ?? "", movement: f.movement ?? "",
         lens: f.lens ?? "", description: f.description ?? "", notes: f.notes ?? "", done: f.done === "yes",
-        vfx: f.vfx === "yes", plate: f.plate ?? "",
+        vfx: f.vfx === "yes", plate: f.plate ?? "", covers: f.covers ?? "", off_camera: f.off_camera ?? "",
       })),
     };
   });

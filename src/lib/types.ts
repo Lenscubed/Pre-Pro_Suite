@@ -423,6 +423,10 @@ export interface Shot {
   vfx?: boolean;
   /** What to film for the effects team: a clean background, green screen… */
   plate?: string;
+  /** Lined script: paragraphs of the scene it films, "from-to" from the heading (0); empty = whole scene. */
+  covers?: string;
+  /** Lined script: who speaks off camera in this shot, comma separated. */
+  off_camera?: string;
 }
 
 export type ShotPatch = Partial<Omit<Shot, "id" | "sid" | "number">>;

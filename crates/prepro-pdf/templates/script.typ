@@ -39,19 +39,34 @@
     place(top + left, line(start: (lm - 0.1in, y0), end: (7.6in, y1), stroke: 1pt + luma(120)))
     place(top + left, line(start: (lm - 0.1in, y1), end: (7.6in, y0), stroke: 1pt + luma(120)))
   }
-  // Lined script: one line per shot down the part of the page its scene covers.
+  // Lined script: one line per shot down the part of the page it films:
+  // straight where the speaker is on camera, wavy where they're off, a
+  // crossbar where the shot ends, and an arrow where it carries on.
+  let ink = rgb("#c2185b")
   for s in p.shots {
     let x = s.x * 1in
     let y0 = tm + s.from * lh - 3pt
     let y1 = tm + (s.to + 1) * lh - 3pt
-    place(top + left, line(start: (x, y0), end: (x, y1), stroke: 1.2pt + rgb("#c2185b")))
-    if s.label {
-      place(top + left, dx: x - 0.2in, dy: y0 - 10pt, box(width: 0.4in, align(center, text(7pt, font: "Atkinson Hyperlegible", weight: "bold", fill: rgb("#c2185b"), s.shot))))
-    } else {
-      place(top + left, line(start: (x - 3pt, y0), end: (x + 3pt, y0), stroke: 1.2pt + rgb("#c2185b")))
+    for g in s.segs {
+      let a = tm + g.from * lh - 3pt
+      let b = tm + (g.to + 1) * lh - 3pt
+      if g.wavy {
+        let n = calc.max(1, int((b - a) / 4pt))
+        let step = (b - a) / n
+        for i in range(n) {
+          let d = if calc.rem(i, 2) == 0 { 2.5pt } else { -2.5pt }
+          place(top + left, line(start: (x - d, a + i * step), end: (x + d, a + (i + 1) * step), stroke: 1.2pt + ink))
+        }
+      } else {
+        place(top + left, line(start: (x, a), end: (x, b), stroke: 1.2pt + ink))
+      }
     }
+    place(top + left, dx: x - 0.2in, dy: y0 - 10pt, box(width: 0.4in, align(center, text(7pt, font: "Atkinson Hyperlegible", weight: "bold", fill: if s.label { ink } else { luma(150) }, s.shot))))
     if s.more {
-      place(top + left, line(start: (x - 3pt, y1), end: (x + 3pt, y1), stroke: 1.2pt + rgb("#c2185b")))
+      place(top + left, line(start: (x - 3pt, y1 - 4pt), end: (x, y1), stroke: 1.2pt + ink))
+      place(top + left, line(start: (x + 3pt, y1 - 4pt), end: (x, y1), stroke: 1.2pt + ink))
+    } else {
+      place(top + left, line(start: (x - 4pt, y1), end: (x + 4pt, y1), stroke: 1.6pt + ink))
     }
   }
 }
