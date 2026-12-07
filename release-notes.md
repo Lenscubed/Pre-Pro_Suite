@@ -11,3 +11,6 @@
 - Lined scripts are clearer, and their shot labels can't be selected or copied.
 - Export a production package with all its PDFs in one zip.
 - Buttons have a thin outline, so they never look like plain text.
+- Suggestions are grouped by scene in the side panel, and suggestions from the model carry a small sparkle.
+- All comments open in one pop-up, organized by page, with a tab for pinned comments.
+- Every production gets a colored banner on Home, and your own banner shows on its start screen card.
