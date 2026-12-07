@@ -52,6 +52,9 @@ pub struct ProjectSummary {
     /// Paperwork this computer may only look at (a shared project where the
     /// producer gave narrower access). Empty when everything is editable.
     pub read_only: Vec<DocumentKind>,
+    /// The same, one kind of paperwork at a time.
+    #[serde(default)]
+    pub read_only_areas: Vec<crate::access::Area>,
     /// This person's access in plain words, when the project is shared
     /// through a server; `None` otherwise.
     pub access: Option<String>,
@@ -177,6 +180,7 @@ impl Workspace {
             documents: self.project.manifest().documents.clone(),
             element_total: counts.iter().map(|(_, n)| n).sum(),
             read_only: self.read_only_kinds(),
+            read_only_areas: self.read_only_areas(),
             access: self.access.map(|a| a.describe()),
             pro: self.project.manifest().pro.clone(),
             categories,

@@ -7,7 +7,7 @@
 //! computers to [`Workspace::apply_remote`], which saves them and refreshes
 //! the index.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -35,6 +35,86 @@ type Queue = Arc<Mutex<Vec<(Uuid, Vec<u8>)>>>;
 pub(crate) struct Outbox {
     on: Arc<AtomicBool>,
     queue: Queue,
+    /// Top-level parts of each document changed on this computer since its
+    /// last save, so access can be checked per kind of paperwork.
+    touched: Arc<Mutex<HashMap<Uuid, BTreeSet<String>>>>,
+}
+
+/// The names of the top-level parts a transaction changed.
+pub(crate) fn roots_changed(txn: &yrs::TransactionMut) -> BTreeSet<String> {
+    txn.changed_parent_types()
+        .iter()
+        .filter_map(|b| match b.id() {
+            yrs::branch::BranchID::Root(name) => Some(name.to_string()),
+            yrs::branch::BranchID::Nested(_) => None,
+        })
+        .collect()
+}
+
+/// Which top-level parts of `doc` an update would change, without
+/// changing `doc`: the server checks these against someone's access.
+pub fn roots_touched(doc: &Doc, update: &[u8]) -> Option<BTreeSet<String>> {
+    use yrs::updates::decoder::Decode;
+    let scratch = crate::script::new_doc();
+    {
+        let full = doc
+            .transact()
+            .encode_state_as_update_v1(&StateVector::default());
+        let mut txn = scratch.transact_mut();
+        txn.apply_update(yrs::Update::decode_v1(&full).ok()?).ok()?;
+    }
+    // Roots a copy only knows from an update have no type yet, and changes
+    // to an untyped root aren't reported: give each the type it has here.
+    {
+        let txn = doc.transact();
+        let roots: Vec<(String, yrs::Out)> =
+            txn.root_refs().map(|(n, o)| (n.to_owned(), o)).collect();
+        drop(txn);
+        for (name, out) in roots {
+            match out {
+                yrs::Out::YMap(_) => {
+                    scratch.get_or_insert_map(name.as_str());
+                }
+                yrs::Out::YArray(_) => {
+                    scratch.get_or_insert_array(name.as_str());
+                }
+                yrs::Out::YText(_) => {
+                    scratch.get_or_insert_text(name.as_str());
+                }
+                yrs::Out::YXmlFragment(_) => {
+                    scratch.get_or_insert_xml_fragment(name.as_str());
+                }
+                // Never used here yet: any type will do to hear about changes.
+                _ => {
+                    scratch.get_or_insert_map(name.as_str());
+                }
+            }
+        }
+    }
+    let names = |d: &Doc| -> BTreeSet<String> {
+        d.transact()
+            .root_refs()
+            .map(|(n, _)| n.to_owned())
+            .collect()
+    };
+    let before = names(&scratch);
+    let seen = Arc::new(Mutex::new(BTreeSet::new()));
+    let s = seen.clone();
+    scratch
+        .observe_after_transaction("prepro-roots", move |txn| {
+            if let Ok(mut set) = s.lock() {
+                set.extend(roots_changed(txn));
+            }
+        })
+        .ok()?;
+    scratch
+        .transact_mut()
+        .apply_update(yrs::Update::decode_v1(update).ok()?)
+        .ok()?;
+    let mut out = seen.lock().ok()?.clone();
+    // A root the update brings in for the first time counts as changed.
+    out.extend(names(&scratch).difference(&before).cloned());
+    Some(out)
 }
 
 impl Outbox {
@@ -54,6 +134,27 @@ impl Outbox {
                 me.push(id, e.update.clone());
             }
         });
+        let touched = self.touched.clone();
+        let remote = Origin::from(REMOTE);
+        let _ = doc.observe_after_transaction(OBSERVER, move |txn| {
+            if txn.origin() != Some(&remote) {
+                let roots = roots_changed(txn);
+                if !roots.is_empty()
+                    && let Ok(mut t) = touched.lock()
+                {
+                    t.entry(id).or_default().extend(roots);
+                }
+            }
+        });
+    }
+
+    /// The top-level parts of a document changed here since last asked.
+    pub(crate) fn take_touched(&self, id: Uuid) -> BTreeSet<String> {
+        self.touched
+            .lock()
+            .ok()
+            .and_then(|mut t| t.remove(&id))
+            .unwrap_or_default()
     }
 
     /// Drops queued changes to a document that were undone.
@@ -110,6 +211,12 @@ impl Workspace {
         }
         ids.extend(self.script_ids());
         ids
+    }
+
+    /// Which top-level parts of a document an update would change (`None`
+    /// for a document this side doesn't have or a damaged update).
+    pub fn roots_touched(&self, id: Uuid, update: &[u8]) -> Option<BTreeSet<String>> {
+        roots_touched(self.doc_by_id(id)?, update)
     }
 
     pub(crate) fn doc_by_id(&self, id: Uuid) -> Option<&Doc> {

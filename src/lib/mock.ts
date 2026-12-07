@@ -173,6 +173,7 @@ function summary(): ProjectSummary {
     })),
     element_total: p.elements.length,
     read_only: [],
+    read_only_areas: [],
     access: null,
     pro: structuredClone(p.pro),
   };

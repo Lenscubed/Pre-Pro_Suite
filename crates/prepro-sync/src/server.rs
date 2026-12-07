@@ -740,7 +740,13 @@ fn on_message(
                     "a change arrived for paperwork the server doesn't know yet",
                 )];
             };
-            if !access.can_edit(kind) {
+            // Allowed in this document; each part changed is checked too
+            // (someone may edit the shot list but not the breakdown).
+            let parts_ok = || {
+                ws.roots_touched(doc, &bytes)
+                    .is_some_and(|roots| roots.iter().all(|r| access.can_edit_root(kind, r)))
+            };
+            if !access.can_edit(kind) || (!access.producer && !parts_ok()) {
                 let snapshot = ws.full_state(doc).ok().map(|s| protocol::encode(&s));
                 return vec![ServerMsg::Denied {
                     doc: Some(doc),

@@ -12,6 +12,7 @@
   import type { Access, Profile } from "$lib/types";
   import Avatar from "./Avatar.svelte";
   import Modal from "./Modal.svelte";
+  import { AREAS, canEdit } from "$lib/access";
 
   let { access = null, onteam }: {
     /** What a sync server lets you change; null when the production is only on this computer. */
@@ -76,11 +77,6 @@
   // On this computer alone you can change everything; through a sync server,
   // what the producer gave you.
   const can = $derived(access ?? { producer: true, script: true, breakdown: true, schedule: true });
-  const AREAS = [
-    { key: "script", label: "The script" },
-    { key: "breakdown", label: "Breakdown, cast, crew, locations, shot lists, and equipment" },
-    { key: "schedule", label: "Stripboard, schedule, and call sheets" },
-  ] as const;
   const producer = $derived(!!me?.roles.some((r) => r.toLowerCase() === "producer"));
   const directs = $derived(!!me?.roles.some((r) => r.toLowerCase() === "director"));
   const local = $derived(!presence.me);
@@ -133,10 +129,11 @@
       <p class="small"><Check size={14} aria-hidden="true" /> Everything, including who else can change what.</p>
     {:else}
       <ul class="areas">
-        {#each AREAS as a (a.key)}
-          <li class:off={!can[a.key]}>
-            {#if can[a.key]}<Check size={14} aria-hidden="true" />{:else}<Minus size={14} aria-hidden="true" />{/if}
-            {a.label}{can[a.key] ? "" : " (view only)"}
+        {#each AREAS as a (a.area)}
+          {@const on = canEdit(can, a.area)}
+          <li class:off={!on}>
+            {#if on}<Check size={14} aria-hidden="true" />{:else}<Minus size={14} aria-hidden="true" />{/if}
+            {a.label}{on ? "" : " (view only)"}
           </li>
         {/each}
       </ul>

@@ -39,6 +39,8 @@ export interface ProjectSummary {
   element_total: number;
   /** Paperwork this computer may only look at, in a shared project. */
   read_only: DocumentKind[];
+  /** The same, one kind of paperwork at a time. */
+  read_only_areas: Area[];
   /** This person's access in plain words, when shared through a server. */
   access: string | null;
   /** Pro tools this production turned on. */
@@ -516,7 +518,16 @@ export interface Access {
   script: boolean;
   breakdown: boolean;
   schedule: boolean;
+  // Finer settings; left out, each follows breakdown (or schedule, for call sheets).
+  people?: boolean | null;
+  shot_list?: boolean | null;
+  storyboards?: boolean | null;
+  equipment?: boolean | null;
+  call_sheets?: boolean | null;
 }
+
+/** Mirrors prepro_core::Area: one kind of paperwork someone may change. */
+export type Area = "script" | "breakdown" | "people" | "shot_list" | "storyboards" | "equipment" | "schedule" | "call_sheets";
 
 /** Mirrors prepro_sync::Member: one person on the server's crew list. */
 export interface Member {
