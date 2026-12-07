@@ -3,7 +3,6 @@
   import DatePicker from "./DatePicker.svelte";
   import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
-  import SheetButton from "./SheetButton.svelte";
   import { Trash2 } from "@lucide/svelte";
   import PageInfo from "./PageInfo.svelte";
   import Checks from "./Checks.svelte";
@@ -187,13 +186,12 @@
     <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="stripboard" />
     <h2>Stripboard</h2>
-    <PageInfo title="What is a stripboard?"><p>Your shooting schedule. Each strip is one scene, colored by inside or outside and day or night.</p><p>Drag strips onto <b>shoot days</b> (the days you film), in the order you'll film them.</p></PageInfo>
+    <PageInfo page="stripboard" />
     <span class="small muted">{formatPages(scheduledEighths)} of {formatPages(totalEighths)} pages scheduled</span>
     <Checks version={board} />
     <button class="btn" onclick={() => run(api.addShootDay())}>+ Shoot day</button>
     <ScheduleVersions version={board} onboard={(b) => (board = b)} />
-    <SheetButton table="schedule" name="Schedule" />
-    <PdfButton name="Shooting schedule" title="Save the schedule as a PDF, one line per scene" write={(path, paper) => api.exportSchedulePdf(path, paper)} />
+    <PdfButton sheet={{ table: "schedule", name: "Schedule" }} name="Shooting schedule" title="Save the schedule as a PDF, one line per scene" write={(path, paper) => api.exportSchedulePdf(path, paper)} />
   </header>
 
   <p class="intro legend-row">

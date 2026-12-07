@@ -1,7 +1,7 @@
 <script lang="ts">
+  import PageInfo from "./PageInfo.svelte";
   import Select from "./Select.svelte";
   import SectionIcon from "./SectionIcon.svelte";
-  import SheetButton from "./SheetButton.svelte";
   // A breakdown sheet: one page per scene listing everything it needs, in the
   // industry layout with a colored box per category. Built entirely from the
   // tags people accepted in the script; nothing here is typed twice.
@@ -70,13 +70,14 @@
     <button class="btn ghost" onclick={onback}>← {backTo}</button>
     <SectionIcon page="breakdown" />
     <h2>Breakdown Sheets · {doc.title}</h2>
+    <PageInfo page="breakdown" />
     <label class="small muted"><input type="checkbox" bind:checked={showSuggested} /> Include unreviewed suggestions</label>
     <button class="btn" disabled={index <= 0} onclick={() => index--}>← Prev</button>
     <Select value={String(index)} label="Scene" options={scenes.map((s, i) => ({ value: String(i), label: `Scene ${s.number}: ${s.set}` }))} onchange={(v) => (index = Number(v))} />
     <button class="btn" disabled={index >= scenes.length - 1} onclick={() => index++}>Next →</button>
     {#if scene}<CommentButton small={false} target="scene:{scene.sid}" title="Scene {scene.number}: {scene.set}" />{/if}
-    <SheetButton table="breakdown" name="Breakdown" />
     <PdfButton
+      sheet={{ table: "breakdown", name: "Breakdown" }}
       name={`${doc.title} - Breakdown sheets`}
       write={(path, paper) => api.exportBreakdownPdf(doc.id, path, showSuggested, paper)}
     />

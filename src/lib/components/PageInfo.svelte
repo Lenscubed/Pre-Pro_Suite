@@ -4,15 +4,25 @@
   import type { Snippet } from "svelte";
   import { Info } from "@lucide/svelte";
   import Modal from "./Modal.svelte";
+  import { PAGE_INFO } from "$lib/pageInfo";
 
-  let { title, children }: { title: string; children: Snippet } = $props();
+  let { page, title: own, children }: {
+    /** Use the shared text for this page (see pageInfo.ts). */
+    page?: string;
+    title?: string;
+    children?: Snippet;
+  } = $props();
+  const shared = $derived(page ? PAGE_INFO[page] : undefined);
+  const title = $derived(own ?? shared?.title ?? "About this page");
   let open = $state(false);
 </script>
 
 <button class="info no-print" title={title} aria-label={title} onclick={() => (open = true)}><Info size={17} /></button>
 {#if open}
   <Modal {title} icon={Info} onclose={() => (open = false)}>
-    <div class="text">{@render children()}</div>
+    <div class="text">
+      {#if children}{@render children()}{:else if shared}{#each shared.html as p}<p>{@html p}</p>{/each}{/if}
+    </div>
   </Modal>
 {/if}
 

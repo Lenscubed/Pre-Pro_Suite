@@ -17,6 +17,7 @@
 
 <script lang="ts">
   import AccessibilityButton from "./AccessibilityButton.svelte";
+  import ProductionDetails from "./ProductionDetails.svelte";
   import { cameFrom, jump } from "$lib/nav.svelte";
   import { onMount, untrack } from "svelte";
   import { remote } from "$lib/remote.svelte";
@@ -47,8 +48,10 @@
   import { History, Moon, Search, SlidersHorizontal, Sun, Users, X } from "@lucide/svelte";
   const jumpKey = typeof navigator !== "undefined" && /Mac/.test(navigator.platform) ? "⌘K" : "Ctrl+K";
 
-  let { summary, onclose, onnav, onsummary }: {
+  let { summary, onclose, onnav, onsummary, askDetails = false }: {
     summary: ProjectSummary;
+    /** Just created: offer Production details as an optional second step. */
+    askDetails?: boolean;
     onclose: () => void;
     onnav: (n: Nav) => void;
     /** The project's settings changed here (pro tools), for other screens. */
@@ -243,6 +246,7 @@
         <Search size={17} aria-hidden="true" />
       </button>
       <Versions current={s} onopen={(n) => { current = n; onsummary?.(n); }} />
+      <ProductionDetails iconOnly first={askDetails} />
       <AccessibilityButton palette={s.categories.map((c) => c.category)} />
       <button class="btn icon-only" onclick={() => prefs.toggleTheme()} aria-label="Switch to {prefs.theme === 'dark' ? 'light' : 'dark'} theme" title="Switch theme">
         {#if prefs.theme === "dark"}<Sun size={17} />{:else}<Moon size={17} />{/if}

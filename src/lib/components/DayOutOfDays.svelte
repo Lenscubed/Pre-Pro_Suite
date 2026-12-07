@@ -68,7 +68,7 @@
     <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="day_out_of_days" />
     <h2>Day Out of Days</h2>
-    <PageInfo title="What is a day out of days?"><p>Which shoot days each actor is needed, worked out from the stripboard. Use it to book actors and count paid days.</p><p>Click an empty or hold day to mark travel, a hold, or a drop (releasing someone between work days instead of paying them to wait).</p></PageInfo>
+    <PageInfo page="day_out_of_days" />
     <PdfButton name="Day out of days" title="Save the day out of days as a PDF" write={(path, paper) => api.exportDoodPdf(path, paper)} />
   </header>
 

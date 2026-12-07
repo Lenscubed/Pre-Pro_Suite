@@ -87,6 +87,8 @@
     }
   });
 
+  /** The open production was just made with New production. */
+  let justCreated = $state(false);
   onMount(() => (needsAutoscroll() ? enableAutoscroll() : undefined));
 
   onMount(() => {
@@ -160,7 +162,7 @@
 {/if}
 
 {#if !summary}
-  <Welcome onopen={(s) => (summary = s)} />
+  <Welcome onopen={(s, fresh) => { summary = s; justCreated = !!fresh; }} />
 {:else if nav?.kind === "script"}
   {@const doc = nav.doc}
   {#key nav}
@@ -188,5 +190,5 @@
 {:else if nav?.kind === "department"}
   <DepartmentList {palette} category={nav.category} onback={goBack} />
 {:else}
-  <Home {summary} onsummary={(s) => (summary = s)} onclose={() => { summary = null; thread.open = null; pictures.open = null; }} onnav={(n) => { trail = []; nav = n; }} />
+  <Home {summary} askDetails={justCreated} onsummary={(s) => (summary = s)} onclose={() => { summary = null; thread.open = null; pictures.open = null; }} onnav={(n) => { trail = []; nav = n; justCreated = false; }} />
 {/if}

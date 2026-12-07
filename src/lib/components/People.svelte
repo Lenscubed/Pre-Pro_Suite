@@ -92,14 +92,16 @@
     <h2>Cast, Crew, and Locations</h2>
     <PageInfo title="About {tabs.find((t) => t.id === current)?.label.toLowerCase()}"><p>{tabs.find((t) => t.id === current)?.explain}</p></PageInfo>
     <ImportButton kind={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} ondone={reloadAll} />
-    <SheetButton table={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} />
     <ProductionDetails />
+    {#if current === "locations" && !packets}
+      <SheetButton table={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} />
+    {/if}
     {#if current !== "locations"}
-      <PdfButton name="Contact sheet" what="contact sheet" title="Everyone's phone and email on one sheet, crew by department, then cast"
+      <PdfButton sheet={{ table: current, name: tabs.find((t) => t.id === current)?.label ?? "List" }} name="Contact sheet" what="contact sheet" title="Everyone's phone and email on one sheet, crew by department, then cast"
         write={(path, paper) => api.exportContactsPdf(path, paper)} />
     {/if}
     {#if packets && current === "locations"}
-      <PdfButton name="Location packets" what="location packets" title="Every location's details and photos, one section each, to hand out"
+      <PdfButton sheet={{ table: current, name: "Locations" }} name="Location packets" what="location packets" title="Every location's details and photos, one section each, to hand out"
         write={(path, paper) => api.exportLocationPacketsPdf(null, path, paper)} />
     {/if}
   </header>

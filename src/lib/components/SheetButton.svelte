@@ -5,14 +5,16 @@
   import { errorText, inDesktopApp, saveSpreadsheet } from "$lib/api";
   import Modal from "./Modal.svelte";
 
-  let { table, name }: {
+  let { table, name, open = $bindable(false), trigger = true }: {
     /** The list's key in the core's export_tables, such as "schedule". */
     table: string;
     /** Its name for the file, such as "Schedule". */
     name: string;
+    /** The pop-up is showing (bindable, for opening it from a Save menu). */
+    open?: boolean;
+    /** Show its own button; off when a Save PDF menu opens it instead. */
+    trigger?: boolean;
   } = $props();
-
-  let open = $state(false);
   let status = $state("");
   let failed = $state(false);
 
@@ -32,7 +34,7 @@
   }
 </script>
 
-{#if inDesktopApp}
+{#if inDesktopApp && trigger}
   <button class="btn sheet" onclick={() => (open = true)} title="Save as a spreadsheet for Excel, Google Sheets, or other tools">
     <FileSpreadsheet size={15} aria-hidden="true" /> Spreadsheet
   </button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageInfo from "./PageInfo.svelte";
   import Select from "./Select.svelte";
   import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
@@ -537,15 +538,12 @@
     <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="script" />
     <h2>{meta.title}</h2>
+    <PageInfo page="script" />
     <Select class="type" value={blockType} onchange={(v) => setType(v as BlockType)} label="Paragraph type" title="Tab cycles paragraph types"
       options={BLOCKS.map((b) => ({ value: b, label: BLOCK_LABELS[b] }))} />
     <span class="muted small status">{saving ? "Saving…" : savedFdx || "Saved"}</span>
-    {#if inDesktopApp}
-      <button class="btn ghost fdx" onclick={saveFdx} title="Save as a Final Draft file. Accepted tags carry over.">
-        <FileDown size={15} aria-hidden="true" /> Final Draft
-      </button>
-    {/if}
-    <ScriptPrint scriptId={meta.id} title={meta.title} />
+    <ScriptPrint scriptId={meta.id} title={meta.title}
+      more={inDesktopApp ? [{ label: "Final Draft file", icon: FileDown, title: "Accepted tags carry over", run: saveFdx }] : []} />
     {#if inDesktopApp && !readOnly}<TaggingModel bind:this={model} bind:installed={modelInstalled} scriptId={meta.id} />{/if}
     <button class="btn" onclick={findSuggestions} disabled={finding}>{finding ? "Finding…" : "Find suggestions"}</button>
     <button class="btn primary" onclick={startReview} disabled={!suggestions.length}>Review {suggestions.length}</button>
@@ -757,7 +755,6 @@
   .scenes { border-right: 1px solid var(--border); overflow: auto; padding: 0.8rem 0.5rem; }
   .scenes h3 { padding: 0 0.6rem 0.4rem; text-transform: uppercase; letter-spacing: 0.05em; }
   .scenes ol { list-style: none; margin: 0; padding: 0; }
-  .fdx { display: inline-flex; align-items: center; gap: 0.35rem; }
   .scenes button {
     width: 100%; text-align: left; background: none; border: 0; border-radius: var(--radius-sm); padding: 0.45rem 0.6rem;
     display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) auto; gap: 0 0.3rem; cursor: pointer;

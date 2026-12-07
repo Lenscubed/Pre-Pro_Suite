@@ -38,6 +38,13 @@
     stack = stack.filter((s) => s !== me);
   });
 
+  // Pop-ups live at the end of the page, so a card that moves on hover (and
+  // so traps fixed positions inside it) never clips or shifts them.
+  function portal(node: HTMLElement) {
+    document.body.append(node);
+    return { destroy: () => node.remove() };
+  }
+
   function onkey(e: KeyboardEvent) {
     if (e.key === "Escape" && stack.at(-1) === me) {
       e.stopPropagation();
@@ -48,8 +55,9 @@
 
 <svelte:window onkeydown={onkey} />
 
-<div class="backdrop" style:z-index={20 + depth * 2} onclick={onclose} aria-hidden="true"></div>
+<div class="backdrop" use:portal style:z-index={20 + depth * 2} onclick={onclose} aria-hidden="true"></div>
 <div
+  use:portal
   bind:this={panel}
   class="modal card"
   class:wide

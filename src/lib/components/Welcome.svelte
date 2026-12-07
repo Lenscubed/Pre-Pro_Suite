@@ -7,7 +7,7 @@
   import { FilePlus2, FolderOpen, FolderSync, Link2, Sparkles, X } from "@lucide/svelte";
   import { addDays, toIso } from "$lib/dates";
 
-  let { onopen }: { onopen: (s: ProjectSummary) => void } = $props();
+  let { onopen }: { onopen: (s: ProjectSummary, fresh?: boolean) => void } = $props();
 
   let mode = $state<"choose" | "new" | "join" | "invite">("choose");
   let link = $state("");
@@ -41,7 +41,7 @@
         const { join } = await import("@tauri-apps/api/path");
         path = await join(parent, title.trim());
       }
-      onopen(await api.createProject(path, title));
+      onopen(await api.createProject(path, title), true);
     } catch (err) {
       error = errorText(err);
     } finally {

@@ -130,7 +130,7 @@
     <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="call_sheets" />
     <h2>Call Sheets</h2>
-    <PageInfo title="What is a call sheet?"><p>It tells everyone where to be and when, for one shoot day.</p><p>Scenes, cast, and locations fill in from your stripboard and contacts. You add the times.</p></PageInfo>
+    <PageInfo page="call_sheets" />
     {#if days.length}
       <Select class="day-pick" bind:value={dayId} label="Shoot day" options={days.map((d) => ({ value: d.id, label: `${dayLabel(d)}${shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}` }))} />
     {/if}

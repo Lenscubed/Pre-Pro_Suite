@@ -7,6 +7,8 @@
   import { presence } from "$lib/remote.svelte";
   import { SECTION_ICONS as ICONS } from "$lib/sections";
   import { FileText } from "@lucide/svelte";
+  import PageInfo from "./PageInfo.svelte";
+  import { PAGE_INFO } from "$lib/pageInfo";
 
   let { card, onopen, children, place }: { card: PaperworkCard; onopen?: () => void; children?: Snippet; place?: string } = $props();
   const Icon = $derived(ICONS[card.key] ?? FileText);
@@ -15,7 +17,10 @@
 
 <article class="card paper" style:--accent={card.accent} style:--tint={withAlpha(card.accent, 0.12)}>
   <div class="blob" aria-hidden="true"><Icon size={20} /></div>
-  <h3>{card.title}</h3>
+  <div class="head">
+    <h3>{card.title}</h3>
+    {#if PAGE_INFO[card.key]}<PageInfo page={card.key} />{/if}
+  </div>
   {#if here.length}
     <p class="here small" title="Working in this now">
       {#each here.slice(0, 4) as p, i (i)}<span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>{/each}
@@ -31,6 +36,8 @@
 </article>
 
 <style>
+  .head { display: flex; align-items: center; gap: 0.5rem; }
+  .head :global(.info) { margin-left: 0; }
   .paper {
     padding: 1.1rem; display: grid; gap: 0.45rem; align-content: start;
     border-top: 4px solid var(--accent);

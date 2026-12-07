@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageInfo from "./PageInfo.svelte";
   import { back } from "$lib/nav.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   // A department list: every accepted element of one category with the
@@ -66,6 +67,7 @@
     <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="department" />
     <h2>Department Lists</h2>
+    <PageInfo page="departments" />
     <PdfButton
       name={`${cat?.label ?? "Department"} list`}
       write={(path, paper) => api.exportDepartmentPdf(selected, path, paper)}

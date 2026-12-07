@@ -85,7 +85,7 @@
     <button class="btn ghost" onclick={onback}>← {back.label}</button>
     <SectionIcon page="daily_report" />
     <h2>Production Reports</h2>
-    <PageInfo title="What is a production report?"><p>The record of what really happened on a shoot day: what got shot, actual times, and any delays.</p><p>Fill it in at wrap. It starts from that day's call sheet.</p></PageInfo>
+    <PageInfo page="daily_report" />
     {#if days.length}
       <Select class="day-pick" bind:value={dayId} label="Shoot day" options={days.map((d) => ({ value: d.id, label: `${dayLabel(d)}${shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}` }))} />
     {/if}

@@ -6,10 +6,11 @@
   import Modal from "./Modal.svelte";
   import Select from "./Select.svelte";
   import PdfButton from "./PdfButton.svelte";
+  import SplitMenu, { type MenuItem } from "./SplitMenu.svelte";
   import { api, errorText } from "$lib/api";
   import type { CastMember } from "$lib/types";
 
-  let { scriptId, title }: { scriptId: string; title: string } = $props();
+  let { scriptId, title, more = [] }: { scriptId: string; title: string; /** Other ways to save it, such as Final Draft. */ more?: MenuItem[] } = $props();
 
   let open = $state(false);
   let kind = $state<"plain" | "actor" | "lined">("plain");
@@ -39,9 +40,12 @@
   );
 </script>
 
-<button class="btn ghost" onclick={show} title="Print the script as pages, an actor's lines, or a lined script">
-  <Printer size={15} aria-hidden="true" /> Print
-</button>
+<span class="group">
+  <button class="btn ghost" class:has-menu={more.length > 0} onclick={show} title="Print the script as pages, an actor's lines, or a lined script">
+    <Printer size={15} aria-hidden="true" /> Print
+  </button>
+  {#if more.length}<SplitMenu items={more} label="Other ways to save the script" />{/if}
+</span>
 
 {#if open}
   <Modal title="Print the Script" icon={Printer} onclose={() => (open = false)}>
@@ -68,6 +72,8 @@
 {/if}
 
 <style>
+  .group { display: inline-flex; }
+  .has-menu { border-top-right-radius: 0; border-bottom-right-radius: 0; }
   .kinds { display: grid; gap: 0.4rem; }
   .kind { display: flex; gap: 0.6rem; align-items: flex-start; border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.7rem; cursor: pointer; }
   .kind.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }

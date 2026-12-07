@@ -2,12 +2,26 @@
   // Production details: the company and production office printed at the
   // top of call sheets and the contact sheet. Key contacts aren't typed here;
   // they come from the crew list by role.
-  import { Building2 } from "@lucide/svelte";
+  import { Building2, Settings } from "@lucide/svelte";
   import { api, errorText } from "$lib/api";
   import type { KeyContact, ProductionInfo } from "$lib/types";
   import Modal from "./Modal.svelte";
 
+  let { iconOnly = false, first = false }: {
+    /** A gear button, for the Home top bar. */
+    iconOnly?: boolean;
+    /** Opens right away, as the optional second step of a new production. */
+    first?: boolean;
+  } = $props();
+
   let open = $state(false);
+  let welcoming = $state(false);
+  $effect(() => {
+    if (first) {
+      welcoming = true;
+      void show();
+    }
+  });
   let info = $state<ProductionInfo>({ company: "", address: "", phone: "", email: "", icon: "", color: "", banner: "", time_zone: "" });
   let keys = $state<KeyContact[]>([]);
   let error = $state("");
@@ -52,13 +66,23 @@
   ];
 </script>
 
-<button class="btn" onclick={show} title="Company and production office, printed at the top of call sheets">
-  <Building2 size={16} aria-hidden="true" /> Production details
-</button>
+{#if iconOnly}
+  <button class="btn icon-only" onclick={() => { welcoming = false; void show(); }} title="Production details" aria-label="Production details">
+    <Settings size={17} aria-hidden="true" />
+  </button>
+{:else}
+  <button class="btn" onclick={() => { welcoming = false; void show(); }} title="Company and production office, printed at the top of call sheets">
+    <Building2 size={16} aria-hidden="true" /> Production details
+  </button>
+{/if}
 
 {#if open}
-  <Modal title="Production Details" icon={Building2} onclose={() => (open = false)}>
-    <p class="small muted">Printed at the top of call sheets and the contact sheet. All optional.</p>
+  <Modal title={welcoming ? "Add Production Details?" : "Production Details"} icon={Building2} onclose={() => (open = false)}>
+    {#if welcoming}
+      <p class="small muted">Optional, and you can change them any time from the gear button on Home. They print at the top of call sheets and the contact sheet.</p>
+    {:else}
+      <p class="small muted">Printed at the top of call sheets and the contact sheet. All optional.</p>
+    {/if}
     <div class="form">
       {#each fields as f (f.key)}
         <label>
@@ -77,6 +101,7 @@
       <p class="small muted">None yet.</p>
     {/if}
     <p class="small muted">Taken from the Crew list: producer, director, production manager, 1st AD, and location manager.</p>
+    {#if welcoming}<div class="done"><button class="btn primary" onclick={() => (open = false)}>Done</button></div>{/if}
   </Modal>
 {/if}
 
@@ -87,4 +112,5 @@
   h3 { font-size: 0.9rem; margin: 1rem 0 0.4rem; }
   .keys { list-style: none; padding: 0; margin: 0 0 0.4rem; display: grid; gap: 0.25rem; font-size: 0.9rem; }
   .error { color: var(--danger); }
+  .done { display: flex; justify-content: flex-end; margin-top: 0.8rem; }
 </style>
