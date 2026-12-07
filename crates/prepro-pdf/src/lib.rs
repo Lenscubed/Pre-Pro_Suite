@@ -895,8 +895,6 @@ fn watermark_preamble(width_pt: f64) -> String {
     )
 }
 
-/// The name drawn as glyph outlines in bold Atkinson Hyperlegible, as an SVG,
-/// and its width in points at 44 pt.
 /// Draws `text` as glyph outlines in an SVG, so PDF viewers can't select or
 /// copy it. Returns the SVG and its width in points at `size_pt`.
 fn text_svg(text: &str, size_pt: f64, fill: &str) -> (String, f64) {
