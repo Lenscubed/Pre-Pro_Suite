@@ -418,7 +418,7 @@
 </Modal>
 
 <style>
-  .overhead { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1rem; height: min(calc(100vh - 13rem), 54rem); min-height: 26rem; }
+  .overhead { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1rem; height: min(calc(100vh - 15rem), 54rem); min-height: 26rem; }
   .main { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.6rem; min-width: 0; min-height: 0; }
   .floor-wrap { position: relative; min-height: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: #fff; }
   .floor { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; }
