@@ -1,13 +1,18 @@
-- New app icon: a script, a storyboard, and a call sheet with confetti.
-- New welcome screen with big tiles and your recent productions.
-- Give each production its own icon, color, and banner image.
-- Press Ctrl+K (⌘K on Mac) to jump to any page or scene.
-- Accepting a suggestion gives a little pop, and each scene shows a progress ring that turns into a check when it's done.
-- Dropdowns and date pickers now match the app, with a calendar for picking dates.
-- Hover over a column heading to see what the field means.
-- Number fields (quantities, rates, costs, and cast numbers) only take numbers.
-- Titles now use Title Case.
-- Advanced Production Tools are grouped, colored by section, and say where each one shows up, with a "Show me" button.
-- A word you reject is no longer suggested again in any category.
-- The schedule versions menu closes after you pick a version.
-- On Linux, middle-click to scroll by moving the mouse, like on Windows.
+- Try the app with a sample production, right from the welcome screen.
+- Review mode: pick a different category for a suggestion from a dropdown, undo a step, and click any tag to change it.
+- The tagging model is offered when you add your first script, so it can help from the start.
+- Cancel a script revision you started by mistake. Revised pages get a light tint so they stand out.
+- Importing a new draft keeps your tags, schedule, and shots for scenes that stayed. New scenes get numbers like 3A, and old numbers are never reused.
+- Elements and shots whose script text was removed are flagged so you can review them.
+- Add a time estimate to each scene. Call sheets then show start times, about when lunch is, and about when you wrap.
+- Call sheets fill themselves in: sunrise and sunset, the time zone, the nearest hospital, and (in the US) the weather forecast. Online lookups stay off until you allow them.
+- Set a map pin for each location, then find hospitals near it.
+- Call sheets have a "This Day" panel for times and notes, next to the finished sheet.
+- Drag cast, crew, and locations into order. Dragging the cast renumbers cast IDs.
+- Shot sizes show short forms (WS, MCU, CU).
+- Equipment can pull in everything from the breakdown at once.
+- New Visual Effects category. Mark any element or shot as "Done in post" to keep it off on-set lists and call sheets, with plate notes for VFX shots.
+- Sending call sheets out is now standard, and crew phones only show sent copies.
+- The cost column hides when costs are off. The watermark name is asked in a pop-up when you print.
+- Print the script as real pages: lock page numbers (new pages become 12A, 12B), print an actor's lines highlighted, or print a lined script from the shot list.
+- Print sides (just the day's scenes) from a call sheet, and crew get them on their phones once it's sent.
