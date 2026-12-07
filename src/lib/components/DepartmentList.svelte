@@ -124,13 +124,13 @@
 </div>
 
 <style>
-  .tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 1rem 1.2rem 0; max-width: 64rem; margin: 0 auto; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 1rem 1.2rem 0; max-width: var(--page); margin: 0 auto; }
   .tabs button {
     border: 1.5px solid var(--c); background: transparent; color: var(--ink); border-radius: 999px;
     padding: 0.2rem 0.7rem; font-weight: 600; font-size: 0.82rem; cursor: pointer;
   }
   .tabs button.on { background: color-mix(in srgb, var(--c) 22%, transparent); }
-  .list { max-width: 64rem; margin: 1rem auto 3rem; padding: 1.5rem; display: grid; gap: 1rem; }
+  .list { max-width: var(--page); margin: 1rem auto 3rem; padding: 1.5rem; display: grid; gap: 1rem; }
   table { width: 100%; border-collapse: collapse; }
   th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.4rem; border-bottom: 2px solid var(--border); }
   td { padding: 0.55rem 0.4rem; border-bottom: 1px solid var(--border); vertical-align: middle; }

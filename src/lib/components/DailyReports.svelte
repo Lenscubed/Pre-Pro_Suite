@@ -192,10 +192,10 @@
 <style>
   .view { min-height: 100vh; }
   :global(.select.day-pick) { width: auto; }
-  .intro { max-width: 64rem; margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; }
-  .error { color: var(--danger); max-width: 64rem; margin: 0.5rem auto; padding: 0 1.2rem; }
+  .intro { max-width: var(--page); margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; }
+  .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }
-  .sheet { max-width: 64rem; margin: 1rem auto 3rem; padding: 1.5rem; display: grid; gap: 1.2rem; }
+  .sheet { max-width: var(--page); margin: 1rem auto 3rem; padding: 1.5rem; display: grid; gap: 1.2rem; }
   .top { display: flex; justify-content: space-between; align-items: end; border-bottom: 3px solid var(--ink); padding-bottom: 0.5rem; }
   .eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
   h1 { font-size: 1.8rem; }

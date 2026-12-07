@@ -22,6 +22,9 @@ function defaultPaper(): Paper {
   return ["US", "CA", "MX", "PH", "CL", "CO", "VE"].includes(region) ? "us-letter" : "a4";
 }
 
+/** Sizes offered, from 70% to 250%. */
+export const ZOOM_STEPS = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2, 2.25, 2.5];
+
 class Prefs {
   theme = $state<Theme>(load("prepro.theme", systemTheme()));
   /** Pattern overlays on category colors, for colorblind users. */
@@ -38,6 +41,8 @@ class Prefs {
   revisionTint = $state<boolean>(load("prepro.revisionTint", true));
   /** Address, hospital, and weather lookups online (OpenStreetMap, US weather). Off until turned on. */
   onlineLookups = $state<boolean>(load("prepro.onlineLookups", false));
+  /** How big everything is drawn: 1 is 100%. */
+  zoom = $state<number>(load("prepro.zoom", 1));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
@@ -49,6 +54,14 @@ class Prefs {
     localStorage.setItem("prepro.modelOffered", JSON.stringify(this.modelOffered));
     localStorage.setItem("prepro.revisionTint", JSON.stringify(this.revisionTint));
     localStorage.setItem("prepro.onlineLookups", JSON.stringify(this.onlineLookups));
+    localStorage.setItem("prepro.zoom", JSON.stringify(this.zoom));
+  }
+
+  /** Steps the size up (1) or down (-1), or back to 100% (0). */
+  stepZoom(dir: -1 | 0 | 1) {
+    const i = ZOOM_STEPS.findIndex((z) => z >= this.zoom - 0.001);
+    const at = i < 0 ? ZOOM_STEPS.length - 1 : i;
+    this.zoom = dir === 0 ? 1 : ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, at + dir))];
   }
 
   toggleTheme() {

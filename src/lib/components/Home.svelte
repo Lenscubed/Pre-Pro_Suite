@@ -383,7 +383,7 @@
   .tools .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
   .icon-only { padding: 0.45rem; }
   .live { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }
-  .home { max-width: 1240px; margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.5rem; }
+  .home { max-width: var(--page); margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.5rem; }
   .access-note { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.8rem; margin: 0 0 1rem; }
   .banner { display: block; width: 100%; height: 9rem; object-fit: cover; border-radius: var(--radius); margin-bottom: 1rem; box-shadow: var(--shadow); }
   .who { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }

@@ -324,13 +324,13 @@
 {/if}
 
 <style>
-  .warn-wrap { max-width: 84rem; margin: 1rem auto 0; padding: 0 1rem; }
+  .warn-wrap { max-width: var(--page); margin: 1rem auto 0; padding: 0 1rem; }
   .warn-wrap:empty { display: none; }
   .view { min-height: 100vh; }
   :global(.select.day-pick) { width: auto; }
-  .error { color: var(--danger); max-width: 64rem; margin: 0.5rem auto; padding: 0 1.2rem; }
+  .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }
-  .layout { max-width: 84rem; margin: 1rem auto 3rem; padding: 0 1rem; display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1rem; align-items: start; }
+  .layout { max-width: var(--page); margin: 1rem auto 3rem; padding: 0 1rem; display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1rem; align-items: start; }
   .sheet { padding: 1.5rem; display: grid; gap: 1.2rem; order: 1; min-width: 0; }
   .panel { order: 2; position: sticky; top: 4.5rem; padding: 1rem; display: grid; gap: 0.5rem; }
   .panel h3 { margin: 0 0 0.2rem; }

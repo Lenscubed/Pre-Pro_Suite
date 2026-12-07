@@ -174,8 +174,8 @@
 
 <style>
   .view { min-height: 100vh; padding-bottom: 3rem; }
-  .error { color: var(--danger); max-width: 76rem; margin: 0.5rem auto; padding: 0 1.2rem; }
-  .tools, .empty, .group { max-width: 76rem; margin: 1rem auto 0; padding: 0.9rem; }
+  .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
+  .tools, .empty, .group { max-width: var(--page); margin: 1rem auto 0; padding: 0.9rem; }
   .tools { display: grid; gap: 0.7rem; }
   .add { display: grid; grid-template-columns: 1fr 2fr 5rem auto; gap: 0.5rem; }
   .fill { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
@@ -193,7 +193,7 @@
   .small { font-size: 0.8rem; }
   .btn.small { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
   .dept-total { float: right; font-weight: 700; }
-  .grand { max-width: 76rem; margin: 0.6rem auto 0; padding: 0 1.2rem; display: flex; justify-content: flex-end; gap: 0.6rem; font-size: 1rem; }
+  .grand { max-width: var(--page); margin: 0.6rem auto 0; padding: 0 1.2rem; display: flex; justify-content: flex-end; gap: 0.6rem; font-size: 1rem; }
   td.rate { display: flex; align-items: center; gap: 0.2rem; }
   .rate :global(.select.per) { border: 0; padding: 0.2rem 0.3rem; background: transparent; font: inherit; font-size: 0.8rem; color: var(--ink-2); }
   .num { text-align: right; font-variant-numeric: tabular-nums; }

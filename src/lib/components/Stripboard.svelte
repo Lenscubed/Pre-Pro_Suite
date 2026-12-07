@@ -290,11 +290,11 @@
   .warn-wrap { padding: 0 1.2rem; margin-top: 0.6rem; }
   .warn-wrap:empty { display: none; }
   .view { min-height: 100vh; }
-  .intro { max-width: 80rem; margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; line-height: 1.6; }
+  .intro { max-width: var(--page); margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; line-height: 1.6; }
   .legend { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; margin-left: 0.4rem; }
   .chip { background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 6px; padding: 0 0.45rem; font-size: 0.78rem; font-weight: 600; }
-  .error { color: var(--danger); max-width: 80rem; margin: 0.5rem auto; padding: 0 1.2rem; }
-  .columns { max-width: 80rem; margin: 1rem auto 3rem; padding: 0 1.2rem; display: grid; grid-template-columns: minmax(18rem, 2fr) 3fr; gap: 1rem; align-items: start; }
+  .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
+  .columns { max-width: var(--page); margin: 1rem auto 3rem; padding: 0 1.2rem; display: grid; grid-template-columns: minmax(18rem, 2fr) 3fr; gap: 1rem; align-items: start; }
   .pool { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; padding: 0.9rem; }
   .days { display: grid; gap: 1rem; }
   .day { padding: 0.9rem; display: grid; gap: 0.5rem; }

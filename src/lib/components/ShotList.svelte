@@ -139,9 +139,9 @@
 
 <style>
   .view { min-height: 100vh; padding-bottom: 3rem; }
-  .error { color: var(--danger); max-width: 76rem; margin: 0.5rem auto; padding: 0 1.2rem; }
-  .empty { max-width: 76rem; margin: 1rem auto; padding: 1.2rem; }
-  .scene { max-width: 76rem; margin: 1rem auto 0; padding: 0.9rem; display: grid; gap: 0.4rem; }
+  .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
+  .empty { max-width: 64rem; margin: 1rem auto; padding: 1.2rem; }
+  .scene { max-width: var(--page); margin: 1rem auto 0; padding: 0.9rem; display: grid; gap: 0.4rem; }
   h3 { display: flex; gap: 0.7rem; align-items: center; background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 6px; padding: 0.4rem 0.6rem; font-size: 0.92rem; }
   .heading { font-family: var(--font-script); font-weight: 700; }
   h3 .cmt { margin-left: auto; }

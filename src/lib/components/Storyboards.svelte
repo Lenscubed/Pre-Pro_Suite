@@ -177,7 +177,7 @@
   .view { min-height: 100vh; }
   .bar .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
   .empty { max-width: 40rem; margin: 2rem auto; padding: 1.5rem; display: grid; gap: 0.75rem; justify-items: start; }
-  .scene { max-width: 80rem; margin: 1.2rem auto; padding: 0 1.2rem; }
+  .scene { max-width: var(--page); margin: 1.2rem auto; padding: 0 1.2rem; }
   .scene h3 { font-size: 0.95rem; padding: 0.45rem 0.75rem; border-radius: var(--radius-sm); background: var(--strip); color: #1c1c1c; border: 1px solid color-mix(in srgb, #000 12%, var(--strip)); }
   .scene h3 span { font-weight: 800; margin-right: 0.5rem; }
   .shot { margin: 0.8rem 0 1.2rem; }
@@ -191,5 +191,5 @@
   .add { aspect-ratio: 16 / 9; border: 2px dashed var(--border); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 0.4rem; align-items: center; justify-content: center; }
   .add .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
   .row { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
-  .error { color: var(--danger); max-width: 80rem; margin: 0.5rem auto; padding: 0 1.2rem; }
+  .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
 </style>

@@ -1,8 +1,8 @@
 <script lang="ts">
   // Accessibility settings, kept out of the way in one pop-up. For now: color
   // patterns, which add stripes or dots to the breakdown colors so people who
-  // are color-blind can tell categories apart.
-  import { Accessibility } from "@lucide/svelte";
+  // are color-blind can tell categories apart, and the size of everything.
+  import { Accessibility, Minus, Plus } from "@lucide/svelte";
   import type { CategoryStyle } from "$lib/types";
   import { prefs } from "$lib/prefs.svelte";
   import Mark from "./Mark.svelte";
@@ -28,6 +28,17 @@
     <div class="preview" aria-hidden="true">
       {#each palette.slice(0, 6) as c, i (c.id)}<Mark category={c} position={i} text={c.label} />{/each}
     </div>
+    <div class="row size">
+      <span>
+        <strong>Size</strong>
+        <span class="small muted">Makes everything bigger or smaller. Ctrl and plus or minus work too; Ctrl+0 resets.</span>
+      </span>
+      <span class="stepper">
+        <button class="btn small icon-only" onclick={() => { prefs.stepZoom(-1); prefs.apply(); }} aria-label="Smaller" title="Smaller"><Minus size={15} /></button>
+        <button class="btn small ghost pct" onclick={() => { prefs.stepZoom(0); prefs.apply(); }} title="Back to 100%">{Math.round(prefs.zoom * 100)}%</button>
+        <button class="btn small icon-only" onclick={() => { prefs.stepZoom(1); prefs.apply(); }} aria-label="Bigger" title="Bigger"><Plus size={15} /></button>
+      </span>
+    </div>
   </Modal>
 {/if}
 
@@ -37,5 +48,8 @@
   .row { display: flex; gap: 0.6rem; align-items: start; cursor: pointer; }
   .row input { margin-top: 0.3rem; }
   .row > span { display: grid; gap: 0.15rem; }
+  .size { margin-top: 1.1rem; cursor: default; justify-content: space-between; align-items: center; }
+  .stepper { display: flex !important; align-items: center; gap: 0.3rem; flex: none; }
+  .pct { min-width: 4.2rem; justify-content: center; }
   .preview { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.8rem; }
 </style>

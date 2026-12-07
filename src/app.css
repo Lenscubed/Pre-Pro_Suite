@@ -25,6 +25,8 @@
   color-scheme: light;
   font-family: var(--font-ui);
   font-size: 15px;
+  /* Widest a page grows on a big screen. */
+  --page: min(110rem, calc(100% - 2rem));
   line-height: 1.5;
   color: var(--ink);
   background: var(--bg);
