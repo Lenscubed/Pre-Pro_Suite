@@ -300,7 +300,7 @@ mod tests {
         assert_eq!(r.scenes.len(), 2);
         assert_eq!((r.shots_done, r.shots_total), (1, 2));
         assert_eq!(r.eighths_done, 0);
-        assert_eq!(r.cast[0].character, "MARA");
+        assert_eq!(r.cast[0].character, "Mara");
 
         let r = ws
             .set_report_scene(day, &sids[0], SceneStatus::Done)

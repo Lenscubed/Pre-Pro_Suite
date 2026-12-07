@@ -62,7 +62,7 @@ pub use callsheet::{
     CallSheet, CallTimes, CallTimesPatch, CastCall, CastCallPatch, CrewCall, DayNeeds, DayPlan,
     SunTimes,
 };
-pub use catalog::{Catalog, Element};
+pub use catalog::{Catalog, Element, tidy_name};
 pub use categories::{CategoryStyle, Marking, default_palette};
 pub use comments::{Comment, NewComment};
 pub use device::{DeviceSettings, ServerLink};

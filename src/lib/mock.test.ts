@@ -180,8 +180,8 @@ describe("sample production", () => {
     const b = mock.board();
     expect(b.unscheduled).toEqual([]);
     expect(b.days.map((d) => d.strips.length)).toEqual([2, 3]);
-    expect(mock.cast_list().map((c) => c.element.name)).toEqual(["MARA", "HALE"]);
-    expect(mock.department({ category: "props" }).map((i) => i.element.name)).toContain("REVOLVER");
+    expect(mock.cast_list().map((c) => c.element.name)).toEqual(["Mara", "Hale"]);
+    expect(mock.department({ category: "props" }).map((i) => i.element.name)).toContain("Revolver");
     expect(mock.call_sheet({ day: b.days[0].id }).times.crew_call).toBe("5:00 PM");
     expect(mock.shot_list()[0].shots.length).toBe(3);
   });

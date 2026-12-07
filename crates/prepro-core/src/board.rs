@@ -142,11 +142,12 @@ impl Workspace {
         } else {
             self.script_ids().into_iter().map(|id| (id, None)).collect()
         };
-        let numbers: HashMap<String, u32> = self
+        // Cast by upper-case name: their number and catalog spelling.
+        let numbers: HashMap<String, (u32, String)> = self
             .cast_list()
             .unwrap_or_default()
             .into_iter()
-            .map(|m| (m.element.name.to_uppercase(), m.number))
+            .map(|m| (m.element.name.to_uppercase(), (m.number, m.element.name)))
             .collect();
         let synopses = self.synopses();
         let estimates = self.estimates();
@@ -160,7 +161,10 @@ impl Workspace {
                         let mut people: Vec<(Option<u32>, String)> = strip
                             .cast
                             .drain(..)
-                            .map(|n| (numbers.get(&n.to_uppercase()).copied(), n))
+                            .map(|n| match numbers.get(&n.to_uppercase()) {
+                                Some((number, name)) => (Some(*number), name.clone()),
+                                None => (None, crate::catalog::tidy_name("cast", &n)),
+                            })
                             .collect();
                         // Stable: unnumbered people keep their order, last.
                         people.sort_by_key(|(id, _)| id.unwrap_or(u32::MAX));
@@ -307,7 +311,7 @@ mod tests {
         let b = ws.board();
         assert!(b.days.is_empty());
         assert_eq!(b.unscheduled.len(), 3);
-        assert_eq!(b.unscheduled[0].cast, ["HALE"]);
+        assert_eq!(b.unscheduled[0].cast, ["Hale"]);
 
         let b = ws.add_shoot_day("2027-01-04").unwrap();
         let day = b.days[0].id;

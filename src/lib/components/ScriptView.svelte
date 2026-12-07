@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tidyName } from "$lib/tidyName";
   import ScenePane from "./ScenePane.svelte";
   import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
@@ -405,7 +406,7 @@
       view.dispatch(tr);
       if (targets.length) endStep({ from: targets[0].from });
       setTimeout(() => view && !view.isDestroyed && view.dispatch(view.state.tr.setMeta(popKey, [])), 500);
-      notice = targets.length > 1 ? `Accepted ${targets.length} × ${hit.name}` : "";
+      notice = targets.length > 1 ? `Accepted ${targets.length} × ${element.name}` : "";
     } catch (e) {
       error = errorText(e);
     }
@@ -759,7 +760,7 @@
           {@const cat = catById.get(current.category)}
           <p class="small muted">{reviewIndex + 1} of {suggestions.length}</p>
           <p class="current">
-            {#if cat}<Mark category={cat.c} position={cat.i} text={current.text} />{:else}{current.text}{/if}
+            {#if cat}<Mark category={cat.c} position={cat.i} text={tidyName(current.category, current.name || current.text)} />{:else}{tidyName(current.category, current.name || current.text)}{/if}
           </p>
           {#if smart(current)}<p class="small smart-note"><Sparkles size={13} aria-hidden="true" /> Smarter suggestion: the model {current.check === "moved" ? "moved it to this category" : "read the scene and picked it"}.</p>{/if}
           {#if current.check === "dropped"}<p class="small muted">The model thinks this isn't something to supply in this scene.</p>{/if}
@@ -781,7 +782,7 @@
             {/if}
           </div>
           <p class="small muted keys">
-            <kbd>Shift</kbd> with either does every “{current.name}”. <kbd>↑</kbd><kbd>↓</kbd> move.
+            <kbd>Shift</kbd> with either does every “{tidyName(current.category, current.name || current.text)}”. <kbd>↑</kbd><kbd>↓</kbd> move.
             Number keys pick a different category: <kbd>1</kbd> {palette[0]?.label}, <kbd>6</kbd> {palette[5]?.label}…
             <kbd>Ctrl</kbd><kbd>Z</kbd> undo. <kbd>Esc</kbd> back to writing.
           </p>
@@ -816,7 +817,7 @@
                       {@const cat = catById.get(it.t.category)}
                       <li>
                         <button class="sitem" class:here={reviewMode && current === it.t} onclick={() => pickSuggestion(it.k)}>
-                          {#if cat}<Mark category={cat.c} position={cat.i} text={it.t.text} />{:else}{it.t.text}{/if}
+                          {#if cat}<Mark category={cat.c} position={cat.i} text={tidyName(it.t.category, it.t.name || it.t.text)} />{:else}{tidyName(it.t.category, it.t.name || it.t.text)}{/if}
                           <span class="small muted">{cat?.c.label ?? it.t.category}</span>
                           {#if smart(it.t)}<span class="spark" title="Smarter suggestion (from the model)"><Sparkles size={13} aria-label="Smarter suggestion" /></span>{/if}
                         </button>
@@ -845,7 +846,7 @@
               {#each scene.tags as t}
                 {@const cat = catById.get(t.category)}
                 <li class:pending={t.status === "suggested"}>
-                  {#if cat}<Mark category={cat.c} position={cat.i} text={t.name} />{/if}
+                  {#if cat}<Mark category={cat.c} position={cat.i} text={tidyName(t.category, t.name)} />{/if}
                   <span class="small muted">{cat?.c.label ?? t.category}{t.status === "suggested" ? " · suggested" : ""}</span>
                 </li>
               {/each}

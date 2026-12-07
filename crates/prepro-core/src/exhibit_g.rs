@@ -290,7 +290,7 @@ mod tests {
 
         let g = ws.exhibit_g(day).unwrap();
         assert_eq!(g.rows.len(), 1);
-        assert_eq!(g.rows[0].character, "MARA");
+        assert_eq!(g.rows[0].character, "Mara");
         assert_eq!(g.rows[0].status, "SWF");
         assert_eq!(g.rows[0].penalties, None);
 

@@ -15,6 +15,7 @@ import { castText, DEFAULT_RULES, scheduleWarnings } from "./rest";
 import { penaltiesOf } from "./mealPenalties";
 import { accessForRole } from "./roles";
 import { compareEpisodes, dayLabel, sceneNum } from "./strips";
+import { tidyName } from "./tidyName";
 import type {
   KnockAnswer,
   KnockView,
@@ -211,7 +212,7 @@ function allStrips(): SceneStrip[] {
   const list = epOn
     ? episodes().map((e) => ({ id: e.script, episode: e.number || null }))
     : p.documents.filter((d) => d.kind === "script").map((d) => ({ id: d.id, episode: null as string | null }));
-  const numbers = new Map(castList().map((m) => [m.element.name.toUpperCase(), m.number]));
+  const numbers = new Map(castList().map((m) => [m.element.name.toUpperCase(), { n: m.number, name: m.element.name }]));
   return list
     .flatMap((d) =>
       script.scenes(doc(d.id)).map((s) => {
@@ -222,7 +223,10 @@ function allStrips(): SceneStrip[] {
         ].filter((n) => !seen.has(n.toUpperCase()) && seen.add(n.toUpperCase()));
         // Numbered cast first, lowest first; the rest keep their order.
         const people = cast
-          .map((n) => ({ n, id: numbers.get(n.toUpperCase()) ?? null }))
+          .map((n) => {
+            const known = numbers.get(n.toUpperCase());
+            return { n: known?.name ?? tidyName("cast", n), id: known?.n ?? null };
+          })
           .sort((a, b) => (a.id ?? Infinity) - (b.id ?? Infinity));
         return {
           sid: s.sid, script: d.id, number: s.number, heading: s.heading, int_ext: s.int_ext, set: s.set, time: s.time, eighths: s.eighths,
@@ -794,7 +798,7 @@ export const mock = {
   },
   resolve_element({ category, name }: { category: string; name: string }): Element {
     const found = need().elements.find((e) => e.category === category && e.name.toLowerCase() === name.trim().toLowerCase());
-    const e = found ?? mock.add_element({ category, name, notes: "" });
+    const e = found ?? mock.add_element({ category, name: tidyName(category, name), notes: "" });
     e.from_script = true;
     return { ...e };
   },

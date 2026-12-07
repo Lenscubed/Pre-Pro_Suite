@@ -160,14 +160,14 @@ mod tests {
         let crate::board::BoardStrip::Scene { scene: kitchen } = &board.days[0].strips[0] else {
             panic!("kitchen is missing")
         };
-        assert_eq!(kitchen.cast, ["MARA", "HALE"]);
+        assert_eq!(kitchen.cast, ["Mara", "Hale"]);
         let props: Vec<String> = ws
             .department("props")
             .unwrap()
             .into_iter()
             .map(|i| i.element.name)
             .collect();
-        assert!(props.contains(&"REVOLVER".to_owned()), "{props:?}");
+        assert!(props.contains(&"Revolver".to_owned()), "{props:?}");
         let sheet = ws.call_sheet(board.days[0].id).unwrap();
         assert_eq!(sheet.times.crew_call, "5:00 PM");
         assert_eq!(ws.shot_list()[0].shots.len(), 3);

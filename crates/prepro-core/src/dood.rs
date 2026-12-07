@@ -358,7 +358,7 @@ mod tests {
 
         let dood = ws.day_out_of_days().unwrap();
         assert_eq!(dood.days.len(), 3);
-        let hale = dood.rows.iter().find(|r| r.character == "HALE").unwrap();
+        let hale = dood.rows.iter().find(|r| r.character == "Hale").unwrap();
         assert_eq!(hale.cells, ["SW", "H", "WF"]);
         assert_eq!((hale.work, hale.hold, hale.total), (2, 1, 3));
         assert_eq!(
@@ -369,7 +369,7 @@ mod tests {
         let dood = ws
             .set_dood_mark(d2, None, "hale", Some(DoodMark::Drop))
             .unwrap();
-        let hale = dood.rows.iter().find(|r| r.character == "HALE").unwrap();
+        let hale = dood.rows.iter().find(|r| r.character == "Hale").unwrap();
         assert_eq!(hale.cells, ["SW", "D", "PWF"]);
         let dood = ws.set_dood_mark(d2, None, "HALE", None).unwrap();
         assert_eq!(dood.rows[0].cells[1], "H");

@@ -220,7 +220,7 @@ impl Workspace {
         let e = match found {
             Some(e) if e.from_script => return Ok(e),
             Some(e) => e,
-            None => self.add_element(category, wanted, "")?,
+            None => self.add_element(category, &crate::catalog::tidy_name(category, wanted), "")?,
         };
         self.update_element(
             e.id,
@@ -763,7 +763,7 @@ mod tests {
         ws.apply_update(id, &update).unwrap();
 
         let props = ws.department("props").unwrap();
-        assert_eq!(props[0].element.name, "revolver");
+        assert_eq!(props[0].element.name, "Revolver");
         assert_eq!(props[0].scenes, vec!["1", "2"]);
 
         // Accepted tags travel through Final Draft and come back as

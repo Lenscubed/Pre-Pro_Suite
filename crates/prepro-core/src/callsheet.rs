@@ -695,7 +695,7 @@ mod tests {
             .iter()
             .map(|c| (c.character.as_str(), c.actor.as_str()))
             .collect();
-        assert_eq!(names, [("MARA", "Sam Lee"), ("HALE", "")]);
+        assert_eq!(names, [("Mara", "Sam Lee"), ("Hale", "")]);
         assert_eq!(sheet.cast[0].makeup, "6:30 AM");
         assert_eq!(sheet.cast[1].on_set, "8:00 AM");
         assert_eq!(sheet.crew[0].call, "6:00 AM");
