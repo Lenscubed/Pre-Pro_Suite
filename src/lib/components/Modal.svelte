@@ -15,12 +15,15 @@
     icon: Icon,
     onclose,
     wide = false,
+    huge = false,
     children,
   }: {
     title: string;
     icon?: Component<{ size?: number | string; "aria-hidden"?: boolean }>;
     onclose: () => void;
     wide?: boolean;
+    /** For big views such as the team chart. */
+    huge?: boolean;
     children: Snippet;
   } = $props();
 
@@ -61,6 +64,7 @@
   bind:this={panel}
   class="modal card"
   class:wide
+  class:huge={huge}
   style:z-index={21 + depth * 2}
   role="dialog"
   aria-modal="true"
@@ -82,6 +86,7 @@
     padding: 1.1rem 1.25rem 1.25rem; display: grid; gap: 0.9rem;
   }
   .modal.wide { width: min(40rem, calc(100vw - 2rem)); }
+  .modal.huge { width: min(68rem, calc(100vw - 2rem)); }
   header { display: flex; align-items: center; gap: 0.6rem; }
   h2 { font-size: 1.05rem; margin: 0; flex: 1; }
   .icon {

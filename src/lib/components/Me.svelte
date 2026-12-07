@@ -140,7 +140,7 @@
       <p class="small muted">Anyone can comment. Ask the producer if you need to change more.</p>
     {/if}
     {#if can.producer && onteam}
-      <button class="btn small" onclick={() => { open = false; onteam?.(); }}><Users size={15} aria-hidden="true" /> People and access</button>
+      <button class="btn small" onclick={() => { open = false; onteam?.(); }}><Users size={15} aria-hidden="true" /> Team and access</button>
     {/if}
     {#if error}<p class="small error" role="alert">{error}</p>{/if}
   </Modal>

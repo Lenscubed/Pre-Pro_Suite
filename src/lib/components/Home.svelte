@@ -19,6 +19,7 @@
   import AccessibilityButton from "./AccessibilityButton.svelte";
   import ProductionDetails from "./ProductionDetails.svelte";
   import Me from "./Me.svelte";
+  import Team from "./Team.svelte";
   import { cameFrom, jump } from "$lib/nav.svelte";
   import { onMount, untrack } from "svelte";
   import { remote } from "$lib/remote.svelte";
@@ -62,6 +63,7 @@
 
   let importing = $state(false);
   let sharing = $state(false);
+  let teamOpen = $state(false);
   let proOpen = $state(false);
   let syncing = $state(false);
   let myAccess = $state<Access | null>(null);
@@ -248,7 +250,7 @@
 
 <div class="home">
   {#if bannerUrl}<img class="banner" src={bannerUrl} alt="" />{/if}
-  <div class="you"><Me access={myAccess} onteam={() => (sharing = true)} /></div>
+  <div class="you"><Me access={myAccess} onteam={() => (teamOpen = true)} /></div>
   <header>
     <div class="who">
       <button class="look" style:--c={look.color} style:--on={textOn(look.color)} onclick={() => (lookOpen = true)}
@@ -284,6 +286,10 @@
       <button class="btn ghost" onclick={close} title="Close this production"><X size={16} aria-hidden="true" /> Close</button>
     </div>
   </header>
+
+  {#if teamOpen}
+    <Team onclose={() => (teamOpen = false)} onshare={() => { teamOpen = false; sharing = true; }} />
+  {/if}
 
   {#if cameFrom.path && cameFrom.path !== s.path}
     <p class="copy-note card">
