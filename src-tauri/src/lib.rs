@@ -107,6 +107,35 @@ fn create_project(
     Ok(summary)
 }
 
+/// Opens the sample production, making it the first time (or after the
+/// person deleted it). `days` are the dates of its two shoot days.
+#[tauri::command]
+fn open_sample(
+    app: tauri::AppHandle,
+    state: State<AppState>,
+    days: [String; 2],
+) -> CmdResult<ProjectSummary> {
+    use tauri::Manager;
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("Sample production");
+    let ws = if dir.join(prepro_core::project::MANIFEST_FILE).exists() {
+        Workspace::open(&dir)
+    } else {
+        let _ = std::fs::remove_dir_all(&dir);
+        Workspace::create(&dir, prepro_core::sample::SAMPLE_TITLE).and_then(|mut ws| {
+            ws.fill_sample([&days[0], &days[1]])?;
+            Ok(ws)
+        })
+    }
+    .map_err(|e| e.to_string())?;
+    let summary = ws.summary().map_err(|e| e.to_string())?;
+    set_open(&app, &state, Some(ws))?;
+    Ok(summary)
+}
+
 #[tauri::command]
 fn open_project(
     app: tauri::AppHandle,
@@ -1417,6 +1446,7 @@ pub fn run() {
             export_dood_pdf,
             create_project,
             open_project,
+            open_sample,
             close_project,
             project_summary,
             list_elements,

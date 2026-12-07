@@ -248,6 +248,22 @@ export function suggest(doc: Y.Doc, catalog: Element[]): number {
   return count;
 }
 
+/** Marks every whole-word `word` in action and cue lines as an accepted tag. */
+export function acceptWords(doc: Y.Doc, words: Array<[string, string]>, resolve: (category: string, name: string) => string) {
+  doc.transact(() => {
+    for (const b of blocks(doc)) {
+      if (!b.text || (b.kind !== "action" && b.kind !== "character")) continue;
+      const text = plain(b.text);
+      for (const [word, category] of words) {
+        const esc = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        for (const m of text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, "gu"))) {
+          b.text!.format(m.index!, word.length, { tag: { category, name: word, element: resolve(category, word), status: "accepted" } });
+        }
+      }
+    }
+  });
+}
+
 /** The text without formatting (XmlText.toString() includes tag markup). */
 function plain(t: Y.XmlText | null | undefined): string {
   if (!t) return "";

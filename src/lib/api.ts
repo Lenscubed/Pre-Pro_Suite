@@ -87,6 +87,7 @@ export const api = {
   defaultPalette: () => call<CategoryStyle[]>("default_palette"),
   createProject: (path: string, title: string) => call<ProjectSummary>("create_project", { path, title }),
   openProject: (path: string) => call<ProjectSummary>("open_project", { path }),
+  openSample: (days: [string, string]) => call<ProjectSummary>("open_sample", { days }),
   closeProject: () => call<void>("close_project"),
   summary: () => call<ProjectSummary>("project_summary"),
   listElements: () => call<Element[]>("list_elements"),

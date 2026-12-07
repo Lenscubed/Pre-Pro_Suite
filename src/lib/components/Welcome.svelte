@@ -4,7 +4,8 @@
   import type { InviteInfo, ProjectSummary, SharedProject } from "$lib/types";
   import { forgetProduction, openedAgo, recentProductions, type RecentProduction } from "$lib/recent";
   import { PRODUCTION_ICONS, lookOf } from "$lib/productionLook";
-  import { FilePlus2, FolderOpen, FolderSync, Link2, X } from "@lucide/svelte";
+  import { FilePlus2, FolderOpen, FolderSync, Link2, Sparkles, X } from "@lucide/svelte";
+  import { addDays, toIso } from "$lib/dates";
 
   let { onopen }: { onopen: (s: ProjectSummary) => void } = $props();
 
@@ -126,6 +127,19 @@
     recent = recentProductions();
   }
 
+  async function openSample() {
+    error = "";
+    busy = true;
+    try {
+      const now = new Date();
+      onopen(await api.openSample([toIso(addDays(now, 7)), toIso(addDays(now, 8))]));
+    } catch (err) {
+      error = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
   async function openExisting() {
     error = "";
     try {
@@ -167,6 +181,9 @@
         <span class="small muted">Shared through Dropbox, Drive, Syncthing, or similar.</span>
       </button>
     </div>
+    <button class="btn ghost sample" onclick={openSample} disabled={busy}>
+      <Sparkles size={16} /> Explore a sample production
+    </button>
 
     {#if recent.length}
       <section class="recent" aria-label="Recent productions">
@@ -293,6 +310,7 @@
   .tile.main { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
   .tile.main .ic { background: rgb(255 255 255 / 0.18); color: inherit; }
   @media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, minmax(0, 13rem)); } }
+  .sample { margin-top: 0.6rem; }
   .recent { width: min(48rem, 100%); text-align: left; margin-top: 1rem; }
   .recent h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); margin: 0 0 0.4rem 0.2rem; }
   .recent ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }

@@ -40,6 +40,7 @@ pub mod published;
 pub mod report;
 pub mod rest;
 pub mod revisions;
+pub mod sample;
 pub mod schedule_versions;
 pub mod script;
 pub mod sheet_import;

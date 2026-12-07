@@ -466,9 +466,16 @@ mod tests {
         let mut ws = crate::Workspace::create(dir.path().join("p"), "Short").unwrap();
         let mut src = String::from("Title: Short\n\n");
         for n in 1..=10 {
-            src.push_str(&format!("INT. ROOM {n} - DAY\n\n{}\n\nMARA\nLine {n}.\n\n", "Rain falls on the roof. ".repeat(20)));
+            src.push_str(&format!(
+                "INT. ROOM {n} - DAY\n\n{}\n\nMARA\nLine {n}.\n\n",
+                "Rain falls on the roof. ".repeat(20)
+            ));
         }
-        let script = ws.import_script(&src, "short.fountain").unwrap().document.id;
+        let script = ws
+            .import_script(&src, "short.fountain")
+            .unwrap()
+            .document
+            .id;
         let before = ws.script_pages(script).unwrap();
         assert!(before.len() >= 2);
         let info = ws.lock_pages(script, true).unwrap();
