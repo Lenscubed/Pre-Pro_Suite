@@ -17,6 +17,7 @@
 
 <script lang="ts">
   import AccessibilityButton from "./AccessibilityButton.svelte";
+  import PackageButton from "./PackageButton.svelte";
   import ProductionDetails from "./ProductionDetails.svelte";
   import Me from "./Me.svelte";
   import Team from "./Team.svelte";
@@ -36,7 +37,7 @@
   import { thread } from "$lib/comments.svelte";
   import type { ImportDraft } from "$lib/types";
   import { PRODUCTION_ICONS, lookOf } from "$lib/productionLook";
-  import { pictureUrl } from "$lib/pictures.svelte";
+  import { pictureUrl, thumbnail } from "$lib/pictures.svelte";
   import { rememberProduction } from "$lib/recent";
   import { textOn } from "$lib/color";
   import Catalog from "./Catalog.svelte";
@@ -182,6 +183,12 @@
     bannerUrl = "";
     if (b) pictureUrl(b).then((u) => info?.banner === b && (bannerUrl = u), () => {});
   });
+  let bannerThumb = $state("");
+  $effect(() => {
+    const u = bannerUrl;
+    if (!u) { bannerThumb = ""; return; }
+    thumbnail(u).then((t) => bannerUrl === u && (bannerThumb = t));
+  });
   let shootDays = $state(0);
   let sentDays = $state(0);
   let nextShoot = $state<string | undefined>(undefined);
@@ -190,7 +197,7 @@
     if (!info || !inDesktopApp) return;
     const st = nextSteps(s.element_total, scripts.length, shootDays, sentDays);
     rememberProduction(s.path, s.title, {
-      icon: look.icon, color: look.color, photo: photoUrl, next: nextShoot,
+      icon: look.icon, color: look.color, photo: photoUrl, banner: bannerThumb, next: nextShoot,
       steps: [st.filter((x) => x.done).length, st.length],
     });
   });
@@ -251,7 +258,7 @@
 </script>
 
 <div class="home">
-  {#if bannerUrl}<img class="banner" src={bannerUrl} alt="" />{/if}
+  {#if bannerUrl}<img class="banner" src={bannerUrl} alt="" />{:else if info && !info.banner}<div class="banner plain" style:--c={look.color} aria-hidden="true"></div>{/if}
   <header>
     <div class="who">
       <button class="look" style:--c={look.color} style:--on={textOn(look.color)} onclick={() => (lookOpen = true)}
@@ -279,6 +286,7 @@
       <button class="btn icon-only cmts" onclick={() => { thread.open = null; thread.all = !thread.all; }} aria-label="All comments{openThreads ? ` (${openThreads} open)` : ''}" title="All comments">
         <MessagesSquare size={17} aria-hidden="true" />{#if openThreads}<span class="count">{openThreads}</span>{/if}
       </button>
+      <PackageButton />
       <Versions current={s} onopen={(n) => { current = n; onsummary?.(n); }} />
       <ProductionDetails iconOnly first={askDetails} />
       <AccessibilityButton palette={s.categories.map((c) => c.category)} />
@@ -423,8 +431,8 @@
 {/if}
 
 <style>
-  .right { display: flex; flex-direction: column; align-items: flex-end; gap: 0.7rem; align-self: stretch; justify-content: space-between; }
-  .you { display: flex; position: relative; }
+  .right { display: contents; }
+  .you { display: flex; position: relative; grid-area: you; justify-self: end; }
   .cmts { position: relative; }
   .cmts .count {
     position: absolute; top: -0.3rem; right: -0.3rem; min-width: 1.1rem; height: 1.1rem; padding: 0 0.25rem; border-radius: 999px;
@@ -433,9 +441,10 @@
   .tools .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
   .icon-only { padding: 0.45rem; }
   .live { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }
-  .home { max-width: var(--page); margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.5rem; }
+  .home { container: home / inline-size; max-width: var(--page); margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.5rem; }
   .access-note { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.8rem; margin: 0 0 1rem; }
-  .banner { display: block; width: 100%; height: 9rem; object-fit: cover; border-radius: var(--radius); margin-bottom: 1rem; box-shadow: var(--shadow); }
+  .banner { display: block; width: 100%; height: 9rem; object-fit: cover; border-radius: var(--radius); margin-bottom: -0.4rem; box-shadow: var(--shadow); }
+  .banner.plain { height: 5rem; background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, white)); }
   .who { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }
   .look {
     width: 3.2rem; height: 3.2rem; border-radius: 14px; flex: none; display: grid; place-items: center; border: 0; cursor: pointer;
@@ -445,7 +454,14 @@
   .look img { width: 100%; height: 100%; object-fit: cover; }
   .look:hover { transform: translateY(-1px) rotate(-3deg); }
   .look:focus-visible { outline: none; box-shadow: var(--focus); }
-  header { display: flex; justify-content: space-between; align-items: start; gap: 1rem; flex-wrap: wrap; }
+  /* Wide: title on the left, you above the tools on the right. Narrow: you stay level with the title and the tools wrap below. */
+  header { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who you" "who tools"; gap: 0.7rem 1rem; align-items: start; }
+  .who { grid-area: who; align-self: center; }
+  .tools { grid-area: tools; justify-self: end; flex-wrap: wrap; justify-content: flex-end; }
+  @container home (max-width: 1150px) {
+    header { grid-template-areas: "who you" "tools tools"; }
+    .tools { justify-self: start; justify-content: flex-start; }
+  }
   .copy-note { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.9rem; margin: 0 0 1rem; flex-wrap: wrap; }
   .copy-note span { flex: 1; min-width: 14rem; }
   .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; font-weight: 700; color: var(--accent); }

@@ -88,6 +88,18 @@
         </button>
       {/each}
     </div>
+    <div class="row photo-row">
+      <button type="button" class="btn small" onclick={() => photoFile?.click()}>
+        <ImagePlus size={15} aria-hidden="true" /> {info.photo ? "Change photo" : "Use a photo"}
+      </button>
+      {#if info.photo}
+        <button type="button" class="btn ghost small" onclick={() => save(api.updateProductionInfo({ photo: "" }))}>
+          <Trash2 size={15} aria-hidden="true" /> Remove photo
+        </button>
+      {:else}
+        <span class="small muted">or pick an icon above</span>
+      {/if}
+    </div>
   </fieldset>
 
   <fieldset disabled={readOnly || busy}>
@@ -121,6 +133,7 @@
 
 <style>
   fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.45rem; }
+  .photo-row { margin-top: 0.6rem; align-items: center; }
   legend { font-weight: 700; font-size: 0.9rem; margin-bottom: 0.4rem; }
   .preview {
     position: relative; display: flex; align-items: center; gap: 0.7rem; padding: 0.9rem; min-height: 4.5rem;

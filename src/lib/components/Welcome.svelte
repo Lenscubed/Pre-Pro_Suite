@@ -247,7 +247,7 @@
           {@const RI = PRODUCTION_ICONS[lk.icon]}
           <li class="pcard" style:--c={lk.color}>
             <button class="open" onclick={() => openRecent(r)} disabled={busy} title={r.path}>
-              <span class="band" aria-hidden="true"><span class="pbadge">{#if r.photo}<img src={r.photo} alt="" />{:else}<RI size={22} />{/if}</span></span>
+              <span class="band" class:pic={!!r.banner} style:background-image={r.banner ? `url(${r.banner})` : undefined} aria-hidden="true"><span class="pbadge">{#if r.photo}<img src={r.photo} alt="" />{:else}<RI size={22} />{/if}</span></span>
               <span class="body">
                 <strong class="ptitle">{r.title}</strong>
                 <span class="small muted">{r.next ? `Next shoot ${niceDate(r.next)}` : "No shoot day coming up"}</span>
@@ -264,12 +264,27 @@
         {/each}
       </ul>
     </section>
-    <div class="actions-row">
-      <button class="btn primary" onclick={() => (mode = "new")}><FilePlus2 size={16} aria-hidden="true" /> New production</button>
-      <button class="btn" onclick={openExisting} disabled={!inDesktopApp}><FolderOpen size={16} aria-hidden="true" /> Open production</button>
-      <button class="btn" onclick={() => (mode = "invite")} disabled={!inDesktopApp}><Link2 size={16} aria-hidden="true" /> Join a production</button>
-      <button class="btn" onclick={() => (mode = "join")} disabled={!inDesktopApp}><FolderSync size={16} aria-hidden="true" /> Open a shared folder</button>
-      <button class="btn ghost" onclick={openSample} disabled={busy}><Sparkles size={16} aria-hidden="true" /> Explore a sample</button>
+    <div class="tiles small-tiles">
+      <button class="tile main" onclick={() => (mode = "new")}>
+        <span class="ic" aria-hidden="true"><FilePlus2 size={18} /></span>
+        <strong>New production</strong>
+      </button>
+      <button class="tile" onclick={openExisting} disabled={!inDesktopApp} title="Pick a production folder on this computer">
+        <span class="ic" aria-hidden="true"><FolderOpen size={18} /></span>
+        <strong>Open production</strong>
+      </button>
+      <button class="tile" onclick={() => (mode = "invite")} disabled={!inDesktopApp} title="On your producer's Wi-Fi, or with their invite link">
+        <span class="ic" aria-hidden="true"><Link2 size={18} /></span>
+        <strong>Join a production</strong>
+      </button>
+      <button class="tile" onclick={() => (mode = "join")} disabled={!inDesktopApp} title="Shared through Dropbox, Drive, Syncthing, or similar">
+        <span class="ic" aria-hidden="true"><FolderSync size={18} /></span>
+        <strong>Open a shared folder</strong>
+      </button>
+      <button class="tile" onclick={openSample} disabled={busy} title="A short example production to look around in">
+        <span class="ic" aria-hidden="true"><Sparkles size={18} /></span>
+        <strong>Explore a sample</strong>
+      </button>
     </div>
   {:else if mode === "choose"}
     <div class="tiles">
@@ -473,8 +488,11 @@
   .progress { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin: 0.2rem 0; }
   .progress span { display: block; height: 100%; background: var(--c); border-radius: inherit; }
   .forget { position: absolute; top: 0.45rem; right: 0.45rem; padding: 0.3rem; background: color-mix(in srgb, var(--surface) 80%, transparent); }
-  .actions-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 1.2rem; }
-  .actions-row .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .small-tiles { grid-template-columns: repeat(5, minmax(0, 9.5rem)); gap: 0.6rem; margin-top: 1.4rem; }
+  .small-tiles .tile { padding: 0.7rem; gap: 0.45rem; font-size: 0.88rem; }
+  .small-tiles .tile .ic { width: 32px; height: 32px; border-radius: 10px; }
+  @media (max-width: 860px) { .small-tiles { grid-template-columns: repeat(3, minmax(0, 10rem)); } }
+  .band.pic { background-size: cover; background-position: center; }
   .new { padding: 1.5rem; display: grid; gap: 0.9rem; width: min(28rem, 100%); text-align: left; }
   label, .where { display: grid; gap: 0.3rem; font-weight: 600; }
   .where .btn { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

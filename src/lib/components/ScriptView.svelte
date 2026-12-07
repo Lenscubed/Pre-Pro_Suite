@@ -23,7 +23,8 @@
   import "@fontsource/courier-prime/700.css";
 
   import { api, errorText, inDesktopApp, saveFinalDraft } from "$lib/api";
-  import { FileDown, Sparkles, Undo2 } from "@lucide/svelte";
+  import { ChevronDown, FileDown, Sparkles, Undo2 } from "@lucide/svelte";
+  import { SvelteSet } from "svelte/reactivity";
   import { fromBase64, toBase64 } from "$lib/base64";
   import { withAlpha } from "$lib/color";
   import { BLOCKS, BLOCK_LABELS, schema, type BlockType } from "$lib/screenplay";
@@ -83,6 +84,33 @@
   const suggestions = $derived(tags.filter((t) => t.status === "suggested" && (showDropped || t.check !== "dropped")));
   const accepted = $derived(tags.filter((t) => t.status === "accepted").length);
   const current = $derived(suggestions[Math.min(reviewIndex, suggestions.length - 1)] ?? null);
+  /** The model found or double-checked it ("smarter" suggestions), versus the word list alone. */
+  const smart = (t: TagHit) => t.check === "kept" || t.check === "moved";
+
+  // Suggestions grouped by the scene they're in, for the side panel.
+  const closedScenes = new SvelteSet<number>();
+  const byScene = $derived.by(() => {
+    void version;
+    if (!view) return [];
+    const heads: number[] = [];
+    view.state.doc.forEach((node, pos) => {
+      if (node.type === schema.nodes.scene_heading) heads.push(pos);
+    });
+    const out: Array<{ i: number; items: Array<{ t: TagHit; k: number }> }> = [];
+    suggestions.forEach((t, k) => {
+      let i = -1;
+      while (i + 1 < heads.length && heads[i + 1] < t.from) i++;
+      const g = out.at(-1);
+      if (g && g.i === i) g.items.push({ t, k });
+      else out.push({ i, items: [{ t, k }] });
+    });
+    return out;
+  });
+  function pickSuggestion(k: number) {
+    if (!reviewMode) startReview();
+    reviewIndex = k;
+    reviewPanel?.focus();
+  }
 
   // Which scene the cursor is in, by counting headings before it.
   const sceneIndex = $derived.by(() => {
@@ -722,6 +750,7 @@
           <p class="current">
             {#if cat}<Mark category={cat.c} position={cat.i} text={current.text} />{:else}{current.text}{/if}
           </p>
+          {#if smart(current)}<p class="small smart-note"><Sparkles size={13} aria-hidden="true" /> Smarter suggestion: the model {current.check === "moved" ? "moved it to this category" : "read the scene and picked it"}.</p>{/if}
           {#if current.check === "dropped"}<p class="small muted">The model thinks this isn't something to supply in this scene.</p>{/if}
           <div class="as">
             <span class="muted small">as</span>
@@ -758,6 +787,35 @@
             category to tag them yourself.
           </p>
           {#if notice}<p class="small notice">{notice}</p>{/if}
+        {/if}
+        {#if byScene.length}
+          <div class="by-scene" aria-label="Suggestions by scene">
+            {#each byScene as g (g.i)}
+              {@const sc = scenes[g.i]}
+              {@const open = !closedScenes.has(g.i)}
+              <section class="sgroup">
+                <button class="sgroup-head" aria-expanded={open} onclick={() => (open ? closedScenes.add(g.i) : closedScenes.delete(g.i))}>
+                  <ChevronDown size={14} class={open ? "" : "shut"} aria-hidden="true" />
+                  <span class="sname">{sc ? `${sc.number}. ${sc.heading}` : "Before the first scene"}</span>
+                  <span class="scount">{g.items.length}</span>
+                </button>
+                {#if open}
+                  <ul>
+                    {#each g.items as it (it.k)}
+                      {@const cat = catById.get(it.t.category)}
+                      <li>
+                        <button class="sitem" class:here={reviewMode && current === it.t} onclick={() => pickSuggestion(it.k)}>
+                          {#if cat}<Mark category={cat.c} position={cat.i} text={it.t.text} />{:else}{it.t.text}{/if}
+                          <span class="small muted">{cat?.c.label ?? it.t.category}</span>
+                          {#if smart(it.t)}<span class="spark" title="Smarter suggestion (from the model)"><Sparkles size={13} aria-label="Smarter suggestion" /></span>{/if}
+                        </button>
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+              </section>
+            {/each}
+          </div>
         {/if}
       </div>
 
@@ -856,6 +914,32 @@
   }
   .review, .scene-box { padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; overflow-wrap: break-word; }
   .review:focus { outline: none; }
+  .smart-note { display: flex; align-items: center; gap: 0.35rem; color: var(--accent); margin: 0; }
+  .by-scene { display: grid; gap: 0.35rem; max-height: 22rem; overflow: auto; border-top: 1px solid var(--border); padding-top: 0.6rem; }
+  .sgroup ul { list-style: none; margin: 0.15rem 0 0.3rem; padding: 0 0 0 1.2rem; display: grid; gap: 0.1rem; }
+  .sgroup-head {
+    width: 100%; display: flex; align-items: center; gap: 0.35rem; background: none; border: 0; font: inherit; color: var(--ink);
+    font-size: 0.8rem; font-weight: 700; padding: 0.2rem; border-radius: 6px; cursor: pointer; text-align: left;
+  }
+  .sgroup-head:hover { background: var(--surface-2); }
+  .sgroup-head :global(svg) { flex: none; transition: transform 0.15s ease; }
+  .sgroup-head :global(svg.shut) { transform: rotate(-90deg); }
+  .sname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.02em; }
+  .scount { font-size: 0.72rem; color: var(--muted); background: var(--surface-2); border-radius: 999px; padding: 0 0.45rem; }
+  .sitem {
+    width: 100%; display: flex; align-items: center; gap: 0.45rem; background: none; border: 1px solid transparent; font: inherit; color: inherit;
+    padding: 0.2rem 0.35rem; border-radius: 6px; cursor: pointer; text-align: left; font-size: 0.86rem;
+  }
+  .sitem:hover { background: var(--surface-2); }
+  .sitem.here { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .spark { margin-left: auto; color: var(--accent); display: inline-flex; }
+  /* Smarter (model) suggestions get a small sparkle in the script too. */
+  .editor-host :global(.tag-suggested[data-check="kept"]:not(:has(+ .tag-suggested[data-check="kept"]))::after),
+  .editor-host :global(.tag-suggested[data-check="moved"]:not(:has(+ .tag-suggested[data-check="moved"]))::after) {
+    content: ""; display: inline-block; width: 0.62em; height: 0.62em; margin-left: 1px; vertical-align: super; background: var(--c);
+    -webkit-mask: url("/sparkle.svg") center / contain no-repeat; mask: url("/sparkle.svg") center / contain no-repeat;
+    pointer-events: none;
+  }
   .review.on { border-color: var(--accent); box-shadow: var(--focus); }
   .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.2rem 0.5rem; }
   h3 { font-size: 0.98rem; }

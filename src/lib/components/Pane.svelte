@@ -26,6 +26,5 @@
 <style>
   .pane { min-width: 0; }
   .pane.split { --pane-h: calc(100vh - 2.4rem); height: var(--pane-h); overflow: auto; position: relative; }
-  .pane.split.active { box-shadow: inset 0 0 0 2px var(--accent); }
   .pane.split:not(.active) :global(.bar) { opacity: 0.75; }
 </style>

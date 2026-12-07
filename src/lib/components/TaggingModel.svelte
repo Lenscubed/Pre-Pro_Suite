@@ -109,7 +109,7 @@
   <Modal title="Smarter Suggestions" icon={Sparkles} onclose={() => !running && (open = false)}>
     {#if running && installed}
       <p class="small muted">Reading each scene to check the word list's picks and find what it missed. Works offline.</p>
-      <div class="bar" role="progressbar" aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100"><span style:width="{percent}%"></span></div>
+      <div class="meter" role="progressbar" aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100"><span style:width="{percent}%"></span></div>
       <div class="row">
         <span class="small muted">{progress?.stage === "tagging" ? `Scene ${progress.done + 1} of ${progress.total}` : "Loading the model…"}</span>
         <button class="btn ghost" onclick={() => api.cancelTaggingModel()}>Stop</button>
@@ -123,7 +123,7 @@
       {#if status && !status.installed}
         <p class="small">{status.name} · {gb(status.bytes)} download, once · {status.license}, free for paid films</p>
         {#if running}
-          <div class="bar" role="progressbar" aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100"><span style:width="{percent}%"></span></div>
+          <div class="meter" role="progressbar" aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100"><span style:width="{percent}%"></span></div>
           <div class="row">
             <span class="small muted">{progress ? `${gb(progress.done)} of ${gb(progress.total)}` : "Starting…"}</span>
             <button class="btn ghost" onclick={() => api.cancelTaggingModel()}>Stop</button>
@@ -143,8 +143,8 @@
 
 <style>
   .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
-  .bar { height: 0.5rem; border-radius: 999px; background: var(--border); overflow: hidden; margin: 0.75rem 0 0.4rem; }
-  .bar span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+  .meter { height: 0.5rem; border-radius: 999px; background: var(--border); overflow: hidden; margin: 0.75rem 0 0.4rem; }
+  .meter span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
   .btn.primary { margin: 0.5rem 0; }
   .error { color: var(--danger); }

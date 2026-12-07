@@ -137,13 +137,16 @@
           <ul>
             {#each g.items as e (e.id)}
               <li class:pop={justAdded === e.id}>
-                <Mark category={g.c} position={g.position} text={e.name} />
-                {#if e.notes}<span class="muted small notes">{e.notes}</span>{/if}
-                {#if unused.has(e.id)}
-                  <span class="gone small" title="No script tags this any more"><FileX2 size={13} aria-hidden="true" /> Not in script</span>
-                  <button class="btn ghost small" onclick={() => keep(e.id)} title="Keep it anyway and stop flagging it">Keep</button>
-                {/if}
-                {#if e.in_post}<span class="post small" title="Done in post: on the visual effects list, off on-set lists and call sheets">Done in post</span>{/if}
+                <span class="what">
+                  <Mark category={g.c} position={g.position} text={e.name} />
+                  {#if e.notes}<span class="muted small notes">{e.notes}</span>{/if}
+                  {#if unused.has(e.id)}
+                    <span class="gone small" title="No script tags this any more"><FileX2 size={13} aria-hidden="true" /> Not in script</span>
+                    <button class="btn ghost small" onclick={() => keep(e.id)} title="Keep it anyway and stop flagging it">Keep</button>
+                  {/if}
+                  {#if e.in_post}<span class="post small" title="Done in post: on the visual effects list, off on-set lists and call sheets">Done in post</span>{/if}
+                </span>
+                <span class="acts">
                 {#if g.c.id !== "cast" && g.c.id !== "visual_effects"}
                   <button class="btn ghost small post-btn" class:on={e.in_post} onclick={() => togglePost(e)}
                     title={e.in_post ? "Back on set: show it on department lists and call sheets again" : "Done in post: move it to the visual effects list, off on-set lists and call sheets"}
@@ -154,6 +157,7 @@
                   {#if confirming === e.id}Remove?{:else}<Trash2 size={14} />{/if}
                   <span class="sr-only">Remove {e.name}</span>
                 </button>
+                </span>
               </li>
             {/each}
           </ul>
@@ -177,9 +181,13 @@
   .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; }
   h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
-  li { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; }
-  .notes { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
-  .remove { margin-left: auto; padding: 0.15rem 0.55rem; color: var(--ink-3); }
+  li { display: flex; align-items: center; gap: 0.4rem; min-height: 2rem; }
+  /* The name and its notes wrap; the buttons keep their own space on the right. */
+  .what { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.45rem; overflow-wrap: anywhere; }
+  .what :global(.mark) { max-width: 100%; white-space: normal; }
+  .acts { flex: none; display: flex; align-items: center; gap: 0.25rem; }
+  .notes { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 100%; }
+  .remove { padding: 0.15rem 0.55rem; color: var(--ink-3); }
   .remove.confirm { color: var(--danger); }
   .flagged { display: flex; gap: 0.45rem; align-items: center; padding: 0.55rem 0.75rem; border-radius: var(--radius); background: color-mix(in srgb, #e6a700 16%, transparent); }
   .gone { display: inline-flex; align-items: center; gap: 0.2rem; color: color-mix(in srgb, #d18700 70%, var(--ink)); font-weight: 600; white-space: nowrap; }

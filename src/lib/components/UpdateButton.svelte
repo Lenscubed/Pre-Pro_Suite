@@ -75,7 +75,10 @@
   .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; }
   .row .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
   .notes { margin: 0 0 0.5rem; padding-left: 1.2rem; }
-  progress { width: 100%; }
+  progress { width: 100%; height: 0.5rem; appearance: none; border: 0; border-radius: 999px; background: var(--border); overflow: hidden; }
+  progress::-webkit-progress-bar { background: var(--border); border-radius: 999px; }
+  progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
+  progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
   .auto { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.75rem; }
   .error { color: var(--danger); }
 </style>

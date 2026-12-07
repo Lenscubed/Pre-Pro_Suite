@@ -297,41 +297,50 @@
 {#if !summary}
   <Welcome onopen={(s, fresh) => { summary = s; justCreated = !!fresh; }} />
 {:else}
-  {#if split}
-    <div class="tabs" role="tablist" aria-label="Side by side">
-      {#each panes as p, i (i)}
-        {@const kind = p.nav?.kind}
-        <div class="tab" class:active={i === active} role="tab" aria-selected={i === active} style={sectionStyle(kind, prefs.theme)}>
-          <button class="tab-name" onclick={() => (active = i)}>
-            {#if kind}<SectionIcon page={kind} />{:else}<img src="/app-logo.svg" alt="" width="18" height="18" />{/if}
-            <span>{tabTitle(p.nav)}</span>
-          </button>
-          <button class="btn ghost small icon-only tab-x" onclick={() => closePane(i)} aria-label="Close this side" title="Close this side (Ctrl+\ closes the other one)"><X size={14} /></button>
-        </div>
-      {/each}
-    </div>
-  {/if}
   <div class="panes" class:split>
     {#each panes as p, i (i)}
-      <Pane backLabel={backLabel(i)} active={i === active} {split} style={split ? sectionStyle(p.nav?.kind, prefs.theme) : ""} onactivate={() => (active = i)}>
-        {@render page(i)}
-      </Pane>
+      {@const kind = p.nav?.kind}
+      <div class="col" class:active={split && i === active} style={split ? sectionStyle(kind, prefs.theme) : ""}>
+        {#if split}
+          <div class="tab" role="tab" aria-selected={i === active}>
+            <button class="tab-name" onclick={() => (active = i)}>
+              {#if kind}<SectionIcon page={kind} />{:else}<img src="/app-logo.svg" alt="" width="18" height="18" />{/if}
+              <span>{tabTitle(p.nav)}</span>
+            </button>
+            <button class="btn ghost small icon-only tab-x" onclick={() => closePane(i)} aria-label="Close this side" title="Close this side (Ctrl+\ closes the other one)"><X size={14} /></button>
+          </div>
+        {/if}
+        <Pane backLabel={backLabel(i)} active={i === active} {split} style={split ? sectionStyle(kind, prefs.theme) : ""} onactivate={() => (active = i)}>
+          {@render page(i)}
+        </Pane>
+      </div>
     {/each}
   </div>
 {/if}
 
 <style>
-  .panes.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .panes.split > :global(.pane + .pane) { border-left: 1px solid var(--border); }
-  .tabs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: 2.4rem; background: var(--surface-2); border-bottom: 1px solid var(--border); }
-  .tab { display: flex; align-items: center; gap: 0.2rem; padding: 0 0.4rem; min-width: 0; border-top: 3px solid transparent; color: var(--muted); }
-  .tab.active { background: var(--surface); border-top-color: var(--accent); color: var(--ink); }
+  .panes.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; padding: 0.5rem; height: 100vh; box-sizing: border-box; }
+  .col { min-width: 0; }
+  .panes.split .col {
+    position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 0; border-radius: 14px; overflow: hidden;
+    background: var(--bg); border: 1px solid var(--border);
+  }
+  /* The outline sits on top of everything in the column (sticky bars included), around the tab too. */
+  .panes.split .col::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 60;
+    box-shadow: inset 0 0 0 2px transparent; transition: box-shadow 0.15s ease;
+  }
+  .panes.split .col.active::after { box-shadow: inset 0 0 0 2px var(--accent); }
+  .panes.split .col :global(.pane) { --pane-h: calc(100vh - 1rem - 2.4rem - 2px); flex: 1; min-height: 0; }
+  .tab { flex: none; display: flex; align-items: center; gap: 0.2rem; padding: 0 0.5rem; height: 2.4rem; min-width: 0; color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--border); }
+  .col.active .tab { background: var(--surface); color: var(--ink); }
   .tab-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.45rem; background: none; border: 0; font: inherit; font-weight: 650; font-size: 0.86rem; color: inherit; cursor: pointer; text-align: left; padding: 0.2rem; }
   .tab-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tab-name :global(.section-icon) { width: 24px; height: 24px; border-radius: 7px; }
   .tab-x { padding: 0.2rem; }
   @media (max-width: 1000px) {
-    .panes.split { grid-template-columns: minmax(0, 1fr); }
-    .panes.split > :global(.pane:not(.active)) { display: none; }
+    .panes.split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .panes.split .col:not(.active) { order: -1; }
+    .panes.split .col:not(.active) :global(.pane) { display: none; }
   }
 </style>

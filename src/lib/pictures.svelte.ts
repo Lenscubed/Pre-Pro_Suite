@@ -60,3 +60,22 @@ function toB64(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
+
+/** A small JPEG copy of a picture (as a data URL), for lists kept on this computer. */
+export async function thumbnail(url: string, width = 560): Promise<string> {
+  if (!url || typeof document === "undefined") return "";
+  const img = new Image();
+  img.src = url;
+  try {
+    await img.decode();
+  } catch {
+    return "";
+  }
+  const w = Math.min(width, img.naturalWidth || width);
+  const h = Math.round((w / (img.naturalWidth || w)) * (img.naturalHeight || w));
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  c.getContext("2d")?.drawImage(img, 0, 0, w, h);
+  return c.toDataURL("image/jpeg", 0.78);
+}
