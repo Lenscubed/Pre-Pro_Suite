@@ -208,7 +208,8 @@
 {:else if nav?.kind === "script"}
   {@const doc = nav.doc}
   {#key nav}
-  <ScriptView {doc} {palette} scene={nav.scene} readOnly={summary.read_only.includes("script")} revisionsOn={proOn(summary.pro, "revisions")} onback={goBack} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid, fromScript: true })} />
+  <ScriptView {doc} {palette} scene={nav.scene} readOnly={summary.read_only.includes("script")} revisionsOn={proOn(summary.pro, "revisions")} onback={goBack} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid, fromScript: true })}
+    onshots={(sid) => fromLinked({ kind: "shot_list" }, sid)} onstoryboards={(sid) => fromLinked({ kind: "storyboards" }, sid)} />
   {/key}
 {:else if nav?.kind === "breakdown"}
   {@const doc = nav.doc}

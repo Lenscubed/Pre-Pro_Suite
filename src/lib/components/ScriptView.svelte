@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ScenePane from "./ScenePane.svelte";
   import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
   import ShotCoverage from "./ShotCoverage.svelte";
@@ -32,7 +33,7 @@
   import ScriptPrint from "./ScriptPrint.svelte";
   import ProgressRing from "./ProgressRing.svelte";
 
-  let { doc: meta, palette, onback, onbreakdown, readOnly = false, revisionsOn = false, scene: startScene }: {
+  let { doc: meta, palette, onback, onbreakdown, onshots, onstoryboards, readOnly = false, revisionsOn = false, scene: startScene }: {
     doc: DocumentMeta;
     /** Scene to open at (by position), e.g. from the quick jump. */
     scene?: number;
@@ -43,7 +44,15 @@
     readOnly?: boolean;
     onback: () => void;
     onbreakdown: (sceneSid: string) => void;
+    /** Open the full Shot List or Storyboards at a scene (from split view). */
+    onshots?: (sceneSid: string) => void;
+    onstoryboards?: (sceneSid: string) => void;
   } = $props();
+  const SIDES = [
+    { value: "suggestions", label: "Suggestions" },
+    { value: "shots", label: "Shots" },
+    { value: "storyboards", label: "Storyboards" },
+  ] as const;
 
   let host: HTMLDivElement;
   let reviewPanel = $state<HTMLElement>();
@@ -57,6 +66,8 @@
   let saving = $state(false);
   let reviewIndex = $state(0);
   let reviewMode = $state(false);
+  /** Split view: shots or storyboards beside the script instead of suggestions. Review always shows suggestions. */
+  const split = $derived(reviewMode ? null : prefs.scriptSide === "suggestions" ? null : prefs.scriptSide);
   let blockType = $state<BlockType>("action");
   let selectionText = $state("");
   let cursorPos = $state(0);
@@ -427,6 +438,8 @@
 
   function startReview() {
     reviewMode = true;
+    prefs.scriptSide = "suggestions";
+    prefs.apply();
     reviewSteps = [];
     view?.setProps({}); // re-reads `editable`
     reviewIndex = 0;
@@ -662,7 +675,16 @@
       <div bind:this={host} class="editor-host" class:show-dropped={showDropped}></div>
     </main>
 
-    <aside class="side">
+    <aside class="side" class:wide={!!split}>
+      <div class="side-tabs" role="tablist" aria-label="Beside the script">
+        {#each SIDES as t (t.value)}
+          <button role="tab" aria-selected={(split ?? "suggestions") === t.value} class:on={(split ?? "suggestions") === t.value}
+            onclick={() => { prefs.scriptSide = t.value; prefs.apply(); }}>{t.label}</button>
+        {/each}
+      </div>
+      {#if split}
+        <ScenePane sid={scene?.sid ?? null} mode={split} onopen={() => scene && (split === "shots" ? onshots : onstoryboards)?.(scene.sid)} />
+      {/if}
       {#if offerModel}
         <section class="card offer" aria-label="Smarter suggestions">
           <h3><Sparkles size={16} aria-hidden="true" /> Smarter Suggestions</h3>
@@ -678,6 +700,7 @@
       <div
         class="card review"
         class:on={reviewMode}
+        class:gone={!!split}
         bind:this={reviewPanel}
         tabindex="-1"
         role="application"
@@ -739,7 +762,7 @@
       </div>
 
       {#if scene}
-        <section class="card scene-box">
+        <section class="card scene-box" class:gone={!!split}>
           <div class="row">
             <h3>Scene {scene.number}</h3>
             <span><LinkedButton sid={scene.sid} /><button class="btn ghost small" onclick={() => onbreakdown(scene.sid)}>Breakdown sheet →</button></span>
@@ -783,7 +806,17 @@
   :global(.select.type) { padding: 0.35rem 0.5rem; }
   .status { min-width: 4.5rem; text-align: right; }
   .error { color: var(--danger); font-weight: 600; padding: 0.4rem 1.2rem; }
-  .cols { display: grid; grid-template-columns: 15rem 1fr 20rem; min-height: 0; }
+  .cols { display: grid; grid-template-columns: 15rem 1fr auto; min-height: 0; }
+  .side { width: 20rem; }
+  .side.wide { width: clamp(20rem, 32vw, 30rem); }
+  .gone { display: none !important; }
+  .side-tabs { display: flex; gap: 0.2rem; padding: 0.2rem; border: 1px solid var(--btn-edge); border-radius: 999px; }
+  .side-tabs button {
+    flex: 1; border: 0; background: none; font: inherit; font-size: 0.82rem; font-weight: 600; padding: 0.3rem 0.4rem;
+    border-radius: 999px; cursor: pointer; color: var(--muted);
+  }
+  .side-tabs button:hover { color: var(--ink); }
+  .side-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); }
   .scenes { border-right: 1px solid var(--border); overflow: auto; padding: 0.8rem 0.5rem; }
   .scenes h3 { padding: 0 0.6rem 0.4rem; text-transform: uppercase; letter-spacing: 0.05em; }
   .scenes ol { list-style: none; margin: 0; padding: 0; }

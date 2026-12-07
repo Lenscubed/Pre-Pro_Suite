@@ -41,6 +41,8 @@ class Prefs {
   revisionTint = $state<boolean>(load("prepro.revisionTint", true));
   /** Address, hospital, and weather lookups online (OpenStreetMap, US weather). Off until turned on. */
   onlineLookups = $state<boolean>(load("prepro.onlineLookups", false));
+  /** What sits beside the script: suggestions, or the scene's shots or storyboards (split view). */
+  scriptSide = $state<"suggestions" | "shots" | "storyboards">(load("prepro.scriptSide", "suggestions"));
   /** How big everything is drawn: 1 is 100%. */
   zoom = $state<number>(load("prepro.zoom", 1));
 
@@ -55,6 +57,7 @@ class Prefs {
     localStorage.setItem("prepro.revisionTint", JSON.stringify(this.revisionTint));
     localStorage.setItem("prepro.onlineLookups", JSON.stringify(this.onlineLookups));
     localStorage.setItem("prepro.zoom", JSON.stringify(this.zoom));
+    localStorage.setItem("prepro.scriptSide", JSON.stringify(this.scriptSide));
   }
 
   /** Steps the size up (1) or down (-1), or back to 100% (0). */

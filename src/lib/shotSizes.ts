@@ -26,3 +26,11 @@ export function fullSize(v: string): string {
   const s = shortSize(v);
   return SHOT_SIZES.find(([x]) => x === s)?.[1] ?? v;
 }
+
+/** Full names in the menu, short forms in the box; a size typed in an older version stays as a choice. */
+export function sizeOptions(current: string) {
+  const opts = SHOT_SIZES.map(([s, f]) => ({ value: s, label: `${f} (${s})`, short: s }));
+  const v = shortSize(current);
+  const extra = v && !SHOT_SIZES.some(([s]) => s === v) ? [{ value: v, label: v }] : [];
+  return [{ value: "", label: "No size", short: "—" }, ...opts, ...extra];
+}

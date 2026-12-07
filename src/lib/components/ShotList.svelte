@@ -11,7 +11,7 @@
   import { STRIP_KINDS, sceneNum, stripKind } from "$lib/strips";
   import type { SceneShots, Shot, ShotPatch } from "$lib/types";
   import Select from "./Select.svelte";
-  import { SHOT_SIZES, fullSize, shortSize } from "$lib/shotSizes";
+  import { fullSize, shortSize, sizeOptions } from "$lib/shotSizes";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
   import CommentButton from "./CommentButton.svelte";
@@ -46,13 +46,6 @@
   const shown = $derived(onlyPlanned ? list.filter((s) => s.shots.length) : list);
 
   // Common choices; any text can be typed instead.
-  /** Full names in the menu, short forms in the box; a size typed in an older version stays as a choice. */
-  function sizeOptions(current: string) {
-    const opts = SHOT_SIZES.map(([s, f]) => ({ value: s, label: `${f} (${s})`, short: s }));
-    const v = shortSize(current);
-    const extra = v && !SHOT_SIZES.some(([s]) => s === v) ? [{ value: v, label: v }] : [];
-    return [{ value: "", label: "No size", short: "—" }, ...opts, ...extra];
-  }
   const ANGLES = ["Eye level", "Low angle", "High angle", "Overhead", "Dutch angle", "Point of view"];
   const MOVES = ["Static", "Pan", "Tilt", "Dolly", "Tracking", "Handheld", "Gimbal", "Crane", "Zoom"];
 
