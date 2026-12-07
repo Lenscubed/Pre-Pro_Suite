@@ -1053,6 +1053,11 @@ fn picture_bytes(data: &str) -> CmdResult<Vec<u8>> {
 }
 
 #[tauri::command]
+fn review_stats(state: State<AppState>) -> CmdResult<Vec<prepro_core::ReviewStat>> {
+    with_ws(&state, |ws| Ok(ws.review_stats()))
+}
+
+#[tauri::command]
 fn storyboard_frames(state: State<AppState>) -> CmdResult<Vec<prepro_core::Frame>> {
     with_ws(&state, |ws| Ok(ws.frames(None)))
 }
@@ -1575,6 +1580,7 @@ pub fn run() {
             replace_frame,
             set_frame_caption,
             set_frame_stage,
+            review_stats,
             move_frame,
             remove_frame,
             export_storyboard_pdf,

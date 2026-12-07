@@ -23,7 +23,8 @@
   import "@fontsource/courier-prime/700.css";
 
   import { api, errorText, inDesktopApp, saveFinalDraft } from "$lib/api";
-  import { ChevronDown, FileDown, Sparkles, Undo2 } from "@lucide/svelte";
+  import { BarChart3, ChevronDown, FileDown, Sparkles, Undo2 } from "@lucide/svelte";
+  import ReviewStats from "./ReviewStats.svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { fromBase64, toBase64 } from "$lib/base64";
   import { withAlpha } from "$lib/color";
@@ -89,6 +90,7 @@
 
   // Suggestions grouped by the scene they're in, for the side panel.
   const closedScenes = new SvelteSet<number>();
+  let statsOpen = $state(false);
   const byScene = $derived.by(() => {
     void version;
     if (!view) return [];
@@ -375,6 +377,13 @@
     notice = "";
   }
 
+  /** Counts a review step for the suggestion stats (review_stats.rs). */
+  function count(t: TagHit, outcome: "accepted" | "changed" | "rejected") {
+    const key = `${smart(t) ? "model" : "words"}|${t.category}|${outcome}`;
+    const m = ydoc.getMap<number>("review_stats");
+    m.set(key, (m.get(key) ?? 0) + 1);
+  }
+
   /** Accepts one suggestion (or every matching one), as `category`. */
   async function accept(hit: TagHit, all = false, category = hit.category) {
     if (!view) return;
@@ -391,6 +400,7 @@
         tr.removeMark(t.from, t.to, schema.marks.tag);
         tr.addMark(t.from, t.to, schema.marks.tag.create({ category, name: hit.name || hit.text, element: element.id, status: "accepted" }));
       }
+      for (const t of targets) count(t, t.category === category ? "accepted" : "changed");
       if (!reduceMotion()) tr.setMeta(popKey, targets.map((t) => ({ from: t.from, to: t.to })));
       view.dispatch(tr);
       if (targets.length) endStep({ from: targets[0].from });
@@ -408,6 +418,7 @@
     const tr = view.state.tr;
     for (const t of targets) tr.removeMark(t.from, t.to, schema.marks.tag);
     view.dispatch(tr);
+    for (const t of targets) count(t, "rejected");
     // Remember, so "Find suggestions" doesn't bring it back.
     const key = `${hit.category}|${hit.name.trim().toLowerCase()}`;
     const already = ydoc.getMap("rejected").has(key);
@@ -817,6 +828,7 @@
             {/each}
           </div>
         {/if}
+        <button class="btn ghost small stats-btn" onclick={() => (statsOpen = true)} title="How suggestions fared in review"><BarChart3 size={14} aria-hidden="true" /> Suggestion stats</button>
       </div>
 
       {#if scene}
@@ -846,6 +858,9 @@
     </aside>
   </div>
 </div>
+
+
+{#if statsOpen}<ReviewStats {palette} onclose={() => (statsOpen = false)} />{/if}
 
 <style>
   /* Live cursors of other people editing the script at the same time. */
@@ -914,6 +929,7 @@
   }
   .review, .scene-box { padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; overflow-wrap: break-word; }
   .review:focus { outline: none; }
+  .stats-btn { justify-self: start; display: inline-flex; align-items: center; gap: 0.3rem; }
   .smart-note { display: flex; align-items: center; gap: 0.35rem; color: var(--accent); margin: 0; }
   .by-scene { display: grid; gap: 0.35rem; max-height: 22rem; overflow: auto; border-top: 1px solid var(--border); padding-top: 0.6rem; }
   .sgroup ul { list-style: none; margin: 0.15rem 0 0.3rem; padding: 0 0 0 1.2rem; display: grid; gap: 0.1rem; }

@@ -40,6 +40,7 @@ pub mod project;
 pub mod published;
 pub mod report;
 pub mod rest;
+pub mod review_stats;
 pub mod revisions;
 pub mod sample;
 pub mod schedule_versions;
@@ -84,6 +85,7 @@ pub use report::{
     ActualTimes, DailyReport, DailyReportPatch, ReportCast, ReportScene, SceneStatus,
 };
 pub use rest::{RestRules, ScheduleWarning};
+pub use review_stats::ReviewStat;
 pub use revisions::Revision;
 pub use schedule_versions::{SceneChange, ScheduleCompare, ScheduleVersion, ScheduleVersions};
 pub use script::{Scene, SceneTag, TagStatus};

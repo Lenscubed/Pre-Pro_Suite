@@ -24,6 +24,7 @@ import type {
   TaggingModelStatus,
   TaggingResult,
   Frame,
+  ReviewStat,
   KeyContact,
   ProductionInfo,
   ProductionInfoPatch,
@@ -1561,6 +1562,20 @@ export const mock = {
     throw new Error("the tagging model needs the desktop app");
   },
   storyboard_frames: (): Frame[] => frameList(null),
+  review_stats(): ReviewStat[] {
+    const out = new Map<string, ReviewStat>();
+    for (const d of scriptDocs()) {
+      d.getMap<number>("review_stats").forEach((n, key) => {
+        const [source, category, outcome] = key.split("|");
+        if ((source !== "words" && source !== "model") || !category || !outcome) return;
+        const k = `${category}|${source}`;
+        const s = out.get(k) ?? { category, source, accepted: 0, changed: 0, rejected: 0 };
+        if (outcome === "accepted" || outcome === "changed" || outcome === "rejected") s[outcome] += Math.max(0, Math.floor(Number(n) || 0));
+        out.set(k, s);
+      });
+    }
+    return [...out.values()].sort((a, b) => a.category.localeCompare(b.category) || a.source.localeCompare(b.source));
+  },
   add_frame({ shot, data, drawn }: { shot: string; data: string; drawn: boolean }): Frame[] {
     const p = need();
     if (!Object.keys(p.shots).includes(shot)) throw new Error("that shot is no longer on the shot list");

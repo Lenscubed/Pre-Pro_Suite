@@ -840,3 +840,14 @@ export interface DayPlan {
   lunch_before: number | null;
   wrap: string;
 }
+
+/** How a category's suggestions fared in review (core review_stats.rs). */
+export interface ReviewStat {
+  category: string;
+  /** "words" (the word list) or "model" (found or checked by the tagging model). */
+  source: "words" | "model";
+  accepted: number;
+  /** Accepted as another category. */
+  changed: number;
+  rejected: number;
+}
