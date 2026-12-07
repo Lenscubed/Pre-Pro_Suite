@@ -31,16 +31,19 @@ describe("browser mock mirrors the core's rules", () => {
 
   it("keeps comments like the core: mentions, resolving, counts", () => {
     mock.add_crew({ patch: { name: "Ana Ruiz" } });
-    const list = mock.add_comment({ target: "scene:abc", author: "Jo", text: "  @ana ruiz warmer light?  " });
+    const list = mock.add_comment({ comment: { target: "scene:abc", author: "Jo", text: "  @ana ruiz warmer light?  " } });
     expect(list[0].text).toBe("@ana ruiz warmer light?");
     expect(list[0].mentions).toEqual(["Ana Ruiz"]);
-    mock.add_comment({ target: "day:1", author: " ", text: "Rain plan?" });
+    mock.add_comment({ comment: { target: "day:1", author: " ", text: "Rain plan?" } });
     expect(mock.comments({}).find((c) => c.target === "day:1")?.author).toBe("Someone");
     expect(mock.comment_counts()["scene:abc"]).toBe(1);
     mock.resolve_comment({ id: list[0].id, resolved: true });
     expect(mock.comment_counts()["scene:abc"]).toBeUndefined();
-    expect(() => mock.add_comment({ target: "nonsense", author: "Jo", text: "x" })).toThrow();
-    expect(() => mock.add_comment({ target: "scene:abc", author: "Jo", text: "  " })).toThrow();
+    expect(() => mock.add_comment({ comment: { target: "nonsense", author: "Jo", text: "x" } })).toThrow();
+    expect(() => mock.add_comment({ comment: { target: "scene:abc", author: "Jo", text: "  " } })).toThrow();
+    const reply = mock.add_comment({ comment: { target: "", author: "Ana", text: "Yes", parent: list[0].id } });
+    expect(reply.at(-1)?.parent).toBe(list[0].id);
+    expect(reply.at(-1)?.target).toBe("scene:abc");
     mock.remove_comment({ id: list[0].id });
     expect(mock.comments({ target: "scene:abc" })).toHaveLength(0);
   });

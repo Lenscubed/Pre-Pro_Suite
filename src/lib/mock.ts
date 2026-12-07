@@ -39,6 +39,7 @@ import type {
   DoodMark,
   ProTools,
   Comment,
+  NewComment,
   InviteInfo,
   MailView,
   Member,
@@ -129,6 +130,8 @@ interface MockProject {
   /** Reference pictures by id, and blobs as data URLs by hash. */
   images: Record<string, Omit<RefImage, "available">>;
   blobs: Record<string, string>;
+  /** Profile pictures: lowercased name → blob. */
+  avatars: Record<string, string>;
 }
 
 let project: MockProject | null = null;
@@ -395,7 +398,7 @@ function locationList(): Location[] {
   });
 }
 
-const COMMENT_TARGET = /^(scene|day|shot|element|location|general):.{1,80}$/;
+const COMMENT_TARGET = /^(scene|day|shot|element|location|general|pin):.{1,160}$/;
 
 /** Mirrors the core: `@Name` for a known crew member or actor, longest name first. */
 function commentMentions(text: string): string[] {
@@ -414,6 +417,7 @@ function commentList(target?: string | null): Comment[] {
     .map(([id, r]) => ({
       id, target: r.target ?? "", author: r.author ?? "", text: r.text ?? "", at: r.at ?? "",
       resolved: r.resolved === "yes", mentions: commentMentions(r.text ?? ""),
+      parent: r.parent || null, place: r.place ?? "", link: r.link ?? "",
     }))
     .filter((c) => !target || c.target === target)
     .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
@@ -686,6 +690,7 @@ export const mock = {
       comments: {},
       images: {},
       blobs: {},
+      avatars: {},
     };
     return summary();
   },
@@ -1324,16 +1329,47 @@ export const mock = {
   comments: ({ target }: { target?: string | null }): Comment[] => commentList(target),
   comment_counts(): Record<string, number> {
     const out: Record<string, number> = {};
-    for (const c of commentList()) if (!c.resolved) out[c.target] = (out[c.target] ?? 0) + 1;
+    for (const c of commentList()) if (!c.resolved && !c.parent) out[c.target] = (out[c.target] ?? 0) + 1;
     return out;
   },
-  add_comment({ target, author, text }: { target: string; author: string; text: string }): Comment[] {
+  add_comment({ comment }: { comment: NewComment }): Comment[] {
+    const { author, text } = comment;
+    let target = comment.target;
+    let parent = "";
+    if (comment.parent) {
+      const c = commentList().find((x) => x.id === comment.parent);
+      if (!c) throw new Error("that comment is gone");
+      target = c.target;
+      parent = c.parent ?? c.id;
+    }
     const t = text.trim();
     if (!t) throw new Error("the comment is empty");
     if ([...t].length > 4000) throw new Error("keep comments under 4,000 characters");
     if (!COMMENT_TARGET.test(target)) throw new Error(`can't comment on "${target}"`);
-    writeRecord(need().comments, uuid(), { target, author: author.trim() || "Someone", text: t, at: new Date().toISOString() });
+    writeRecord(need().comments, uuid(), {
+      target, author: author.trim() || "Someone", text: t, at: new Date().toISOString(), parent,
+      place: (comment.place ?? "").trim().slice(0, 200), link: (comment.link ?? "").slice(0, 2000),
+    });
     return commentList(target);
+  },
+  avatars(): Record<string, string> {
+    return { ...need().avatars };
+  },
+  set_avatar({ name, data }: { name: string; data: string | null }): Record<string, string> {
+    const key = name.trim().toLowerCase();
+    if (!key) throw new Error("type your name first");
+    if (data === null) {
+      delete need().avatars[key];
+    } else {
+      const bytes = fromBase64(data);
+      if (bytes.length > 256 * 1024) throw new Error("that picture is too big for a profile picture");
+      const mime = imageMime(bytes);
+      if (!mime) throw new Error("that file isn't a picture the app can show (use JPEG, PNG, WebP, or GIF)");
+      const blob = `mock-${data.length}-${data.slice(-24)}`;
+      need().blobs[blob] = `data:${mime};base64,${data}`;
+      need().avatars[key] = blob;
+    }
+    return { ...need().avatars };
   },
   resolve_comment({ id, resolved }: { id: string; resolved: boolean }): Comment[] {
     const target = commentTarget(id);
@@ -1343,6 +1379,7 @@ export const mock = {
   remove_comment({ id }: { id: string }): Comment[] {
     const target = commentTarget(id);
     delete need().comments[id];
+    for (const [k, r] of Object.entries(need().comments)) if (r.parent === id) delete need().comments[k];
     return commentList(target);
   },
   get_mail(): MailView | null {

@@ -178,7 +178,7 @@
         <DatePicker value={sheet.date} label="Date of this shoot day" empty="No date set" onchange={setDate} />
       </label>
       {#each timeFields as f}
-        <label class="field-row" title={f.hint}>
+        <label class="field-row" title={f.hint} data-pin="callsheet:{sheet.day}:{f.key}" data-pin-label="{f.label}, call sheet">
           <span>{f.label}</span>
           <Cell value={sheet.times[f.key]} placeholder={auto(sheet, f.key) || f.placeholder} label={f.label} onsave={(v) => setTime(f.key, v)} />
         </label>
@@ -237,7 +237,7 @@
         <div class="notes"><span>Notes</span><p>{sheet.times.notes}</p></div>
       {/if}
 
-      <section>
+      <section data-pin="callsheet:{sheet.day}:locations" data-pin-label="Locations, call sheet">
         <h3>Locations <button class="link" onclick={() => onpeople("locations")}>Edit addresses</button></h3>
         {#if sheet.locations.length === 0}
           <p class="muted">No scenes on this day yet. <button class="link" onclick={onstripboard}>Add some on the stripboard.</button></p>
@@ -258,7 +258,7 @@
         {/if}
       </section>
 
-      <section>
+      <section data-pin="callsheet:{sheet.day}:scenes" data-pin-label="Scenes, call sheet">
         <h3>Scenes</h3>
         <ul class="scenes" class:timed={!!sheet.plan}>
           {#each sheet.scenes as s, i (s.sid)}
@@ -274,7 +274,7 @@
         {#if sheet.banners.length}<p class="small muted">Also: {sheet.banners.join(" · ")}</p>{/if}
       </section>
 
-      <section>
+      <section data-pin="callsheet:{sheet.day}:cast" data-pin-label="Cast, call sheet">
         <h3>Cast <button class="link" onclick={() => onpeople("cast")}>Edit actors</button></h3>
         {#if sheet.cast.length === 0}
           <p class="muted">No characters in today's scenes.</p>
@@ -300,7 +300,7 @@
       </section>
 
       {#if sheet.needs.length}
-        <section>
+        <section data-pin="callsheet:{sheet.day}:what-departments-need-today" data-pin-label="What departments need today, call sheet">
           <h3>What departments need today</h3>
           <div class="needs">
             {#each sheet.needs as n (n.category)}
@@ -310,7 +310,7 @@
         </section>
       {/if}
 
-      <section>
+      <section data-pin="callsheet:{sheet.day}:crew" data-pin-label="Crew, call sheet">
         <h3>Crew <button class="link" onclick={() => onpeople("crew")}>Edit crew</button></h3>
         {#if sheet.crew.length === 0}
           <p class="muted">No crew yet. <button class="link" onclick={() => onpeople("crew")}>Add your crew.</button></p>

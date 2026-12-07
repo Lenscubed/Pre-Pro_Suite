@@ -129,7 +129,7 @@
           <p class="label"><strong>{shot.number}</strong> {shotLabel(shot)}{#if shot.description}<span class="muted">&nbsp;— {shot.description}</span>{/if}</p>
           <div class="frames">
             {#each mine as f, i (f.id)}
-              <figure class="frame">
+              <figure class="frame" data-pin="frame:{f.id}" data-pin-label="Shot {shot.number}, frame {i + 1}">
                 <div class="pic">
                   {#if urls[f.blob]}<img src={urls[f.blob]} alt="Frame {i + 1} of shot {shot.number}" />{:else}<span class="small muted">{f.available ? "Loading…" : "Still copying from another computer"}</span>{/if}
                 </div>

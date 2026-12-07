@@ -4,15 +4,19 @@
 //! people who may only view the paperwork itself.
 //!
 //! A comment points at its subject with a target key such as `scene:<sid>`,
-//! `day:<id>`, `shot:<id>` or `element:<id>`. `@Name` in the text mentions
-//! someone; the app highlights it.
+//! `day:<id>`, `shot:<id>` or `element:<id>`, or `pin:<spot>` for a pin
+//! dropped on any spot of a page. `@Name` in the text mentions someone; the
+//! app highlights it. Replies hang under the first comment of a thread.
+//!
+//! Small profile pictures live here too (map `avatars`, name → picture), so
+//! anyone who can comment can set their own.
 
 use std::collections::BTreeMap;
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use yrs::{Doc, Map, Transact};
+use yrs::{Doc, Map, Transact, types::ToJson};
 
 use crate::error::{Error, Result};
 use crate::people::{get, read, write};
@@ -20,6 +24,9 @@ use crate::project::DocumentKind;
 use crate::workspace::Workspace;
 
 const COMMENTS: &str = "comments";
+const AVATARS: &str = "avatars";
+/// Profile pictures are small; the app shrinks them before saving.
+const MAX_AVATAR_BYTES: usize = 256 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Comment {
@@ -34,6 +41,43 @@ pub struct Comment {
     pub resolved: bool,
     /// Names mentioned with `@`, matched against the text as written.
     pub mentions: Vec<String>,
+    /// The first comment of the thread, for a reply.
+    #[serde(default)]
+    pub parent: Option<Uuid>,
+    /// Where it was left, in words ("Scene 3: Kitchen"), for the
+    /// all-comments view.
+    #[serde(default)]
+    pub place: String,
+    /// The app's own link back to that page (opaque to the core).
+    #[serde(default)]
+    pub link: String,
+}
+
+/// A new comment or reply.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewComment {
+    pub target: String,
+    pub author: String,
+    pub text: String,
+    /// Any comment in the thread being answered.
+    #[serde(default)]
+    pub parent: Option<Uuid>,
+    #[serde(default)]
+    pub place: String,
+    #[serde(default)]
+    pub link: String,
+}
+
+impl NewComment {
+    /// A new comment about `target`, with no reply, place or link.
+    pub fn on(target: &str, author: &str, text: &str) -> Self {
+        Self {
+            target: target.into(),
+            author: author.into(),
+            text: text.into(),
+            ..Default::default()
+        }
+    }
 }
 
 pub(crate) fn valid_target(t: &str) -> bool {
@@ -42,9 +86,9 @@ pub(crate) fn valid_target(t: &str) -> bool {
     };
     matches!(
         kind,
-        "scene" | "day" | "shot" | "element" | "location" | "general"
+        "scene" | "day" | "shot" | "element" | "location" | "general" | "pin"
     ) && !id.is_empty()
-        && id.len() <= 80
+        && id.len() <= 160
 }
 
 /// `@Ana` or `@Ana Ruiz` when that's a known name; the longest known name wins.
@@ -84,6 +128,9 @@ fn all(doc: &Doc, names: &[String]) -> Vec<Comment> {
                 text,
                 at: get(&f, "at"),
                 resolved: get(&f, "resolved") == "yes",
+                parent: Uuid::parse_str(&get(&f, "parent")).ok(),
+                place: get(&f, "place"),
+                link: get(&f, "link"),
             })
         })
         .collect();
@@ -131,17 +178,35 @@ impl Workspace {
             .collect()
     }
 
-    /// How many open comments each target has, for the little badges.
+    /// How many open threads each target has, for the little badges.
     pub fn comment_counts(&self) -> BTreeMap<String, usize> {
         let mut out = BTreeMap::new();
-        for c in self.comments(None).into_iter().filter(|c| !c.resolved) {
+        for c in self
+            .comments(None)
+            .into_iter()
+            .filter(|c| !c.resolved && c.parent.is_none())
+        {
             *out.entry(c.target).or_insert(0) += 1;
         }
         out
     }
 
-    pub fn add_comment(&mut self, target: &str, author: &str, text: &str) -> Result<Vec<Comment>> {
-        let text = text.trim();
+    /// Adds a comment, or a reply when `parent` names one in the thread.
+    pub fn add_comment(&mut self, new: &NewComment) -> Result<Vec<Comment>> {
+        let (author, text) = (new.author.as_str(), new.text.trim());
+        // A reply joins its thread's first comment and target.
+        let (target, parent) = match new.parent {
+            Some(p) => {
+                let all = self.comments(None);
+                let c = all
+                    .iter()
+                    .find(|c| c.id == p)
+                    .ok_or_else(|| Error::Invalid("that comment is gone".into()))?;
+                (c.target.clone(), Some(c.parent.unwrap_or(c.id)))
+            }
+            None => (new.target.clone(), None),
+        };
+        let target = target.as_str();
         if text.is_empty() {
             return Err(Error::Invalid("the comment is empty".into()));
         }
@@ -167,6 +232,9 @@ impl Workspace {
                 ("author", &Some(author.to_owned())),
                 ("text", &Some(text.to_owned())),
                 ("at", &Some(Utc::now().to_rfc3339())),
+                ("parent", &parent.map(|p| p.to_string())),
+                ("place", &Some(new.place.trim().chars().take(200).collect())),
+                ("link", &Some(new.link.chars().take(2000).collect())),
             ],
         );
         self.save_comments()?;
@@ -183,13 +251,76 @@ impl Workspace {
         Ok(self.comments(Some(&target)))
     }
 
+    /// Deletes a comment; deleting a thread's first comment deletes its replies.
     pub fn remove_comment(&mut self, id: Uuid) -> Result<Vec<Comment>> {
         let target = self.comment_target(id)?;
+        let replies: Vec<Uuid> = self
+            .comments(None)
+            .into_iter()
+            .filter(|c| c.parent == Some(id))
+            .map(|c| c.id)
+            .collect();
         let doc = self.comments_doc()?.clone();
         let map = doc.get_or_insert_map(COMMENTS);
-        map.remove(&mut doc.transact_mut(), &id.to_string());
+        {
+            let mut txn = doc.transact_mut();
+            for r in std::iter::once(id).chain(replies) {
+                map.remove(&mut txn, &r.to_string());
+            }
+        }
         self.save_comments()?;
         Ok(self.comments(Some(&target)))
+    }
+
+    /// Profile pictures by name (lowercased): name → picture blob.
+    pub fn avatars(&self) -> BTreeMap<String, String> {
+        let Some((_, doc)) = &self.comments else {
+            return BTreeMap::new();
+        };
+        let map = doc.get_or_insert_map(AVATARS);
+        let txn = doc.transact();
+        map.iter(&txn)
+            .filter_map(|(k, v)| match v.to_json(&txn) {
+                yrs::Any::String(s) if !s.is_empty() => Some((k.to_owned(), s.to_string())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Sets (or with `None`, removes) the picture for `name`.
+    pub fn set_avatar(
+        &mut self,
+        name: &str,
+        bytes: Option<&[u8]>,
+    ) -> Result<BTreeMap<String, String>> {
+        let key = name.trim().to_lowercase();
+        if key.is_empty() {
+            return Err(Error::Invalid("type your name first".into()));
+        }
+        let blob = match bytes {
+            Some(b) if b.len() > MAX_AVATAR_BYTES => {
+                return Err(Error::Invalid(
+                    "that picture is too big for a profile picture".into(),
+                ));
+            }
+            Some(b) => Some(crate::images::store_image(&self.project, b)?),
+            None => None,
+        };
+        let doc = self.comments_doc()?.clone();
+        let map = doc.get_or_insert_map(AVATARS);
+        {
+            let mut txn = doc.transact_mut();
+            match blob {
+                Some(b) => {
+                    map.insert(&mut txn, key, b);
+                }
+                None => {
+                    map.remove(&mut txn, &key);
+                }
+            }
+        }
+        self.save_comments()?;
+        Ok(self.avatars())
     }
 
     fn comment_target(&self, id: Uuid) -> Result<String> {
@@ -226,12 +357,17 @@ mod tests {
         })
         .unwrap();
         let list = ws
-            .add_comment("scene:abc", "Jo", "  @ana ruiz can we light this warmer?  ")
+            .add_comment(&NewComment::on(
+                "scene:abc",
+                "Jo",
+                "  @ana ruiz can we light this warmer?  ",
+            ))
             .unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].text, "@ana ruiz can we light this warmer?");
         assert_eq!(list[0].mentions, vec!["Ana Ruiz"]);
-        ws.add_comment("day:1", "", "Rain plan?").unwrap();
+        ws.add_comment(&NewComment::on("day:1", "", "Rain plan?"))
+            .unwrap();
         assert_eq!(ws.comments(None)[1].author, "Someone");
         assert_eq!(ws.comment_counts().get("scene:abc"), Some(&1));
         let id = list[0].id;
@@ -240,8 +376,14 @@ mod tests {
         assert!(ws.comments(Some("scene:abc"))[0].resolved);
         ws.remove_comment(id).unwrap();
         assert!(ws.comments(Some("scene:abc")).is_empty());
-        assert!(ws.add_comment("nonsense", "Jo", "x").is_err());
-        assert!(ws.add_comment("scene:abc", "Jo", "   ").is_err());
+        assert!(
+            ws.add_comment(&NewComment::on("nonsense", "Jo", "x"))
+                .is_err()
+        );
+        assert!(
+            ws.add_comment(&NewComment::on("scene:abc", "Jo", "   "))
+                .is_err()
+        );
 
         // Kept on disk.
         let root = ws.project().root().to_path_buf();
@@ -256,6 +398,59 @@ mod tests {
         let mut ws = Workspace::create(dir.path().join("p"), "X").unwrap();
         ws.set_access(Some(crate::Access::default()));
         assert!(ws.add_element("props", "Hat", "").is_err());
-        ws.add_comment("general:all", "Sam", "Looks good").unwrap();
+        ws.add_comment(&NewComment::on("general:all", "Sam", "Looks good"))
+            .unwrap();
+    }
+
+    #[test]
+    fn replies_and_profile_pictures() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("p"), "X").unwrap();
+        let first = ws
+            .add_comment(&NewComment {
+                place: "Scene 3: Kitchen".into(),
+                link: "{\"kind\":\"breakdown\"}".into(),
+                ..NewComment::on("scene:abc", "Jo", "Warmer light?")
+            })
+            .unwrap()[0]
+            .clone();
+        assert_eq!(first.place, "Scene 3: Kitchen");
+        let reply = NewComment {
+            parent: Some(first.id),
+            ..NewComment::on("", "Ana", "Yes, a 2K.")
+        };
+        let list = ws.add_comment(&reply).unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[1].parent, Some(first.id));
+        assert_eq!(list[1].target, "scene:abc", "a reply joins its thread");
+        // Replying to a reply stays in the same thread.
+        let list = ws
+            .add_comment(&NewComment {
+                parent: Some(list[1].id),
+                ..NewComment::on("", "Jo", "Thanks")
+            })
+            .unwrap();
+        assert_eq!(list[2].parent, Some(first.id));
+        assert_eq!(
+            ws.comment_counts().get("scene:abc"),
+            Some(&1),
+            "threads, not replies"
+        );
+        ws.remove_comment(first.id).unwrap();
+        assert!(ws.comments(None).is_empty(), "replies go with their thread");
+        assert!(
+            ws.add_comment(&NewComment::on("pin:strip:abc", "Jo", "Move?"))
+                .is_ok()
+        );
+
+        // A tiny PNG as a profile picture.
+        let png = [
+            0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, b'I', b'H', b'D', b'R',
+        ];
+        let pics = ws.set_avatar("Ana Ruiz", Some(&png)).unwrap();
+        let blob = pics.get("ana ruiz").unwrap().clone();
+        assert!(ws.referenced_blobs().contains(&blob));
+        assert!(ws.set_avatar("Ana Ruiz", None).unwrap().is_empty());
+        assert!(ws.set_avatar(" ", None).is_err());
     }
 }

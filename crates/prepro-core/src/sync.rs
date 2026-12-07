@@ -329,8 +329,10 @@ mod tests {
             n
         };
         assert_eq!(names(&a), vec!["Pocket watch", "Revolver"]);
-        b.add_comment("general:x", "Ana", "Rain plan?").unwrap();
-        a.add_comment("general:x", "Jo", "Tent.").unwrap();
+        b.add_comment(&crate::NewComment::on("general:x", "Ana", "Rain plan?"))
+            .unwrap();
+        a.add_comment(&crate::NewComment::on("general:x", "Jo", "Tent."))
+            .unwrap();
         exchange(&mut b, &mut a);
         exchange(&mut a, &mut b);
         assert_eq!(a.comments(None).len(), 2);

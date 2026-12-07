@@ -61,7 +61,7 @@ pub use callsheet::{
 };
 pub use catalog::{Catalog, Element};
 pub use categories::{CategoryStyle, Marking, default_palette};
-pub use comments::Comment;
+pub use comments::{Comment, NewComment};
 pub use device::{DeviceSettings, ServerLink};
 pub use dood::{DayOutOfDays, DoodDay, DoodMark, DoodRow};
 pub use episodes::Episode;

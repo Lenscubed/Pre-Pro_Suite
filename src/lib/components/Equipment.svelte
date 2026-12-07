@@ -141,7 +141,7 @@
         <thead><tr><th>Item</th><th>Qty</th><th>Vendor</th><th>Pickup</th><th>Return</th>{#if costs}<th>Rate</th><th>Days</th><th class="num">Total</th>{/if}<th>Notes</th><th></th></tr></thead>
         <tbody>
           {#each g.items as i (i.id)}
-            <tr>
+            <tr data-pin="equipment:{i.id}" data-pin-label="{i.name || 'Equipment item'}">
               <td class="strong"><Cell value={i.name} label="Item name" onsave={(v) => save(i, { name: v })} />{#if i.element && unused.has(i.element)}<span class="from gone" title="This is no longer in the script: the words were changed or the scene was cut. Check you still need it.">not in script</span>{:else if i.element}<span class="from" title="Added from the script breakdown">from script</span>{/if}</td>
               <td><Cell value={i.quantity} numeric="whole" label="Quantity of {i.name}" width="3.5rem" onsave={(v) => save(i, { quantity: v })} /></td>
               <td><Cell value={i.vendor} placeholder="Where from" label="Vendor of {i.name}" onsave={(v) => save(i, { vendor: v })} /></td>

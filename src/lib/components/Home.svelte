@@ -30,7 +30,8 @@
   import ProductionLook from "./ProductionLook.svelte";
   import Modal from "./Modal.svelte";
   import Select from "./Select.svelte";
-  import { FileUp } from "@lucide/svelte";
+  import { FileUp, MessagesSquare } from "@lucide/svelte";
+  import { thread } from "$lib/comments.svelte";
   import type { ImportDraft } from "$lib/types";
   import { PRODUCTION_ICONS, lookOf } from "$lib/productionLook";
   import { pictureUrl } from "$lib/pictures.svelte";
@@ -154,6 +155,7 @@
     }
   }
 
+  const openThreads = $derived(Object.values(thread.counts).reduce((a, b) => a + b, 0));
   let current = $state<ProjectSummary | null>(null);
   const s = $derived(current ?? summary);
   // The production's own icon, color, and banner (Production Look).
@@ -253,6 +255,9 @@
       <UpdateButton />
       <button class="btn icon-only" onclick={() => (jump.open = true)} aria-label="Jump to a page or scene" title="Jump to a page or scene ({jumpKey})">
         <Search size={17} aria-hidden="true" />
+      </button>
+      <button class="btn icon-only cmts" onclick={() => { thread.open = null; thread.all = !thread.all; }} aria-label="All comments{openThreads ? ` (${openThreads} open)` : ''}" title="All comments">
+        <MessagesSquare size={17} aria-hidden="true" />{#if openThreads}<span class="count">{openThreads}</span>{/if}
       </button>
       <Versions current={s} onopen={(n) => { current = n; onsummary?.(n); }} />
       <ProductionDetails iconOnly first={askDetails} />
@@ -393,6 +398,11 @@
 {/if}
 
 <style>
+  .cmts { position: relative; }
+  .cmts .count {
+    position: absolute; top: -0.3rem; right: -0.3rem; min-width: 1.1rem; height: 1.1rem; padding: 0 0.25rem; border-radius: 999px;
+    background: var(--accent); color: var(--accent-ink, #fff); font-size: 0.68rem; font-weight: 700; display: grid; place-items: center;
+  }
   .tools .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
   .icon-only { padding: 0.45rem; }
   .live { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }

@@ -567,13 +567,29 @@ export interface MailSettings {
 /** Mirrors prepro_core::Comment. */
 export interface Comment {
   id: string;
-  /** What it's about: "scene:<sid>", "day:<id>", "shot:<id>", "element:<id>"… */
+  /** What it's about: "scene:<sid>", "day:<id>", "shot:<id>", "element:<id>", "pin:<spot>"… */
   target: string;
   author: string;
   text: string;
   at: string;
   resolved: boolean;
   mentions: string[];
+  /** The thread's first comment, for a reply. */
+  parent: string | null;
+  /** Where it was left, in words, for the all-comments view. */
+  place: string;
+  /** The app's link back to that page (a Nav as JSON). */
+  link: string;
+}
+
+/** Mirrors prepro_core::NewComment. */
+export interface NewComment {
+  target: string;
+  author: string;
+  text: string;
+  parent?: string | null;
+  place?: string;
+  link?: string;
 }
 
 /** Mirrors prepro_core::DoodMark: a mark set on a day someone doesn't work. */

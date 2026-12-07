@@ -1368,11 +1368,28 @@ fn comment_counts(state: State<AppState>) -> CmdResult<std::collections::BTreeMa
 #[tauri::command]
 fn add_comment(
     state: State<AppState>,
-    target: String,
-    author: String,
-    text: String,
+    comment: prepro_core::NewComment,
 ) -> CmdResult<Vec<Comment>> {
-    with_ws(&state, |ws| ws.add_comment(&target, &author, &text))
+    with_ws(&state, |ws| ws.add_comment(&comment))
+}
+
+#[tauri::command]
+fn avatars(state: State<AppState>) -> CmdResult<std::collections::BTreeMap<String, String>> {
+    with_ws(&state, |ws| Ok(ws.avatars()))
+}
+
+/// Sets someone's profile picture (base64), or removes it with `None`.
+#[tauri::command]
+fn set_avatar(
+    state: State<AppState>,
+    name: String,
+    data: Option<String>,
+) -> CmdResult<std::collections::BTreeMap<String, String>> {
+    let bytes = data
+        .map(|d| B64.decode(d.as_bytes()))
+        .transpose()
+        .map_err(|_| "the picture arrived damaged".to_string())?;
+    with_ws(&state, |ws| ws.set_avatar(&name, bytes.as_deref()))
 }
 
 #[tauri::command]
@@ -1573,6 +1590,8 @@ pub fn run() {
             comments,
             comment_counts,
             add_comment,
+            avatars,
+            set_avatar,
             resolve_comment,
             remove_comment,
         ])

@@ -146,6 +146,8 @@
   {@const k = STRIP_KINDS[stripKind(s.int_ext, s.time)]}
   <li
     class="strip"
+    data-pin="strip:{s.sid}"
+    data-pin-label="Scene {s.number} strip"
     class:dragging={dragging === s.sid}
     class:gap-before={drop?.day === day && drop.index === index && dragging !== s.sid}
     style:--strip={k.color}

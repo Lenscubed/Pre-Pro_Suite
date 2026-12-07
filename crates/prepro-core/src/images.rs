@@ -208,6 +208,7 @@ impl Workspace {
             .map(|i| i.blob)
             .chain(self.frames(None).into_iter().map(|f| f.blob))
             .chain(Some(self.production_info().banner).filter(|b| !b.is_empty()))
+            .chain(self.avatars().into_values())
             .collect()
     }
 

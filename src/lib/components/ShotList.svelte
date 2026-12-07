@@ -108,7 +108,7 @@
           </thead>
           <tbody>
             {#each s.shots as x, i (x.id)}
-              <tr class:filmed={x.done}>
+              <tr class:filmed={x.done} data-pin="shot:{x.id}" data-pin-label="Shot {x.number}">
                 <td class="c"><input type="checkbox" checked={x.done} aria-label="Shot {x.number} filmed" onchange={(e) => save(x, { done: (e.currentTarget as HTMLInputElement).checked })} /></td>
                 <td class="strong">{x.number}</td>
                 <td title={x.size ? fullSize(x.size) : ""}><Select class="size-pick" value={shortSize(x.size)} placeholder="Size" label="Size of shot {x.number}" options={sizeOptions(x.size)} onchange={(v) => save(x, { size: v })} /></td>

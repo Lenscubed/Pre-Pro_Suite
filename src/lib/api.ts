@@ -69,6 +69,7 @@ import type {
   MailSettings,
   MailView,
   Comment,
+  NewComment,
 } from "./types";
 
 export const inDesktopApp = isTauri();
@@ -263,7 +264,10 @@ export const api = {
   testMail: (to: string) => call<string>("test_mail", { to }),
   comments: (target?: string) => call<Comment[]>("comments", { target: target ?? null }),
   commentCounts: () => call<Record<string, number>>("comment_counts"),
-  addComment: (target: string, author: string, text: string) => call<Comment[]>("add_comment", { target, author, text }),
+  addComment: (comment: NewComment) => call<Comment[]>("add_comment", { comment }),
+  /** Profile pictures: lowercased name → picture blob. */
+  avatars: () => call<Record<string, string>>("avatars"),
+  setAvatar: (name: string, data: string | null) => call<Record<string, string>>("set_avatar", { name, data }),
   resolveComment: (id: string, resolved: boolean) => call<Comment[]>("resolve_comment", { id, resolved }),
   removeComment: (id: string) => call<Comment[]>("remove_comment", { id }),
 };

@@ -12,14 +12,16 @@
   import Stripboard from "$lib/components/Stripboard.svelte";
   import ScriptView from "$lib/components/ScriptView.svelte";
   import Welcome from "$lib/components/Welcome.svelte";
-  import type { ProjectSummary } from "$lib/types";
+  import type { Comment, ProjectSummary } from "$lib/types";
   import { api, inDesktopApp } from "$lib/api";
   import { proOn } from "$lib/pro";
   import { proState } from "$lib/proState.svelte";
   import { isEditing, listenForRemoteChanges, remote } from "$lib/remote.svelte";
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import Comments from "$lib/components/Comments.svelte";
-  import { refreshCounts, thread } from "$lib/comments.svelte";
+  import AllComments from "$lib/components/AllComments.svelte";
+  import PinLayer from "$lib/components/PinLayer.svelte";
+  import { openThread, refreshCounts, thread } from "$lib/comments.svelte";
   import { pictures, refreshPictureCounts } from "$lib/pictures.svelte";
   import Pictures from "$lib/components/Pictures.svelte";
   import { prefs } from "$lib/prefs.svelte";
@@ -107,6 +109,23 @@
     proState.pro = summary?.pro ?? null;
   });
 
+  // New comments remember the page they were left on, for the all-comments view.
+  $effect(() => {
+    thread.link = nav ? JSON.stringify(nav) : "";
+  });
+
+  /** Goes to where a thread was left, then opens it there. */
+  async function openFromAll(c: Comment) {
+    const back = c.link ? (JSON.parse(c.link) as Nav | null) : null;
+    if (c.link && JSON.stringify(nav) !== c.link) {
+      trail = [];
+      nav = back;
+      await tick();
+    }
+    thread.all = false;
+    openThread(c.target, c.place || "Comments");
+  }
+
   // A comment thread belongs to the screen it was opened on.
   $effect(() => {
     void nav;
@@ -153,6 +172,14 @@
   {#key pictures.open.target}
     <Pictures target={pictures.open.target} title={pictures.open.title} onclose={() => (pictures.open = null)} onchange={refreshPictureCounts} />
   {/key}
+{/if}
+
+{#if summary && nav}
+  <PinLayer />
+{/if}
+
+{#if summary && thread.all && !thread.open}
+  <AllComments onclose={() => (thread.all = false)} onopen={openFromAll} />
 {/if}
 
 {#if summary && thread.open}
