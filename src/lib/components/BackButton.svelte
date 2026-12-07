@@ -1,10 +1,13 @@
 <script lang="ts">
   // The top bar's way back: to Home (with the app's icon) or to the page
   // that linked here.
+  import { getContext } from "svelte";
   import { back } from "$lib/nav.svelte";
 
   let { onback, label }: { onback: () => void; label?: string } = $props();
-  const to = $derived(label ?? back.label);
+  // Each pane of the two-pane view has its own way back.
+  const pane = getContext<{ label: string } | undefined>("back");
+  const to = $derived(label ?? pane?.label ?? back.label);
 </script>
 
 <button class="btn ghost back" onclick={onback}>

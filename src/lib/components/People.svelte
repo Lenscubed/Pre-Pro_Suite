@@ -200,7 +200,7 @@
 </div>
 
 <style>
-  .view { min-height: 100vh; }
+  .view { min-height: var(--pane-h, 100vh); }
   .tabs { display: flex; gap: 0.35rem; max-width: var(--page); margin: 1rem auto 0; padding: 0 1.2rem; }
   .tabs button { border: 1.5px solid var(--border); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 0.3rem 0.9rem; font-weight: 600; cursor: pointer; }
   .tabs button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }

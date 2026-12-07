@@ -345,7 +345,7 @@
 <style>
   .warn-wrap { max-width: var(--page); margin: 1rem auto 0; padding: 0 1rem; }
   .warn-wrap:empty { display: none; }
-  .view { min-height: 100vh; }
+  .view { min-height: var(--pane-h, 100vh); }
   :global(.select.day-pick) { width: auto; }
   .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }

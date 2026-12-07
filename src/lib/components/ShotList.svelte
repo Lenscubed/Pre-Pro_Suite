@@ -130,7 +130,7 @@
 </div>
 
 <style>
-  .view { min-height: 100vh; padding-bottom: 3rem; }
+  .view { min-height: var(--pane-h, 100vh); padding-bottom: 3rem; }
   .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.2rem; }
   .scene { max-width: var(--page); margin: 1rem auto 0; padding: 0.9rem; display: grid; gap: 0.4rem; }

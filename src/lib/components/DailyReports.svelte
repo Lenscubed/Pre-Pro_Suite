@@ -190,7 +190,7 @@
 </div>
 
 <style>
-  .view { min-height: 100vh; }
+  .view { min-height: var(--pane-h, 100vh); }
   :global(.select.day-pick) { width: auto; }
   .intro { max-width: var(--page); margin: 1rem auto 0; padding: 0 1.2rem; color: var(--ink-2); font-size: 0.9rem; }
   .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }

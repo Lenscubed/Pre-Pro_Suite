@@ -138,7 +138,7 @@
   .synopsis { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.6rem; }
   .synopsis span { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
   @media print { .synopsis .field { border: none; padding: 0; } }
-  .sheet-view { min-height: 100vh; }
+  .sheet-view { min-height: var(--pane-h, 100vh); }
   .sheet { max-width: 60rem; margin: 2rem auto; padding: 2rem; display: grid; gap: 1rem; }
   .title { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 3px solid var(--ink); padding-bottom: 0.5rem; }
   .title h1 { font-size: 1.4rem; text-transform: uppercase; letter-spacing: 0.06em; }

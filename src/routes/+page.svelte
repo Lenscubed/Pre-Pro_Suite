@@ -21,6 +21,9 @@
   import Comments from "$lib/components/Comments.svelte";
   import AllComments from "$lib/components/AllComments.svelte";
   import PinLayer from "$lib/components/PinLayer.svelte";
+  import Pane from "$lib/components/Pane.svelte";
+  import SectionIcon from "$lib/components/SectionIcon.svelte";
+  import { X } from "@lucide/svelte";
   import LinkedPanel from "$lib/components/LinkedPanel.svelte";
   import KnockBar from "$lib/components/KnockBar.svelte";
   import { focusScene, linked } from "$lib/linked.svelte";
@@ -38,41 +41,85 @@
   import { enableAutoscroll, needsAutoscroll } from "$lib/autoscroll";
 
   let summary = $state<ProjectSummary | null>(null);
-  let nav = $state<Nav | null>(null);
-  // Pages reached through a link on another page go back to that page.
-  let trail = $state<Nav[]>([]);
+  /** One side of the two-pane view. `trail`: pages reached through a link go back to the page that linked. */
+  interface PaneState {
+    nav: Nav | null;
+    trail: Nav[];
+  }
+  let panes = $state<PaneState[]>([{ nav: null, trail: [] }]);
+  /** The pane you last clicked: new pages, Ctrl+K, and the linked panel open there. */
+  let active = $state(0);
+  const nav = $derived(panes[active]?.nav ?? null);
+  const split = $derived(panes.length > 1);
   const TITLES: Record<string, string> = {
     script: "Script", breakdown: "Breakdown", department: "Department Lists", stripboard: "Stripboard",
     people: "Cast, Crew, and Locations", call_sheets: "Call Sheets", shot_list: "Shot List",
     storyboards: "Storyboards", equipment: "Equipment", day_out_of_days: "Day Out of Days",
     daily_report: "Production Reports",
   };
+  // Ctrl (Cmd on a Mac) held on the last click or key opens a page in the other pane.
+  let besideAt = 0;
+  function noteModifier(e: MouseEvent | KeyboardEvent) {
+    besideAt = (e.ctrlKey || e.metaKey) && !e.altKey ? performance.now() : 0;
+  }
+  function wantsBeside() {
+    const yes = besideAt > 0 && performance.now() - besideAt < 1500;
+    besideAt = 0;
+    return yes;
+  }
+  /** Opens a page in the other pane, making a second pane if there's only one. */
+  function openBeside(to: Nav | null) {
+    const other = panes.length === 1 ? 1 : 1 - active;
+    panes[other] = { nav: to, trail: [] };
+    active = other;
+  }
+  function closePane(i: number) {
+    panes.splice(i, 1);
+    active = 0;
+  }
+  /** Opens a page in a pane, from Home or a jump; Ctrl opens it beside. */
+  function go(to: Nav | null, i = active) {
+    if (to && wantsBeside()) return openBeside(to);
+    panes[i] = { nav: to, trail: [] };
+  }
   /** Opens a page from another page, remembering where to come back to. */
-  function follow(to: Nav) {
-    if (nav) trail = [...trail, nav];
-    nav = to;
+  function follow(to: Nav, i = active) {
+    if (wantsBeside()) return openBeside(to);
+    const p = panes[i];
+    if (p.nav) p.trail = [...p.trail, p.nav];
+    p.nav = to;
   }
-  function goBack() {
-    nav = trail.at(-1) ?? null;
-    trail = trail.slice(0, -1);
+  function goBack(i = active) {
+    const p = panes[i];
+    p.nav = p.trail.at(-1) ?? null;
+    p.trail = p.trail.slice(0, -1);
   }
+  const backLabel = (i: number) => {
+    const prev = panes[i]?.trail.at(-1);
+    return prev ? TITLES[prev.kind] : "Home";
+  };
   $effect(() => {
-    const prev = trail.at(-1);
-    back.label = prev ? TITLES[prev.kind] : "Home";
+    back.label = backLabel(active);
   });
+  const tabTitle = (n: Nav | null) => (!n ? "Home" : n.kind === "script" || n.kind === "breakdown" ? `${TITLES[n.kind]} · ${n.doc.title}` : TITLES[n.kind]);
   let waiting = false;
 
   // Ctrl+K (Cmd+K on a Mac) opens the quick jump from any page.
+  // Ctrl+\ opens a second pane (Home) or closes the other one.
   function onkey(e: KeyboardEvent) {
     if (summary && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
       e.preventDefault();
       jump.open = !jump.open;
     }
+    if (summary && (e.ctrlKey || e.metaKey) && !e.altKey && e.key === "\\") {
+      e.preventDefault();
+      if (split) closePane(1 - active);
+      else openBeside(null);
+    }
   }
   function jumpTo(item: JumpItem) {
     jump.open = false;
-    trail = [];
-    nav = item.to;
+    go(item.to);
   }
 
   $effect(() => setProductionName(summary?.title ?? ""));
@@ -121,8 +168,7 @@
   async function openFromAll(c: Comment) {
     const back = c.link ? (JSON.parse(c.link) as Nav | null) : null;
     if (c.link && JSON.stringify(nav) !== c.link) {
-      trail = [];
-      nav = back;
+      panes[active] = { nav: back, trail: [] };
       await tick();
     }
     thread.all = false;
@@ -152,7 +198,8 @@
 
   /** Opens a page from the linked panel and scrolls to the scene there. */
   async function fromLinked(to: Nav, focus?: string) {
-    if (JSON.stringify(nav) !== JSON.stringify(to)) {
+    const shown = panes.some((p) => JSON.stringify(p.nav) === JSON.stringify(to));
+    if (!shown) {
       follow(to);
       await tick();
     }
@@ -173,7 +220,7 @@
   const palette = $derived(summary?.categories.map((c) => c.category) ?? []);
 </script>
 
-<svelte:window onkeydown={onkey} />
+<svelte:window onkeydown={onkey} onpointerdowncapture={noteModifier} onkeydowncapture={noteModifier} />
 <FieldHelp />
 
 {#if summary && jump.open}
@@ -208,35 +255,83 @@
   {/key}
 {/if}
 
+{#snippet page(i: number)}
+  {@const pane = panes[i]}
+  {@const nav = pane.nav}
+  {#if !summary}
+    <!-- closed -->
+  {:else if nav?.kind === "script"}
+    {@const doc = nav.doc}
+    {#key nav}
+    <ScriptView {doc} {palette} scene={nav.scene} readOnly={summary.read_only.includes("script")} revisionsOn={proOn(summary.pro, "revisions")} onback={() => goBack(i)} onbreakdown={(sid) => follow({ kind: "breakdown", doc, sid, fromScript: true }, i)}
+      onshots={(sid) => fromLinked({ kind: "shot_list" }, sid)} onstoryboards={(sid) => fromLinked({ kind: "storyboards" }, sid)} />
+    {/key}
+  {:else if nav?.kind === "breakdown"}
+    {@const doc = nav.doc}
+    <BreakdownSheet {doc} {palette} sid={nav.sid ?? null} backTo={nav.fromScript ? "Script" : backLabel(i)} onback={() => goBack(i)} />
+  {:else if nav?.kind === "shot_list"}
+    <ShotList onback={() => goBack(i)} />
+  {:else if nav?.kind === "storyboards"}
+    <Storyboards onback={() => goBack(i)} onshotlist={() => follow({ kind: "shot_list" }, i)} />
+  {:else if nav?.kind === "equipment"}
+    <Equipment {palette} costs={proOn(summary.pro, "costs")} onback={() => goBack(i)} />
+  {:else if nav?.kind === "people"}
+    <People tab={nav.tab ?? "cast"} onback={() => goBack(i)} />
+  {:else if nav?.kind === "call_sheets"}
+    <CallSheets onback={() => goBack(i)} onpeople={(tab) => follow({ kind: "people", tab }, i)} onstripboard={() => follow({ kind: "stripboard" }, i)} />
+  {:else if nav?.kind === "stripboard"}
+    <Stripboard onback={() => goBack(i)} />
+  {:else if nav?.kind === "daily_report"}
+    <DailyReports readOnly={summary.read_only.includes("stripboard")} onback={() => goBack(i)} onstripboard={() => follow({ kind: "stripboard" }, i)} />
+  {:else if nav?.kind === "day_out_of_days"}
+    <DayOutOfDays readOnly={summary.read_only.includes("stripboard")} onback={() => goBack(i)} onstripboard={() => follow({ kind: "stripboard" }, i)} />
+  {:else if nav?.kind === "department"}
+    <DepartmentList {palette} category={nav.category} onback={() => goBack(i)} />
+  {:else}
+    <Home {summary} askDetails={justCreated && i === 0} onsummary={(s) => (summary = s)}
+      onclose={() => { summary = null; panes = [{ nav: null, trail: [] }]; active = 0; thread.open = null; pictures.open = null; linked.sid = null; }}
+      onnav={(n) => { go(n, i); justCreated = false; }} onbeside={split ? undefined : () => openBeside(null)} />
+  {/if}
+{/snippet}
+
 {#if !summary}
   <Welcome onopen={(s, fresh) => { summary = s; justCreated = !!fresh; }} />
-{:else if nav?.kind === "script"}
-  {@const doc = nav.doc}
-  {#key nav}
-  <ScriptView {doc} {palette} scene={nav.scene} readOnly={summary.read_only.includes("script")} revisionsOn={proOn(summary.pro, "revisions")} onback={goBack} onbreakdown={(sid) => (nav = { kind: "breakdown", doc, sid, fromScript: true })}
-    onshots={(sid) => fromLinked({ kind: "shot_list" }, sid)} onstoryboards={(sid) => fromLinked({ kind: "storyboards" }, sid)} />
-  {/key}
-{:else if nav?.kind === "breakdown"}
-  {@const doc = nav.doc}
-  <BreakdownSheet {doc} {palette} sid={nav.sid ?? null} backTo={nav.fromScript ? "Script" : "Home"} onback={() => (nav = nav?.kind === "breakdown" && nav.fromScript ? { kind: "script", doc } : null)} />
-{:else if nav?.kind === "shot_list"}
-  <ShotList onback={goBack} />
-{:else if nav?.kind === "storyboards"}
-  <Storyboards onback={goBack} onshotlist={() => follow({ kind: "shot_list" })} />
-{:else if nav?.kind === "equipment"}
-  <Equipment {palette} costs={proOn(summary.pro, "costs")} onback={goBack} />
-{:else if nav?.kind === "people"}
-  <People tab={nav.tab ?? "cast"} onback={goBack} />
-{:else if nav?.kind === "call_sheets"}
-  <CallSheets onback={goBack} onpeople={(tab) => follow({ kind: "people", tab })} onstripboard={() => follow({ kind: "stripboard" })} />
-{:else if nav?.kind === "stripboard"}
-  <Stripboard onback={goBack} />
-{:else if nav?.kind === "daily_report"}
-  <DailyReports readOnly={summary.read_only.includes("stripboard")} onback={goBack} onstripboard={() => follow({ kind: "stripboard" })} />
-{:else if nav?.kind === "day_out_of_days"}
-  <DayOutOfDays readOnly={summary.read_only.includes("stripboard")} onback={goBack} onstripboard={() => follow({ kind: "stripboard" })} />
-{:else if nav?.kind === "department"}
-  <DepartmentList {palette} category={nav.category} onback={goBack} />
 {:else}
-  <Home {summary} askDetails={justCreated} onsummary={(s) => (summary = s)} onclose={() => { summary = null; thread.open = null; pictures.open = null; linked.sid = null; }} onnav={(n) => { trail = []; nav = n; justCreated = false; }} />
+  {#if split}
+    <div class="tabs" role="tablist" aria-label="Side by side">
+      {#each panes as p, i (i)}
+        {@const kind = p.nav?.kind}
+        <div class="tab" class:active={i === active} role="tab" aria-selected={i === active} style={sectionStyle(kind, prefs.theme)}>
+          <button class="tab-name" onclick={() => (active = i)}>
+            {#if kind}<SectionIcon page={kind} />{:else}<img src="/app-logo.svg" alt="" width="18" height="18" />{/if}
+            <span>{tabTitle(p.nav)}</span>
+          </button>
+          <button class="btn ghost small icon-only tab-x" onclick={() => closePane(i)} aria-label="Close this side" title="Close this side (Ctrl+\ closes the other one)"><X size={14} /></button>
+        </div>
+      {/each}
+    </div>
+  {/if}
+  <div class="panes" class:split>
+    {#each panes as p, i (i)}
+      <Pane backLabel={backLabel(i)} active={i === active} {split} style={split ? sectionStyle(p.nav?.kind, prefs.theme) : ""} onactivate={() => (active = i)}>
+        {@render page(i)}
+      </Pane>
+    {/each}
+  </div>
 {/if}
+
+<style>
+  .panes.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .panes.split > :global(.pane + .pane) { border-left: 1px solid var(--border); }
+  .tabs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: 2.4rem; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+  .tab { display: flex; align-items: center; gap: 0.2rem; padding: 0 0.4rem; min-width: 0; border-top: 3px solid transparent; color: var(--muted); }
+  .tab.active { background: var(--surface); border-top-color: var(--accent); color: var(--ink); }
+  .tab-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.45rem; background: none; border: 0; font: inherit; font-weight: 650; font-size: 0.86rem; color: inherit; cursor: pointer; text-align: left; padding: 0.2rem; }
+  .tab-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab-name :global(.section-icon) { width: 24px; height: 24px; border-radius: 7px; }
+  .tab-x { padding: 0.2rem; }
+  @media (max-width: 1000px) {
+    .panes.split { grid-template-columns: minmax(0, 1fr); }
+    .panes.split > :global(.pane:not(.active)) { display: none; }
+  }
+</style>

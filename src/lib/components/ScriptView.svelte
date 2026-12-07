@@ -801,7 +801,7 @@
   .star { font-weight: 800; margin-left: 0.1rem; }
   .editor-host :global(.revised) { position: relative; }
   .editor-host :global(.revised)::after { content: "*"; position: absolute; right: -2.2rem; top: 0; font-weight: 800; font-size: 1.15em; color: var(--rev); }
-  .script-view { height: 100vh; display: flex; flex-direction: column; }
+  .script-view { height: var(--pane-h, 100vh); display: flex; flex-direction: column;  container-type: inline-size; }
   .script-view > .cols { flex: 1; min-height: 0; }
   :global(.select.type) { padding: 0.35rem 0.5rem; }
   .status { min-width: 4.5rem; text-align: right; }
@@ -907,4 +907,13 @@
   }
   .editor-host :global(.tag-focus) { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
   .reviewing .editor-host :global(.page) { caret-color: transparent; }
+  /* Half a screen in the two-pane view: the scene list folds away and the side panel narrows, so the page keeps its shape. */
+  @container (max-width: 1100px) {
+    .cols { grid-template-columns: minmax(0, 1fr) auto; }
+    .scenes { display: none; }
+    .side { width: 16.5rem; }
+    .side.wide { width: 19rem; }
+    .paper-wrap { padding-left: 1rem; padding-right: 1rem; }
+    .side-tabs button { font-size: 0.76rem; padding: 0.3rem 0.15rem; }
+  }
 </style>

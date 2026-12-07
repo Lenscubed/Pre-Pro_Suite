@@ -71,7 +71,7 @@
   {:else}
     <p class="muted">Nothing matches “{query}”.</p>
   {/if}
-  <p class="muted small keys"><kbd>↑</kbd> <kbd>↓</kbd> to choose, <kbd>Enter</kbd> to open</p>
+  <p class="muted small keys"><kbd>↑</kbd> <kbd>↓</kbd> to choose, <kbd>Enter</kbd> to open, <kbd>Ctrl</kbd><kbd>Enter</kbd> beside</p>
 </Modal>
 
 <style>

@@ -175,7 +175,7 @@
 {/if}
 
 <style>
-  .view { min-height: 100vh; }
+  .view { min-height: var(--pane-h, 100vh); }
   .bar .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
   .empty { max-width: 40rem; margin: 2rem auto; padding: 1.5rem; display: grid; gap: 0.75rem; justify-items: start; }
   .scene { max-width: var(--page); margin: 1.2rem auto; padding: 0 1.2rem; }

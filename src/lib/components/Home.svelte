@@ -32,7 +32,7 @@
   import ProductionLook from "./ProductionLook.svelte";
   import Modal from "./Modal.svelte";
   import Select from "./Select.svelte";
-  import { FileUp, MessagesSquare } from "@lucide/svelte";
+  import { Columns2, FileUp, MessagesSquare } from "@lucide/svelte";
   import { thread } from "$lib/comments.svelte";
   import type { ImportDraft } from "$lib/types";
   import { PRODUCTION_ICONS, lookOf } from "$lib/productionLook";
@@ -51,12 +51,14 @@
   import { History, Moon, Search, SlidersHorizontal, Sun, Users, X } from "@lucide/svelte";
   const jumpKey = typeof navigator !== "undefined" && /Mac/.test(navigator.platform) ? "⌘K" : "Ctrl+K";
 
-  let { summary, onclose, onnav, onsummary, askDetails = false }: {
+  let { summary, onclose, onnav, onsummary, onbeside, askDetails = false }: {
     summary: ProjectSummary;
     /** Just created: offer Production details as an optional second step. */
     askDetails?: boolean;
     onclose: () => void;
     onnav: (n: Nav) => void;
+    /** Opens a second page beside this one; left out when already side by side. */
+    onbeside?: () => void;
     /** The project's settings changed here (pro tools), for other screens. */
     onsummary?: (s: ProjectSummary) => void;
   } = $props();
@@ -250,7 +252,6 @@
 
 <div class="home">
   {#if bannerUrl}<img class="banner" src={bannerUrl} alt="" />{/if}
-  <div class="you"><Me access={myAccess} onteam={() => (teamOpen = true)} /></div>
   <header>
     <div class="who">
       <button class="look" style:--c={look.color} style:--on={textOn(look.color)} onclick={() => (lookOpen = true)}
@@ -263,11 +264,18 @@
       <p class="muted small path" title={s.path}>{s.path}</p>
       </div>
     </div>
+    <div class="right">
+    <div class="you"><Me access={myAccess} onteam={() => (teamOpen = true)} /></div>
     <div class="tools">
       <UpdateButton />
       <button class="btn icon-only" onclick={() => (jump.open = true)} aria-label="Jump to a page or scene" title="Jump to a page or scene ({jumpKey})">
         <Search size={17} aria-hidden="true" />
       </button>
+      {#if onbeside}
+        <button class="btn icon-only" onclick={onbeside} aria-label="Side by side" title="Open a second page beside this one ({jumpKey.replace('K', '\\')}). Ctrl+click any page to open it beside.">
+          <Columns2 size={17} aria-hidden="true" />
+        </button>
+      {/if}
       <button class="btn icon-only cmts" onclick={() => { thread.open = null; thread.all = !thread.all; }} aria-label="All comments{openThreads ? ` (${openThreads} open)` : ''}" title="All comments">
         <MessagesSquare size={17} aria-hidden="true" />{#if openThreads}<span class="count">{openThreads}</span>{/if}
       </button>
@@ -284,6 +292,7 @@
         <SlidersHorizontal size={16} aria-hidden="true" /> Advanced Production Tools{#if s.pro.enabled}<span class="live" aria-hidden="true"></span>{/if}
       </button>
       <button class="btn ghost" onclick={close} title="Close this production"><X size={16} aria-hidden="true" /> Close</button>
+    </div>
     </div>
   </header>
 
@@ -414,7 +423,8 @@
 {/if}
 
 <style>
-  .you { display: flex; margin: 0 0 0.6rem -0.25rem; position: relative; }
+  .right { display: flex; flex-direction: column; align-items: flex-end; gap: 0.7rem; align-self: stretch; justify-content: space-between; }
+  .you { display: flex; position: relative; }
   .cmts { position: relative; }
   .cmts .count {
     position: absolute; top: -0.3rem; right: -0.3rem; min-width: 1.1rem; height: 1.1rem; padding: 0 0.25rem; border-radius: 999px;
@@ -435,7 +445,7 @@
   .look img { width: 100%; height: 100%; object-fit: cover; }
   .look:hover { transform: translateY(-1px) rotate(-3deg); }
   .look:focus-visible { outline: none; box-shadow: var(--focus); }
-  header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; }
+  header { display: flex; justify-content: space-between; align-items: start; gap: 1rem; flex-wrap: wrap; }
   .copy-note { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.9rem; margin: 0 0 1rem; flex-wrap: wrap; }
   .copy-note span { flex: 1; min-width: 14rem; }
   .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; font-weight: 700; color: var(--accent); }
