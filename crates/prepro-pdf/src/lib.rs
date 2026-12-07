@@ -571,8 +571,8 @@ pub fn script_pages(
                 // Runs of straight and wavy, from the first row to the last.
                 let mut segs: Vec<(usize, usize, bool)> = Vec::new();
                 let mut wavy = false;
-                for row in from..=to {
-                    if let Some(l) = &page.lines[row] {
+                for (row, line) in page.lines.iter().enumerate().take(to + 1).skip(from) {
+                    if let Some(l) = line {
                         wavy = rows.contains(&row) && (off_rows[pi].contains(&row) || l.speaker.as_ref().is_some_and(|sp| shot.off.contains(sp)));
                     }
                     match segs.last_mut() {

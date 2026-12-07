@@ -243,31 +243,69 @@ pub fn prompt(scene: &str, phrases: &[String], choices: &[Choice]) -> (String, S
     (system, user)
 }
 
+/// The sentence of `scene` that holds `phrase` (the first one, matching
+/// case), so the model judges the words where they're used.
+pub fn sentence_with(scene: &str, phrase: &str) -> String {
+    let lower = scene.to_lowercase();
+    let Some(at) = lower.find(&phrase.to_lowercase()) else {
+        return String::new();
+    };
+    // Lowercasing can change byte lengths; fall back to the whole line then.
+    if lower.len() != scene.len() {
+        return scene
+            .lines()
+            .find(|l| l.to_lowercase().contains(&phrase.to_lowercase()))
+            .unwrap_or("")
+            .trim()
+            .to_owned();
+    }
+    let ends = |c: char| matches!(c, '.' | '!' | '?' | '\n');
+    let start = scene[..at].rfind(ends).map_or(0, |i| i + 1);
+    let end = scene[at..].find(ends).map_or(scene.len(), |i| at + i + 1);
+    scene[start..end].trim().to_owned()
+}
+
 /// The instructions and the question for double-checking the word list's
-/// suggestions in one scene.
+/// suggestions in one scene. Each phrase comes with the sentence it's in,
+/// since that's where a word list goes wrong.
 pub fn check_prompt(
     scene: &str,
     flagged: &[(String, String)],
     choices: &[Choice],
 ) -> (String, String) {
     let mut system = String::from(
-        "You help a film crew break down a script. A word list flagged each numbered \
-         phrase from the scene with the department that would supply it, but a word list \
-         can't read. Check each one in the scene. Keep the flagged department when the \
-         phrase really is something that department must bring, build, rent, cast, or \
-         perform on the day. Pick another department when it is something to supply but \
-         belongs elsewhere. Answer none when, in this scene, the words don't mean a thing \
-         to supply: a figure of speech, part of a name, an action or verb, a description of \
-         how something looks or moves, a body part, a place, or a time.\nDepartments:\n",
+        "You check a film crew's script breakdown. A word list flagged each numbered phrase \
+         as something a department must supply. A word list can't read, so it is often \
+         wrong. Read the sentence each phrase is in and ask: does the scene really show \
+         this thing (an object, a costume, an effect, an animal, a vehicle, a sound) so \
+         that someone on the crew has to bring, build, rent, or perform it on the day? \
+         If yes, answer the department that supplies it (the flagged one, or a better one). \
+         If the words are a figure of speech, part of a name, an action or verb, a feeling, \
+         a description of how something looks or moves, a body part, a place, or a time, \
+         answer none.\n\
+         Examples: \"fire\" in \"rage burns like fire in his eyes\" is none. \"coat\" in \
+         \"a fresh coat of paint\" is none. \"glass\" in \"she drinks a glass of wine\" is \
+         an object she handles. \"dog\" in \"a dog barks outside\" is an animal that appears.\n\
+         Departments:\n",
     );
     for c in choices {
         system.push_str(&format!("- {}: {}\n", c.id, c.hint));
     }
-    system.push_str("- none: nothing to supply\nAnswer one line per phrase, like `1: props`.");
+    system.push_str(
+        "- none: not something to supply here\nAnswer one line per phrase, like `1: props`.",
+    );
     let scene: String = scene.chars().take(MAX_SCENE_CHARS).collect();
     let mut user = format!("Scene:\n{scene}\n\nFlagged phrases:\n");
     for (i, (p, cat)) in flagged.iter().enumerate() {
-        user.push_str(&format!("{}. {p} (flagged: {cat})\n", i + 1));
+        let sentence = sentence_with(&scene, p);
+        if sentence.is_empty() {
+            user.push_str(&format!("{}. \"{p}\" (flagged as {cat})\n", i + 1));
+        } else {
+            user.push_str(&format!(
+                "{}. \"{p}\" in \"{sentence}\" (flagged as {cat})\n",
+                i + 1
+            ));
+        }
     }
     (system, user)
 }
@@ -360,8 +398,18 @@ mod tests {
             &[("fired".into(), "special_effects".into())],
             &choices(),
         );
-        assert!(system.contains("a word list can't read"));
-        assert!(user.ends_with("1. fired (flagged: special_effects)\n"));
+        assert!(system.contains("A word list can't read"));
+        assert!(user.ends_with(
+            "1. \"fired\" in \"You're fired, says Hale.\" (flagged as special_effects)\n"
+        ));
+        assert_eq!(
+            sentence_with(
+                "Mara sits. Hale looks at her with fire in his eyes. Rain.",
+                "fire"
+            ),
+            "Hale looks at her with fire in his eyes."
+        );
+        assert_eq!(sentence_with("A dog barks", "dog"), "A dog barks");
     }
 
     /// Runs the real model when PREPRO_MODEL points at the file.
@@ -408,7 +456,7 @@ mod tests {
         assert!(got.iter().all(Option::is_none), "{got:?}");
 
         // Double-checking the word list: real things stay, figures of speech go.
-        let scene = "INT. BAR - NIGHT\nMara sets her revolver on the counter. Her dog sleeps by the door. Hale looks at her with fire in his eyes.";
+        let scene = "INT. BAR - NIGHT\nMara sets her revolver on the counter. Her dog sleeps by the door. She is on fire tonight, winning every game of pool.";
         let flagged: Vec<(String, String)> = [
             ("revolver", "props"),
             ("dog", "vehicles_animals"),
@@ -421,6 +469,6 @@ mod tests {
         eprintln!("{got:?}");
         assert_eq!(got[0].as_deref(), Some("props"));
         assert_eq!(got[1].as_deref(), Some("vehicles_animals"));
-        assert_eq!(got[2], None, "fire in his eyes is a figure of speech");
+        assert_eq!(got[2], None, "on fire is a figure of speech");
     }
 }
