@@ -139,3 +139,6 @@ html.autoscrolling, html.autoscrolling * { cursor: all-scroll !important; user-s
   :where(li, tr, figure, article, [data-quiet-host]):is(:hover, :focus-within) .quiet,
   .quiet:focus-visible, .quiet.on, .quiet.confirm { opacity: 1; }
 }
+
+/* A toggle button that is on. */
+.btn[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }

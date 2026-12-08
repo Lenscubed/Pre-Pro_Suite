@@ -24,7 +24,7 @@
   import "@fontsource/courier-prime/700.css";
 
   import { api, errorText, inDesktopApp, saveFinalDraft } from "$lib/api";
-  import { BarChart3, ChevronDown, FileDown, Sparkles, Undo2 } from "@lucide/svelte";
+  import { BarChart3, ChevronDown, FileDown, Maximize2, Minimize2, Sparkles, Undo2 } from "@lucide/svelte";
   import ReviewStats from "./ReviewStats.svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { fromBase64, toBase64 } from "$lib/base64";
@@ -91,6 +91,8 @@
 
   // Suggestions grouped by the scene they're in, for the side panel.
   const closedScenes = new SvelteSet<number>();
+  // Just the page, for writing or reading without the panels.
+  let focus = $state(false);
   let statsOpen = $state(false);
   const byScene = $derived.by(() => {
     void version;
@@ -619,6 +621,10 @@
     <PageInfo page="script" />
     <Select class="type" value={blockType} onchange={(v) => setType(v as BlockType)} label="Paragraph type" title="Tab cycles paragraph types"
       options={BLOCKS.map((b) => ({ value: b, label: BLOCK_LABELS[b] }))} />
+    <button class="btn icon-only" class:on={focus} onclick={() => (focus = !focus)} aria-pressed={focus}
+      aria-label="Focus on the page" title={focus ? "Show the scene list and side panel again" : "Hide the scene list and side panel, just the page"}>
+      {#if focus}<Minimize2 size={16} aria-hidden="true" />{:else}<Maximize2 size={16} aria-hidden="true" />{/if}
+    </button>
     <span class="muted small status">{saving ? "Saving…" : savedFdx || "Saved"}</span>
     <ScriptPrint scriptId={meta.id} title={meta.title}
       more={inDesktopApp ? [{ label: "Final Draft file", icon: FileDown, title: "Accepted tags carry over", run: saveFdx }] : []} />
@@ -664,7 +670,7 @@
   {#if readOnly}<p class="notice" role="note">View only: you can read the script but not change it. Ask your producer for script access.</p>{/if}
   {#if error}<p class="error" role="alert">{error} <button class="btn ghost small" onclick={() => (error = "")}>Dismiss</button></p>{/if}
 
-  <div class="cols">
+  <div class="cols" class:focus>
     <nav class="scenes" aria-label="Scenes">
       <h3 class="muted small">Scenes · {scenes.length}</h3>
       <ol>
@@ -795,8 +801,7 @@
           <button class="btn" onclick={stopReview}>Back to writing</button>
         {:else}
           <p class="small muted">
-            Suggestions are dotted in the script. Review them one by one with the keyboard, or select any words and pick a
-            category to tag them yourself.
+            Dotted words are suggestions. Press Review to go through them, or select any words to tag them yourself.
           </p>
           {#if notice}<p class="small notice">{notice}</p>{/if}
         {/if}
@@ -852,7 +857,7 @@
               {/each}
             </ul>
           {/if}
-          <button class="btn ghost small" onclick={untagAtCursor}>Remove tag at cursor</button>
+          {#if scene.tags.length}<button class="btn ghost small" onclick={untagAtCursor}>Remove tag at cursor</button>{/if}
           <ShotCoverage selection={selectedParagraphs} speaking={scene.speaking} />
         </section>
       {/if}
@@ -881,6 +886,9 @@
   .status { min-width: 4.5rem; text-align: right; }
   .error { color: var(--danger); font-weight: 600; padding: 0.4rem 1.2rem; }
   .cols { display: grid; grid-template-columns: 15rem 1fr auto; min-height: 0; }
+  /* Focus: just the page. The scene list and side panel come back with the same button. */
+  .cols.focus { grid-template-columns: minmax(0, 1fr); }
+  .cols.focus > .scenes, .cols.focus > .side { display: none; }
   .side { width: 20rem; }
   .side.wide { width: clamp(20rem, 32vw, 30rem); }
   .gone { display: none !important; }
