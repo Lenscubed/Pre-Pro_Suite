@@ -7,18 +7,30 @@
   import { prefs } from "$lib/prefs.svelte";
   import Mark from "./Mark.svelte";
   import Modal from "./Modal.svelte";
+  import { untrack } from "svelte";
   import { POINTER_STYLES, pointerSvg } from "$lib/pointer";
 
-  let { palette }: { palette: CategoryStyle[] } = $props();
-  let open = $state(false);
+  let { palette, bare = false, ondone }: {
+    palette: CategoryStyle[];
+    /** No button: opens right away (from Settings), calls ondone when closed. */
+    bare?: boolean;
+    ondone?: () => void;
+  } = $props();
+  let open = $state(untrack(() => bare));
+  function close() {
+    open = false;
+    ondone?.();
+  }
 </script>
 
+{#if !bare}
 <button class="btn icon-only" class:on={prefs.patterns} onclick={() => (open = true)} title="Accessibility" aria-label="Accessibility settings">
   <Accessibility size={17} />
 </button>
+{/if}
 
 {#if open}
-  <Modal title="Accessibility" icon={Accessibility} onclose={() => (open = false)}>
+  <Modal title="Accessibility" icon={Accessibility} onclose={close}>
     <label class="row">
       <input type="checkbox" bind:checked={prefs.patterns} />
       <span>

@@ -6,8 +6,12 @@
   import { api, errorText } from "$lib/api";
   import type { KeyContact, ProductionInfo } from "$lib/types";
   import Modal from "./Modal.svelte";
+  import { onMount } from "svelte";
 
-  let { iconOnly = false, first = false }: {
+  let { iconOnly = false, first = false, bare = false, ondone }: {
+    /** No button: opens on mount (from Settings), calls ondone when closed. */
+    bare?: boolean;
+    ondone?: () => void;
     /** A gear button, for the Home top bar. */
     iconOnly?: boolean;
     /** Opens right away, as the optional second step of a new production. */
@@ -15,6 +19,13 @@
   } = $props();
 
   let open = $state(false);
+  function close() {
+    open = false;
+    ondone?.();
+  }
+  onMount(() => {
+    if (bare) void show();
+  });
   let welcoming = $state(false);
   $effect(() => {
     if (first) {
@@ -66,7 +77,8 @@
   ];
 </script>
 
-{#if iconOnly}
+{#if bare}<!-- opened from Settings -->
+{:else if iconOnly}
   <button class="btn icon-only" onclick={() => { welcoming = false; void show(); }} title="Production details" aria-label="Production details">
     <Settings size={17} aria-hidden="true" />
   </button>
@@ -77,7 +89,7 @@
 {/if}
 
 {#if open}
-  <Modal title={welcoming ? "Add Production Details?" : "Production Details"} icon={Building2} onclose={() => (open = false)}>
+  <Modal title={welcoming ? "Add Production Details?" : "Production Details"} icon={Building2} onclose={close}>
     {#if welcoming}
       <p class="small muted">Optional, and you can change them any time from the gear button on Home. They print at the top of call sheets and the contact sheet.</p>
     {:else}
@@ -101,7 +113,7 @@
       <p class="small muted">None yet.</p>
     {/if}
     <p class="small muted">Taken from the Crew list: producer, director, production manager, 1st AD, and location manager.</p>
-    {#if welcoming}<div class="done"><button class="btn primary" onclick={() => (open = false)}>Done</button></div>{/if}
+    {#if welcoming}<div class="done"><button class="btn primary" onclick={close}>Done</button></div>{/if}
   </Modal>
 {/if}
 

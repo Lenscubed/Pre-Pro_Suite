@@ -28,7 +28,7 @@
   import { remote } from "$lib/remote.svelte";
   import { api, errorText, inDesktopApp } from "$lib/api";
   import { toBase64 } from "$lib/base64";
-  import { PAPERWORK, nextSteps, shown } from "$lib/paperwork";
+  import { PAPERWORK, STAGES, nextSteps, shown, type PaperworkCard as Card } from "$lib/paperwork";
   import ChoosePaperwork from "./ChoosePaperwork.svelte";
   import ProductionType from "./ProductionType.svelte";
   import { proOn } from "$lib/pro";
@@ -54,7 +54,8 @@
   import Sharing from "./Sharing.svelte";
   import ProToolsPanel from "./ProToolsPanel.svelte";
   import Episodes from "./Episodes.svelte";
-  import { History, Moon, Search, SlidersHorizontal, Sun, Users, X } from "@lucide/svelte";
+  import { History, Search, Settings as SettingsIcon, Users, X } from "@lucide/svelte";
+  import Settings, { type SettingsRow } from "./Settings.svelte";
   const jumpKey = typeof navigator !== "undefined" && /Mac/.test(navigator.platform) ? "⌘K" : "Ctrl+K";
 
   let { summary, onclose, onnav, onsummary, onbeside, askDetails = false }: {
@@ -74,6 +75,21 @@
   let teamOpen = $state(false);
   let proOpen = $state(false);
   let choosing = $state(false);
+  let settingsOpen = $state(false);
+  let detailsOpen = $state(false);
+  let versionsOpen = $state(false);
+  let accessOpen = $state(false);
+  let retyping = $state(false);
+  let welcomed = $state(false);
+  function pickSetting(row: SettingsRow) {
+    if (row === "type") retyping = true;
+    else if (row === "look") lookOpen = true;
+    else if (row === "details") detailsOpen = true;
+    else if (row === "paperwork") choosing = true;
+    else if (row === "advanced") proOpen = true;
+    else if (row === "versions") versionsOpen = true;
+    else accessOpen = true;
+  }
   // A new production first says what kind it is, then adds its details.
   let typing = $state(untrack(() => askDetails));
   let syncing = $state(false);
@@ -261,9 +277,73 @@
     }
   }
 
+  const producer = $derived(!s.access || s.access.startsWith("Producer"));
   const palette = $derived(s.categories.map((c) => c.category));
   const scripts = $derived(s.documents.filter((d) => d.kind === "script"));
 </script>
+
+{#snippet paper(card: Card)}
+      {#if card.key === "script"}
+        <PaperworkCard {card} place="script">
+          {#if proOn(s.pro, "tv_episodes") && scripts.length}
+            <Episodes {scripts} onopen={(d) => onnav({ kind: "script", doc: d })} />
+          {/if}
+          <div class="script-actions">
+            {#if !proOn(s.pro, "tv_episodes")}
+              {#each scripts as d (d.id)}
+                <button class="btn small doc" onclick={() => onnav({ kind: "script", doc: d })}>{d.title}</button>
+              {/each}
+            {/if}
+            <button class="btn small" onclick={() => fileInput?.click()} disabled={importing} title={scripts.length ? "Bring in a newer version of the script. Your tags stay where the words didn't change." : undefined}>
+              {importing ? "Importing…" : !scripts.length ? "Import a script…" : proOn(s.pro, "tv_episodes") ? "Import…" : "Import a new draft…"}
+            </button>
+            {#if !scripts.length}
+              <button class="btn small" onclick={startScript} disabled={importing}>Start a new script</button>
+            {/if}
+            <input bind:this={fileInput} type="file" accept=".fountain,.spmd,.txt,.fdx,.pdf,.docx,.doc,text/plain" onchange={importFile} hidden />
+          </div>
+          {#if draftNote}<p class="small muted" role="status">{draftNote}</p>{/if}
+        </PaperworkCard>
+      {:else if card.key === "breakdown"}
+        {#if scripts.length > 1}
+          <PaperworkCard {card} place="breakdown">
+            <div class="script-actions">
+              {#each scripts as d (d.id)}
+                <button class="btn small doc" onclick={() => onnav({ kind: "breakdown", doc: d })}>{d.title}</button>
+              {/each}
+            </div>
+          </PaperworkCard>
+        {:else if scripts[0]}
+          <PaperworkCard {card} place="breakdown" onopen={() => onnav({ kind: "breakdown", doc: scripts[0] })} />
+        {:else}
+          <PaperworkCard {card}><span class="small muted">Import a script first.</span></PaperworkCard>
+        {/if}
+      {:else if card.key === "shot_list"}
+        <PaperworkCard {card} place="shot_list" onopen={() => onnav({ kind: "shot_list" })} />
+      {:else if card.key === "storyboards"}
+        <PaperworkCard {card} place="storyboards" onopen={() => onnav({ kind: "storyboards" })} />
+      {:else if card.key === "equipment"}
+        <PaperworkCard {card} place="equipment" onopen={() => onnav({ kind: "equipment" })} />
+      {:else if card.key === "call_sheets"}
+        <PaperworkCard {card} place="call_sheets" onopen={() => onnav({ kind: "call_sheets" })} />
+      {:else if card.key === "people"}
+        <PaperworkCard {card} place="people" onopen={() => onnav({ kind: "people" })} />
+      {:else if card.key === "stripboard"}
+        <PaperworkCard {card} place="stripboard" onopen={() => onnav({ kind: "stripboard" })} />
+      {:else if card.key === "daily_report"}
+        <PaperworkCard {card} place="daily_report" onopen={() => onnav({ kind: "daily_report" })} />
+      {:else if card.key === "overheads"}
+        <PaperworkCard {card} place="overheads" onopen={() => onnav({ kind: "overheads" })} />
+      {:else if card.key === "exhibit_g"}
+        <PaperworkCard {card} place="exhibit_g" onopen={() => onnav({ kind: "exhibit_g" })} />
+      {:else if card.key === "day_out_of_days"}
+        <PaperworkCard {card} place="day_out_of_days" onopen={() => onnav({ kind: "day_out_of_days" })} />
+      {:else if card.key === "departments"}
+        <PaperworkCard {card} place="department" onopen={() => onnav({ kind: "department" })} />
+      {:else}
+        <PaperworkCard {card} />
+      {/if}
+{/snippet}
 
 <div class="home">
   {#if bannerUrl}<img class="banner" src={bannerUrl} alt="" />{:else if info && !info.banner}<div class="banner plain" style:--c={look.color} aria-hidden="true"></div>{/if}
@@ -301,20 +381,12 @@
         <button class="btn" onclick={() => (sharing = true)} title="Share this production with your crew">
           <Users size={16} aria-hidden="true" /> {syncing ? "Shared" : "Work together"}{#if syncing}<span class="live" aria-hidden="true"></span>{/if}
         </button>
-      </div>
-      <div class="group">
         <PackageButton label />
-        <Versions label current={s} onopen={(n) => { current = n; onsummary?.(n); }} />
-        <ProductionDetails iconOnly first={askDetails && !typing} />
-        <button class="btn" onclick={() => (proOpen = true)} title="Extra tools for bigger shoots, off unless you turn them on">
-          <SlidersHorizontal size={16} aria-hidden="true" /> Advanced Tools{#if s.pro.enabled}<span class="live" aria-hidden="true"></span>{/if}
-        </button>
       </div>
       <span class="grow"></span>
       <div class="group">
-        <AccessibilityButton palette={s.categories.map((c) => c.category)} />
-        <button class="btn icon-only" onclick={() => prefs.toggleTheme()} aria-label="Switch to {prefs.theme === 'dark' ? 'light' : 'dark'} theme" title="Switch theme">
-          {#if prefs.theme === "dark"}<Sun size={17} />{:else}<Moon size={17} />{/if}
+        <button class="btn" onclick={() => (settingsOpen = true)} title="This production's type, look, paperwork, and advanced tools, plus text size and theme">
+          <SettingsIcon size={16} aria-hidden="true" /> Settings
         </button>
         <button class="btn ghost" onclick={close} title="Close this production"><X size={16} aria-hidden="true" /> Close</button>
       </div>
@@ -352,80 +424,35 @@
   {/if}
 
   <div class="layout">
-    <section class="papers" aria-label="Paperwork">
-      {#each PAPERWORK.filter((c) => shown(c, s.pro)) as card (card.key)}
-        {#if card.key === "script"}
-          <PaperworkCard {card} place="script">
-            {#if proOn(s.pro, "tv_episodes") && scripts.length}
-              <Episodes {scripts} onopen={(d) => onnav({ kind: "script", doc: d })} />
-            {/if}
-            <div class="script-actions">
-              {#if !proOn(s.pro, "tv_episodes")}
-                {#each scripts as d (d.id)}
-                  <button class="btn small doc" onclick={() => onnav({ kind: "script", doc: d })}>{d.title}</button>
-                {/each}
-              {/if}
-              <button class="btn small" onclick={() => fileInput?.click()} disabled={importing} title={scripts.length ? "Bring in a newer version of the script. Your tags stay where the words didn't change." : undefined}>
-                {importing ? "Importing…" : !scripts.length ? "Import a script…" : proOn(s.pro, "tv_episodes") ? "Import…" : "Import a new draft…"}
-              </button>
-              {#if !scripts.length}
-                <button class="btn small" onclick={startScript} disabled={importing}>Start a new script</button>
-              {/if}
-              <input bind:this={fileInput} type="file" accept=".fountain,.spmd,.txt,.fdx,.pdf,.docx,.doc,text/plain" onchange={importFile} hidden />
-            </div>
-            {#if draftNote}<p class="small muted" role="status">{draftNote}</p>{/if}
-          </PaperworkCard>
-        {:else if card.key === "breakdown"}
-          {#if scripts.length > 1}
-            <PaperworkCard {card} place="breakdown">
-              <div class="script-actions">
-                {#each scripts as d (d.id)}
-                  <button class="btn small doc" onclick={() => onnav({ kind: "breakdown", doc: d })}>{d.title}</button>
-                {/each}
+    <div class="stages">
+      {#each STAGES as st, i (st.key)}
+        {@const cards = PAPERWORK.filter((c) => c.stage === st.key && shown(c, s.pro))}
+        {#if cards.length}
+          <section class="stage" aria-labelledby="stage-{st.key}">
+            <header class="stage-head">
+              <span class="num" aria-hidden="true">{i + 1}</span>
+              <div>
+                <h2 id="stage-{st.key}">{st.title}</h2>
+                <p class="small muted">{st.explains}</p>
               </div>
-            </PaperworkCard>
-          {:else if scripts[0]}
-            <PaperworkCard {card} place="breakdown" onopen={() => onnav({ kind: "breakdown", doc: scripts[0] })} />
-          {:else}
-            <PaperworkCard {card}><span class="small muted">Import a script first.</span></PaperworkCard>
-          {/if}
-        {:else if card.key === "shot_list"}
-          <PaperworkCard {card} place="shot_list" onopen={() => onnav({ kind: "shot_list" })} />
-        {:else if card.key === "storyboards"}
-          <PaperworkCard {card} place="storyboards" onopen={() => onnav({ kind: "storyboards" })} />
-        {:else if card.key === "equipment"}
-          <PaperworkCard {card} place="equipment" onopen={() => onnav({ kind: "equipment" })} />
-        {:else if card.key === "call_sheets"}
-          <PaperworkCard {card} place="call_sheets" onopen={() => onnav({ kind: "call_sheets" })} />
-        {:else if card.key === "people"}
-          <PaperworkCard {card} place="people" onopen={() => onnav({ kind: "people" })} />
-        {:else if card.key === "stripboard"}
-          <PaperworkCard {card} place="stripboard" onopen={() => onnav({ kind: "stripboard" })} />
-        {:else if card.key === "daily_report"}
-          <PaperworkCard {card} place="daily_report" onopen={() => onnav({ kind: "daily_report" })} />
-        {:else if card.key === "overheads"}
-          <PaperworkCard {card} place="overheads" onopen={() => onnav({ kind: "overheads" })} />
-        {:else if card.key === "exhibit_g"}
-          <PaperworkCard {card} place="exhibit_g" onopen={() => onnav({ kind: "exhibit_g" })} />
-        {:else if card.key === "day_out_of_days"}
-          <PaperworkCard {card} place="day_out_of_days" onopen={() => onnav({ kind: "day_out_of_days" })} />
-        {:else if card.key === "departments"}
-          <PaperworkCard {card} place="department" onopen={() => onnav({ kind: "department" })} />
-        {:else}
-          <PaperworkCard {card} />
+            </header>
+            <div class="papers">
+              {#each cards as card (card.key)}{@render paper(card)}{/each}
+            </div>
+          </section>
         {/if}
       {/each}
-      {#if !s.access || s.access.startsWith("Producer")}
-        <button class="choose-papers" onclick={() => (choosing = true)} title="Hide paperwork this production won't use">
-          <EyeOff size={18} aria-hidden="true" />
-          <span>Choose paperwork</span>
-          {#if s.pro.hidden?.length}<span class="small muted">{s.pro.hidden.length} hidden</span>{/if}
-        </button>
-      {/if}
-    </section>
-    {#if typing}
-      <ProductionType onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (typing = false)} />
+    </div>
+    {#if settingsOpen}
+      <Settings summary={s} {producer} onpick={pickSetting} onclose={() => (settingsOpen = false)} />
     {/if}
+    {#if typing || retyping}
+      <ProductionType current={retyping ? s.pro : undefined} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => { typing = false; retyping = false; }} />
+    {/if}
+    {#if askDetails && !typing && !welcomed}<ProductionDetails bare first ondone={() => (welcomed = true)} />{/if}
+    {#if detailsOpen}<ProductionDetails bare ondone={() => (detailsOpen = false)} />{/if}
+    {#if versionsOpen}<Versions bare current={s} onopen={(n) => { current = n; onsummary?.(n); settingsOpen = false; }} ondone={() => (versionsOpen = false)} />{/if}
+    {#if accessOpen}<AccessibilityButton bare palette={s.categories.map((c) => c.category)} ondone={() => (accessOpen = false)} />{/if}
     {#if choosing}
       <ChoosePaperwork summary={s} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (choosing = false)} />
     {/if}
@@ -516,13 +543,16 @@
   .path { max-width: 40rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .layout { display: grid; grid-template-columns: 1fr 21rem; gap: 1.5rem; align-items: start; }
   @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
-  .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 1rem; }
-  .choose-papers {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; min-height: 7rem;
-    border: 1.5px dashed var(--border); border-radius: var(--radius); background: none; color: var(--muted); font: inherit; cursor: pointer;
+  .stages { display: grid; gap: 1.6rem; min-width: 0; }
+  .stage { display: grid; gap: 0.75rem; }
+  .stage-head { display: flex; align-items: center; gap: 0.7rem; }
+  .stage-head h2 { font-size: 1.1rem; margin: 0; }
+  .stage-head p { margin: 0.1rem 0 0; }
+  .num {
+    width: 1.9rem; height: 1.9rem; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.9rem;
+    background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
   }
-  .choose-papers:hover { color: var(--text); border-color: var(--accent); }
-  .choose-papers:focus-visible { outline: none; box-shadow: var(--focus); }
+  .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 1rem; }
   aside { display: grid; gap: 1rem; }
   .error { color: var(--danger); font-weight: 600; }
   .script-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.2rem; }

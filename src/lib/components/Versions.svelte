@@ -8,9 +8,13 @@
   import { presence } from "$lib/remote.svelte";
   import type { ProjectSummary, Version } from "$lib/types";
   import Modal from "./Modal.svelte";
+  import { onMount } from "svelte";
   import { cameFrom } from "$lib/nav.svelte";
 
-  let { onopen, current, label = false }: {
+  let { onopen, current, label = false, bare = false, ondone }: {
+    /** No button: opens on mount (from Settings), calls ondone when closed. */
+    bare?: boolean;
+    ondone?: () => void;
     /** Show the word beside the icon. */
     label?: boolean;
     /** A copy was opened and is now the open production. */
@@ -20,6 +24,13 @@
   } = $props();
 
   let open = $state(false);
+  function close() {
+    open = false;
+    ondone?.();
+  }
+  onMount(() => {
+    if (bare) show();
+  });
   let list = $state<Version[]>([]);
   let name = $state("");
   let error = $state("");
@@ -87,7 +98,7 @@
       const from = { path: current.path, title: current.title, version: v.name };
       const s = await api.openVersionAsCopy(v.id);
       Object.assign(cameFrom, from);
-      open = false;
+      close();
       onopen(s);
     } catch (err) {
       error = errorText(err);
@@ -102,12 +113,14 @@
   }
 </script>
 
+{#if !bare}
 <button class="btn" class:icon-only={!label} onclick={show} title="Saved versions: keep a copy of everything as it is now" aria-label={label ? undefined : "Saved versions"}>
   <History size={label ? 16 : 17} aria-hidden="true" />{#if label} Versions{/if}
 </button>
+{/if}
 
 {#if open}
-  <Modal title="Saved Versions" icon={History} onclose={() => (open = false)}>
+  <Modal title="Saved Versions" icon={History} onclose={close}>
     <p class="small muted">Save everything as it is now, like before a table read or a big schedule change. You can open any saved version later as a separate copy. Opening one saves where you are first.</p>
     <form class="save" onsubmit={save}>
       <input class="field" bind:value={name} placeholder="Name, like “Before table read”" aria-label="Version name" maxlength="80" />
