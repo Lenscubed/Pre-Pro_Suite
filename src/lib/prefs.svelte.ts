@@ -4,6 +4,8 @@ import type { Paper } from "./types";
 import type { PointerStyle } from "./pointer";
 
 type Theme = "light" | "dark";
+/** 0.8 draft looks (looks.css). "classic" is the 0.7 look. */
+export type Look = "classic" | "studio" | "night" | "tape";
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -52,9 +54,14 @@ class Prefs {
   filmTerms = $state<boolean>(load("prepro.filmTerms", false));
   /** The Production Home tour was seen (or skipped). */
   tourSeen = $state<boolean>(load("prepro.tourSeen", false));
+  /** The app's look: colors, font, and corners (0.8 draft). */
+  look = $state<Look>(load("prepro.look", "classic"));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
+    if (this.look === "classic") delete document.documentElement.dataset.look;
+    else document.documentElement.dataset.look = this.look;
+    localStorage.setItem("prepro.look", JSON.stringify(this.look));
     localStorage.setItem("prepro.theme", JSON.stringify(this.theme));
     localStorage.setItem("prepro.patterns", JSON.stringify(this.patterns));
     localStorage.setItem("prepro.paper", JSON.stringify(this.paper));
