@@ -148,12 +148,12 @@
                 </span>
                 <span class="acts">
                 {#if g.c.id !== "cast" && g.c.id !== "visual_effects"}
-                  <button class="btn ghost small post-btn" class:on={e.in_post} onclick={() => togglePost(e)}
+                  <button class="btn ghost small post-btn quiet" class:on={e.in_post} onclick={() => togglePost(e)}
                     title={e.in_post ? "Back on set: show it on department lists and call sheets again" : "Done in post: move it to the visual effects list, off on-set lists and call sheets"}
                     aria-label={e.in_post ? `${e.name} is done on set` : `${e.name} is done in post`} aria-pressed={!!e.in_post}><WandSparkles size={14} aria-hidden="true" /></button>
                 {/if}
                 <PictureButton target="element:{e.id}" title={e.name} />
-                <button class="btn ghost small remove" class:confirm={confirming === e.id} onclick={() => remove(e.id)} onblur={() => (confirming = null)}>
+                <button class="btn ghost small remove quiet" class:confirm={confirming === e.id} onclick={() => remove(e.id)} onblur={() => (confirming = null)}>
                   {#if confirming === e.id}Remove?{:else}<Trash2 size={14} />{/if}
                   <span class="sr-only">Remove {e.name}</span>
                 </button>

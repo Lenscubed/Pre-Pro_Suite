@@ -185,7 +185,7 @@
                     {:else}
                       <button class="btn icon-only" onclick={() => pick({ frame: f.id })} title="Use another picture" aria-label="Replace picture"><ImagePlus size={15} /></button>
                     {/if}
-                    <button class="btn icon-only" onclick={() => (confirmDelete = f)} title="Delete frame" aria-label="Delete frame"><Trash2 size={15} /></button>
+                    <button class="btn icon-only quiet" onclick={() => (confirmDelete = f)} title="Delete frame" aria-label="Delete frame"><Trash2 size={15} /></button>
                   </div>
                 </figcaption>
               </figure>

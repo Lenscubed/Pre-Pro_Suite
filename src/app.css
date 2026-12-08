@@ -130,3 +130,12 @@ html.autoscrolling, html.autoscrolling * { cursor: all-scroll !important; user-s
 @media (min-width: 1200px) {
   html.side-open body { padding-right: 23rem; }
 }
+
+/* Quiet rows: row tools (move, remove, copy) stay out of sight until the
+   row is pointed at or reached with the keyboard. Touch screens, which
+   can't point, always show them. */
+@media (hover: hover) {
+  .quiet { opacity: 0; transition: opacity 0.12s ease; }
+  :where(li, tr, figure, article, [data-quiet-host]):is(:hover, :focus-within) .quiet,
+  .quiet:focus-visible, .quiet.on, .quiet.confirm { opacity: 1; }
+}

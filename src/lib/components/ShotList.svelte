@@ -116,9 +116,9 @@
                 <td class="tools">
                   <button class="btn ghost small vfx" class:on={x.vfx} aria-pressed={!!x.vfx} aria-label="Shot {x.number} has visual effects" title={x.vfx ? "Has visual effects (on the Visual effects list)" : "Mark as a visual effects shot"} onclick={() => save(x, { vfx: !x.vfx })}><WandSparkles size={15} aria-hidden="true" /></button>
                   <PictureButton target="shot:{x.id}" title="Shot {x.number}" />
-                  <button class="btn ghost small" disabled={i === 0} aria-label="Move shot {x.number} up" onclick={() => run(api.moveShot(x.id, i - 1))}>↑</button>
-                  <button class="btn ghost small" disabled={i === s.shots.length - 1} aria-label="Move shot {x.number} down" onclick={() => run(api.moveShot(x.id, i + 1))}>↓</button>
-                  <button class="btn ghost small" aria-label="Remove shot {x.number}" onclick={() => run(api.removeShot(x.id))}><Trash2 size={15} /></button>
+                  <button class="btn ghost small quiet" disabled={i === 0} aria-label="Move shot {x.number} up" onclick={() => run(api.moveShot(x.id, i - 1))}>↑</button>
+                  <button class="btn ghost small quiet" disabled={i === s.shots.length - 1} aria-label="Move shot {x.number} down" onclick={() => run(api.moveShot(x.id, i + 1))}>↓</button>
+                  <button class="btn ghost small quiet" aria-label="Remove shot {x.number}" onclick={() => run(api.removeShot(x.id))}><Trash2 size={15} /></button>
                 </td>
               </tr>
             {/each}

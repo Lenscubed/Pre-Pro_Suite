@@ -162,7 +162,7 @@
                 <td><Cell value={c.department} placeholder="Department" label="Department of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { department: v }), (x) => (crew = x))} /></td>
                 <td><Cell value={c.phone} placeholder="Phone" label="Phone of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { phone: v }), (x) => (crew = x))} /></td>
                 <td><Cell value={c.email} placeholder="Email" label="Email of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { email: v }), (x) => (crew = x))} /></td>
-                <td><button class="btn ghost small" aria-label="Remove {c.name}" onclick={() => load(api.removeCrew(c.id), (x) => (crew = x))}><Trash2 size={15} /></button></td>
+                <td><button class="btn ghost small quiet" aria-label="Remove {c.name}" onclick={() => load(api.removeCrew(c.id), (x) => (crew = x))}><Trash2 size={15} /></button></td>
               </tr>
             {/each}
           </tbody>

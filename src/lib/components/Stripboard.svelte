@@ -256,7 +256,7 @@
                 <li class="banner" class:missing={s.kind === "missing"} class:gap-before={drop?.day === d.id && drop.index === i} ondragover={(e) => dragOverRow(e, d.id, i)} ondrop={dropHere}>
                   {#if s.kind === "banner"}
                     <span>{s.text}</span>
-                    <button class="btn ghost small" onclick={() => run(api.removeBanner(d.id, i))} aria-label="Remove banner {s.text}"><Trash2 size={15} /></button>
+                    <button class="btn ghost small quiet" onclick={() => run(api.removeBanner(d.id, i))} aria-label="Remove banner {s.text}"><Trash2 size={15} /></button>
                   {:else}
                     <span>A scene here was deleted from the script.</span>
                     <button class="btn ghost small" onclick={() => run(api.moveStrip(s.sid, null, 0))}>Clear</button>

@@ -201,8 +201,8 @@
               <span class="actions">
                 <button class="btn icon-only" onclick={() => edit(o)} title={readOnly ? "Open" : "Edit"} aria-label="Edit overhead"><Pencil size={15} /></button>
                 {#if !readOnly}
-                  <button class="btn icon-only" onclick={() => duplicate(o)} title="Make a copy, for the next setup" aria-label="Copy overhead"><Copy size={15} /></button>
-                  <button class="btn icon-only" onclick={() => (confirmDelete = o)} title="Delete" aria-label="Delete overhead"><Trash2 size={15} /></button>
+                  <button class="btn icon-only quiet" onclick={() => duplicate(o)} title="Make a copy, for the next setup" aria-label="Copy overhead"><Copy size={15} /></button>
+                  <button class="btn icon-only quiet" onclick={() => (confirmDelete = o)} title="Delete" aria-label="Delete overhead"><Trash2 size={15} /></button>
                 {/if}
               </span>
             </figcaption>

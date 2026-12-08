@@ -95,7 +95,7 @@
             <div class="top">
               <label class="done" title="Filmed"><input type="checkbox" checked={x.done} aria-label="Shot {x.number} filmed" onchange={(e) => save(x, { done: (e.currentTarget as HTMLInputElement).checked })} /> <strong>{x.number}</strong></label>
               <Select class="size-pick" value={shortSize(x.size)} placeholder="Size" label="Size of shot {x.number}" options={sizeOptions(x.size)} onchange={(v) => save(x, { size: v })} />
-              <button class="btn ghost small icon-only" aria-label="Remove shot {x.number}" title="Remove shot" onclick={() => run(api.removeShot(x.id))}><Trash2 size={15} /></button>
+              <button class="btn ghost small icon-only quiet" aria-label="Remove shot {x.number}" title="Remove shot" onclick={() => run(api.removeShot(x.id))}><Trash2 size={15} /></button>
             </div>
             <Cell value={x.description} placeholder="What we see" label="Description of shot {x.number}" onsave={(v) => save(x, { description: v })} />
             <div class="pair">
