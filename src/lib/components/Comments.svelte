@@ -133,7 +133,7 @@
   <p class="text">{#each parts(c) as p, i (i)}{#if p.at}<mark>{p.t}</mark>{:else}{p.t}{/if}{/each}</p>
 {/snippet}
 
-<aside class="thread card" aria-label="Comments on {title}">
+<aside class="thread card side-panel" aria-label="Comments on {title}">
   <header>
     <div>
       <p class="eyebrow">Comments</p>

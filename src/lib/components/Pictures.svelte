@@ -84,7 +84,7 @@
 
 <svelte:window onkeydown={keydown} />
 
-<aside class="panel card" aria-label="Reference pictures for {title}">
+<aside class="panel card side-panel" aria-label="Reference pictures for {title}">
   <header>
     <div>
       <p class="eyebrow">Reference pictures</p>

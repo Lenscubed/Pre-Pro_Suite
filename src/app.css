@@ -148,3 +148,6 @@ html.autoscrolling, html.autoscrolling * { cursor: var(--cur-move, all-scroll) !
 .suggest-menu.up { transform: translateY(-100%); }
 .suggest-menu li { padding: 0.35rem 0.6rem; border-radius: 6px; cursor: var(--cur-pointer, pointer); white-space: nowrap; }
 .suggest-menu li.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+/* Side panels stop above the round Comments button in the corner. */
+body:has(.comment-dock) .side-panel { bottom: 5rem; }
