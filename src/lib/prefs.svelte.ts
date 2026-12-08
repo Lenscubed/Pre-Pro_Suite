@@ -5,7 +5,7 @@ import type { PointerStyle } from "./pointer";
 
 type Theme = "light" | "dark";
 /** 0.8 draft looks (looks.css). "classic" is the 0.7 look. */
-export type Look = "classic" | "studio" | "night" | "tape";
+export type Look = "classic" | "studio" | "studio-graphite" | "studio-fog" | "studio-ink";
 
 function load<T>(key: string, fallback: T): T {
   try {

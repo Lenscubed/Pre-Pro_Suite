@@ -10,8 +10,8 @@
   import { prefs, type Look } from "$lib/prefs.svelte";
 
   const LOOKS: { value: Look; label: string }[] = [
-    { value: "classic", label: "Classic" }, { value: "studio", label: "Studio" },
-    { value: "night", label: "Night Shoot" }, { value: "tape", label: "Gaffer Tape" },
+    { value: "classic", label: "Classic" }, { value: "studio", label: "Slate" },
+    { value: "studio-graphite", label: "Graphite" }, { value: "studio-fog", label: "Fog" }, { value: "studio-ink", label: "Ink" },
   ];
   import Modal from "./Modal.svelte";
 

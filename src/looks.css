@@ -1,20 +1,46 @@
-/* 0.8 DRAFT: three new looks for the app, picked in Settings → Look.
-   Each one only swaps design tokens (colors, fonts, corners, shadows) from
-   app.css, plus a few shape rules, so every page follows without changes.
-   "Classic" (no data-look) is the 0.7 look. The section colors on Home stay
-   the same in every look: they are the confetti in the app icon. */
+/* 0.8 DRAFT: Studio looks, picked in Settings → Look.
+   Studio = cool greys, squarer corners, a tidy "edit bay" feel, Manrope.
+   The app's own color is a NEUTRAL grey taken from the UI itself, so it is
+   never mistaken for one paperwork type: only each page brings its own
+   section color (Script blue, Scene Needs red, and so on). Section colors
+   stay the same in every look: they are the confetti in the app icon.
+   "Classic" (no data-look) is the 0.7 look.
+
+   Variations (data-look):
+     studio           Slate: blue-grey, dark toolbar
+     studio-graphite  Graphite: true greys, no blue tint, dark toolbar
+     studio-fog       Fog: lighter and airier, light toolbar
+     studio-ink       Ink: Slate with dark top bars on every page */
 
 @import "@fontsource-variable/manrope/index.css";
-@import "@fontsource-variable/figtree/index.css";
-@import "@fontsource/atkinson-hyperlegible/400.css";
-@import "@fontsource/atkinson-hyperlegible/700.css";
 
-/* ---------------------------------------------------------------------------
-   1. Studio: cool slate and cobalt blue. Crisp, squarer corners, a tidy
-   "edit bay" feel. Font: Manrope.
-   ------------------------------------------------------------------------ */
-:root[data-look="studio"] {
+/* ---- Shared by every Studio variation -------------------------------- */
+:root[data-look^="studio"] {
   --font-ui: "Manrope Variable", "Manrope", system-ui, sans-serif;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --btn-radius: 8px;
+  --accent-ink: #ffffff;
+  --brand-ink: #ffffff;
+}
+:root[data-look^="studio"][data-theme="dark"] {
+  --accent-ink: #0d1117;
+  --brand-ink: #0d1117;
+}
+[data-look^="studio"] h1 { font-weight: 800; letter-spacing: -0.03em; }
+[data-look^="studio"] .bar { box-shadow: 0 1px 0 var(--border); }
+
+/* Home: a colored edge on the left like a file tab, flat filled Open
+   buttons, square step numbers, and the toolbar in the chrome color. */
+:root[data-look^="studio"] .papers .paper { border-top: 1px solid var(--border); border-left: 4px solid var(--accent); }
+:root[data-look^="studio"] .papers .paper .open { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: transparent; }
+:root[data-look^="studio"] .stage-head .num { border-radius: 6px; background: var(--chrome); color: var(--chrome-ink); }
+:root[data-look^="studio"] nav.tools { background: var(--chrome); border-color: var(--chrome); }
+:root[data-look^="studio"] nav.tools .btn { background: transparent; color: var(--chrome-ink); border-color: color-mix(in srgb, var(--chrome-ink) 22%, transparent); }
+:root[data-look^="studio"] nav.tools .btn:hover { background: color-mix(in srgb, var(--chrome-ink) 10%, transparent); box-shadow: none; }
+
+/* ---- Slate ------------------------------------------------------------ */
+:root[data-look="studio"], :root[data-look="studio-ink"] {
   --bg: #eef1f5;
   --surface: #ffffff;
   --surface-2: #f3f5f8;
@@ -23,19 +49,15 @@
   --ink: #121826;
   --ink-2: #4f5a6b;
   --ink-3: #8a94a6;
-  --accent: #2753d8;
-  --accent-ink: #ffffff;
-  --brand: #2753d8;
-  --brand-ink: #ffffff;
-  --focus: 0 0 0 3px rgba(39, 83, 216, 0.35);
-  --radius: 10px;
-  --radius-sm: 6px;
-  --btn-radius: 8px;
+  --accent: #1b2330;
+  --brand: #1b2330;
+  --focus: 0 0 0 3px rgba(79, 90, 107, 0.4);
+  --chrome: #121826;
+  --chrome-ink: #ffffff;
   --shadow: 0 1px 2px rgba(18, 24, 38, 0.08), 0 2px 8px rgba(18, 24, 38, 0.05);
   --shadow-lift: 0 2px 4px rgba(18, 24, 38, 0.1), 0 10px 24px rgba(18, 24, 38, 0.12);
-  --chrome: #121826;
 }
-:root[data-look="studio"][data-theme="dark"] {
+:root[data-look="studio"][data-theme="dark"], :root[data-look="studio-ink"][data-theme="dark"] {
   --bg: #0d1117;
   --surface: #151b24;
   --surface-2: #1c2430;
@@ -44,137 +66,90 @@
   --ink: #e8edf4;
   --ink-2: #a9b4c4;
   --ink-3: #6b778a;
-  --accent: #6c8cff;
-  --accent-ink: #0d1117;
-  --brand: #6c8cff;
-  --brand-ink: #0d1117;
-  --focus: 0 0 0 3px rgba(108, 140, 255, 0.4);
+  --accent: #dfe5ee;
+  --brand: #dfe5ee;
+  --focus: 0 0 0 3px rgba(169, 180, 196, 0.45);
   --chrome: #06080c;
+  --chrome-ink: #e8edf4;
 }
-[data-look="studio"] h1 { font-weight: 800; letter-spacing: -0.03em; }
-[data-look="studio"] .bar { box-shadow: 0 1px 0 var(--border); }
 
-/* ---------------------------------------------------------------------------
-   2. Night Shoot: deep navy ink and tungsten gold, like a set lit at night.
-   Navy buttons in light mode, gold buttons in dark mode. Font: Atkinson
-   Hyperlegible (made for easy reading, and the same font as the PDFs).
-   ------------------------------------------------------------------------ */
-:root[data-look="night"] {
-  --font-ui: "Atkinson Hyperlegible", system-ui, sans-serif;
-  --bg: #f2f3f7;
+/* ---- Graphite --------------------------------------------------------- */
+:root[data-look="studio-graphite"] {
+  --bg: #ececec;
   --surface: #ffffff;
-  --surface-2: #eceef4;
-  --border: #dcdfe8;
-  --btn-edge: #c3c8d6;
-  --ink: #141a33;
-  --ink-2: #4c5370;
-  --ink-3: #8a90a8;
-  --accent: #233876;
-  --accent-ink: #ffffff;
-  --brand: #233876;
-  --brand-ink: #ffffff;
-  --tungsten: #f0a020;
-  --focus: 0 0 0 3px rgba(240, 160, 32, 0.55);
-  --radius: 12px;
-  --radius-sm: 8px;
-  --btn-radius: 10px;
-  --shadow: 0 1px 2px rgba(20, 26, 51, 0.07), 0 4px 14px rgba(20, 26, 51, 0.07);
-  --shadow-lift: 0 2px 4px rgba(20, 26, 51, 0.1), 0 14px 30px rgba(20, 26, 51, 0.14);
+  --surface-2: #f4f4f4;
+  --border: #dedede;
+  --btn-edge: #c8c8c8;
+  --ink: #1a1a1a;
+  --ink-2: #555555;
+  --ink-3: #8f8f8f;
+  --accent: #262626;
+  --brand: #262626;
+  --focus: 0 0 0 3px rgba(85, 85, 85, 0.4);
+  --chrome: #1a1a1a;
+  --chrome-ink: #ffffff;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.05);
+  --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.1), 0 10px 24px rgba(0, 0, 0, 0.12);
 }
-:root[data-look="night"][data-theme="dark"] {
-  --bg: #0b0e1a;
-  --surface: #12162a;
-  --surface-2: #1a1f36;
-  --border: #262c48;
-  --btn-edge: #384063;
-  --ink: #eef0f8;
-  --ink-2: #a8aec8;
-  --ink-3: #6d7494;
-  --accent: #ffb224;
-  --accent-ink: #1a1405;
-  --brand: #ffb224;
-  --brand-ink: #1a1405;
-  --focus: 0 0 0 3px rgba(255, 178, 36, 0.45);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 20px rgba(0, 0, 0, 0.35);
-  --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.5), 0 16px 34px rgba(0, 0, 0, 0.5);
+:root[data-look="studio-graphite"][data-theme="dark"] {
+  --bg: #111111;
+  --surface: #1b1b1b;
+  --surface-2: #232323;
+  --border: #2e2e2e;
+  --btn-edge: #444444;
+  --ink: #ededed;
+  --ink-2: #b0b0b0;
+  --ink-3: #777777;
+  --accent: #e6e6e6;
+  --brand: #e6e6e6;
+  --focus: 0 0 0 3px rgba(176, 176, 176, 0.45);
+  --chrome: #050505;
+  --chrome-ink: #ededed;
+  --accent-ink: #111111;
+  --brand-ink: #111111;
 }
-/* A thin gold line under every top bar, like a strip of tungsten light. */
-[data-look="night"] .bar { border-bottom: 2px solid var(--tungsten, #f0a020); }
-[data-look="night"][data-theme="dark"] .bar { border-bottom-color: #ffb224; background: #0f1324; }
-[data-look="night"] h1 { font-weight: 700; letter-spacing: -0.01em; }
 
-/* ---------------------------------------------------------------------------
-   3. Gaffer Tape: bold and playful, like the sticker app icon. Thick dark
-   outlines, flat offset shadows, hot pink buttons. Font: Figtree.
-   ------------------------------------------------------------------------ */
-:root[data-look="tape"] {
-  --font-ui: "Figtree Variable", "Figtree", system-ui, sans-serif;
-  --bg: #f4f4f1;
+/* ---- Fog: lighter, with a light toolbar ------------------------------- */
+:root[data-look="studio-fog"] {
+  --bg: #f4f6f8;
   --surface: #ffffff;
-  --surface-2: #efefeb;
-  --border: #deded8;
-  --btn-edge: #1d1d24;
-  --outline: #1d1d24;
-  --ink: #1d1d24;
-  --ink-2: #55555f;
-  --ink-3: #8c8c96;
-  --accent: #d6246e;
-  --accent-ink: #ffffff;
-  --brand: #d6246e;
-  --brand-ink: #ffffff;
-  --focus: 0 0 0 3px rgba(214, 36, 110, 0.4);
-  --radius: 14px;
-  --radius-sm: 8px;
-  --btn-radius: 999px;
-  --shadow: 3px 3px 0 var(--outline);
-  --shadow-lift: 5px 5px 0 var(--outline);
+  --surface-2: #eef1f4;
+  --border: #e1e6ec;
+  --btn-edge: #cfd6df;
+  --ink: #1e2733;
+  --ink-2: #566273;
+  --ink-3: #909aa8;
+  --accent: #3a4656;
+  --brand: #3a4656;
+  --focus: 0 0 0 3px rgba(86, 98, 115, 0.35);
+  --chrome: #e3e8ee;
+  --chrome-ink: #1e2733;
+  --shadow: 0 1px 2px rgba(30, 39, 51, 0.05), 0 2px 10px rgba(30, 39, 51, 0.04);
+  --shadow-lift: 0 2px 4px rgba(30, 39, 51, 0.08), 0 10px 24px rgba(30, 39, 51, 0.1);
 }
-:root[data-look="tape"][data-theme="dark"] {
-  --bg: #16161c;
-  --surface: #202028;
-  --surface-2: #292932;
-  --border: #33333e;
-  --btn-edge: #5a5a68;
-  --outline: #000000;
-  --ink: #f1f1f5;
-  --ink-2: #b4b4c0;
-  --ink-3: #777784;
-  --accent: #ff5fa2;
-  --accent-ink: #16161c;
-  --brand: #ff5fa2;
-  --brand-ink: #16161c;
-  --focus: 0 0 0 3px rgba(255, 95, 162, 0.45);
+:root[data-look="studio-fog"][data-theme="dark"] {
+  --bg: #171b21;
+  --surface: #1f242c;
+  --surface-2: #262c35;
+  --border: #313945;
+  --btn-edge: #444d5a;
+  --ink: #e6eaf0;
+  --ink-2: #aab3c0;
+  --ink-3: #737d8b;
+  --accent: #c9d2de;
+  --brand: #c9d2de;
+  --focus: 0 0 0 3px rgba(170, 179, 192, 0.4);
+  --chrome: #2a313b;
+  --chrome-ink: #e6eaf0;
+  --accent-ink: #171b21;
+  --brand-ink: #171b21;
 }
-[data-look="tape"] .card { border: 2px solid var(--btn-edge); }
-[data-look="tape"] .btn { border-width: 2px; font-weight: 700; }
-[data-look="tape"] .btn:hover { box-shadow: 2px 2px 0 var(--btn-edge); transform: translate(-1px, -1px); }
-[data-look="tape"] .btn:active { box-shadow: none; transform: translate(1px, 1px); }
-[data-look="tape"] .btn.primary { border-color: var(--btn-edge); }
-[data-look="tape"] .bar { border-bottom: 2px solid var(--btn-edge); }
-[data-look="tape"] h1 { font-weight: 850; letter-spacing: -0.025em; }
-[data-look="tape"] h2 { font-weight: 800; }
+:root[data-look="studio-fog"] .papers .paper { box-shadow: none; }
+:root[data-look="studio-fog"] .papers .paper:hover { box-shadow: var(--shadow-lift); }
 
-/* ---------------------------------------------------------------------------
-   Shape tweaks on Production Home, so each look is more than a color swap.
-   (:root raises these above each component's own styles.)
-   ------------------------------------------------------------------------ */
-
-/* Studio: a colored edge on the left like a file tab, flat filled buttons,
-   square step numbers. */
-:root[data-look="studio"] .papers .paper { border-top: 1px solid var(--border); border-left: 4px solid var(--accent); }
-:root[data-look="studio"] .papers .paper .open { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: transparent; }
-:root[data-look="studio"] .stage-head .num { border-radius: 6px; background: var(--chrome); color: #fff; }
-:root[data-look="studio"][data-theme="dark"] .stage-head .num { background: var(--accent); color: var(--accent-ink); }
-:root[data-look="studio"] nav.tools { background: var(--chrome); border-color: var(--chrome); }
-:root[data-look="studio"] nav.tools .btn { background: transparent; color: #fff; border-color: rgba(255, 255, 255, 0.22); }
-:root[data-look="studio"] nav.tools .btn:hover { background: rgba(255, 255, 255, 0.1); box-shadow: none; }
-
-/* Night Shoot: flat cards with a thin colored line, gold step numbers. */
-:root[data-look="night"] .papers .paper { border-top-width: 2px; box-shadow: none; }
-:root[data-look="night"] .papers .paper:hover { box-shadow: var(--shadow-lift); }
-:root[data-look="night"] .stage-head .num { background: var(--tungsten, #f0a020); color: #1a1405; }
-:root[data-look="night"][data-theme="dark"] .stage-head .num { background: #ffb224; }
-
-/* Gaffer Tape: the Home toolbar is outlined too, and step numbers are stickers. */
-:root[data-look="tape"] nav.tools { border: 2px solid var(--btn-edge); box-shadow: var(--shadow); }
-:root[data-look="tape"] .stage-head .num { background: var(--accent); color: var(--accent-ink); border: 2px solid var(--btn-edge); }
+/* ---- Ink: Slate colors, with every page's top bar in the dark chrome --- */
+[data-look="studio-ink"] .bar {
+  background: var(--chrome); color: var(--chrome-ink); border-bottom-color: var(--chrome); box-shadow: none;
+  --surface: var(--chrome); --ink: var(--chrome-ink); --ink-2: color-mix(in srgb, var(--chrome-ink) 70%, transparent);
+  --btn-edge: color-mix(in srgb, var(--chrome-ink) 22%, transparent);
+}
