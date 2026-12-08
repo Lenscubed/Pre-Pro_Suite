@@ -70,6 +70,18 @@ jobs:
         with:
           install_runtime: false
           cache: true
+      - name: MSVC tools (Windows, so llama.cpp can build with Ninja)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Build llama.cpp with Ninja (Windows; MSBuild races on its Vulkan shader tool)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          command -v ninja || choco install ninja -y --no-progress
+          echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
+      - name: Folders llama-cpp-sys-2 links into (Cargo's newer build layout)
+        shell: bash
+        run: mkdir -p target/debug/build/deps target/release/build/deps
       - run: pnpm install --frozen-lockfile
       - name: Version matches the tag
         if: startsWith(github.ref, 'refs/tags/v')

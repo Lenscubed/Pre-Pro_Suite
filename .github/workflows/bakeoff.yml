@@ -29,6 +29,8 @@ jobs:
       - name: Build the runner
         run: |
           sudo apt-get update && sudo apt-get install -y libvulkan-dev glslc spirv-headers
+          # Folders llama-cpp-sys-2 links into (Cargo's newer build layout).
+          mkdir -p target/release/build/deps
           cargo build --release -p prepro-model --example bakeoff
       - name: Find and download the model
         run: |

@@ -14,9 +14,14 @@ fn main() {
     let built = backends.parent().expect("llama.cpp's build folder");
     let libs = built.join(if windows { "bin" } else { "lib" });
 
-    // OUT_DIR is <target>/<profile>/build/prepro-model-<hash>/out.
+    // OUT_DIR is <target>/<profile>/build/prepro-model-<hash>/out, or
+    // <target>/<profile>/build/prepro-model/<hash>/out in Cargo's newer layout.
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
-    let profile = out.ancestors().nth(3).expect("the target profile folder");
+    let profile = out
+        .ancestors()
+        .find(|p| p.file_name().is_some_and(|n| n == "build"))
+        .and_then(Path::parent)
+        .expect("the target profile folder");
     let stage = profile.join("llama-libs");
     std::fs::create_dir_all(&stage).expect("make llama-libs");
 
@@ -41,11 +46,7 @@ fn main() {
     }
     // llama-cpp-sys-2 hard-links its library links into the profile folders,
     // where they dangle, and its next rebuild fails on them: clear them.
-    let folders = [
-        profile.to_owned(),
-        profile.join("deps"),
-        profile.join("examples"),
-    ];
+    let folders = ["", "deps", "examples", "build", "build/deps"].map(|d| profile.join(d));
     for entry in folders
         .iter()
         .flat_map(|d| std::fs::read_dir(d).into_iter().flatten().flatten())
