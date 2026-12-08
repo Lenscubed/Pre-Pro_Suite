@@ -47,6 +47,12 @@ pub struct ModelScene {
     pub sid: String,
     pub text: String,
     pub phrases: Vec<ModelPhrase>,
+    /// The scene's action paragraphs, where the model's own finds can land.
+    #[serde(default)]
+    pub blocks: Vec<usize>,
+    /// Words already tagged in the scene, so reading it skips them.
+    #[serde(default)]
+    pub known: Vec<String>,
 }
 
 /// A category the model may pick, with its label.
@@ -77,6 +83,33 @@ pub struct ModelOutcome {
     pub dropped: usize,
 }
 
+/// Where `quote` first appears in `text` as whole words, ignoring case (byte offset).
+fn find_words(text: &str, quote: &str) -> Option<usize> {
+    let lower = text.to_lowercase();
+    let q = quote.to_lowercase();
+    // Lowercasing that changes lengths would break offsets: match exactly then.
+    let (hay, needle) = if lower.len() == text.len() && q.len() == quote.len() {
+        (lower.as_str(), q.as_str())
+    } else {
+        (text, quote)
+    };
+    let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric());
+    let mut from = 0;
+    while let Some(i) = hay[from..].find(needle) {
+        let at = from + i;
+        let before = hay[..at].chars().next_back();
+        let after = hay[at + needle.len()..].chars().next();
+        if !word(before) && !word(after) {
+            return Some(at);
+        }
+        from = at + needle.len().max(1);
+        while !hay.is_char_boundary(from) {
+            from += 1;
+        }
+    }
+    None
+}
+
 impl Workspace {
     /// The production's categories the model may answer with.
     pub fn model_categories(&self) -> Vec<ModelCategory> {
@@ -104,6 +137,8 @@ impl Workspace {
                     sid: b.sid.clone().unwrap_or_default(),
                     text: String::new(),
                     phrases: Vec::new(),
+                    blocks: Vec::new(),
+                    known: Vec::new(),
                 });
             }
             let scene = out.last_mut().expect("pushed above");
@@ -111,6 +146,12 @@ impl Workspace {
                 scene.text.push('\n');
             }
             scene.text.push_str(&b.text);
+            for s in b.spans.iter().filter(|s| s.tag.is_some()) {
+                let name = s.text.trim();
+                if !name.is_empty() && !scene.known.iter().any(|k| k.eq_ignore_ascii_case(name)) {
+                    scene.known.push(name.to_owned());
+                }
+            }
             // Word-list suggestions to double-check, joining pieces of one tag.
             let mut last: Option<(&Tag, u32)> = None;
             for s in &b.spans {
@@ -144,6 +185,7 @@ impl Workspace {
             if b.kind != ElementKind::Action {
                 continue;
             }
+            scene.blocks.push(i);
             let tagged: Vec<(u32, u32)> = b
                 .spans
                 .iter()
@@ -165,7 +207,58 @@ impl Workspace {
                 });
             }
         }
-        out.retain(|s| !s.phrases.is_empty());
+        out.retain(|s| !s.phrases.is_empty() || !s.blocks.is_empty());
+        Ok(out)
+    }
+
+    /// Places the model's own finds for a scene (quotes with a category) on
+    /// the script: each quote where it first appears word for word, ignoring
+    /// case, in the scene's action. Quotes that aren't in the text, or that
+    /// the scene's phrases already cover, are left out.
+    pub fn locate_finds(
+        &self,
+        id: Uuid,
+        scene: &ModelScene,
+        finds: &[(String, String)],
+    ) -> Result<Vec<ModelLabel>> {
+        let blocks = script::blocks(self.script(id)?);
+        let mut out: Vec<ModelLabel> = Vec::new();
+        for (quote, category) in finds {
+            let quote = quote.trim();
+            if quote.is_empty() {
+                continue;
+            }
+            let found = scene.blocks.iter().find_map(|&i| {
+                let text = &blocks.get(i)?.text;
+                find_words(text, quote).map(|at| (i, at))
+            });
+            let Some((block, at)) = found else { continue };
+            let text = &blocks[block].text;
+            let name = text[at..at + quote.len()].to_owned();
+            let start = utf16_len(&text[..at]);
+            let len = utf16_len(&name);
+            let covered = |b: usize, s: u32, l: u32| b == block && start < s + l && s < start + len;
+            if scene
+                .phrases
+                .iter()
+                .any(|p| covered(p.block, p.start, p.len))
+                || out
+                    .iter()
+                    .any(|o| covered(o.phrase.block, o.phrase.start, o.phrase.len))
+            {
+                continue;
+            }
+            out.push(ModelLabel {
+                phrase: ModelPhrase {
+                    block,
+                    start,
+                    len,
+                    name,
+                    current: None,
+                },
+                category: Some(category.clone()),
+            });
+        }
         Ok(out)
     }
 
@@ -302,7 +395,9 @@ mod tests {
         // The word list already knows "revolver"; the rule suggester tags it.
         ws.suggest_tags(id).unwrap();
         let work = ws.model_work(id).unwrap();
-        assert_eq!(work.len(), 1, "only scenes with something to ask");
+        assert_eq!(work.len(), 2, "every scene with action gets read");
+        assert!(work[1].phrases.is_empty() && !work[1].blocks.is_empty());
+        assert_eq!(work[0].known, ["old revolver"]);
         let asked: Vec<_> = work[0]
             .phrases
             .iter()
@@ -343,6 +438,53 @@ mod tests {
                 .unwrap()
                 .added,
             0
+        );
+    }
+
+    #[test]
+    fn places_the_models_own_finds_word_for_word() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("p"), "Night").unwrap();
+        let id = ws
+            .import_script(
+                "INT. GARAGE - NIGHT\n\nMara lights a Road Flare. The flare-gun sits by it.\n",
+                "Draft",
+            )
+            .unwrap()
+            .document
+            .id;
+        let work = ws.model_work(id).unwrap();
+        let finds = [
+            ("road flare".to_string(), "special_effects".to_string()),
+            ("flare".to_string(), "props".to_string()),
+            ("motorbike".to_string(), "vehicles_animals".to_string()),
+            ("a road".to_string(), "props".to_string()),
+        ];
+        let got = ws.locate_finds(id, &work[0], &finds).unwrap();
+        let names: Vec<_> = got
+            .iter()
+            .map(|l| (l.phrase.name.as_str(), l.category.as_deref()))
+            .collect();
+        assert_eq!(
+            names[0],
+            ("Road Flare", Some("special_effects")),
+            "kept as written"
+        );
+        assert!(
+            !names.iter().any(|(n, _)| *n == "motorbike"),
+            "not in the text"
+        );
+        assert!(
+            !names.iter().any(|(n, _)| n.eq_ignore_ascii_case("a road")),
+            "overlaps a find"
+        );
+        let out = ws.apply_model_labels(id, &got).unwrap();
+        assert!(out.added >= 1);
+        assert!(
+            ws.scenes(id).unwrap()[0]
+                .tags
+                .iter()
+                .any(|t| t.name == "Road Flare")
         );
     }
 

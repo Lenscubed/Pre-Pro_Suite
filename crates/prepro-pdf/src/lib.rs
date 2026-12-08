@@ -1360,7 +1360,12 @@ mod tests {
         let pdf = call_sheet(&sheet, Paper::UsLetter).unwrap();
         assert!(pdf.starts_with(b"%PDF"));
         out("callsheet.pdf", &pdf);
-        out("callsheet-watermarked.pdf", &watermarked(Some("Ana Ruiz"), || call_sheet(&sheet, Paper::UsLetter).unwrap()));
+        out(
+            "callsheet-watermarked.pdf",
+            &watermarked(Some("Ana Ruiz"), || {
+                call_sheet(&sheet, Paper::UsLetter).unwrap()
+            }),
+        );
     }
 
     #[test]

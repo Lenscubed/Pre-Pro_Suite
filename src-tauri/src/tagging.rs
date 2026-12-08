@@ -218,8 +218,10 @@ async fn fetch(
     Ok(())
 }
 
-/// Double-checks the word list's suggestions in each scene and asks the
-/// model about every untagged phrase, adding its picks as suggestions.
+/// Goes through the whole script scene by scene: double-checks the word
+/// list's suggestions, asks about every untagged phrase, then has the model
+/// read the scene for anything else, quoting its words. Picks land as
+/// suggestions.
 #[tauri::command]
 pub(crate) async fn run_tagging_model(
     app: AppHandle,
@@ -293,16 +295,26 @@ pub(crate) async fn run_tagging_model(
             .map(|p| (p.name.clone(), p.current.clone().unwrap_or_default()))
             .collect();
         let names: Vec<String> = fresh.iter().map(|p| p.name.clone()).collect();
+        // Then it reads the whole scene for anything neither pass asked about.
+        let mut known = scene.known.clone();
+        known.extend(scene.phrases.iter().map(|p| p.name.clone()));
+        let read = !scene.blocks.is_empty();
         let (t, text, ch) = (tagger.clone(), scene.text.clone(), choices.clone());
-        let (checked, picked) = tauri::async_runtime::spawn_blocking(move || {
+        let (checked, picked, finds) = tauri::async_runtime::spawn_blocking(move || {
             Ok::<_, prepro_model::Error>((
                 t.check(&text, &flagged, &ch)?,
                 t.label(&text, &names, &ch)?,
+                if read {
+                    t.find(&text, &known, &ch)?
+                } else {
+                    Vec::new()
+                },
             ))
         })
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
+        let found = with_ws(&state, |ws| ws.locate_finds(id, scene, &finds))?;
         for (phrase, category) in checks.into_iter().zip(checked) {
             labels.push(ModelLabel { phrase, category });
         }
@@ -314,6 +326,7 @@ pub(crate) async fn run_tagging_model(
                 });
             }
         }
+        labels.extend(found);
     }
     let out = with_ws(&state, |ws| ws.apply_model_labels(id, &labels))?;
     Ok(TaggingResult {

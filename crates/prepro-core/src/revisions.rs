@@ -108,7 +108,11 @@ impl Workspace {
     /// starred in it.
     /// Starts the next revision. `before` is the editor's copy of the script
     /// right now (its own JSON), kept so cancelling can put the words back.
-    pub fn start_revision(&mut self, script: Uuid, before: Option<String>) -> Result<Vec<Revision>> {
+    pub fn start_revision(
+        &mut self,
+        script: Uuid,
+        before: Option<String>,
+    ) -> Result<Vec<Revision>> {
         self.require(DocumentKind::Script)?;
         let doc = self.script_doc(script)?;
         let arr = list(doc);
@@ -229,10 +233,15 @@ mod tests {
         let revs = ws.start_revision(id, None).unwrap();
         assert_eq!(revs[0].name, "Blue");
         assert!(!revs[0].can_revert);
-        let revs = ws.start_revision(id, Some("{\"type\":\"doc\"}".into())).unwrap();
+        let revs = ws
+            .start_revision(id, Some("{\"type\":\"doc\"}".into()))
+            .unwrap();
         assert_eq!(revs[1].name, "Pink");
         assert!(revs[1].can_revert);
-        assert_eq!(ws.revision_before(id).unwrap().as_deref(), Some("{\"type\":\"doc\"}"));
+        assert_eq!(
+            ws.revision_before(id).unwrap().as_deref(),
+            Some("{\"type\":\"doc\"}")
+        );
 
         // The editor marks the second scene's action as changed in pink.
         {

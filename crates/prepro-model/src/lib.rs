@@ -149,13 +149,38 @@ impl Tagger {
         self.ask(system, user, flagged.len(), choices)
     }
 
-    fn ask(
+    /// Reads the whole scene and quotes what departments must supply that
+    /// the other passes missed, as (quote, category). Quotes are 1 to 5 of
+    /// the scene's own words (the grammar allows nothing else); the caller
+    /// keeps only those that appear word for word. `known` lists phrases
+    /// already tagged or asked about, so the model skips them.
+    pub fn find(
+        &self,
+        scene: &str,
+        known: &[String],
+        choices: &[Choice],
+    ) -> Result<Vec<(String, String)>> {
+        let words = scene_words(scene);
+        if words.is_empty() || choices.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (system, user) = find_prompt(scene, known, choices);
+        let out = self.chat(
+            system,
+            user,
+            &find_grammar(&words, choices),
+            18 * MAX_FINDS + 8,
+        )?;
+        Ok(parse_finds(&out, choices))
+    }
+
+    fn chat(
         &self,
         system: String,
         user: String,
-        n: usize,
-        choices: &[Choice],
-    ) -> Result<Vec<Option<String>>> {
+        grammar: &str,
+        max_tokens: usize,
+    ) -> Result<String> {
         let template = self
             .model
             .chat_template(None)
@@ -169,7 +194,17 @@ impl Tagger {
             .model
             .apply_chat_template(&template, &chat, true)
             .map_err(|e| Error::Run(e.to_string()))?;
-        let out = self.generate(&text, &grammar(n, choices), 12 * n + 16)?;
+        self.generate(&text, grammar, max_tokens)
+    }
+
+    fn ask(
+        &self,
+        system: String,
+        user: String,
+        n: usize,
+        choices: &[Choice],
+    ) -> Result<Vec<Option<String>>> {
+        let out = self.chat(system, user, &grammar(n, choices), 12 * n + 16)?;
         Ok(parse(&out, n, choices))
     }
 
@@ -310,6 +345,91 @@ pub fn check_prompt(
     (system, user)
 }
 
+/// The most quotes one scene's read can add.
+pub const MAX_FINDS: usize = 12;
+/// The most distinct words a scene's grammar offers (long scenes are cut).
+const MAX_WORDS: usize = 1500;
+
+/// The distinct words of a scene, as written, for the find grammar.
+pub fn scene_words(scene: &str) -> Vec<String> {
+    let scene: String = scene.chars().take(MAX_SCENE_CHARS).collect();
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for w in scene.split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '’' || c == '-')) {
+        let w = w.trim_matches(|c: char| c == '\'' || c == '’' || c == '-');
+        if w.is_empty() || !seen.insert(w.to_owned()) {
+            continue;
+        }
+        out.push(w.to_owned());
+        if out.len() == MAX_WORDS {
+            break;
+        }
+    }
+    out
+}
+
+/// The instructions and the question for reading a whole scene.
+pub fn find_prompt(scene: &str, known: &[String], choices: &[Choice]) -> (String, String) {
+    let mut system = String::from(
+        "You help a film crew break down a script. Read the scene and list the things a \
+         department must supply, build, rent, or perform on the day: objects actors handle, \
+         costumes, effects, animals and vehicles, makeup, sounds, set dressing, and so on. \
+         Quote the exact words from the scene, 1 to 5 words, like `- trench coat => wardrobe`. \
+         Only list things the scene really shows. Skip figures of speech, feelings, body parts, \
+         places, times, and descriptions of how things look or move. Skip anything in the \
+         already-listed phrases. List nothing if nothing is missing. End with `end`.\nDepartments:\n",
+    );
+    for c in choices {
+        system.push_str(&format!("- {}: {}\n", c.id, c.hint));
+    }
+    let scene: String = scene.chars().take(MAX_SCENE_CHARS).collect();
+    let mut user = format!("Scene:\n{scene}\n\nAlready listed:\n");
+    if known.is_empty() {
+        user.push_str("(nothing yet)\n");
+    }
+    for k in known.iter().take(60) {
+        user.push_str(&format!("- {k}\n"));
+    }
+    (system, user)
+}
+
+/// A GBNF grammar for a scene's finds: up to `MAX_FINDS` lines of
+/// `- <quote> => <category>`, then `end`. Quotes can only use the scene's words.
+pub fn find_grammar(words: &[String], choices: &[Choice]) -> String {
+    let cats: Vec<String> = choices
+        .iter()
+        .map(|c| format!("\"{}\"", escape(&c.id)))
+        .collect();
+    let ws: Vec<String> = words.iter().map(|w| format!("\"{}\"", escape(w))).collect();
+    format!(
+        "root ::= item{{0,{MAX_FINDS}}} \"end\"\nitem ::= \"- \" quote \" => \" cat \"\\n\"\nquote ::= word (\" \" word){{0,4}}\nword ::= {}\ncat ::= {}\n",
+        ws.join(" | "),
+        cats.join(" | ")
+    )
+}
+
+/// Reads the find lines back, keeping known categories, each quote once.
+pub fn parse_finds(out: &str, choices: &[Choice]) -> Vec<(String, String)> {
+    let mut found: Vec<(String, String)> = Vec::new();
+    for line in out.lines() {
+        let Some(rest) = line.trim().strip_prefix("- ") else {
+            continue;
+        };
+        let Some((quote, cat)) = rest.rsplit_once(" => ") else {
+            continue;
+        };
+        let (quote, cat) = (quote.trim(), cat.trim());
+        if quote.is_empty() || !choices.iter().any(|c| c.id == cat) {
+            continue;
+        }
+        if found.iter().any(|(q, _)| q.eq_ignore_ascii_case(quote)) {
+            continue;
+        }
+        found.push((quote.to_owned(), cat.to_owned()));
+    }
+    found
+}
+
 /// A GBNF grammar allowing exactly `n` lines, `1: <category>` and so on.
 pub fn grammar(n: usize, choices: &[Choice]) -> String {
     let lines: Vec<String> = (1..=n).map(|i| format!("\"{i}: \" cat \"\\n\"")).collect();
@@ -412,6 +532,36 @@ mod tests {
         assert_eq!(sentence_with("A dog barks", "dog"), "A dog barks");
     }
 
+    #[test]
+    fn find_grammar_offers_only_the_scene_words() {
+        let words = scene_words("INT. BAR - NIGHT\nShe sets down the \"glock\". She's gone.");
+        assert_eq!(
+            words,
+            [
+                "INT", "BAR", "NIGHT", "She", "sets", "down", "the", "glock", "She's", "gone"
+            ]
+        );
+        let g = find_grammar(&words, &choices());
+        assert!(g.starts_with("root ::= item{0,12} \"end\"\n"));
+        assert!(g.contains("word ::= \"INT\" | \"BAR\""));
+        assert!(g.ends_with("cat ::= \"props\" | \"wardrobe\"\n"));
+    }
+
+    #[test]
+    fn finds_are_read_back_strictly() {
+        let got = parse_finds(
+            "- trench coat => wardrobe\n- glock => props\n- Glock => props\n- rain => weather\nend",
+            &choices(),
+        );
+        assert_eq!(
+            got,
+            [
+                ("trench coat".into(), "wardrobe".into()),
+                ("glock".into(), "props".into())
+            ]
+        );
+    }
+
     /// Runs the real model when PREPRO_MODEL points at the file.
     #[test]
     fn labels_with_the_real_model() {
@@ -470,5 +620,18 @@ mod tests {
         assert_eq!(got[0].as_deref(), Some("props"));
         assert_eq!(got[1].as_deref(), Some("vehicles_animals"));
         assert_eq!(got[2], None, "on fire is a figure of speech");
+
+        // Reading a whole scene finds what the other passes didn't ask about,
+        // quoting the scene's own words.
+        let scene = "INT. GARAGE - NIGHT\nMara wipes grease off a wrench and lights a road flare. Her leather jacket hangs on a hook.";
+        let got = t.find(scene, &["Mara".into()], &all).unwrap();
+        eprintln!("{got:?}");
+        assert!(!got.is_empty(), "finds something");
+        for (q, _) in &got {
+            assert!(
+                scene.contains(q.as_str()) || q.split(' ').all(|w| scene.contains(w)),
+                "{q} uses the scene's words"
+            );
+        }
     }
 }
