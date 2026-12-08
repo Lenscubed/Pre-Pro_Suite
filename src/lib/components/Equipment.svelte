@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { suggest } from "$lib/suggest";
   import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
   import Select from "./Select.svelte";
@@ -126,7 +127,7 @@
 
   <div class="card tools">
     <form class="add" onsubmit={add}>
-      <input class="field" bind:value={draft.department} placeholder="Department" aria-label="New item's department" list="departments" />
+      <input class="field" bind:value={draft.department} placeholder="Department" aria-label="New item's department" use:suggest={DEPARTMENTS} />
       <input class="field" bind:value={draft.name} placeholder="Item, e.g. Boom pole" aria-label="New item's name" />
       <input class="field qty" inputmode="numeric" bind:value={draft.quantity} oninput={(e) => (draft.quantity = clean("whole", e.currentTarget.value))} placeholder="Qty" aria-label="New item's quantity" />
       <button class="btn primary" type="submit" disabled={!draft.name?.trim()}>Add</button>
@@ -137,7 +138,6 @@
       <button class="btn" onclick={fill} title="Adds a row for every accepted element of this category that isn't on the list yet">Add from breakdown</button>
       {#if notice}<span class="small ok" role="status">{notice}</span>{/if}
     </div>
-    <datalist id="departments">{#each DEPARTMENTS as d}<option value={d}></option>{/each}</datalist>
   </div>
 
   {#if items.length === 0}

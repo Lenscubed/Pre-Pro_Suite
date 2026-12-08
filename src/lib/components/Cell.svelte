@@ -2,14 +2,15 @@
   // A table cell you can type in. Saves when you leave it or press Enter.
   import { allowed, clean, type NumberKind } from "$lib/numeric";
   import DatePicker from "./DatePicker.svelte";
+  import { suggest } from "$lib/suggest";
 
-  let { value, label, placeholder = "", width = "", list, type = "text", numeric, onsave }: {
+  let { value, label, placeholder = "", width = "", options = [], type = "text", numeric, onsave }: {
     value: string;
     label: string;
     placeholder?: string;
     width?: string;
-    /** Id of a <datalist> with suggestions. */
-    list?: string;
+    /** Suggestions shown under the field as you type. */
+    options?: readonly string[];
     type?: "text" | "date";
     /** Only takes numbers: whole numbers, or amounts of money. */
     numeric?: NumberKind;
@@ -45,8 +46,8 @@
   class="cell"
   {value}
   {placeholder}
-  {list}
   {type}
+  use:suggest={options}
   inputmode={numeric === "whole" ? "numeric" : numeric ? "decimal" : undefined}
   aria-label={label}
   aria-invalid={refused || undefined}

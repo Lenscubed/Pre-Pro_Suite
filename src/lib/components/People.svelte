@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { suggest } from "$lib/suggest";
   import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
@@ -144,10 +145,7 @@
       <form class="add" onsubmit={addCrew}>
         <input class="field" bind:value={draft.name} placeholder="Name" aria-label="New crew member's name" />
         <input class="field" bind:value={draft.role} placeholder="Role, e.g. Sound mixer" aria-label="New crew member's role" />
-        <input class="field" bind:value={draft.department} placeholder="Department, e.g. Sound" aria-label="New crew member's department" list="departments" />
-        <datalist id="departments">
-          {#each ["Production", "Direction", "Camera", "Grip and electric", "Sound", "Art", "Wardrobe", "Makeup and hair", "Locations", "Catering"] as d}<option value={d}></option>{/each}
-        </datalist>
+        <input class="field" bind:value={draft.department} placeholder="Department, e.g. Sound" aria-label="New crew member's department" use:suggest={["Production", "Direction", "Camera", "Grip and electric", "Sound", "Art", "Wardrobe", "Makeup and hair", "Locations", "Catering"]} />
         <button class="btn primary" type="submit" disabled={!draft.name?.trim()}>Add</button>
       </form>
       {#if crew.length === 0}

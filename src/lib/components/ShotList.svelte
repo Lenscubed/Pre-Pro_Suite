@@ -68,8 +68,6 @@
   </header>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-  <datalist id="shot-angles">{#each ANGLES as v}<option value={v}></option>{/each}</datalist>
-  <datalist id="shot-moves">{#each MOVES as v}<option value={v}></option>{/each}</datalist>
 
   {#if list.length === 0}
     <div class="card empty"><p>Import a script first; each scene gets its own shot list.</p></div>
@@ -109,8 +107,8 @@
                 <td class="c"><input type="checkbox" checked={x.done} aria-label="Shot {x.number} filmed" onchange={(e) => save(x, { done: (e.currentTarget as HTMLInputElement).checked })} /></td>
                 <td class="strong">{x.number}</td>
                 <td title={x.size ? fullSize(x.size) : ""}><Select class="size-pick" value={shortSize(x.size)} placeholder="Size" label="Size of shot {x.number}" options={sizeOptions(x.size)} onchange={(v) => save(x, { size: v })} /></td>
-                <td><Cell value={x.angle} placeholder="Angle" label="Angle of shot {x.number}" list="shot-angles" onsave={(v) => save(x, { angle: v })} /></td>
-                <td><Cell value={x.movement} placeholder="Movement" label="Movement of shot {x.number}" list="shot-moves" onsave={(v) => save(x, { movement: v })} /></td>
+                <td><Cell value={x.angle} placeholder="Angle" label="Angle of shot {x.number}" options={ANGLES} onsave={(v) => save(x, { angle: v })} /></td>
+                <td><Cell value={x.movement} placeholder="Movement" label="Movement of shot {x.number}" options={MOVES} onsave={(v) => save(x, { movement: v })} /></td>
                 <td><Cell value={x.lens} placeholder="e.g. 35mm" label="Lens of shot {x.number}" width="5.5rem" onsave={(v) => save(x, { lens: v })} /></td>
                 <td class="wide"><Cell value={x.description} placeholder="What we see" label="Description of shot {x.number}" onsave={(v) => save(x, { description: v })} />
                   {#if x.vfx}<div class="plate" title="What to film for the effects team: a clean background, green screen, tracking markers…"><span>VFX plate</span><Cell value={x.plate ?? ""} placeholder="e.g. clean plate, green screen" label="Plate note for shot {x.number}" onsave={(v) => save(x, { plate: v })} /></div>{/if}</td>

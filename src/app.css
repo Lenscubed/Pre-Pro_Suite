@@ -143,3 +143,13 @@ html.autoscrolling, html.autoscrolling * { cursor: var(--cur-move, all-scroll) !
 
 /* A toggle button that is on. */
 .btn[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+
+/* Suggestions under a text field (suggest.ts), styled like the app's menus. */
+.suggest-menu {
+  position: fixed; z-index: 200; margin: 0; padding: 0.3rem; list-style: none; overflow: auto;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lift, 0 8px 24px rgb(0 0 0 / 0.16)); max-width: min(26rem, calc(100vw - 1rem)); font-size: 0.88rem;
+}
+.suggest-menu.up { transform: translateY(-100%); }
+.suggest-menu li { padding: 0.35rem 0.6rem; border-radius: 6px; cursor: var(--cur-pointer, pointer); white-space: nowrap; }
+.suggest-menu li.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }

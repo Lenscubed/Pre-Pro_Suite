@@ -339,8 +339,9 @@
   .syn { display: block; font-size: 0.72rem; font-style: italic; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pages { text-align: right; font-variant-numeric: tabular-nums; }
   .est { width: 100%; min-width: 0; font: inherit; font-size: 0.78rem; padding: 0.1rem 0.3rem; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; text-align: right; }
-  .est:hover, .est:focus { border-color: var(--border); background: var(--surface); outline: none; }
-  .est::placeholder { color: var(--ink-3); opacity: 0.7; }
+  /* Strips keep dark text in both themes, so the field lightens rather than taking the theme surface. */
+  .est:hover, .est:focus { border-color: rgb(0 0 0 / 0.25); background: rgb(255 255 255 / 0.75); outline: none; }
+  .est::placeholder { color: #5b6470; }
   .move { position: relative; display: grid; place-items: center; width: 1.6rem; height: 1.4rem; border-radius: 4px; font-weight: 800; opacity: 0.55; }
   .move:hover, .move:focus-within { opacity: 1; background: rgb(0 0 0 / 0.08); }
   .move:focus-within { box-shadow: var(--focus); }

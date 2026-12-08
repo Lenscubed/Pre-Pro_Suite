@@ -1,13 +1,14 @@
 <script lang="ts">
   // The second name after a page name, small, with a hover that explains the
-  // film term: "Shooting Schedule  Stripboard", or the other way round with
-  // the "Use film terms" setting.
+  // film term: "Shooting Schedule  Stripboard". With "Use film terms" on,
+  // pages go by the film term alone.
   import { FILM_TERMS, otherName } from "$lib/words";
+  import { prefs } from "$lib/prefs.svelte";
   let { page }: { page: string } = $props();
   const t = $derived(FILM_TERMS[page]);
 </script>
 
-{#if t}<abbr class="term" title={t.explains}>{otherName(page)}</abbr>{/if}
+{#if t && !prefs.filmTerms}<abbr class="term" title={t.explains}>{otherName(page)}</abbr>{/if}
 
 <style>
   .term {
