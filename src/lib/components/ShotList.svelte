@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SaveStatus from "./SaveStatus.svelte";
   import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
@@ -62,6 +63,7 @@
     <PageInfo page="shot_list" />
     <span class="small muted">{total} shot{total === 1 ? "" : "s"} planned{total ? ` · ${done} filmed` : ""}</span>
     <label class="small"><input type="checkbox" bind:checked={onlyPlanned} /> Only scenes with shots</label>
+    <SaveStatus />
     <PdfButton sheet={{ table: "shots", name: "Shot list" }} name="Shot list" title="Save the shot list as a PDF for the camera team" write={(path, paper) => api.exportShotListPdf(path, paper)} />
   </header>
   {#if error}<p class="error" role="alert">{error}</p>{/if}

@@ -12,7 +12,8 @@
     /** A picture to keep drawing on (a data URL). */
     start?: string | null;
     /** Base64 PNG, without the data: prefix. */
-    onsave: (png: string) => Promise<void> | void;
+    /** `stay`: Ctrl+S saved it and the pad stays open. */
+    onsave: (png: string, stay?: boolean) => Promise<void> | void;
     onclose: () => void;
   } = $props();
 
@@ -155,16 +156,22 @@
     blank();
   }
 
-  async function save() {
+  async function save(stay = false) {
     busy = true;
     try {
-      await onsave(canvas!.toDataURL("image/png").split(",")[1]);
+      await onsave(canvas!.toDataURL("image/png").split(",")[1], stay);
+      if (stay) changed = false;
     } finally {
       busy = false;
     }
   }
 
   function keydown(e: KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      void save(true);
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       e.preventDefault();
       undo();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
   import PageInfo from "./PageInfo.svelte";
   import SectionIcon from "./SectionIcon.svelte";
@@ -68,6 +69,7 @@
     <SectionIcon page="department" />
     <h2>Department Lists</h2>
     <PageInfo page="departments" />
+    <SaveStatus />
     <PdfButton
       name={`${cat?.label ?? "Department"} list`}
       write={(path, paper) => api.exportDepartmentPdf(selected, path, paper)}

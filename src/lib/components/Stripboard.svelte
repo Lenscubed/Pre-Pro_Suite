@@ -1,4 +1,7 @@
 <script lang="ts">
+  import SaveStatus from "./SaveStatus.svelte";
+  import FilmTerm from "./FilmTerm.svelte";
+  import { pageName, PAGES_HELP } from "$lib/words";
   import BackButton from "./BackButton.svelte";
   import Select from "./Select.svelte";
   import DatePicker from "./DatePicker.svelte";
@@ -164,7 +167,7 @@
     <span class="ie">{s.int_ext ?? ""}</span>
     <span class="set">{s.set}{#if s.time}<span class="time">&nbsp;·&nbsp;{s.time}</span>{/if}{#if s.synopsis}<span class="syn" title={s.synopsis}>{s.synopsis}</span>{/if}</span>
     <span class="cast" title={castTitle(s)}>{#each s.cast as name, i}{i ? ", " : ""}{#if s.cast_ids[i] != null}<b class="id">{s.cast_ids[i]}</b>{/if}{name}{/each}</span>
-    <span class="pages">{formatPages(s.eighths)}</span>
+    <span class="pages" title={PAGES_HELP}>{formatPages(s.eighths)}</span>
     <input
       class="est"
       value={s.minutes ? formatDuration(s.minutes) : ""}
@@ -189,12 +192,13 @@
   <header class="bar">
     <BackButton {onback} />
     <SectionIcon page="stripboard" />
-    <h2>Stripboard</h2>
+    <h2>{pageName("stripboard")}<FilmTerm page="stripboard" /></h2>
     <PageInfo page="stripboard" />
-    <span class="small muted">{formatPages(scheduledEighths)} of {formatPages(totalEighths)} pages scheduled</span>
+    <span class="small muted" title={PAGES_HELP}>{formatPages(scheduledEighths)} of {formatPages(totalEighths)} pages scheduled</span>
     <Checks version={board} />
     <button class="btn" onclick={() => run(api.addShootDay())}>+ Shoot day</button>
     <ScheduleVersions version={board} onboard={(b) => (board = b)} />
+    <SaveStatus />
     <PdfButton sheet={{ table: "schedule", name: "Schedule" }} name="Shooting schedule" title="Save the schedule as a PDF, one line per scene" write={(path, paper) => api.exportSchedulePdf(path, paper)} />
   </header>
 

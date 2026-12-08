@@ -7,10 +7,23 @@
   import { dayLabel, shortDate } from "$lib/strips";
   import type { BoardDay } from "$lib/types";
   import Modal from "./Modal.svelte";
+  import { onMount } from "svelte";
   import Select from "./Select.svelte";
 
-  let { label = false }: { label?: boolean } = $props();
+  let { label = false, bare = false, ondone }: {
+    label?: boolean;
+    /** No button: opens right away (from a page's Print menu), calls ondone when closed. */
+    bare?: boolean;
+    ondone?: () => void;
+  } = $props();
   let open = $state(false);
+  function close() {
+    open = false;
+    ondone?.();
+  }
+  onMount(() => {
+    if (bare) void show();
+  });
   let days = $state<BoardDay[]>([]);
   let pick = $state("");
   let combined = $state(false);
@@ -45,12 +58,14 @@
   }
 </script>
 
-<button class="btn" class:icon-only={!label} onclick={show} aria-label={label ? undefined : "Save a package"} title="Save a package: every PDF in one zip or one combined PDF">
-  <Package size={label ? 16 : 17} aria-hidden="true" />{#if label} Package{/if}
+{#if !bare}
+<button class="btn" class:icon-only={!label} onclick={show} aria-label={label ? undefined : "Print everything"} title="Every paper at once: one zip of PDFs or one combined PDF">
+  <Package size={label ? 16 : 17} aria-hidden="true" />{#if label} Print everything{/if}
 </button>
+{/if}
 
 {#if open}
-  <Modal title="Save a Package" icon={Package} onclose={() => (open = false)}>
+  <Modal title="Print Everything" icon={Package} onclose={close}>
     <p class="small muted">Every PDF together, ready to send or print.</p>
     <Select label="What to include" value={pick} onchange={(v) => (pick = v)}
       options={[{ value: "", label: "The whole production" }, ...days.map((d) => ({ value: d.id, label: `${dayLabel(d)}${shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}` }))]} />

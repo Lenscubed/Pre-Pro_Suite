@@ -1,4 +1,7 @@
 <script lang="ts">
+  import SaveStatus from "./SaveStatus.svelte";
+  import FilmTerm from "./FilmTerm.svelte";
+  import { pageName } from "$lib/words";
   import { tidyName } from "$lib/tidyName";
   import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
@@ -72,7 +75,7 @@
   <header class="bar no-print">
     <BackButton {onback} label={backTo} />
     <SectionIcon page="breakdown" />
-    <h2>Breakdown Sheets · {doc.title}</h2>
+    <h2>{pageName("breakdown")} · {doc.title}<FilmTerm page="breakdown" /></h2>
     <PageInfo page="breakdown" />
     <label class="small muted"><input type="checkbox" bind:checked={showSuggested} /> Include unreviewed suggestions</label>
     <button class="btn" disabled={index <= 0} onclick={() => index--}>← Prev</button>
@@ -80,6 +83,7 @@
     <button class="btn" disabled={index >= scenes.length - 1} onclick={() => index++}>Next →</button>
     {#if scene}<LinkedButton sid={scene.sid} small={false} />{/if}
     {#if scene}<CommentButton small={false} target="scene:{scene.sid}" title="Scene {scene.number}: {scene.set}" />{/if}
+    <SaveStatus />
     <PdfButton
       sheet={{ table: "breakdown", name: "Breakdown" }}
       name={`${doc.title} - Breakdown sheets`}

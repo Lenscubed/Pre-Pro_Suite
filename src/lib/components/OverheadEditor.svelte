@@ -48,7 +48,7 @@
     mine?: string[] | null;
     /** Adds a row to the equipment list and returns its id. */
     onaddequipment: (department: string, name: string) => Promise<string | null>;
-    onsave: (patch: OverheadPatch) => Promise<void> | void;
+    onsave: (patch: OverheadPatch, stay?: boolean) => Promise<void> | void;
     onclose: () => void;
   } = $props();
 
@@ -61,7 +61,7 @@
   let shot = $state<string>(untrack(() => firstShot ?? ""));
   // Closing saves. What was there when it opened is kept, so "Discard
   // changes" can be offered, and each change can be undone.
-  const opened = untrack(() => JSON.stringify([title, shot, $state.snapshot(plan)]));
+  let opened = $state(untrack(() => JSON.stringify([title, shot, $state.snapshot(plan)])));
   const dirty = $derived(!readOnly && JSON.stringify([title, shot, $state.snapshot(plan)]) !== opened);
   let asking = $state(false);
   function tryClose() {
@@ -231,6 +231,11 @@
 
   function onkey(e: KeyboardEvent) {
     const el = e.target as HTMLElement;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      if (!readOnly) void save(true);
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !readOnly && !el.closest("input, textarea")) {
       e.preventDefault();
       history.undo();
@@ -258,12 +263,13 @@
     if (id) g.equipment = id;
   }
 
-  async function save() {
+  async function save(stay = false) {
     saving = true;
     error = "";
     try {
       const snapshot = $state.snapshot(plan) as Plan;
-      await onsave({ title: title.trim(), shot, plan: JSON.stringify(snapshot), picture: planSvg(snapshot) });
+      await onsave({ title: title.trim(), shot, plan: JSON.stringify(snapshot), picture: planSvg(snapshot) }, stay);
+      if (stay) opened = JSON.stringify([title, shot, snapshot]);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {

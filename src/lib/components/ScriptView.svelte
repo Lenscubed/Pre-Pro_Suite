@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { PAGES_HELP } from "$lib/words";
   import { tidyName } from "$lib/tidyName";
   import ScenePane from "./ScenePane.svelte";
   import LinkedButton from "./LinkedButton.svelte";
@@ -679,7 +680,7 @@
             <button class:active={i === sceneIndex} onclick={() => goToScene(i)}>
               <span class="num">{s.number}{#if revisionsOn && s.revised.length}{@const r = revisions.find((x) => x.id === s.revised.at(-1))}{#if r}<span class="star" style:color={r.color} title="Changed in the {r.name} revision">*</span>{/if}{/if}</span>
               <span class="head">{s.set || s.heading}</span>
-              <span class="meta">{s.int_ext ?? ""} {s.time ?? ""} · {Math.floor(s.eighths / 8) ? `${Math.floor(s.eighths / 8)} ` : ""}{s.eighths % 8 ? `${s.eighths % 8}/8` : ""}</span>
+              <span class="meta" title={PAGES_HELP}>{s.int_ext ?? ""} {s.time ?? ""} · {Math.floor(s.eighths / 8) ? `${Math.floor(s.eighths / 8)} ` : ""}{s.eighths % 8 ? `${s.eighths % 8}/8` : ""}</span>
               {#if s.tags.length}
                 {@const r = reviewed(s)}
                 <ProgressRing done={r.done} total={r.total} label="Scene {s.number}: {r.done} of {r.total} tags reviewed" />

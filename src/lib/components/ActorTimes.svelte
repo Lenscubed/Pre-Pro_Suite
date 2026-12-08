@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
   import Select from "./Select.svelte";
   import SectionIcon from "./SectionIcon.svelte";
@@ -85,7 +86,8 @@
       <Select class="day-pick" bind:value={dayId} label="Shoot day" options={days.map((d) => ({ value: d.id, label: `${dayLabel(d)}${shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}` }))} />
     {/if}
     {#if sheet}
-      <PdfButton date={sheet.date} name={`Actor time sheet - ${label(sheet)}`} title="Save this day's time sheet as a PDF, with a column for each actor to sign"
+      <SaveStatus />
+    <PdfButton date={sheet.date} name={`Actor time sheet - ${label(sheet)}`} title="Save this day's time sheet as a PDF, with a column for each actor to sign"
         write={(path, paper) => api.exportExhibitGPdf(sheet!.day, path, paper)} />
     {/if}
   </header>

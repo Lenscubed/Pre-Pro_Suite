@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
   import Select from "./Select.svelte";
   import SectionIcon from "./SectionIcon.svelte";
@@ -90,7 +91,8 @@
       <Select class="day-pick" bind:value={dayId} label="Shoot day" options={days.map((d) => ({ value: d.id, label: `${dayLabel(d)}${shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}` }))} />
     {/if}
     {#if report}
-      <PdfButton date={report.date} name={`Production report - ${label(report)}`} title="Save this day's production report as a PDF"
+      <SaveStatus />
+    <PdfButton date={report.date} name={`Production report - ${label(report)}`} title="Save this day's production report as a PDF"
         write={(path, paper) => api.exportDailyReportPdf(report!.day, path, paper)} />
     {/if}
   </header>

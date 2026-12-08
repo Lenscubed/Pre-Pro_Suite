@@ -13,12 +13,14 @@
   let { card, onopen, children, place }: { card: PaperworkCard; onopen?: () => void; children?: Snippet; place?: string } = $props();
   const Icon = $derived(ICONS[card.key] ?? FileText);
   const here = $derived(place ? presence.people.filter((p) => p.place === place && p.name !== presence.me) : []);
+  import FilmTerm from "./FilmTerm.svelte";
+  import { pageName } from "$lib/words";
 </script>
 
 <article class="card paper" style:--accent={card.accent} style:--tint={withAlpha(card.accent, 0.12)}>
   <div class="blob" aria-hidden="true"><Icon size={20} /></div>
   <div class="head">
-    <h3>{card.title}</h3>
+    <h3>{pageName(card.key)}<FilmTerm page={card.key} /></h3>
     {#if PAGE_INFO[card.key]}<PageInfo page={card.key} />{/if}
   </div>
   {#if here.length}

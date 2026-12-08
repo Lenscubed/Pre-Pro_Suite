@@ -48,6 +48,8 @@ class Prefs {
   zoom = $state<number>(load("prepro.zoom", 1));
   /** The mouse pointer: drawn in the page's color, or the system's own. */
   pointer = $state<PointerStyle>(load("prepro.pointer", "rounded"));
+  /** Page names as film crews say them (Stripboard), with the plain name beside. */
+  filmTerms = $state<boolean>(load("prepro.filmTerms", false));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
@@ -62,6 +64,7 @@ class Prefs {
     localStorage.setItem("prepro.zoom", JSON.stringify(this.zoom));
     localStorage.setItem("prepro.scriptSide", JSON.stringify(this.scriptSide));
     localStorage.setItem("prepro.pointer", JSON.stringify(this.pointer));
+    localStorage.setItem("prepro.filmTerms", JSON.stringify(this.filmTerms));
   }
 
   /** Steps the size up (1) or down (-1), or back to 100% (0). */

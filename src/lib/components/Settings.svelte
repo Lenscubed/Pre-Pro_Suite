@@ -3,7 +3,7 @@
   // paperwork, advanced tools, and versions, then this computer's display.
   // Each row opens its own pop-up on top; closing that comes back here.
   import {
-    Accessibility, Building2, ChevronRight, Clapperboard, EyeOff, History, Moon, Palette, Settings as Gear, SlidersHorizontal, Sun,
+    Accessibility, BookOpen, Building2, ChevronRight, Clapperboard, EyeOff, History, Moon, Palette, Printer, Settings as Gear, SlidersHorizontal, Sun,
   } from "@lucide/svelte";
   import type { ProjectSummary } from "$lib/types";
   import { PRODUCTION_TYPES } from "$lib/productionTypes";
@@ -60,6 +60,23 @@
     </li>
     <li>
       <div class="row static">
+        <Printer size={18} aria-hidden="true" />
+        <span class="title">Paper size</span>
+        <div class="seg" role="radiogroup" aria-label="Paper size">
+          <button role="radio" aria-checked={prefs.paper === "us-letter"} class:on={prefs.paper === "us-letter"} onclick={() => { prefs.paper = "us-letter"; prefs.apply(); }}>US Letter</button>
+          <button role="radio" aria-checked={prefs.paper === "a4"} class:on={prefs.paper === "a4"} onclick={() => { prefs.paper = "a4"; prefs.apply(); }}>A4</button>
+        </div>
+      </div>
+    </li>
+    <li>
+      <label class="row static">
+        <BookOpen size={18} aria-hidden="true" />
+        <span class="title">Use film terms <span class="small muted">Stripboard, Breakdown Sheets, and so on, first</span></span>
+        <input type="checkbox" class="switch" bind:checked={prefs.filmTerms} onchange={() => prefs.apply()} />
+      </label>
+    </li>
+    <li>
+      <div class="row static">
         {#if prefs.theme === "dark"}<Moon size={18} aria-hidden="true" />{:else}<Sun size={18} aria-hidden="true" />{/if}
         <span class="title">Theme</span>
         <div class="seg" role="radiogroup" aria-label="Theme">
@@ -83,7 +100,7 @@
   .row.static { cursor: default; }
   button.row:hover, button.row:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); outline: none; }
   .row :global(svg:first-child) { color: var(--muted); flex: none; }
-  .title { flex: 1; }
+  .title { flex: 1; display: grid; }
   .value { white-space: nowrap; }
   .seg { display: flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; }
   .seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.85rem; padding: 0.2rem 0.75rem; border-radius: 999px; cursor: pointer; }

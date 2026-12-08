@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SaveStatus from "./SaveStatus.svelte";
   import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
@@ -45,9 +46,10 @@
   // three.js is big, so it loads the first time someone opens the stage.
   const Blocking = $derived(blocking ? import("./Blocking.svelte").then((m) => m.default) : null);
 
-  async function saveBlocking(png: string, stage: string, fill: { lens: string; size: string; angle: string } | null) {
+  async function saveBlocking(png: string, stage: string, fill: { lens: string; size: string; angle: string } | null, stay = false) {
     if (!blocking) return;
-    const { shot, frame } = blocking;
+    const b = blocking;
+    const { shot, frame } = b;
     try {
       let id = frame?.id;
       if (frame) await api.replaceFrame(frame.id, png, false);
@@ -62,7 +64,8 @@
         const patch = { lens: fill.lens, angle: fill.angle, ...(fill.size ? { size: fill.size } : {}) };
         list = await api.updateShot(shot.id, patch);
       }
-      if (!error) blocking = null;
+      if (stay) b.frame = frames.find((f) => f.id === id) ?? b.frame;
+      else if (!error) blocking = null;
     } catch (e) {
       error = errorText(e);
     }
@@ -124,12 +127,18 @@
     if (input) input.value = "";
   }
 
-  async function saveDrawing(png: string) {
+  /** `stay`: Ctrl+S, saved with the drawing still open. */
+  async function saveDrawing(png: string, stay = false) {
     if (!drawing) return;
-    const { shot, frame } = drawing;
+    const d = drawing;
+    const { shot, frame } = d;
     if (frame) await run(api.replaceFrame(frame.id, png, true), shot.id);
-    else await run(api.addFrame(shot.id, png, true), shot.id);
-    if (!error) drawing = null;
+    else {
+      const before = new Set(framesOf(shot.id).map((f) => f.id));
+      await run(api.addFrame(shot.id, png, true), shot.id);
+      if (stay) d.frame = framesOf(shot.id).find((f) => !before.has(f.id));
+    }
+    if (!stay && !error) drawing = null;
   }
 
   function shotLabel(s: Shot) {
@@ -147,6 +156,7 @@
     <PageInfo page="storyboards" />
     <span class="small muted">{count} frame{count === 1 ? "" : "s"}</span>
     <button class="btn" onclick={onshotlist}><Clapperboard size={16} aria-hidden="true" /> Shot List</button>
+    <SaveStatus />
     <PdfButton name="Storyboards" title="Save the storyboards as a PDF, three frames across" write={(path, paper) => api.exportStoryboardPdf(path, paper)} />
   </header>
   {#if error}<p class="error" role="alert">{error}</p>{/if}

@@ -6,6 +6,8 @@
   import DailyReports from "$lib/components/DailyReports.svelte";
   import ActorTimes from "$lib/components/ActorTimes.svelte";
   import Overheads from "$lib/components/Overheads.svelte";
+  import { pageName } from "$lib/words";
+  import { confirmSaved } from "$lib/saveStatus.svelte";
   import Equipment from "$lib/components/Equipment.svelte";
   import ShotList from "$lib/components/ShotList.svelte";
   import Storyboards from "$lib/components/Storyboards.svelte";
@@ -56,12 +58,6 @@
   let active = $state(0);
   const nav = $derived(panes[active]?.nav ?? null);
   const split = $derived(panes.length > 1);
-  const TITLES: Record<string, string> = {
-    script: "Script", breakdown: "Breakdown", department: "Department Lists", stripboard: "Stripboard",
-    people: "Cast, Crew, and Locations", call_sheets: "Call Sheets", shot_list: "Shot List",
-    storyboards: "Storyboards", equipment: "Equipment", day_out_of_days: "Day Out of Days",
-    daily_report: "Production Reports", exhibit_g: "Actor Time Sheets", overheads: "Overheads",
-  };
   // Ctrl (Cmd on a Mac) held on the last click or key opens a page in the other pane.
   let besideAt = 0;
   function noteModifier(e: MouseEvent | KeyboardEvent) {
@@ -101,17 +97,23 @@
   }
   const backLabel = (i: number) => {
     const prev = panes[i]?.trail.at(-1);
-    return prev ? TITLES[prev.kind] : "Home";
+    return prev ? pageName(prev.kind) : "Home";
   };
   $effect(() => {
     back.label = backLabel(active);
   });
-  const tabTitle = (n: Nav | null) => (!n ? "Home" : n.kind === "script" || n.kind === "breakdown" ? `${TITLES[n.kind]} · ${n.doc.title}` : TITLES[n.kind]);
+  const tabTitle = (n: Nav | null) => (!n ? "Home" : n.kind === "script" || n.kind === "breakdown" ? `${pageName(n.kind)} · ${n.doc.title}` : pageName(n.kind));
   let waiting = false;
 
   // Ctrl+K (Cmd+K on a Mac) opens the quick jump from any page.
   // Ctrl+\ opens a second pane (Home) or closes the other one.
   function onkey(e: KeyboardEvent) {
+    // Ctrl+S: editors save themselves (and stop the event); anywhere else
+    // everything is already saved, so just say so.
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      setTimeout(() => confirmSaved());
+    }
     if (summary && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
       e.preventDefault();
       jump.open = !jump.open;

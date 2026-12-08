@@ -1,4 +1,7 @@
 <script lang="ts">
+  import SaveStatus from "./SaveStatus.svelte";
+  import FilmTerm from "./FilmTerm.svelte";
+  import { pageName } from "$lib/words";
   import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import PageInfo from "./PageInfo.svelte";
@@ -112,12 +115,13 @@
     }
   }
 
-  async function save(patch: OverheadPatch) {
+  /** `stay`: Ctrl+S, saved with the editor still open. */
+  async function save(patch: OverheadPatch, stay = false) {
     if (!editing) return;
     const e = editing;
-    if (e.overhead) await api.updateOverhead(e.overhead.id, patch);
-    else await api.addOverhead(e.sid, { ...patch, frame: e.frame ?? "" });
-    editing = null;
+    const saved = e.overhead ? await api.updateOverhead(e.overhead.id, patch) : await api.addOverhead(e.sid, { ...patch, frame: e.frame ?? "" });
+    if (stay) e.overhead = saved;
+    else editing = null;
     // Moving the set or camera here redraws the linked storyboard frame.
     const f = e.frame ? framesById.get(e.frame) : undefined;
     if (f?.stage && patch.plan) {
@@ -165,11 +169,12 @@
   <header class="bar">
     <BackButton {onback} />
     <SectionIcon page="overheads" />
-    <h2>Overheads</h2>
+    <h2>{pageName("overheads")}<FilmTerm page="overheads" /></h2>
     <PageInfo page="overheads" />
     <span class="small muted">{overheads.length} plan{overheads.length === 1 ? "" : "s"}</span>
     <button class="btn" onclick={onstoryboards}><Box size={16} aria-hidden="true" /> Storyboards</button>
     <button class="btn" onclick={onequipment}><Wrench size={16} aria-hidden="true" /> Equipment</button>
+    <SaveStatus />
     <PdfButton name="Overheads" title="Save the overheads as a PDF, one plan per page with its key" write={(path, paper) => api.exportOverheadsPdf(path, paper)} />
   </header>
   {#if error}<p class="error" role="alert">{error}</p>{/if}

@@ -27,7 +27,7 @@
     /** Names from the scene, offered as quick "add" buttons. */
     cast?: string[];
     /** Base64 PNG, the stage as JSON, and whether to fill in the shot's lens, size, and angle. */
-    onsave: (png: string, stage: string, fill: { lens: string; size: string; angle: string } | null) => Promise<void> | void;
+    onsave: (png: string, stage: string, fill: { lens: string; size: string; angle: string } | null, stay?: boolean) => Promise<void> | void;
     onclose: () => void;
   } = $props();
 
@@ -329,6 +329,11 @@
 
   function onkey(e: KeyboardEvent) {
     const el = e.target as HTMLElement;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      if (!glError) void save(true);
+      return;
+    }
     if (el.closest("input, textarea, [role=listbox]")) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       e.preventDefault();
@@ -349,7 +354,7 @@
     e.preventDefault();
   }
 
-  async function save() {
+  async function save(stay = false) {
     if (!view) return;
     saving = true;
     try {
@@ -357,7 +362,8 @@
       view.update(snapshot);
       const png = view.picture(snapshot);
       draw();
-      await onsave(png, JSON.stringify(snapshot), fill ? measured : null);
+      await onsave(png, JSON.stringify(snapshot), fill ? measured : null, stay);
+      if (stay) opened = JSON.stringify(snapshot);
     } finally {
       saving = false;
     }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import ImportButton from "./ImportButton.svelte";
@@ -97,7 +98,8 @@
       <SheetButton table={current} name={tabs.find((t) => t.id === current)?.label ?? "List"} />
     {/if}
     {#if current !== "locations"}
-      <PdfButton sheet={{ table: current, name: tabs.find((t) => t.id === current)?.label ?? "List" }} name="Contact sheet" what="contact sheet" title="Everyone's phone and email on one sheet, crew by department, then cast"
+      <SaveStatus />
+    <PdfButton sheet={{ table: current, name: tabs.find((t) => t.id === current)?.label ?? "List" }} name="Contact sheet" what="contact sheet" title="Everyone's phone and email on one sheet, crew by department, then cast"
         write={(path, paper) => api.exportContactsPdf(path, paper)} />
     {/if}
     {#if packets && current === "locations"}

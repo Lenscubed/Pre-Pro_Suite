@@ -25,7 +25,7 @@ describe("quick jump", () => {
 
   it("hides advanced pages that are off", () => {
     expect(items.some((i) => i.label === "Day out of days")).toBe(false);
-    expect(items.some((i) => i.label === "Stripboard")).toBe(true);
+    expect(items.some((i) => i.label === "Shooting Schedule")).toBe(true);
   });
 
   it("finds scenes by heading and opens them at that scene", () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
   import Select from "./Select.svelte";
   import { clean } from "$lib/numeric";
@@ -117,6 +118,7 @@
     <h2>Equipment</h2>
     <PageInfo title="About the Equipment List"><p>Everything each department brings or rents. Pickup and return are rental dates.</p>{#if costs}<p>Totals are rate × quantity × days needed: pickup to return, or every shoot day if those are empty.</p>{/if}</PageInfo>
     <ImportButton kind="equipment" name="Equipment" ondone={() => run(api.equipment())} />
+    <SaveStatus />
     <PdfButton sheet={{ table: "equipment", name: "Equipment" }} name="Equipment list" title="Save the equipment list as a PDF" write={(path, paper) => api.exportEquipmentPdf(path, paper)} />
   </header>
   {#if costs && items.length}<p class="grand"><span>Equipment total</span> <strong>{formatMoney(sum(items))}</strong></p>{/if}

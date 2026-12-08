@@ -1,3 +1,4 @@
+import { tracked } from "./saveStatus.svelte";
 // The one place the UI talks to the Rust core. In a plain browser it falls
 // back to the in-memory mock so the UI can be developed and tested anywhere.
 
@@ -85,6 +86,10 @@ import type {
 export const inDesktopApp = isTauri();
 
 async function call<T>(cmd: keyof typeof mock, args: Record<string, unknown> = {}): Promise<T> {
+  return tracked(cmd, () => send<T>(cmd, args));
+}
+
+async function send<T>(cmd: keyof typeof mock, args: Record<string, unknown>): Promise<T> {
   if (inDesktopApp) return invoke<T>(cmd, args);
   // Mirror the desktop app: errors arrive as rejected promises with a message.
   try {

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import SaveStatus from "./SaveStatus.svelte";
+  import FilmTerm from "./FilmTerm.svelte";
+  import { pageName } from "$lib/words";
   import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import PageInfo from "./PageInfo.svelte";
@@ -67,8 +70,9 @@
   <header class="bar">
     <BackButton {onback} />
     <SectionIcon page="day_out_of_days" />
-    <h2>Day Out of Days</h2>
+    <h2>{pageName("day_out_of_days")}<FilmTerm page="day_out_of_days" /></h2>
     <PageInfo page="day_out_of_days" />
+    <SaveStatus />
     <PdfButton name="Day out of days" title="Save the day out of days as a PDF" write={(path, paper) => api.exportDoodPdf(path, paper)} />
   </header>
 

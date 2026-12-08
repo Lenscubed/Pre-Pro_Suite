@@ -1,4 +1,5 @@
 import type { ProTools } from "./types";
+import { PAGE_NAMES } from "./words";
 
 // The paperwork Production Home shows, with plain-English explanations for
 // first-time crews. `phase` is the roadmap phase that brings the editor.
@@ -28,15 +29,15 @@ export const STAGES: { key: StageKey; title: string; explains: string }[] = [
 
 export const PAPERWORK: PaperworkCard[] = [
   { key: "script", title: "Script", explains: "Your screenplay. Import it and the app finds the props, cast, and more for you to review.", accent: "#0090ff", phase: 1, ready: true, stage: "script" },
-  { key: "breakdown", title: "Breakdown Sheets", explains: "One page per scene listing everything it needs, color-coded by department.", accent: "#e5484d", phase: 1, ready: true, stage: "script" },
+  { key: "breakdown", title: PAGE_NAMES.breakdown, explains: "One page per scene listing everything it needs, color-coded by department.", accent: "#e5484d", phase: 1, ready: true, stage: "script" },
   { key: "departments", title: "Department Lists", explains: "Props, wardrobe, makeup, and more, each as its own list that updates from the script.", accent: "#8e4ec6", phase: 1, ready: true, stage: "script" },
   { key: "people", title: "Cast, Crew, and Locations", explains: "Actors, crew contacts, and the real places you film, for call sheets.", accent: "#ffc53d", phase: 2, ready: true, stage: "plan" },
   { key: "shot_list", title: "Shot List", explains: "Every planned shot per scene: size, angle, movement, and lens.", accent: "#12a594", phase: 2, ready: true, stage: "plan" },
   { key: "storyboards", title: "Storyboards", explains: "Drawings or photos for each shot, linked to the shot list.", accent: "#e93d82", phase: 4, ready: true, stage: "plan" },
-  { key: "overheads", title: "Overheads", explains: "Top-down plans of each setup: where the camera, lights, grip gear, and sound go.", accent: "#c2780a", phase: 6, ready: true, stage: "plan" },
+  { key: "overheads", title: PAGE_NAMES.overheads, explains: "Top-down plans of each setup: where the camera, lights, grip gear, and sound go.", accent: "#c2780a", phase: 6, ready: true, stage: "plan" },
   { key: "equipment", title: "Equipment", explains: "Gear each department needs, with quantities, vendors, and rental dates.", accent: "#3e63dd", phase: 2, ready: true, stage: "plan" },
-  { key: "stripboard", title: "Stripboard", explains: "Drag colored scene strips into shoot days to build the shooting schedule.", accent: "#f76b15", phase: 2, ready: true, stage: "plan" },
-  { key: "day_out_of_days", title: "Day Out of Days", explains: "Which shoot days each actor works, travels, or is on hold. Fills in from the stripboard.", accent: "#d6409f", phase: 4, ready: true, pro: "day_out_of_days", stage: "plan" },
+  { key: "stripboard", title: PAGE_NAMES.stripboard, explains: "Drag colored scene strips into shoot days to build the shooting schedule.", accent: "#f76b15", phase: 2, ready: true, stage: "plan" },
+  { key: "day_out_of_days", title: PAGE_NAMES.day_out_of_days, explains: "Which shoot days each actor works, travels, or is on hold. Fills in from the shooting schedule.", accent: "#d6409f", phase: 4, ready: true, pro: "day_out_of_days", stage: "plan" },
   { key: "call_sheets", title: "Call Sheets", explains: "Tells everyone where to be and when, one for each shoot day.", accent: "#46a758", phase: 2, ready: true, stage: "shoot" },
   { key: "exhibit_g", title: "Actor Time Sheets", explains: "Each actor's real times on a shoot day, meal breaks, and meal penalties, for union shoots.", accent: "#8e4ec6", phase: 6, ready: true, pro: "union_paperwork", stage: "shoot" },
   { key: "daily_report", title: "Production Reports", explains: "The end-of-day record of each shoot day: what got shot, actual times, delays, and notes.", accent: "#12a594", phase: 5, ready: true, pro: "daily_report", stage: "shoot" },
@@ -79,14 +80,14 @@ export function nextSteps(elementTotal: number, scripts: number, shootDays = 0, 
     {
       title: "Schedule your shoot",
       detail: shootDays
-        ? `${shootDays} shoot day${shootDays === 1 ? "" : "s"} planned. Keep dragging scenes onto days on the Stripboard.`
-        : "Open the Stripboard, add shoot days, and drag scenes onto them.",
+        ? `${shootDays} shoot day${shootDays === 1 ? "" : "s"} planned. Keep dragging scenes onto days on the Shooting Schedule.`
+        : "Open the Shooting Schedule, add shoot days, and drag scenes onto them.",
       done: shootDays > 0,
     },
     {
       title: "Send call sheets",
       detail: !shootDays
-        ? "Each shoot day gets a call sheet once it's on the Stripboard."
+        ? "Each shoot day gets a call sheet once it's on the Shooting Schedule."
         : sentDays >= shootDays
           ? "Every shoot day's call sheet is sent. Send again after changes."
           : `${sentDays} of ${shootDays} sent. Add call times on Call Sheets, then press Send out.`,
