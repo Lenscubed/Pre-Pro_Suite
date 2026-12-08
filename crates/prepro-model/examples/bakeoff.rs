@@ -311,6 +311,9 @@ fn main() {
         "# {name}: loaded in {load_secs:.1} s (find step: {})",
         if native { "native JSON" } else { "app prompt" }
     );
+    if tagger.is_some() {
+        eprintln!("Devices: {:?}", prepro_model::devices().unwrap_or_default());
+    }
 
     let mut scripts: Vec<_> = std::fs::read_dir(set)
         .unwrap()

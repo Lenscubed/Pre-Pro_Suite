@@ -20,29 +20,15 @@ jobs:
             repo: unsloth/granite-4.1-3b-GGUF
             file: granite-4.1-3b-Q4_K_M.gguf
             find: app
-            rustflags: ""
-          - name: granite-4.1-3b-avx2
-            repo: unsloth/granite-4.1-3b-GGUF
-            file: granite-4.1-3b-Q4_K_M.gguf
-            find: app
-            rustflags: "-C target-cpu=x86-64-v3"
-          - name: qwen3.5-4b
-            repo: unsloth/Qwen3.5-4B-GGUF
-            file: ""
-            find: app
-            rustflags: ""
     env:
       CARGO_INCREMENTAL: "0"
-      RUSTFLAGS: ${{ matrix.rustflags }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with:
-          key: bakeoff-${{ matrix.rustflags != '' }}
       - name: Build the runner
         run: |
-          grep -m1 -o 'avx2\|avx512[a-z]*' /proc/cpuinfo | sort -u | head -3 || true
+          sudo apt-get update && sudo apt-get install -y libvulkan-dev glslc spirv-headers
           cargo build --release -p prepro-model --example bakeoff
       - name: Find and download the model
         run: |

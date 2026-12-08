@@ -14,5 +14,18 @@ fn main() {
             println!("cargo:rustc-link-lib=static=clang_rt.osx");
         }
     }
+    // On Linux, llama.cpp's shared libraries sit in a folder the program
+    // finds relative to itself: next to it in a build, and in the
+    // installer's resource folder (/usr/lib/Pre-Pro Suite/llama-libs) once
+    // installed, also inside an AppImage or Flatpak. RPATH (not RUNPATH) so
+    // the libraries find each other there too.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+        println!(
+            "cargo:rustc-link-arg=-Wl,--disable-new-dtags,-rpath,$ORIGIN/llama-libs:$ORIGIN/../llama-libs:$ORIGIN/../lib/Pre-Pro Suite/llama-libs"
+        );
+    }
+    // The installers ship this folder; scripts/stage-llama-libs.mjs fills
+    // it just before bundling. It must exist (even empty) for every build.
+    let _ = std::fs::create_dir_all("llama-libs");
     tauri_build::build()
 }

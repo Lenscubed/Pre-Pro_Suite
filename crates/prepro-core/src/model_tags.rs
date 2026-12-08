@@ -92,6 +92,25 @@ const SET_WORDS: [&str; 26] = [
     "corner", "house", "flat", "garden", "hall", "steps", "stairs", "ceiling", "street", "yard",
     "side", "back", "front", "middle", "right", "left",
 ];
+/// Last words too vague to name something a department supplies.
+const VAGUE_WORDS: [&str; 16] = [
+    "bit",
+    "bits",
+    "piece",
+    "number",
+    "lot",
+    "sort",
+    "kind",
+    "sound",
+    "presence",
+    "way",
+    "heap",
+    "appearance",
+    "confusion",
+    "instructions",
+    "speech",
+    "gable",
+];
 const BODY_WORDS: [&str; 10] = [
     "hand",
     "hands",
@@ -121,12 +140,29 @@ fn not_a_thing(quote: &str, names: &HashSet<String>) -> bool {
     let Some(last) = words.last() else {
         return true;
     };
+    // "drawing-room" ends in "room".
+    let last = last.rsplit('-').next().unwrap_or(last).to_owned();
     SET_WORDS.contains(&last.as_str())
         || BODY_WORDS.contains(&last.as_str())
+        || VAGUE_WORDS.contains(&last.as_str())
         || (quote.chars().any(char::is_alphabetic)
             && !quote.chars().any(char::is_lowercase)
-            && names.contains(last))
+            && names.contains(&last))
         || words.iter().all(|w| names.contains(w))
+}
+
+/// Words of the script's character names, to skip a name read as a thing.
+fn name_words(blocks: &[script::Block]) -> HashSet<String> {
+    blocks
+        .iter()
+        .filter(|b| b.kind == ElementKind::Character)
+        .flat_map(|b| {
+            script::cue_name(&b.text)
+                .split_whitespace()
+                .map(str::to_lowercase)
+                .collect::<Vec<_>>()
+        })
+        .collect()
 }
 
 /// Where `quote` first appears in `text` as whole words, ignoring case (byte offset).
@@ -176,6 +212,7 @@ impl Workspace {
     pub fn model_work(&self, id: Uuid) -> Result<Vec<ModelScene>> {
         let allowed: Vec<String> = self.model_categories().into_iter().map(|c| c.id).collect();
         let blocks = script::blocks(self.script(id)?);
+        let names = name_words(&blocks);
         let mut out: Vec<ModelScene> = Vec::new();
         for (i, b) in blocks.iter().enumerate() {
             if b.kind == ElementKind::SceneHeading || out.is_empty() {
@@ -241,7 +278,9 @@ impl Workspace {
             for p in lexicon::phrases(&b.text) {
                 let start = utf16_len(&b.text[..p.start]);
                 let len = utf16_len(&p.name);
-                if tagged.iter().any(|t| start < t.1 && t.0 < start + len) {
+                if tagged.iter().any(|t| start < t.1 && t.0 < start + len)
+                    || not_a_thing(&p.name, &names)
+                {
                     continue;
                 }
                 scene.phrases.push(ModelPhrase {
@@ -268,17 +307,7 @@ impl Workspace {
         finds: &[(String, String)],
     ) -> Result<Vec<ModelLabel>> {
         let blocks = script::blocks(self.script(id)?);
-        // Words of character names, to skip a name read as a thing.
-        let names: HashSet<String> = blocks
-            .iter()
-            .filter(|b| b.kind == ElementKind::Character)
-            .flat_map(|b| {
-                script::cue_name(&b.text)
-                    .split_whitespace()
-                    .map(str::to_lowercase)
-                    .collect::<Vec<_>>()
-            })
-            .collect();
+        let names = name_words(&blocks);
         let mut out: Vec<ModelLabel> = Vec::new();
         for (quote, category) in finds {
             let quote = quote.trim();
@@ -501,10 +530,26 @@ mod tests {
     #[test]
     fn rooms_bodies_and_names_are_not_things() {
         let names: HashSet<String> = ["mara", "hale"].iter().map(|s| s.to_string()).collect();
-        for q in ["glass door", "Room", "hands", "MARA", "Mara", "Hale's"] {
+        for q in [
+            "glass door",
+            "Room",
+            "hands",
+            "MARA",
+            "Mara",
+            "Hale's",
+            "bit",
+            "sound",
+            "drawing-room",
+        ] {
             assert!(not_a_thing(q, &names), "{q}");
         }
-        for q in ["REVOLVER", "red coat", "Mara's coat", "door key"] {
+        for q in [
+            "REVOLVER",
+            "red coat",
+            "Mara's coat",
+            "door key",
+            "pistol-case",
+        ] {
             assert!(!not_a_thing(q, &names), "{q}");
         }
     }

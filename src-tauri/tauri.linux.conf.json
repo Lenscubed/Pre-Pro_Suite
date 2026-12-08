@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "llama-libs/": "llama-libs/"
+    }
+  }
+}

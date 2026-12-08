@@ -14,7 +14,7 @@
 //! see [`MODEL`].
 
 use std::num::NonZeroU32;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use llama_cpp_2::context::LlamaContext;
@@ -78,7 +78,7 @@ pub fn hint_for(id: &str, label: &str) -> String {
         "extras_silent" => "a non-speaking person with something specific to do (a footman, a porter)",
         "extras_atmosphere" => "background people filling a space (crowds, diners, pilgrims, passers-by)",
         "special_effects" => {
-            "a practical effect made on set (rain, wind, thunder and lightning, smoke, fire in a stove, gunshots, breaking glass, blood)"
+            "a practical effect made on set (rain, wind, thunder and lightning, smoke, fire, gunshots, breaking glass, blood squibs)"
         }
         "visual_effects" => {
             "an effect the script says is added later on a computer (CG creatures, screen inserts, sky replacement)"
@@ -101,16 +101,84 @@ pub fn hint_for(id: &str, label: &str) -> String {
 /// rooms and doors for effects or gear. The other passes still use them.
 pub const NOT_FOUND_BY_READING: [&str; 2] = ["visual_effects", "special_equipment"];
 
+/// Where the installed app keeps llama.cpp's libraries, if not in a
+/// standard place next to the program (see [`library_dirs`]).
+static LIBRARY_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// Tells the model where the app's installer put llama.cpp's compute
+/// modules. Call before loading a model.
+pub fn set_library_dir(dir: PathBuf) {
+    let _ = LIBRARY_DIR.set(dir);
+}
+
+/// Folders that may hold llama.cpp's compute modules, best first.
+#[cfg(not(target_os = "macos"))]
+fn library_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = LIBRARY_DIR.get().cloned().into_iter().collect();
+    if let Some(exe) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf))
+    {
+        dirs.push(exe.join("llama-libs"));
+        dirs.push(exe.join("../lib/Pre-Pro Suite/llama-libs"));
+        dirs.push(exe.join("../llama-libs"));
+        dirs.push(exe);
+    }
+    if let Some(built) = option_env!("PREPRO_LLAMA_LIBS") {
+        dirs.push(PathBuf::from(built));
+    }
+    dirs
+}
+
+/// Loads the best CPU module for this computer, and the graphics module
+/// when the computer can run it.
+#[cfg(not(target_os = "macos"))]
+fn load_modules() -> std::result::Result<(), String> {
+    let has_cpu = |d: &Path| {
+        std::fs::read_dir(d).is_ok_and(|mut r| {
+            r.any(|e| e.is_ok_and(|e| e.file_name().to_string_lossy().contains("ggml-cpu")))
+        })
+    };
+    let dir = library_dirs()
+        .into_iter()
+        .find(|d| has_cpu(d))
+        .ok_or("its compute libraries are missing; reinstall the app")?;
+    llama_cpp_2::llama_backend::load_backends_from_path(&dir);
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn load_modules() -> std::result::Result<(), String> {
+    Ok(())
+}
+
 fn backend() -> Result<&'static LlamaBackend> {
     static BACKEND: OnceLock<std::result::Result<LlamaBackend, String>> = OnceLock::new();
     BACKEND
         .get_or_init(|| {
+            load_modules()?;
             let mut b = LlamaBackend::init().map_err(|e| e.to_string())?;
             b.void_logs();
             Ok(b)
         })
         .as_ref()
         .map_err(|e| Error::Load(e.clone()))
+}
+
+/// The devices the model can run on, such as "CPU" or a graphics card's
+/// name, for showing people what will do the work.
+pub fn devices() -> Result<Vec<String>> {
+    backend()?;
+    Ok(llama_cpp_2::list_llama_ggml_backend_devices()
+        .into_iter()
+        .map(|d| {
+            if d.description.is_empty() {
+                d.name
+            } else {
+                format!("{} ({})", d.description, d.backend)
+            }
+        })
+        .collect())
 }
 
 /// Tokens a session's context starts with; it grows when a prompt needs more.
@@ -448,10 +516,12 @@ pub fn check_prompt(
     user.push_str(
         "Task: a word list flagged each numbered phrase as something a department must \
          supply. A word list can't read, so it is often wrong. Read the sentence each \
-         phrase is in. If the scene really shows the thing, answer the department that \
-         supplies it (the flagged one, or a better one). If the words are a figure of \
-         speech, part of a name, a verb, a feeling, a description, a body part, a place, \
-         or a time, answer none.\n\
+         phrase is in and ask: does the scene really show this thing (an object, a \
+         costume, an effect, an animal, a vehicle, a sound) so that someone on the crew \
+         has to bring, build, rent, or perform it on the day? If yes, answer the \
+         department that supplies it (the flagged one, or a better one). If the words are \
+         a figure of speech, part of a name, an action or verb, a feeling, a description \
+         of how something looks or moves, a body part, a place, or a time, answer none.\n\
          Examples: \"fire\" in \"rage burns like fire in his eyes\" is none. \"coat\" in \
          \"a fresh coat of paint\" is none. \"glass\" in \"she drinks a glass of wine\" is \
          props. \"dog\" in \"a dog barks outside\" is vehicles_animals.\n\
@@ -689,6 +759,13 @@ mod tests {
                 ("glock".into(), "props".into())
             ]
         );
+    }
+
+    #[test]
+    fn compute_modules_load() {
+        let devices = devices().unwrap();
+        eprintln!("{devices:?}");
+        assert!(devices.iter().any(|d| d.contains("CPU")), "{devices:?}");
     }
 
     /// Runs the real model when PREPRO_MODEL points at the file.
