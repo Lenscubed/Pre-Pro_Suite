@@ -554,7 +554,7 @@
 {/if}
 
 <style>
-  .blocking { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1rem; height: min(calc(100vh - 15rem), 52rem); min-height: 26rem; }
+  .blocking { display: grid; grid-template-columns: minmax(0, 1fr) clamp(19rem, 22vw, 24rem); gap: 1rem; height: calc(96vh - 10.5rem); min-height: 26rem; }
   .shot-col { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.7rem; min-width: 0; min-height: 0; }
   .view { position: relative; display: grid; place-items: center; min-height: 0; background: #1d1d1f; border-radius: var(--radius-sm); overflow: hidden; }
   .view canvas { display: block; cursor: var(--cur-grab, grab); touch-action: none; }

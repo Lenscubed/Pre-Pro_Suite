@@ -159,7 +159,7 @@
     return { x: p.x, z: p.y };
   }
   /** On: positions land on a 25 cm grid and turns on 15° steps. */
-  let snapping = $state(true);
+  let snapping = $state(false);
   const snap = (v: number) => (snapping ? Math.round(v * 4) / 4 : Math.round(v * 100) / 100);
   const snapTurn = (a: number) => ((snapping ? Math.round(a / 15) * 15 : Math.round(a)) + 360) % 360;
   const angleTo = (from: { x: number; z: number }, to: { x: number; z: number }) =>
@@ -502,7 +502,7 @@
 {/if}
 
 <style>
-  .overhead { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1rem; height: min(calc(100vh - 15rem), 54rem); min-height: 26rem; }
+  .overhead { display: grid; grid-template-columns: minmax(0, 1fr) clamp(19rem, 22vw, 24rem); gap: 1rem; height: calc(96vh - 10.5rem); min-height: 26rem; }
   .main { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.6rem; min-width: 0; min-height: 0; }
   .floor-wrap { position: relative; min-height: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: #fff; }
   .floor { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; }

@@ -2,6 +2,8 @@
   // Open pop-ups stack: each new one sits above the last, and Escape closes
   // only the top one.
   let stack: symbol[] = [];
+  /** A list pop-up (Settings) whose rows open the next pop-up beside it, not on top. */
+  let anchor: { id: symbol; panel: HTMLElement } | null = null;
 </script>
 
 <script lang="ts">
@@ -17,6 +19,7 @@
     wide = false,
     huge = false,
     brand = false,
+    list = false,
     children,
   }: {
     title: string;
@@ -27,6 +30,8 @@
     huge?: boolean;
     /** The app's own purple, not the page's color: for things about the whole production. */
     brand?: boolean;
+    /** A list of choices: the pop-up a row opens sits to its right when there's room. */
+    list?: boolean;
     children: Snippet;
   } = $props();
 
@@ -35,13 +40,46 @@
   let panel = $state<HTMLDivElement>();
   const id = `modal-${Math.random().toString(36).slice(2)}`;
 
+  // Opened from a list pop-up: sit beside it, the pair centered, if the window is wide enough.
+  let beside = $state(false);
+  let partner: HTMLElement | null = null;
+  function placeBeside() {
+    if (!partner || !panel) return;
+    const gap = 16;
+    partner.style.left = partner.style.transform = "";
+    const a = partner.getBoundingClientRect().width;
+    const b = panel.getBoundingClientRect().width;
+    const fits = a + gap + b <= innerWidth - 32;
+    beside = fits;
+    if (!fits) {
+      panel.style.left = "";
+      return;
+    }
+    const x = (innerWidth - (a + gap + b)) / 2;
+    partner.style.left = `${x}px`;
+    partner.style.transform = "none";
+    panel.style.left = `${x + a + gap}px`;
+  }
+
   onMount(() => {
+    const below = stack.at(-1);
     stack = [...stack, me];
     depth = stack.length;
+    if (list && panel) anchor = { id: me, panel };
+    else if (anchor && below === anchor.id) {
+      partner = anchor.panel;
+      placeBeside();
+      addEventListener("resize", placeBeside);
+    }
     panel?.querySelector<HTMLElement>("input, select, textarea, button:not(.close)")?.focus();
   });
   onDestroy(() => {
     stack = stack.filter((s) => s !== me);
+    if (anchor?.id === me) anchor = null;
+    if (partner) {
+      partner.style.left = partner.style.transform = "";
+      removeEventListener("resize", placeBeside);
+    }
   });
 
   // Pop-ups live at the end of the page, so a card that moves on hover (and
@@ -61,7 +99,7 @@
 
 <svelte:window onkeydown={onkey} />
 
-<div class="backdrop" use:portal style:z-index={20 + depth * 2} onclick={onclose} aria-hidden="true"></div>
+<div class="backdrop" class:clear={beside} use:portal style:z-index={20 + depth * 2} onclick={onclose} aria-hidden="true"></div>
 <div
   use:portal
   bind:this={panel}
@@ -69,6 +107,7 @@
   class:wide
   class:huge={huge}
   class:brand
+  class:beside
   style:z-index={21 + depth * 2}
   role="dialog"
   aria-modal="true"
@@ -84,13 +123,17 @@
 
 <style>
   .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.28); }
+  .backdrop.clear { background: transparent; }
+  .modal.beside { transform: none; animation: slide-in 0.16s ease-out; }
+  @keyframes slide-in { from { opacity: 0; translate: -12px 0; } }
   .modal {
-    position: fixed; top: 8vh; left: 50%; transform: translateX(-50%);
-    width: min(30rem, calc(100vw - 2rem)); max-height: 84vh; overflow: auto;
+    position: fixed; top: clamp(1rem, 8vh, 5rem); left: 50%; transform: translateX(-50%);
+    /* Sizes follow the window, within limits that keep lines easy to read. */
+    width: min(calc(100vw - 2rem), clamp(28rem, 34vw, 34rem)); max-height: calc(100vh - 2 * clamp(1rem, 8vh, 5rem)); overflow: auto;
     padding: 1.1rem 1.25rem 1.25rem; display: grid; gap: 0.9rem;
   }
-  .modal.wide { width: min(40rem, calc(100vw - 2rem)); }
-  .modal.huge { width: min(68rem, calc(100vw - 2rem)); }
+  .modal.wide { width: min(calc(100vw - 2rem), clamp(38rem, 50vw, 58rem)); }
+  .modal.huge { top: 2vh; width: min(calc(100vw - 2rem), max(68rem, 94vw), 140rem); max-height: 96vh; }
   header { display: flex; align-items: center; gap: 0.6rem; }
   h2 { font-size: 1.05rem; margin: 0; flex: 1; }
   .icon {

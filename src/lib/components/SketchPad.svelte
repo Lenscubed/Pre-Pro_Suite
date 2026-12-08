@@ -228,6 +228,6 @@
   .sep { width: 1px; height: 1.4rem; background: var(--border); margin: 0 0.2rem; }
   .grow { flex: 1; }
   .btn.primary { display: inline-flex; align-items: center; gap: 0.3rem; }
-  canvas { width: min(100%, calc((100vh - 14rem) * 16 / 9)); margin: 0 auto; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; touch-action: none; cursor: var(--cur-crosshair, crosshair); display: block; }
+  canvas { width: min(100%, calc((96vh - 12rem) * 16 / 9)); margin: 0 auto; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; touch-action: none; cursor: var(--cur-crosshair, crosshair); display: block; }
   canvas.erasing { cursor: var(--cur-crosshair, cell); }
 </style>

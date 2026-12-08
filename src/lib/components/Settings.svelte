@@ -1,7 +1,7 @@
 <script lang="ts">
   // One place for every setting: this production's kind, look, details,
   // paperwork, advanced tools, and versions, then this computer's display.
-  // Each row opens its own pop-up on top; closing that comes back here.
+  // Each row opens its own pop-up beside the list; closing that comes back here.
   import {
     Accessibility, BookOpen, Building2, ChevronRight, Clapperboard, Compass, EyeOff, History, Moon, Palette, Printer, Settings as Gear, SlidersHorizontal, Sun,
   } from "@lucide/svelte";
@@ -34,7 +34,7 @@
   ]);
 </script>
 
-<Modal title="Settings" icon={Gear} {onclose}>
+<Modal title="Settings" icon={Gear} list {onclose}>
   <h3 class="group">This production</h3>
   <ul class="rows">
     {#each production as r (r.row)}
