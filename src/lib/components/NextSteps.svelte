@@ -17,7 +17,7 @@
         <span class="tick" aria-hidden="true">{s.done ? "✓" : ""}</span>
         <div>
           <strong>{s.title}</strong>
-          <p class="muted small">{s.detail}</p>
+          {#if !s.done}<p class="muted small">{s.detail}</p>{/if}
         </div>
         <span class="sr-only">{s.done ? "done" : "not done yet"}</span>
       </li>

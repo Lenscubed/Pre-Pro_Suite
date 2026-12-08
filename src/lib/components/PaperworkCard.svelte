@@ -7,8 +7,6 @@
   import { presence } from "$lib/remote.svelte";
   import { SECTION_ICONS as ICONS } from "$lib/sections";
   import { FileText } from "@lucide/svelte";
-  import PageInfo from "./PageInfo.svelte";
-  import { PAGE_INFO } from "$lib/pageInfo";
 
   let { card, onopen, children, place, tour }: { card: PaperworkCard; onopen?: () => void; children?: Snippet; place?: string; tour?: string } = $props();
   const Icon = $derived(ICONS[card.key] ?? FileText);
@@ -17,11 +15,10 @@
   import { pageName } from "$lib/words";
 </script>
 
-<article class="card paper" data-tour={tour} style:--accent={card.accent} style:--tint={withAlpha(card.accent, 0.12)}>
+<article class="card paper" class:clickable={!children && card.ready && !!onopen} data-tour={tour} style:--accent={card.accent} style:--tint={withAlpha(card.accent, 0.12)}>
   <div class="blob" aria-hidden="true"><Icon size={20} /></div>
   <div class="head">
     <h3>{pageName(card.key)}<FilmTerm page={card.key} /></h3>
-    {#if PAGE_INFO[card.key]}<PageInfo page={card.key} />{/if}
   </div>
   {#if here.length}
     <p class="here small" title="Working in this now">
@@ -55,5 +52,10 @@
   h3 :global(.term) { display: block; margin: 0.1rem 0 0; font-size: 0.72rem; width: fit-content; }
   .here { display: flex; align-items: center; gap: 0.25rem; margin: 0; color: var(--accent); font-weight: 600; }
   .avatar { width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 0.7rem; font-weight: 700; }
+  /* The whole card opens the page: the Open button stretches over it. */
+  .paper { position: relative; }
+  .clickable { cursor: pointer; }
+  .clickable .open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .paper :global(.term) { position: relative; z-index: 1; }
   .open { justify-self: start; margin-top: 0.2rem; padding: 0.3rem 0.9rem; border-color: var(--accent); color: var(--accent); }
 </style>

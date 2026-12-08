@@ -360,8 +360,7 @@
       </button>
       <div>
       <p class="eyebrow">Production</p>
-      <h1>{s.title}</h1>
-      <p class="muted small path" title={s.path}>{s.path}</p>
+      <h1 title={s.path}>{s.title}</h1>
       </div>
     </div>
     <div class="right">
@@ -538,7 +537,6 @@
   .copy-note { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.9rem; margin: 0 0 1rem; flex-wrap: wrap; }
   .copy-note span { flex: 1; min-width: 14rem; }
   .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; font-weight: 700; color: var(--accent); }
-  .path { max-width: 40rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .layout { display: grid; grid-template-columns: 1fr 21rem; gap: 1.5rem; align-items: start; }
   @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
   .stages { display: grid; gap: 1.6rem; min-width: 0; }

@@ -28,19 +28,19 @@ export const STAGES: { key: StageKey; title: string; explains: string }[] = [
 ];
 
 export const PAPERWORK: PaperworkCard[] = [
-  { key: "script", title: "Script", explains: "Your screenplay. Import it and the app finds the props, cast, and more for you to review.", accent: "#0090ff", phase: 1, ready: true, stage: "script" },
-  { key: "breakdown", title: PAGE_NAMES.breakdown, explains: "One page per scene listing everything it needs, color-coded by department.", accent: "#e5484d", phase: 1, ready: true, stage: "script" },
-  { key: "departments", title: "Department Lists", explains: "Props, wardrobe, makeup, and more, each as its own list that updates from the script.", accent: "#8e4ec6", phase: 1, ready: true, stage: "script" },
-  { key: "people", title: "Cast, Crew, and Locations", explains: "Actors, crew contacts, and the real places you film, for call sheets.", accent: "#ffc53d", phase: 2, ready: true, stage: "plan" },
-  { key: "shot_list", title: "Shot List", explains: "Every planned shot per scene: size, angle, movement, and lens.", accent: "#12a594", phase: 2, ready: true, stage: "plan" },
-  { key: "storyboards", title: "Storyboards", explains: "Drawings or photos for each shot, linked to the shot list.", accent: "#e93d82", phase: 4, ready: true, stage: "plan" },
-  { key: "overheads", title: PAGE_NAMES.overheads, explains: "Top-down plans of each setup: where the camera, lights, grip gear, and sound go.", accent: "#c2780a", phase: 6, ready: true, stage: "plan" },
-  { key: "equipment", title: "Equipment", explains: "Gear each department needs, with quantities, vendors, and rental dates.", accent: "#3e63dd", phase: 2, ready: true, stage: "plan" },
-  { key: "stripboard", title: PAGE_NAMES.stripboard, explains: "Drag colored scene strips into shoot days to build the shooting schedule.", accent: "#f76b15", phase: 2, ready: true, stage: "plan" },
-  { key: "day_out_of_days", title: PAGE_NAMES.day_out_of_days, explains: "Which shoot days each actor works, travels, or is on hold. Fills in from the shooting schedule.", accent: "#d6409f", phase: 4, ready: true, pro: "day_out_of_days", stage: "plan" },
-  { key: "call_sheets", title: "Call Sheets", explains: "Tells everyone where to be and when, one for each shoot day.", accent: "#46a758", phase: 2, ready: true, stage: "shoot" },
-  { key: "exhibit_g", title: "Actor Time Sheets", explains: "Each actor's real times on a shoot day, meal breaks, and meal penalties, for union shoots.", accent: "#8e4ec6", phase: 6, ready: true, pro: "union_paperwork", stage: "shoot" },
-  { key: "daily_report", title: "Production Reports", explains: "The end-of-day record of each shoot day: what got shot, actual times, delays, and notes.", accent: "#12a594", phase: 5, ready: true, pro: "daily_report", stage: "shoot" },
+  { key: "script", title: "Script", explains: "Your screenplay. The app spots what each scene needs.", accent: "#0090ff", phase: 1, ready: true, stage: "script" },
+  { key: "breakdown", title: PAGE_NAMES.breakdown, explains: "Everything each scene needs, one page per scene.", accent: "#e5484d", phase: 1, ready: true, stage: "script" },
+  { key: "departments", title: "Department Lists", explains: "Props, wardrobe, makeup, and more, one list each.", accent: "#8e4ec6", phase: 1, ready: true, stage: "script" },
+  { key: "people", title: "Cast, Crew, and Locations", explains: "Actors, crew contacts, and the places you film.", accent: "#ffc53d", phase: 2, ready: true, stage: "plan" },
+  { key: "shot_list", title: "Shot List", explains: "Every planned shot: size, angle, movement, and lens.", accent: "#12a594", phase: 2, ready: true, stage: "plan" },
+  { key: "storyboards", title: "Storyboards", explains: "Drawings or photos for each shot.", accent: "#e93d82", phase: 4, ready: true, stage: "plan" },
+  { key: "overheads", title: PAGE_NAMES.overheads, explains: "Top-down maps of where the camera, lights, and gear go.", accent: "#c2780a", phase: 6, ready: true, stage: "plan" },
+  { key: "equipment", title: "Equipment", explains: "Gear each department needs, and where it comes from.", accent: "#3e63dd", phase: 2, ready: true, stage: "plan" },
+  { key: "stripboard", title: PAGE_NAMES.stripboard, explains: "Drag scenes into shoot days.", accent: "#f76b15", phase: 2, ready: true, stage: "plan" },
+  { key: "day_out_of_days", title: PAGE_NAMES.day_out_of_days, explains: "Which days each actor works.", accent: "#d6409f", phase: 4, ready: true, pro: "day_out_of_days", stage: "plan" },
+  { key: "call_sheets", title: "Call Sheets", explains: "Where everyone needs to be, and when, each day.", accent: "#46a758", phase: 2, ready: true, stage: "shoot" },
+  { key: "exhibit_g", title: "Actor Time Sheets", explains: "Actors' real times, meals, and meal penalties.", accent: "#8e4ec6", phase: 6, ready: true, pro: "union_paperwork", stage: "shoot" },
+  { key: "daily_report", title: "Production Reports", explains: "What got shot each day, with real times and notes.", accent: "#12a594", phase: 5, ready: true, pro: "daily_report", stage: "shoot" },
 ];
 
 /** Whether Production Home and the jump list show this card. */

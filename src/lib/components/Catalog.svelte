@@ -1,7 +1,7 @@
 <script lang="ts">
   import Select from "./Select.svelte";
   import { exampleFor } from "$lib/examples";
-  import { FileX2, Trash2, WandSparkles } from "@lucide/svelte";
+  import { ChevronRight, FileX2, Trash2, WandSparkles } from "@lucide/svelte";
   // Hand editing for the shared catalog of elements. The script breakdown
   // (Phase 1) fills the same catalog automatically; people can always add,
   // fix or remove entries here.
@@ -18,6 +18,9 @@
   let name = $state("");
   let notes = $state("");
   let query = $state("");
+  // Folded on Home until wanted; it opens by itself when something needs a look.
+  let open = $state(false);
+  const total = $derived(elements.length);
   let error = $state("");
   let confirming = $state<string | null>(null);
   let justAdded = $state<string | null>(null);
@@ -27,6 +30,7 @@
   async function refresh() {
     try {
       unused = new Set(await api.unusedElements());
+      if (unused.size) open = true;
       elements = query.trim() ? await api.searchElements(query) : await api.listElements();
     } catch (e) {
       error = errorText(e);
@@ -100,12 +104,16 @@
 
 <section class="card catalog">
   <div class="head">
-    <div>
-      <h2>Catalog</h2>
-      <p class="muted small">Every prop, costume, vehicle, and more, listed once and shared by every sheet.</p>
-    </div>
-    <input class="field search" type="search" placeholder="Search elements" bind:value={query} aria-label="Search elements" />
+    <button class="fold" aria-expanded={open} onclick={() => (open = !open)}>
+      <ChevronRight size={18} class={open ? "turned" : ""} aria-hidden="true" />
+      <span>
+        <h2>Catalog <span class="muted count">· {total}</span></h2>
+        {#if open}<span class="muted small">Every prop, costume, vehicle, and more, listed once and shared by every sheet.</span>{/if}
+      </span>
+    </button>
+    {#if open}<input class="field search" type="search" placeholder="Search elements" bind:value={query} aria-label="Search elements" />{/if}
   </div>
+  {#if open}
 
   <form class="add" onsubmit={add}>
     <Select bind:value={category} label="Category" options={palette.map((c) => ({ value: c.id, label: c.label }))} />
@@ -165,6 +173,7 @@
       {/each}
     </div>
   {/if}
+  {/if}
 </section>
 
 <style>
@@ -172,6 +181,11 @@
   .post-btn { color: var(--ink-3); }
   .post-btn.on { color: #00829f; }
   .catalog { padding: 1.2rem; display: grid; gap: 0.9rem; }
+  .fold { display: flex; gap: 0.5rem; align-items: start; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .fold > span { display: grid; gap: 0.15rem; }
+  .fold :global(svg) { margin-top: 0.2rem; transition: transform 0.15s; flex: none; }
+  .fold :global(svg.turned) { transform: rotate(90deg); }
+  .count { font-weight: 500; }
   .head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; flex-wrap: wrap; }
   .search { width: 14rem; }
   .add { display: grid; grid-template-columns: 12rem 1fr 1fr auto; gap: 0.5rem; }
