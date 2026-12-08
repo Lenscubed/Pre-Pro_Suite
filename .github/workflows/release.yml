@@ -65,7 +65,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libsoup-3.0-dev xdg-utils rpm
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libsoup-3.0-dev xdg-utils rpm libvulkan1
       - name: Vulkan SDK (graphics card support for the tagging model)
         # Ubuntu 22.04's own Vulkan packages are too old (and lack glslc).
         if: runner.os != 'macOS'
@@ -115,6 +115,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # The AppImage tool follows each library's needs; llama.cpp's compute
+          # modules need the libraries staged beside them.
+          LD_LIBRARY_PATH: ${{ runner.os == 'Linux' && format('{0}/src-tauri/llama-libs', github.workspace) || '' }}
         with:
           # A test build gets its own draft, marked as a pre-release, so it
           # never mixes with a real release or reaches anyone's app.
