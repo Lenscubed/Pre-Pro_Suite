@@ -82,7 +82,7 @@
 
 <Modal title="Production Look" icon={Palette} {onclose}>
   <div class="preview" style:--c={look.color} style:--on={textOn(look.color)}>
-    {#if banner}<img src={banner} alt="" />{/if}
+    {#if banner}<span class="fill" style:background-image="url({banner})"></span><img src={banner} alt="" />{/if}
     <span class="tile" aria-hidden="true">{#if photo}<img src={photo} alt="" />{:else}<Icon size={22} />{/if}</span>
     <strong>{title}</strong>
   </div>
@@ -167,7 +167,8 @@
     position: relative; display: flex; align-items: center; gap: 0.7rem; padding: 0.9rem; min-height: 4.5rem;
     border-radius: var(--radius-sm); overflow: hidden; background: color-mix(in srgb, var(--c) 10%, var(--surface));
   }
-  .preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .preview > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .preview .fill { position: absolute; inset: -20px; background: center / cover; filter: blur(18px) brightness(0.9); }
   .preview .tile, .preview strong { position: relative; }
   .preview strong { background: var(--surface); padding: 0.15rem 0.5rem; border-radius: 6px; }
   .tile { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--c); color: var(--on); box-shadow: var(--shadow); }

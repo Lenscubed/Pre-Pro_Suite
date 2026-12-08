@@ -993,12 +993,13 @@ pub fn watermarked<T>(name: Option<&str>, f: impl FnOnce() -> T) -> T {
     out
 }
 
-/// Draws the watermark behind every page. It's a picture of the name made
+/// Draws the watermark over every page, so filled boxes (like a call sheet's
+/// yellow ones) never hide it; it's see-through so the words stay readable. It's a picture of the name made
 /// of shapes, not text, so selecting text in a PDF editor picks the real
 /// words and never the watermark.
 fn watermark_preamble(width_pt: f64) -> String {
     format!(
-        "#set page(background: place(center + horizon, rotate(-35deg, image(\"/watermark.svg\", width: {width_pt:.2}pt))))\n"
+        "#set page(foreground: place(center + horizon, rotate(-35deg, image(\"/watermark.svg\", width: {width_pt:.2}pt))))\n"
     )
 }
 
@@ -1064,7 +1065,8 @@ fn render_with(
     let mut files = files;
     let main = match mark {
         Some(m) => {
-            let (svg, width) = text_svg(&m, 44.0, "#dedede");
+            // The fill carries its own see-through amount, since the mark sits on top.
+            let (svg, width) = text_svg(&m, 44.0, "#8a8a8a\" fill-opacity=\"0.28");
             files.push(("/watermark.svg".into(), svg.into_bytes()));
             format!("{}{template}", watermark_preamble(width))
         }
@@ -1358,6 +1360,7 @@ mod tests {
         let pdf = call_sheet(&sheet, Paper::UsLetter).unwrap();
         assert!(pdf.starts_with(b"%PDF"));
         out("callsheet.pdf", &pdf);
+        out("callsheet-watermarked.pdf", &watermarked(Some("Ana Ruiz"), || call_sheet(&sheet, Paper::UsLetter).unwrap()));
     }
 
     #[test]

@@ -351,7 +351,7 @@
 {/snippet}
 
 <div class="home">
-  {#if bannerUrl}<img class="banner" src={bannerUrl} alt="" />{:else if info && !info.banner}<div class="banner plain" style:--c={look.color} aria-hidden="true"></div>{/if}
+  {#if bannerUrl}<div class="banner pic" style:--pic="url({bannerUrl})"><img src={bannerUrl} alt="" /></div>{:else if info && !info.banner}<div class="banner plain" style:--c={look.color} aria-hidden="true"></div>{/if}
   <header>
     <div class="who">
       <button class="look" style:--c={look.color} style:--on={textOn(look.color)} onclick={() => (lookOpen = true)}
@@ -501,7 +501,11 @@
   .live { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }
   .home { container: home / inline-size; max-width: var(--page); margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.5rem; }
   .access-note { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.8rem; margin: 0 0 1rem; }
-  .banner { display: block; width: 100%; height: 9rem; object-fit: cover; border-radius: var(--radius); margin-bottom: -0.4rem; box-shadow: var(--shadow); }
+  .banner { display: block; width: 100%; height: 9rem; border-radius: var(--radius); margin-bottom: -0.4rem; box-shadow: var(--shadow); }
+  /* The whole picture always shows, whatever its shape; a blurred copy fills the sides. */
+  .banner.pic { position: relative; overflow: hidden; height: clamp(7rem, 16vw, 13rem); background: var(--pic) center / cover; }
+  .banner.pic::before { content: ""; position: absolute; inset: -24px; background: inherit; filter: blur(22px) brightness(0.9); }
+  .banner.pic img { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; }
   .banner.plain { height: 5rem; background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, white)); }
   .who { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }
   .look {

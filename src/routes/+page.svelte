@@ -53,6 +53,8 @@
   interface PaneState {
     nav: Nav | null;
     trail: Nav[];
+    /** Pages left with Back, for the mouse's Forward button. */
+    ahead?: Nav[];
   }
   let panes = $state<PaneState[]>([{ nav: null, trail: [] }]);
   /** The pane you last clicked: new pages, Ctrl+K, and the linked panel open there. */
@@ -90,11 +92,30 @@
     const p = panes[i];
     if (p.nav) p.trail = [...p.trail, p.nav];
     p.nav = to;
+    p.ahead = [];
   }
   function goBack(i = active) {
     const p = panes[i];
+    if (p.nav) p.ahead = [...(p.ahead ?? []), p.nav];
     p.nav = p.trail.at(-1) ?? null;
     p.trail = p.trail.slice(0, -1);
+  }
+  function goForward(i = active) {
+    const p = panes[i];
+    const to = p.ahead?.at(-1);
+    if (!to) return;
+    if (p.nav) p.trail = [...p.trail, p.nav];
+    p.nav = to;
+    p.ahead = p.ahead!.slice(0, -1);
+  }
+  /** The mouse's side buttons go back and forward, like a web browser. Not while a pop-up is open. */
+  function onMouseNav(e: MouseEvent) {
+    if (e.button !== 3 && e.button !== 4) return;
+    e.preventDefault();
+    if (!summary || document.querySelector("dialog[open], [role=dialog], [aria-modal=true]")) return;
+    if (e.button === 3) {
+      if (panes[active].nav) goBack();
+    } else goForward();
   }
   const backLabel = (i: number) => {
     const prev = panes[i]?.trail.at(-1);
@@ -257,7 +278,7 @@
   const palette = $derived(summary?.categories.map((c) => c.category) ?? []);
 </script>
 
-<svelte:window onkeydown={onkey} onpointerdowncapture={noteModifier} onkeydowncapture={noteModifier} />
+<svelte:window onkeydown={onkey} onmouseup={onMouseNav} onauxclick={(e) => (e.button === 3 || e.button === 4) && e.preventDefault()} onpointerdowncapture={noteModifier} onkeydowncapture={noteModifier} />
 <FieldHelp />
 
 {#if summary && jump.open}
