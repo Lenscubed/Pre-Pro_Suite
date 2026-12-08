@@ -117,7 +117,15 @@ pub struct ProTools {
     /// hidden from Home and the jump list. Nothing in them is deleted.
     #[serde(default)]
     pub hidden: Vec<String>,
+    /// The kind of production picked at setup ("student_short",
+    /// "indie_feature", "union_shoot"), or empty. Only a starting point:
+    /// `features` and `hidden` are what count.
+    #[serde(default)]
+    pub kind: String,
 }
+
+/// Production types offered at setup.
+pub const PRODUCTION_KINDS: [&str; 3] = ["student_short", "indie_feature", "union_shoot"];
 
 /// One pro feature, for the settings screen.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -370,10 +378,16 @@ impl Project {
                 hidden.push(h);
             }
         }
+        let kind = if PRODUCTION_KINDS.contains(&pro.kind.as_str()) {
+            pro.kind
+        } else {
+            String::new()
+        };
         self.manifest.pro = ProTools {
             enabled: pro.enabled,
             features,
             hidden,
+            kind,
         };
         self.manifest.updated_at = Some(Utc::now());
         self.write_manifest()

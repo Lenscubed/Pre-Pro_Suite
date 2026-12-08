@@ -30,6 +30,7 @@
   import { toBase64 } from "$lib/base64";
   import { PAPERWORK, nextSteps, shown } from "$lib/paperwork";
   import ChoosePaperwork from "./ChoosePaperwork.svelte";
+  import ProductionType from "./ProductionType.svelte";
   import { proOn } from "$lib/pro";
   import { prefs } from "$lib/prefs.svelte";
   import type { Access, ProductionInfo, ProjectSummary } from "$lib/types";
@@ -73,6 +74,8 @@
   let teamOpen = $state(false);
   let proOpen = $state(false);
   let choosing = $state(false);
+  // A new production first says what kind it is, then adds its details.
+  let typing = $state(untrack(() => askDetails));
   let syncing = $state(false);
   let myAccess = $state<Access | null>(null);
 
@@ -302,7 +305,7 @@
       <div class="group">
         <PackageButton label />
         <Versions label current={s} onopen={(n) => { current = n; onsummary?.(n); }} />
-        <ProductionDetails iconOnly first={askDetails} />
+        <ProductionDetails iconOnly first={askDetails && !typing} />
         <button class="btn" onclick={() => (proOpen = true)} title="Extra tools for bigger shoots, off unless you turn them on">
           <SlidersHorizontal size={16} aria-hidden="true" /> Advanced Tools{#if s.pro.enabled}<span class="live" aria-hidden="true"></span>{/if}
         </button>
@@ -420,6 +423,9 @@
         </button>
       {/if}
     </section>
+    {#if typing}
+      <ProductionType onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (typing = false)} />
+    {/if}
     {#if choosing}
       <ChoosePaperwork summary={s} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (choosing = false)} />
     {/if}

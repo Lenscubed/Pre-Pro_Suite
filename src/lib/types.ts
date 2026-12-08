@@ -55,6 +55,8 @@ export interface ProTools {
   features: string[];
   /** Paperwork card keys (paperwork.ts) this production doesn't use. */
   hidden?: string[];
+  /** Picked at setup: "student_short", "indie_feature", "union_shoot", or "". */
+  kind?: string;
 }
 
 export interface Element {
