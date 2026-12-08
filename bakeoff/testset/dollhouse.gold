@@ -1,0 +1,52 @@
+== INT. HELMER FLAT, LIVING ROOM - DAY
+bell: sound_music
+parcels: props
+outdoor dress: wardrobe
+christmas tree: props
+basket: props
+purse: props
+hat: wardrobe
+coat: wardrobe
+macaroons: props
+bag: ok
+porter: ok
+maid: ok
+door: ok
+table: ok
+pocket: ok
+hall: ok
+outer door: ok
+== INT. HELMER FLAT, LIVING ROOM - CHRISTMAS DAY
+christmas tree: props
+candle-ends: props
+cloak: wardrobe
+hat: wardrobe
+cardboard box: props
+ornaments: ok
+branches: ok
+piano: ok
+sofa: ok
+door: ok
+== INT. HELMER FLAT, LIVING ROOM - EVENING
+tarantella: sound_music
+tambourine: props
+shawl: wardrobe
+hair: makeup_hair
+piano: ok
+letter-box: ok
+stove: ok
+doorway: ok
+box: ok
+== INT. HELMER FLAT, LIVING ROOM - NIGHT
+hat: wardrobe
+cloak: wardrobe
+key: props/sound_music
+italian costume: wardrobe
+black shawl: wardrobe
+evening dress: wardrobe
+domino: wardrobe
+hall: ok
+chair: ok
+doorway: ok
+voices: ok
+room: ok

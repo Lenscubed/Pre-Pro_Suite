@@ -1,20 +1,65 @@
-# Tagging model bake-off (see bakeoff/README.md). Runs on pushes to the
-# bakeoff branch only, since it downloads several models and takes a while.
 name: Bake-off
+# Runs the app's whole tagging pass with each candidate model on the test
+# set in bakeoff/testset and prints scores. Started by hand or by pushing
+# the bakeoff branch.
 on:
+  workflow_dispatch:
   push:
     branches: [bakeoff]
 permissions:
   contents: read
 jobs:
-  texts:
+  run:
     runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: granite-4.1-3b
+            repo: unsloth/granite-4.1-3b-GGUF
+            file: granite-4.1-3b-Q4_K_M.gguf
+            find: app
+          - name: qwen3.5-4b
+            repo: unsloth/Qwen3.5-4B-GGUF
+            file: ""
+            find: app
+          - name: nuextract-2.0-2b
+            repo: numind/NuExtract-2.0-2B-GGUF
+            file: ""
+            find: app
+          - name: nuextract-2.0-2b-native
+            repo: numind/NuExtract-2.0-2B-GGUF
+            file: ""
+            find: native
+    env:
+      CARGO_INCREMENTAL: "0"
     steps:
-      - name: Fetch public-domain plays from Project Gutenberg
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: bakeoff
+      - name: Build the runner
+        run: cargo build --release -p prepro-model --example bakeoff
+      - name: Find and download the model
         run: |
-          mkdir texts
-          for id in 4093 2542 844 7986 1756 994; do
-            curl -sSfL --retry 3 "https://www.gutenberg.org/cache/epub/$id/pg$id.txt" -o "texts/pg$id.txt" || echo "missing $id"
-          done
-          ls -la texts
-          for f in texts/*.txt; do echo "=====FILE $f"; cat "$f"; done
+          set -euo pipefail
+          api=https://huggingface.co/api/models/${{ matrix.repo }}
+          curl -fsSL "$api" | jq '{id, sha, license: .cardData.license, base: .cardData.base_model, datasets: .cardData.datasets}'
+          file="${{ matrix.file }}"
+          if [ -z "$file" ]; then
+            file=$(curl -fsSL "$api/tree/main" | jq -r '.[].path' | grep -i 'q4_k_m\.gguf$' | grep -vi mmproj | head -1)
+          fi
+          echo "File: $file"
+          curl -fsSL "$api/tree/main" | jq -r --arg f "$file" '.[] | select(.path==$f) | "size \(.size) sha256 \(.lfs.oid)"'
+          mkdir -p ~/models
+          curl -fL --retry 3 -o ~/models/model.gguf "https://huggingface.co/${{ matrix.repo }}/resolve/main/$file"
+          sha256sum ~/models/model.gguf
+      - name: Run the bake-off
+        env:
+          BAKEOFF_FIND: ${{ matrix.find }}
+        run: ./target/release/examples/bakeoff ~/models/model.gguf bakeoff/testset ${{ matrix.name }} | tee result.md
+      - name: Summary
+        if: always()
+        run: sed -n '/^## /,$p' result.md >> "$GITHUB_STEP_SUMMARY" || true

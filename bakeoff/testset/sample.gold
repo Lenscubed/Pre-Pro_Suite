@@ -1,0 +1,21 @@
+== INT. KITCHEN - NIGHT
+rain: special_effects
+revolver: props
+window: ok
+sink: ok
+counter: ok
+== EXT. STREET - CONTINUOUS
+dog: vehicles_animals
+barks: sound_music
+car: vehicles_animals
+café: ok
+== INT. DINER - NIGHT
+rain: special_effects
+revolver: props
+lantern: props
+red coat: wardrobe
+window: ok
+diner: ok
+== EXT. ROAD - DAY
+suitcase: props
+== INT. BUS - NIGHT

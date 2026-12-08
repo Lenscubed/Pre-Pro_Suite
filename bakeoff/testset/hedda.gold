@@ -1,0 +1,49 @@
+== INT. TESMAN HOUSE, DRAWING ROOM - MORNING
+bonnet: wardrobe
+parasol: props/wardrobe
+bouquet: props
+grey walking-costume: wardrobe
+glass door: ok
+verandah: ok
+trees: ok
+oval table: ok
+stove: ok
+sofa: ok
+piano: ok
+portrait: ok
+vases: ok
+glasses: ok
+carpets: ok
+table: ok
+paper: ok
+morning light: ok
+sun: ok
+hall: ok
+== INT. TESMAN HOUSE, DRAWING ROOM - CONTINUOUS
+parcel: props
+newspaper: ok
+== INT. TESMAN HOUSE, DRAWING ROOM - AFTERNOON
+revolver: props
+pistol-case: props
+fires: special_effects/sound_music/props
+overcoat: wardrobe
+pistol: props
+glass door: ok
+writing-table: ok
+drawer: ok
+garden: ok
+== INT. TESMAN HOUSE, DRAWING ROOM - DAWN
+pistol-case: props
+pistols: props
+manuscript: props
+quires: props
+fire: special_effects
+stove: ok
+stove door: ok
+writing-table: ok
+drawer: ok
+arm-chair: ok
+sheets: ok
+cover: ok
+hall door: ok
+lap: ok

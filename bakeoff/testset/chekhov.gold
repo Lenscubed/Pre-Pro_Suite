@@ -1,0 +1,31 @@
+== INT. TIHON'S BAR - NIGHT
+pilgrims: extras_atmosphere/extras_silent
+passers-by: extras_atmosphere
+thunder: sound_music/special_effects
+lightning: special_effects/visual_effects
+concertina: props/sound_music
+overcoat: wardrobe
+cloth: props
+bar-counter: ok
+shelves: ok
+bottles: ok
+lantern: ok
+forms: ok
+benches: ok
+door: ok
+floor: ok
+== INT. TIHON'S BAR - LATER
+axe: props/stunts
+door: ok
+== INT. POPOVA'S DRAWING ROOM - DAY
+pistols: props
+== INT. OLGA AND IRINA'S BEDROOM - NIGHT
+fire-alarm: sound_music/special_effects
+clothes: wardrobe/props
+flame: special_effects/visual_effects
+fire-engine: sound_music/vehicles_animals
+beds: ok
+sofa: ok
+window: ok
+door: ok
+black: ok

@@ -197,6 +197,23 @@ impl Tagger {
         self.generate(&text, grammar, max_tokens)
     }
 
+    /// Runs one user message through the model's chat template with a
+    /// grammar, for experiments such as the model bake-off.
+    pub fn complete(&self, user: String, grammar: &str, max_tokens: usize) -> Result<String> {
+        let template = self
+            .model
+            .chat_template(None)
+            .map_err(|e| Error::Load(e.to_string()))?;
+        let chat = [
+            LlamaChatMessage::new("user".into(), user).map_err(|e| Error::Run(e.to_string()))?
+        ];
+        let text = self
+            .model
+            .apply_chat_template(&template, &chat, true)
+            .map_err(|e| Error::Run(e.to_string()))?;
+        self.generate(&text, grammar, max_tokens)
+    }
+
     fn ask(
         &self,
         system: String,
@@ -445,7 +462,7 @@ pub fn grammar(n: usize, choices: &[Choice]) -> String {
     )
 }
 
-fn escape(s: &str) -> String {
+pub fn escape(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 

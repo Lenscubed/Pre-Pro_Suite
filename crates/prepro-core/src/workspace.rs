@@ -492,6 +492,12 @@ impl Workspace {
         ))
     }
 
+    /// A script's paragraphs with their tags, as stored (for tools that
+    /// measure tagging, like the model bake-off).
+    pub fn script_blocks(&self, id: Uuid) -> Result<Vec<script::Block>> {
+        Ok(script::blocks(self.script(id)?))
+    }
+
     pub(crate) fn script(&self, id: Uuid) -> Result<&Doc> {
         self.scripts
             .get(&id)
