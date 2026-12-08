@@ -50,6 +50,8 @@ class Prefs {
   pointer = $state<PointerStyle>(load("prepro.pointer", "rounded"));
   /** Page names as film crews say them (Stripboard), with the plain name beside. */
   filmTerms = $state<boolean>(load("prepro.filmTerms", false));
+  /** The Production Home tour was seen (or skipped). */
+  tourSeen = $state<boolean>(load("prepro.tourSeen", false));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
@@ -65,6 +67,7 @@ class Prefs {
     localStorage.setItem("prepro.scriptSide", JSON.stringify(this.scriptSide));
     localStorage.setItem("prepro.pointer", JSON.stringify(this.pointer));
     localStorage.setItem("prepro.filmTerms", JSON.stringify(this.filmTerms));
+    localStorage.setItem("prepro.tourSeen", JSON.stringify(this.tourSeen));
   }
 
   /** Steps the size up (1) or down (-1), or back to 100% (0). */

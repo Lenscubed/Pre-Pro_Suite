@@ -3,14 +3,14 @@
   // paperwork, advanced tools, and versions, then this computer's display.
   // Each row opens its own pop-up on top; closing that comes back here.
   import {
-    Accessibility, BookOpen, Building2, ChevronRight, Clapperboard, EyeOff, History, Moon, Palette, Printer, Settings as Gear, SlidersHorizontal, Sun,
+    Accessibility, BookOpen, Building2, ChevronRight, Clapperboard, Compass, EyeOff, History, Moon, Palette, Printer, Settings as Gear, SlidersHorizontal, Sun,
   } from "@lucide/svelte";
   import type { ProjectSummary } from "$lib/types";
   import { PRODUCTION_TYPES } from "$lib/productionTypes";
   import { prefs } from "$lib/prefs.svelte";
   import Modal from "./Modal.svelte";
 
-  export type SettingsRow = "type" | "look" | "details" | "paperwork" | "advanced" | "versions" | "accessibility";
+  export type SettingsRow = "type" | "look" | "details" | "paperwork" | "advanced" | "versions" | "accessibility" | "tour";
 
   let { summary, producer, onpick, onclose }: {
     summary: ProjectSummary;
@@ -51,6 +51,13 @@
   </ul>
   <h3 class="group">This computer</h3>
   <ul class="rows">
+    <li>
+      <button class="row" onclick={() => onpick("tour")}>
+        <Compass size={18} aria-hidden="true" />
+        <span class="title">Take the tour</span>
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>
+    </li>
     <li>
       <button class="row" onclick={() => onpick("accessibility")}>
         <Accessibility size={18} aria-hidden="true" />

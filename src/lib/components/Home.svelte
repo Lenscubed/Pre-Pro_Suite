@@ -56,6 +56,7 @@
   import Episodes from "./Episodes.svelte";
   import { History, Search, Settings as SettingsIcon, Users, X } from "@lucide/svelte";
   import Settings, { type SettingsRow } from "./Settings.svelte";
+  import Tour from "./Tour.svelte";
   const jumpKey = typeof navigator !== "undefined" && /Mac/.test(navigator.platform) ? "⌘K" : "Ctrl+K";
 
   let { summary, onclose, onnav, onsummary, onbeside, askDetails = false }: {
@@ -81,6 +82,8 @@
   let accessOpen = $state(false);
   let retyping = $state(false);
   let welcomed = $state(false);
+  // The sample production offers a short tour the first time it opens.
+  let touring = $state(untrack(() => !prefs.tourSeen && summary.path.endsWith("Sample production")));
   function pickSetting(row: SettingsRow) {
     if (row === "type") retyping = true;
     else if (row === "look") lookOpen = true;
@@ -88,6 +91,7 @@
     else if (row === "paperwork") choosing = true;
     else if (row === "advanced") proOpen = true;
     else if (row === "versions") versionsOpen = true;
+    else if (row === "tour") { settingsOpen = false; touring = true; }
     else accessOpen = true;
   }
   // A new production first says what kind it is, then adds its details.
@@ -285,7 +289,7 @@
 
 {#snippet paper(card: Card)}
       {#if card.key === "script"}
-        <PaperworkCard {card} place="script">
+        <PaperworkCard {card} place="script" tour="script">
           {#if proOn(s.pro, "tv_episodes") && scripts.length}
             <Episodes {scripts} onopen={(d) => onnav({ kind: "script", doc: d })} />
           {/if}
@@ -366,7 +370,7 @@
     <nav class="tools" aria-label="Production tools">
       <div class="group">
         <UpdateButton />
-        <button class="btn jump" onclick={() => (jump.open = true)} title="Find a page, scene, person, shot, or anything else ({jumpKey})">
+        <button class="btn jump" data-tour="find" onclick={() => (jump.open = true)} title="Find a page, scene, person, shot, or anything else ({jumpKey})">
           <Search size={16} aria-hidden="true" /> Find <kbd>{jumpKey}</kbd>
         </button>
         {#if onbeside}
@@ -383,7 +387,7 @@
       </div>
       <span class="grow"></span>
       <div class="group">
-        <button class="btn" onclick={() => (settingsOpen = true)} title="This production's type, look, paperwork, and advanced tools, plus text size and theme">
+        <button class="btn" data-tour="settings" onclick={() => (settingsOpen = true)} title="This production's type, look, paperwork, and advanced tools, plus text size and theme">
           <SettingsIcon size={16} aria-hidden="true" /> Settings
         </button>
         <button class="btn ghost" onclick={close} title="Close this production"><X size={16} aria-hidden="true" /> Close</button>
@@ -422,7 +426,7 @@
   {/if}
 
   <div class="layout">
-    <div class="stages">
+    <div class="stages" data-tour="stages">
       {#each STAGES as st, i (st.key)}
         {@const cards = PAPERWORK.filter((c) => c.stage === st.key && shown(c, s.pro))}
         {#if cards.length}
@@ -441,6 +445,7 @@
         {/if}
       {/each}
     </div>
+    {#if touring}<Tour onclose={() => { touring = false; prefs.tourSeen = true; prefs.apply(); }} />{/if}
     {#if settingsOpen}
       <Settings summary={s} {producer} onpick={pickSetting} onclose={() => (settingsOpen = false)} />
     {/if}
@@ -455,7 +460,7 @@
       <ChoosePaperwork summary={s} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (choosing = false)} />
     {/if}
     <aside>
-      <NextSteps steps={nextSteps(s.element_total, scripts.length, shootDays, sentDays)} />
+      <div data-tour="next"><NextSteps steps={nextSteps(s.element_total, scripts.length, shootDays, sentDays)} /></div>
       <Palette categories={s.categories} />
     </aside>
   </div>
