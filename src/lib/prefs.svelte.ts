@@ -55,7 +55,7 @@ class Prefs {
   /** The Production Home tour was seen (or skipped). */
   tourSeen = $state<boolean>(load("prepro.tourSeen", false));
   /** The app's look: colors, font, and corners (0.8 draft). */
-  look = $state<Look>(load("prepro.look", "classic"));
+  look = $state<Look>(load("prepro.look", "studio-fog"));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;

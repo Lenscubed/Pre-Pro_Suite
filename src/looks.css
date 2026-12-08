@@ -9,7 +9,7 @@
    Variations (data-look):
      studio           Slate: blue-grey, dark toolbar
      studio-graphite  Graphite: true greys, no blue tint, dark toolbar
-     studio-fog       Fog: lighter and airier, light toolbar
+     studio-fog       Fog: lighter and airier, rounder buttons, toolbar in the card color
      studio-ink       Ink: Slate with dark top bars on every page */
 
 @import "@fontsource-variable/manrope/index.css";
@@ -109,7 +109,7 @@
   --brand-ink: #111111;
 }
 
-/* ---- Fog: lighter, with a light toolbar ------------------------------- */
+/* ---- Fog: lighter, rounder buttons, toolbar in the card color --------- */
 :root[data-look="studio-fog"] {
   --bg: #f4f6f8;
   --surface: #ffffff;
@@ -122,8 +122,10 @@
   --accent: #3a4656;
   --brand: #3a4656;
   --focus: 0 0 0 3px rgba(86, 98, 115, 0.35);
-  --chrome: #e3e8ee;
-  --chrome-ink: #1e2733;
+  --chrome: var(--surface);
+  --chrome-ink: var(--ink);
+  /* Rounder buttons than the other Studio looks, but not pills. */
+  --btn-radius: 12px;
   --shadow: 0 1px 2px rgba(30, 39, 51, 0.05), 0 2px 10px rgba(30, 39, 51, 0.04);
   --shadow-lift: 0 2px 4px rgba(30, 39, 51, 0.08), 0 10px 24px rgba(30, 39, 51, 0.1);
 }
@@ -139,13 +141,17 @@
   --accent: #c9d2de;
   --brand: #c9d2de;
   --focus: 0 0 0 3px rgba(170, 179, 192, 0.4);
-  --chrome: #2a313b;
-  --chrome-ink: #e6eaf0;
+  --chrome: var(--surface);
+  --chrome-ink: var(--ink);
   --accent-ink: #171b21;
   --brand-ink: #171b21;
 }
 :root[data-look="studio-fog"] .papers .paper { box-shadow: none; }
 :root[data-look="studio-fog"] .papers .paper:hover { box-shadow: var(--shadow-lift); }
+:root[data-look="studio-fog"] nav.tools { border-color: var(--border); }
+:root[data-look="studio-fog"] nav.tools .btn { border-color: var(--btn-edge); }
+:root[data-look="studio-fog"] nav.tools .btn:hover { background: var(--surface-2); }
+:root[data-look="studio-fog"] .stage-head .num { background: var(--accent); color: var(--accent-ink); }
 
 /* ---- Ink: Slate colors, with every page's top bar in the dark chrome --- */
 [data-look="studio-ink"] .bar {
