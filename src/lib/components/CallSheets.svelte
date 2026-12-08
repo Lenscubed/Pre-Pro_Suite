@@ -342,7 +342,7 @@
   .sides { display: grid; gap: 0.3rem; justify-items: start; border-top: 1px solid var(--border); padding-top: 0.6rem; margin-top: 0.2rem; }
   .sides > span { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
   .hint { margin: 0; font-size: 0.76rem; color: var(--ink-3); }
-  .suggest { text-align: left; border: 1px dashed var(--ink-3); background: var(--surface-2); color: inherit; border-radius: 6px; padding: 0.3rem 0.5rem; cursor: pointer; font: inherit; font-size: 0.8rem; }
+  .suggest { text-align: left; border: 1px dashed var(--ink-3); background: var(--surface-2); color: inherit; border-radius: 6px; padding: 0.3rem 0.5rem; cursor: var(--cur-pointer, pointer); font: inherit; font-size: 0.8rem; }
   .get-fc { justify-self: start; display: inline-flex; gap: 0.3rem; align-items: center; }
   @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } .panel { order: 0; position: static; } }
   .top { display: flex; justify-content: space-between; align-items: end; border-bottom: 3px solid var(--ink); padding-bottom: 0.5rem; }
@@ -363,7 +363,7 @@
   .notes { padding: 0.4rem 0.8rem; }
   .notes p { margin: 0; white-space: pre-wrap; }
   h3 { font-size: 0.95rem; display: flex; gap: 0.8rem; align-items: baseline; margin-bottom: 0.4rem; }
-  .link { border: 0; background: none; color: var(--accent); font-weight: 600; cursor: pointer; padding: 0; font-size: 0.82rem; }
+  .link { border: 0; background: none; color: var(--accent); font-weight: 600; cursor: var(--cur-pointer, pointer); padding: 0; font-size: 0.82rem; }
   table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
   th { text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.35rem; border-bottom: 2px solid var(--border); }
   td { padding: 0.3rem 0.35rem; border-bottom: 1px solid var(--border); vertical-align: middle; }

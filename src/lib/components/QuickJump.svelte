@@ -103,7 +103,7 @@
   ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-height: 50vh; overflow: auto; }
   button {
     width: 100%; display: flex; align-items: center; gap: 0.65rem; text-align: left;
-    padding: 0.4rem 0.5rem; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer;
+    padding: 0.4rem 0.5rem; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: var(--cur-pointer, pointer);
   }
   button.active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
   .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

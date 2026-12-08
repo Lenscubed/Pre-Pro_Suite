@@ -437,12 +437,12 @@
   .actions { display: flex; gap: 0.6rem; justify-content: center; margin-top: 0.5rem; }
   .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 11.5rem)); gap: 0.8rem; margin-top: 0.8rem; }
   .tile {
-    display: grid; gap: 0.35rem; align-content: start; justify-items: start; text-align: left; padding: 1rem; cursor: pointer;
+    display: grid; gap: 0.35rem; align-content: start; justify-items: start; text-align: left; padding: 1rem; cursor: var(--cur-pointer, pointer);
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--ink);
     font: inherit; box-shadow: var(--shadow); transition: transform 0.15s ease, box-shadow 0.15s ease;
   }
   .tile:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
-  .tile:disabled { opacity: 0.55; cursor: default; }
+  .tile:disabled { opacity: 0.55; cursor: var(--cur-default, default); }
   .tile .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); color: var(--accent); }
   .tile.main { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
   .tile.main .ic { background: rgb(255 255 255 / 0.18); color: inherit; }
@@ -469,7 +469,7 @@
   .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 16.5rem)); justify-content: center; gap: 1rem; }
   .pcard { position: relative; }
   .open {
-    width: 100%; display: grid; padding: 0; text-align: left; cursor: pointer; overflow: hidden; font: inherit; color: var(--ink);
+    width: 100%; display: grid; padding: 0; text-align: left; cursor: var(--cur-pointer, pointer); overflow: hidden; font: inherit; color: var(--ink);
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
     transition: transform 0.15s ease, box-shadow 0.15s ease;
   }

@@ -224,7 +224,7 @@
   .status p { margin: 0; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.6rem; }
   .tile {
-    all: unset; cursor: pointer; display: grid; gap: 0.3rem; align-content: start; padding: 0.9rem;
+    all: unset; cursor: var(--cur-pointer, pointer); display: grid; gap: 0.3rem; align-content: start; padding: 0.9rem;
     border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
   }
   .tile:hover { border-color: var(--accent); }

@@ -61,7 +61,7 @@
   .types { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.6rem; }
   .type {
     display: grid; justify-items: start; align-content: start; gap: 0.35rem; text-align: left; padding: 0.9rem;
-    border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer;
+    border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; cursor: var(--cur-pointer, pointer);
   }
   .type:hover, .type:focus-visible { border-color: var(--accent); box-shadow: var(--focus); outline: none; }
   .icon { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }

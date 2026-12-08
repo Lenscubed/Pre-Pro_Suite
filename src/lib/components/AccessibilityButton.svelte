@@ -59,7 +59,7 @@
       </span>
       <div class="pointers" role="radiogroup" aria-label="Pointer">
         {#each POINTER_STYLES as p (p.value)}
-          {@const pic = pointerSvg(p.value, "#6e56cf")}
+          {@const pic = pointerSvg(p.value, "#6e56cf", "default", prefs.theme === "dark")}
           <button class="pick" class:on={prefs.pointer === p.value} role="radio" aria-checked={prefs.pointer === p.value}
             onclick={() => { prefs.pointer = p.value; prefs.apply(); }}>
             <span class="pic" aria-hidden="true">{#if pic}{@html pic.svg.replaceAll("#6e56cf", "var(--accent)")}{:else}<span class="sys">OS</span>{/if}</span>
@@ -74,16 +74,16 @@
 <style>
   .icon-only { padding: 0.45rem; }
   .icon-only.on { border-color: var(--accent); color: var(--accent); }
-  .row { display: flex; gap: 0.6rem; align-items: start; cursor: pointer; }
+  .row { display: flex; gap: 0.6rem; align-items: start; cursor: var(--cur-pointer, pointer); }
   .row input { margin-top: 0.3rem; }
   .row > span { display: grid; gap: 0.15rem; }
-  .size { margin-top: 1.1rem; cursor: default; justify-content: space-between; align-items: center; }
+  .size { margin-top: 1.1rem; cursor: var(--cur-default, default); justify-content: space-between; align-items: center; }
   .stepper { display: flex !important; align-items: center; gap: 0.3rem; flex: none; }
   .pct { min-width: 4.2rem; justify-content: center; }
   .pointer { margin-top: 1.1rem; display: grid; gap: 0.5rem; }
   .pointer > span { display: grid; gap: 0.15rem; }
   .pointers { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .pick { display: grid; justify-items: center; gap: 0.2rem; padding: 0.4rem 0.6rem; min-width: 4.4rem; border: 1px solid var(--btn-edge); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.8rem; cursor: pointer; }
+  .pick { display: grid; justify-items: center; gap: 0.2rem; padding: 0.4rem 0.6rem; min-width: 4.4rem; border: 1px solid var(--btn-edge); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.8rem; cursor: var(--cur-pointer, pointer); }
   .pick.on { border-color: var(--accent); box-shadow: var(--focus); }
   .pic { width: 32px; height: 32px; display: grid; place-items: center; }
   .sys { font-size: 0.7rem; font-weight: 700; color: var(--muted, #888); }

@@ -12,6 +12,6 @@
 <style>
   .term {
     font-size: 0.72em; font-weight: 500; color: var(--ink-3); text-decoration: none; margin-left: 0.35em; white-space: nowrap;
-    border-bottom: 1px dotted currentColor; cursor: help;
+    border-bottom: 1px dotted currentColor; cursor: var(--cur-help, help);
   }
 </style>

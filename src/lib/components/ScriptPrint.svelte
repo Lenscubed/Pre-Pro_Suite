@@ -81,7 +81,7 @@
   .group { display: inline-flex; }
   .has-menu { border-top-right-radius: 0; border-bottom-right-radius: 0; }
   .kinds { display: grid; gap: 0.4rem; }
-  .kind { display: flex; gap: 0.6rem; align-items: flex-start; border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.7rem; cursor: pointer; }
+  .kind { display: flex; gap: 0.6rem; align-items: flex-start; border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.7rem; cursor: var(--cur-pointer, pointer); }
   .kind.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
   .kind input { margin-top: 0.2rem; }
   .actor { margin-top: 0.7rem; }

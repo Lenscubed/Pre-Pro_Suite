@@ -221,7 +221,7 @@
   .tabs { display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0.25rem; background: var(--surface-2); border-radius: 18px; width: fit-content; max-width: 100%; margin-bottom: 1rem; }
   .tabs button {
     display: inline-flex; align-items: center; gap: 0.35rem; border: 0; background: none; font: inherit; font-size: 0.88rem; font-weight: 600;
-    color: var(--ink-2, var(--muted)); padding: 0.35rem 0.9rem; border-radius: 999px; cursor: pointer; white-space: nowrap;
+    color: var(--ink-2, var(--muted)); padding: 0.35rem 0.9rem; border-radius: 999px; cursor: var(--cur-pointer, pointer); white-space: nowrap;
   }
   .tabs button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
   .n { font-size: 0.72rem; background: var(--accent); color: var(--accent-ink, #fff); border-radius: 999px; padding: 0 0.4rem; min-width: 1.1rem; text-align: center; }
@@ -233,7 +233,7 @@
   .thread:hover, .thread.open { border-color: var(--accent); }
   .thread.resolved { opacity: 0.75; }
   .head {
-    width: 100%; text-align: left; display: grid; gap: 0.25rem; font: inherit; color: inherit; cursor: pointer;
+    width: 100%; text-align: left; display: grid; gap: 0.25rem; font: inherit; color: inherit; cursor: var(--cur-pointer, pointer);
     background: none; border: 0; border-radius: var(--radius-sm); padding: 0.5rem 0.65rem;
   }
   .head:focus-visible { outline: none; box-shadow: var(--focus); }

@@ -185,11 +185,11 @@
 <style>
   .date-btn {
     display: inline-flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-    font: inherit; color: var(--ink); cursor: pointer; text-align: left; white-space: nowrap;
+    font: inherit; color: var(--ink); cursor: var(--cur-pointer, pointer); text-align: left; white-space: nowrap;
   }
   .date-btn :global(svg) { flex: none; color: var(--ink-3); }
   .date-btn.unset span { color: var(--ink-3); font-style: italic; }
-  .date-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .date-btn:disabled { opacity: 0.55; cursor: var(--cur-not-allowed, not-allowed); }
   .cell {
     width: 100%; border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 0.3rem 0.4rem;
   }
@@ -202,14 +202,14 @@
   }
   .calendar.up { transform: translateY(-100%); }
   .head { display: flex; align-items: center; justify-content: space-between; }
-  .nav { border: 0; background: none; color: inherit; border-radius: 6px; padding: 0.25rem; display: grid; place-items: center; cursor: pointer; }
+  .nav { border: 0; background: none; color: inherit; border-radius: 6px; padding: 0.25rem; display: grid; place-items: center; cursor: var(--cur-pointer, pointer); }
   .nav:hover { background: var(--surface-2); }
   table { border-collapse: collapse; width: 100%; }
   th { font-size: 0.72rem; font-weight: 600; color: var(--ink-3); padding: 0.15rem 0; }
   td { padding: 1px; text-align: center; }
   .day {
     width: 2.2rem; height: 2rem; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit;
-    font-variant-numeric: tabular-nums; cursor: pointer;
+    font-variant-numeric: tabular-nums; cursor: var(--cur-pointer, pointer);
   }
   .day:hover { background: var(--surface-2); }
   .day.other { color: var(--ink-3); }

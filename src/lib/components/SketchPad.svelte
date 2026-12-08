@@ -220,14 +220,14 @@
 
 <style>
   .tools { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
-  .swatch { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--c); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border); cursor: pointer; }
+  .swatch { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--c); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border); cursor: var(--cur-pointer, pointer); }
   .swatch.on { box-shadow: 0 0 0 2px var(--accent); }
-  .size { width: 1.9rem; height: 1.9rem; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer; }
+  .size { width: 1.9rem; height: 1.9rem; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: var(--cur-pointer, pointer); }
   .size span { display: block; border-radius: 50%; background: var(--ink); }
   .size.on, .btn.on { border-color: var(--accent); box-shadow: var(--focus); }
   .sep { width: 1px; height: 1.4rem; background: var(--border); margin: 0 0.2rem; }
   .grow { flex: 1; }
   .btn.primary { display: inline-flex; align-items: center; gap: 0.3rem; }
-  canvas { width: min(100%, calc((100vh - 14rem) * 16 / 9)); margin: 0 auto; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; touch-action: none; cursor: crosshair; display: block; }
-  canvas.erasing { cursor: cell; }
+  canvas { width: min(100%, calc((100vh - 14rem) * 16 / 9)); margin: 0 auto; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; touch-action: none; cursor: var(--cur-crosshair, crosshair); display: block; }
+  canvas.erasing { cursor: var(--cur-crosshair, cell); }
 </style>

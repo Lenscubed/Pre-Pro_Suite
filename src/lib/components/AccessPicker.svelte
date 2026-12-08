@@ -42,13 +42,13 @@
 <style>
   .access { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
   .tile {
-    all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 0.55rem; align-items: flex-start;
+    all: unset; box-sizing: border-box; cursor: var(--cur-pointer, pointer); display: flex; gap: 0.55rem; align-items: flex-start;
     padding: 0.55rem 0.65rem; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--ink-2);
   }
   .tile:focus-visible { box-shadow: var(--focus); }
   .tile.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--accent); }
   .tile.on strong { color: var(--ink); }
-  .tile:disabled { cursor: default; opacity: 0.75; }
+  .tile:disabled { cursor: var(--cur-default, default); opacity: 0.75; }
   .text { display: grid; gap: 0.05rem; }
   .text strong { font-size: 0.9rem; }
   .compact .text .small { font-size: 0.75rem; }

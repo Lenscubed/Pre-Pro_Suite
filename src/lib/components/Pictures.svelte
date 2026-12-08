@@ -144,11 +144,11 @@
   h3 { font-size: 1rem; margin: 0; }
   .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
   li { display: grid; gap: 0.25rem; }
-  .thumb { aspect-ratio: 4 / 3; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); padding: 0; overflow: hidden; cursor: zoom-in; display: grid; place-items: center; }
+  .thumb { aspect-ratio: 4 / 3; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); padding: 0; overflow: hidden; cursor: var(--cur-zoom-in, zoom-in); display: grid; place-items: center; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; }
   .cap { font-size: 0.85rem; padding: 0.25rem 0.4rem; }
-  .add { position: relative; align-self: start; cursor: pointer; }
-  .add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .add { position: relative; align-self: start; cursor: var(--cur-pointer, pointer); }
+  .add input { position: absolute; inset: 0; opacity: 0; cursor: var(--cur-pointer, pointer); }
   .busy { opacity: 0.6; pointer-events: none; }
   .viewer { position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / 0.82); display: grid; place-items: center; padding: 2rem; }
   figure { margin: 0; max-width: 100%; max-height: 100%; display: grid; gap: 0.5rem; }

@@ -222,9 +222,9 @@
 <style>
   .select {
     display: inline-flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-    cursor: pointer; text-align: left; font: inherit; color: var(--ink); min-width: 0; max-width: 100%;
+    cursor: var(--cur-pointer, pointer); text-align: left; font: inherit; color: var(--ink); min-width: 0; max-width: 100%;
   }
-  .select:disabled { opacity: 0.55; cursor: not-allowed; }
+  .select:disabled { opacity: 0.55; cursor: var(--cur-not-allowed, not-allowed); }
   .select.placeholder .value { color: var(--ink-3); }
   .select :global(svg) { flex: none; color: var(--ink-3); }
   .value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -236,13 +236,13 @@
   .select-menu.up { transform: translateY(-100%); }
   li[role="option"] {
     display: flex; align-items: center; justify-content: space-between; gap: 0.8rem;
-    padding: 0.4rem 0.6rem; border-radius: 6px; cursor: pointer; white-space: nowrap;
+    padding: 0.4rem 0.6rem; border-radius: 6px; cursor: var(--cur-pointer, pointer); white-space: nowrap;
   }
   li.indent { padding-left: 1.1rem; }
   li.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
   li[aria-selected="true"] { font-weight: 600; }
   li[aria-selected="true"] :global(svg) { color: var(--accent); }
-  li[aria-disabled="true"] { color: var(--ink-3); cursor: default; }
+  li[aria-disabled="true"] { color: var(--ink-3); cursor: var(--cur-default, default); }
   .group {
     padding: 0.45rem 0.6rem 0.2rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
     letter-spacing: 0.06em; color: var(--ink-3);

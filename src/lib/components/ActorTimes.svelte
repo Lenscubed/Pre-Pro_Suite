@@ -169,7 +169,7 @@
   .date { font-weight: 600; margin: 0; }
   .pen { margin: 0.2rem 0 0; font-weight: 700; }
   .bad { color: var(--danger); }
-  .link { border: 0; background: none; color: var(--accent); font-weight: 600; cursor: pointer; padding: 0; font-size: 0.82rem; }
+  .link { border: 0; background: none; color: var(--accent); font-weight: 600; cursor: var(--cur-pointer, pointer); padding: 0; font-size: 0.82rem; }
   .scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
   th { text-align: left; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-3); padding: 0.3rem; border-bottom: 2px solid var(--border); white-space: nowrap; }

@@ -207,7 +207,7 @@
   .totals span { display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
   .totals b { font-size: 1.4rem; }
   h3 { font-size: 0.95rem; margin-bottom: 0.4rem; }
-  .link { border: 0; background: none; color: var(--accent); font-weight: 600; cursor: pointer; padding: 0; font-size: 0.82rem; }
+  .link { border: 0; background: none; color: var(--accent); font-weight: 600; cursor: var(--cur-pointer, pointer); padding: 0; font-size: 0.82rem; }
   table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
   .times { max-width: 34rem; }
   th { text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.35rem; border-bottom: 2px solid var(--border); }
@@ -217,7 +217,7 @@
   .scenes { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
   .scenes li { display: grid; grid-template-columns: 2.5rem 1fr 5rem 7rem auto; gap: 0.5rem; align-items: center; background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 5px; padding: 0.3rem 0.5rem; font-size: 0.85rem; }
   .status { display: flex; gap: 0.25rem; }
-  .pill { border: 1px solid rgb(0 0 0 / 0.2); background: rgb(255 255 255 / 0.7); border-radius: 999px; padding: 0.15rem 0.55rem; font-size: 0.78rem; font-weight: 600; cursor: pointer; color: #1c2024; }
+  .pill { border: 1px solid rgb(0 0 0 / 0.2); background: rgb(255 255 255 / 0.7); border-radius: 999px; padding: 0.15rem 0.55rem; font-size: 0.78rem; font-weight: 600; cursor: var(--cur-pointer, pointer); color: #1c2024; }
   .pill.on.done { background: #1a7f37; color: #fff; border-color: #1a7f37; }
   .pill.on.partial { background: #f5a524; color: #1c2024; border-color: #f5a524; }
   .pill.on.not_shot { background: #cf222e; color: #fff; border-color: #cf222e; }

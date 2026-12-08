@@ -174,7 +174,7 @@
   .icons { display: grid; grid-template-columns: repeat(9, 1fr); gap: 0.35rem; }
   .icons button {
     aspect-ratio: 1; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2);
-    display: grid; place-items: center; cursor: pointer;
+    display: grid; place-items: center; cursor: var(--cur-pointer, pointer);
   }
   .icons button.on { background: var(--c); border-color: var(--c); color: var(--on); }
   .icons .photo { overflow: hidden; padding: 0; border-style: dashed; }
@@ -185,10 +185,10 @@
   .wall span { position: absolute; inset: -16px; background-size: cover; background-position: center; filter: blur(10px); }
   .wall::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 74%, transparent); }
   .colors { margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.45rem; }
-  .colors button { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--c); cursor: pointer; }
+  .colors button { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--c); cursor: var(--cur-pointer, pointer); }
   .colors button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }
   button:focus-visible { outline: none; box-shadow: var(--focus); }
   .row { display: flex; gap: 0.4rem; }
-  fieldset:disabled button { opacity: 0.55; cursor: not-allowed; }
+  fieldset:disabled button { opacity: 0.55; cursor: var(--cur-not-allowed, not-allowed); }
   .error { color: var(--danger); }
 </style>

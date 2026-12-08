@@ -150,7 +150,7 @@
   }
   .frame img { width: 100%; height: 100%; object-fit: cover; }
   figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.1rem 0.35rem; background: color-mix(in srgb, var(--surface) 85%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .add-frame { border-style: dashed; cursor: pointer; color: var(--muted); font: inherit; gap: 0.2rem; align-content: center; }
+  .add-frame { border-style: dashed; cursor: var(--cur-pointer, pointer); color: var(--muted); font: inherit; gap: 0.2rem; align-content: center; }
   .add-frame:hover { border-color: var(--accent); color: var(--accent); }
   .error { color: var(--danger); }
 </style>

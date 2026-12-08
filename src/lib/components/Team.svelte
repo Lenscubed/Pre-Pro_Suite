@@ -352,7 +352,7 @@
   h4 { margin: 0.3rem 0 0; font-size: 0.9rem; }
   .person {
     display: grid; justify-items: center; gap: 0.2rem; text-align: center; width: 11.5rem; padding: 0.7rem 0.6rem;
-    background: var(--surface); border: 1px solid var(--btn-edge); border-radius: var(--radius-sm); cursor: pointer; font: inherit; color: inherit;
+    background: var(--surface); border: 1px solid var(--btn-edge); border-radius: var(--radius-sm); cursor: var(--cur-pointer, pointer); font: inherit; color: inherit;
   }
   .dept .person { width: 100%; }
   .person:hover { border-color: var(--accent); box-shadow: var(--shadow); }
@@ -381,6 +381,6 @@
   .jobs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
   .jobs li { display: flex; gap: 0.3rem; align-items: center; }
   .jobs li :global(.select), .jobs li :global(button:first-child) { flex: 1; }
-  .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+  .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: var(--cur-pointer, pointer); }
   .error { color: var(--danger); }
 </style>

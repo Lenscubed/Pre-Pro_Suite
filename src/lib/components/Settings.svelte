@@ -102,14 +102,14 @@
   .rows li + li { border-top: 1px solid var(--border); }
   .row {
     display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.65rem 0.8rem; border: 0; background: none;
-    color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+    color: var(--ink); font: inherit; text-align: left; cursor: var(--cur-pointer, pointer);
   }
-  .row.static { cursor: default; }
+  .row.static { cursor: var(--cur-default, default); }
   button.row:hover, button.row:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); outline: none; }
   .row :global(svg:first-child) { color: var(--muted); flex: none; }
   .title { flex: 1; display: grid; }
   .value { white-space: nowrap; }
   .seg { display: flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; }
-  .seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.85rem; padding: 0.2rem 0.75rem; border-radius: 999px; cursor: pointer; }
+  .seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.85rem; padding: 0.2rem 0.75rem; border-radius: 999px; cursor: var(--cur-pointer, pointer); }
   .seg button.on { background: var(--accent); color: var(--accent-ink, #fff); }
 </style>

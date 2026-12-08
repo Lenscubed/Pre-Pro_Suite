@@ -181,7 +181,7 @@
   .post-btn { color: var(--ink-3); }
   .post-btn.on { color: #00829f; }
   .catalog { padding: 1.2rem; display: grid; gap: 0.9rem; }
-  .fold { display: flex; gap: 0.5rem; align-items: start; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .fold { display: flex; gap: 0.5rem; align-items: start; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: var(--cur-pointer, pointer); }
   .fold > span { display: grid; gap: 0.15rem; }
   .fold :global(svg) { margin-top: 0.2rem; transition: transform 0.15s; flex: none; }
   .fold :global(svg.turned) { transform: rotate(90deg); }

@@ -104,7 +104,7 @@
     background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
   .badge {
-    position: fixed; z-index: 13; display: inline-flex; align-items: center; gap: 0.15rem; cursor: pointer;
+    position: fixed; z-index: 13; display: inline-flex; align-items: center; gap: 0.15rem; cursor: var(--cur-pointer, pointer);
     padding: 0.1rem 0.4rem 0.1rem 0.3rem; border-radius: 999px; border: 2px solid var(--surface);
     background: var(--accent); color: var(--accent-ink); font: 700 0.72rem/1.3 inherit; box-shadow: var(--shadow-lift);
   }

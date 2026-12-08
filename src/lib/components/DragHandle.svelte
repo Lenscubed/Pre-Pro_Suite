@@ -11,7 +11,7 @@
 </button>
 
 <style>
-  .grip { border: 0; background: none; color: var(--ink-3); cursor: grab; padding: 0.2rem; border-radius: 4px; display: inline-flex; }
+  .grip { border: 0; background: none; color: var(--ink-3); cursor: var(--cur-grab, grab); padding: 0.2rem; border-radius: 4px; display: inline-flex; }
   .grip:hover, .grip:focus-visible { color: var(--ink); background: var(--surface-2); }
-  .grip:active { cursor: grabbing; }
+  .grip:active { cursor: var(--cur-grabbing, grabbing); }
 </style>

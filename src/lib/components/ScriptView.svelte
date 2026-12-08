@@ -896,7 +896,7 @@
   .side-tabs { display: flex; gap: 0.2rem; padding: 0.2rem; border: 1px solid var(--btn-edge); border-radius: 999px; }
   .side-tabs button {
     flex: 1; border: 0; background: none; font: inherit; font-size: 0.82rem; font-weight: 600; padding: 0.3rem 0.4rem;
-    border-radius: 999px; cursor: pointer; color: var(--muted);
+    border-radius: 999px; cursor: var(--cur-pointer, pointer); color: var(--muted);
   }
   .side-tabs button:hover { color: var(--ink); }
   .side-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); }
@@ -905,7 +905,7 @@
   .scenes ol { list-style: none; margin: 0; padding: 0; }
   .scenes button {
     width: 100%; text-align: left; background: none; border: 0; border-radius: var(--radius-sm); padding: 0.45rem 0.6rem;
-    display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) auto; gap: 0 0.3rem; cursor: pointer;
+    display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) auto; gap: 0 0.3rem; cursor: var(--cur-pointer, pointer);
   }
   .scenes button:hover { background: var(--surface-2); }
   .scenes button.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
@@ -923,7 +923,7 @@
   }
   .chip {
     border: 1.5px solid var(--c); color: var(--ink); background: color-mix(in srgb, var(--c) 16%, transparent);
-    border-radius: 999px; font-size: 0.75rem; font-weight: 650; padding: 0.1rem 0.55rem; cursor: pointer;
+    border-radius: 999px; font-size: 0.75rem; font-weight: 650; padding: 0.1rem 0.55rem; cursor: var(--cur-pointer, pointer);
   }
   .offer { padding: 1rem; display: grid; gap: 0.5rem; border-color: var(--accent); }
   .offer h3 { display: flex; align-items: center; gap: 0.4rem; }
@@ -945,7 +945,7 @@
   .sgroup ul { list-style: none; margin: 0.15rem 0 0.3rem; padding: 0 0 0 1.2rem; display: grid; gap: 0.1rem; }
   .sgroup-head {
     width: 100%; display: flex; align-items: center; gap: 0.35rem; background: none; border: 0; font: inherit; color: var(--ink);
-    font-size: 0.8rem; font-weight: 700; padding: 0.2rem; border-radius: 6px; cursor: pointer; text-align: left;
+    font-size: 0.8rem; font-weight: 700; padding: 0.2rem; border-radius: 6px; cursor: var(--cur-pointer, pointer); text-align: left;
   }
   .sgroup-head:hover { background: var(--surface-2); }
   .sgroup-head :global(svg) { flex: none; transition: transform 0.15s ease; }
@@ -954,7 +954,7 @@
   .scount { font-size: 0.72rem; color: var(--muted); background: var(--surface-2); border-radius: 999px; padding: 0 0.45rem; }
   .sitem {
     width: 100%; display: flex; align-items: center; gap: 0.45rem; background: none; border: 1px solid transparent; font: inherit; color: inherit;
-    padding: 0.2rem 0.35rem; border-radius: 6px; cursor: pointer; text-align: left; font-size: 0.86rem;
+    padding: 0.2rem 0.35rem; border-radius: 6px; cursor: var(--cur-pointer, pointer); text-align: left; font-size: 0.86rem;
   }
   .sitem:hover { background: var(--surface-2); }
   .sitem.here { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }

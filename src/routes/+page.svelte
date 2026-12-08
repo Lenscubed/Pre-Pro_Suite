@@ -37,7 +37,7 @@
   import Pictures from "$lib/components/Pictures.svelte";
   import { prefs } from "$lib/prefs.svelte";
   import { sectionCard, sectionStyle } from "$lib/sections";
-  import { pointerCss } from "$lib/pointer";
+  import { CURSOR_KINDS, pointerCss } from "$lib/pointer";
   import { setWallpaper, wallpaper } from "$lib/wallpaper.svelte";
   import { shown } from "$lib/paperwork";
   import { back, jump } from "$lib/nav.svelte";
@@ -148,11 +148,13 @@
     // The pointer takes the same color.
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
     const want = prefs.pointer;
-    void pointerCss(want, accent).then((css) => {
+    const dark = prefs.theme === "dark";
+    const clear = () => CURSOR_KINDS.forEach((k) => root.removeProperty(`--cur-${k}`));
+    void pointerCss(want, accent, dark).then((css) => {
       if (prefs.pointer !== want) return;
-      if (css) root.setProperty("--app-cursor", css);
-      else root.removeProperty("--app-cursor");
-    }).catch(() => root.removeProperty("--app-cursor"));
+      clear();
+      for (const [k, v] of Object.entries(css)) root.setProperty(`--cur-${k}`, v);
+    }).catch(clear);
   });
 
   // The production's wallpaper, behind every page.
@@ -391,7 +393,7 @@
   .panes.split .col :global(.pane) { --pane-h: calc(100vh - 1rem - 2.4rem - 2px); flex: 1; min-height: 0; }
   .tab { flex: none; display: flex; align-items: center; gap: 0.2rem; padding: 0 0.5rem; height: 2.4rem; min-width: 0; color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--border); }
   .col.active .tab { background: var(--surface); color: var(--ink); }
-  .tab-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.45rem; background: none; border: 0; font: inherit; font-weight: 650; font-size: 0.86rem; color: inherit; cursor: pointer; text-align: left; padding: 0.2rem; }
+  .tab-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.45rem; background: none; border: 0; font: inherit; font-weight: 650; font-size: 0.86rem; color: inherit; cursor: var(--cur-pointer, pointer); text-align: left; padding: 0.2rem; }
   .tab-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tab-name :global(.section-icon) { width: 24px; height: 24px; border-radius: 7px; }
   .tab-x { padding: 0.2rem; }

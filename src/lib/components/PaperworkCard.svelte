@@ -54,7 +54,7 @@
   .avatar { width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 0.7rem; font-weight: 700; }
   /* The whole card opens the page: the Open button stretches over it. */
   .paper { position: relative; }
-  .clickable { cursor: pointer; }
+  .clickable { cursor: var(--cur-pointer, pointer); }
   .clickable .open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
   .paper :global(.term) { position: relative; z-index: 1; }
   .open { justify-self: start; margin-top: 0.2rem; padding: 0.3rem 0.9rem; border-color: var(--accent); color: var(--accent); }

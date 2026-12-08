@@ -141,7 +141,7 @@
 <style>
   .me {
     display: inline-flex; align-items: center; gap: 0.6rem; background: none; border: 0; padding: 0.25rem 0.5rem 0.25rem 0.25rem;
-    border-radius: 999px; cursor: pointer; color: inherit; font: inherit; text-align: left;
+    border-radius: 999px; cursor: var(--cur-pointer, pointer); color: inherit; font: inherit; text-align: left;
   }
   .me:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
   .me:focus-visible { outline: none; box-shadow: var(--focus); }
@@ -152,8 +152,8 @@
     border: 1.5px dashed var(--btn-edge); color: var(--muted);
   }
   .head { display: flex; gap: 1rem; align-items: center; }
-  .pic { position: relative; border: 0; background: none; padding: 0; cursor: pointer; border-radius: 50%; display: inline-flex; }
-  .pic:disabled { cursor: default; }
+  .pic { position: relative; border: 0; background: none; padding: 0; cursor: var(--cur-pointer, pointer); border-radius: 50%; display: inline-flex; }
+  .pic:disabled { cursor: var(--cur-default, default); }
   .cam {
     position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 50%;
     display: grid; place-items: center; background: var(--surface); border: 1px solid var(--btn-edge); color: var(--muted);

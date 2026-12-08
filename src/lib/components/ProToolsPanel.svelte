@@ -119,7 +119,7 @@
 <style>
   .actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
   p { margin: 0; }
-  label { display: flex; gap: 0.6rem; align-items: flex-start; cursor: pointer; }
+  label { display: flex; gap: 0.6rem; align-items: flex-start; cursor: var(--cur-pointer, pointer); }
   label input { margin-top: 0.25rem; }
   .master { padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); align-items: center; }
   .master input { margin-top: 0; }

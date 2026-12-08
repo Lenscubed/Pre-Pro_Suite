@@ -294,7 +294,7 @@
   .plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.8rem; }
   .plan { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
   .pic {
-    display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; padding: 0; overflow: hidden; cursor: pointer;
+    display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; padding: 0; overflow: hidden; cursor: var(--cur-pointer, pointer);
     border: 0; border-bottom: 1px solid var(--border); background: #fff;
   }
   .pic :global(svg) { width: 100%; height: 100%; display: block; }
@@ -306,7 +306,7 @@
   .add.alone { aspect-ratio: auto; padding: 0; border: 0; justify-items: start; }
   .add .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
   .choose { display: grid; gap: 0.6rem; margin-bottom: 0.9rem; }
-  .pick { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+  .pick { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: var(--cur-pointer, pointer); }
   .pick > span { display: grid; gap: 0.35rem; }
   .pick input { margin-top: 0.25rem; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }

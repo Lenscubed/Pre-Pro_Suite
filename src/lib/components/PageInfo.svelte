@@ -28,7 +28,7 @@
 
 <style>
   .info {
-    background: none; border: 0; padding: 0.2rem; margin-left: -0.35rem; border-radius: 999px; cursor: pointer;
+    background: none; border: 0; padding: 0.2rem; margin-left: -0.35rem; border-radius: 999px; cursor: var(--cur-pointer, pointer);
     color: var(--ink-3); display: inline-grid; place-items: center;
   }
   .info:hover { color: var(--accent); }

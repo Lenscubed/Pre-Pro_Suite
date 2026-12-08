@@ -512,7 +512,7 @@
   }
   .tip { position: absolute; left: 0.6rem; top: 0.55rem; color: #666; pointer-events: none; background: rgb(255 255 255 / 0.85); padding: 0.1rem 0.35rem; border-radius: 4px; }
   .zoom { position: absolute; right: 0.5rem; top: 0.5rem; display: inline-flex; gap: 0.25rem; }
-  .it { cursor: grab; }
+  .it { cursor: var(--cur-grab, grab); }
   .snap.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
   /* A filter here draws as a big dark blob in some engines, so outline instead. */
   .it.on :global(:is(rect, ellipse)) { stroke: var(--accent); stroke-width: 0.04; }
@@ -520,7 +520,7 @@
   .hit { fill: transparent; }
   .under { pointer-events: none; }
   .arm { stroke: var(--accent); stroke-width: 0.04; stroke-dasharray: 0.1 0.08; }
-  .handle { fill: #fff; stroke: var(--accent); stroke-width: 0.06; cursor: alias; }
+  .handle { fill: #fff; stroke: var(--accent); stroke-width: 0.06; cursor: var(--cur-pointer, alias); }
   .name { font: 700 0.3px "Atkinson Hyperlegible", system-ui, sans-serif; text-anchor: middle; fill: #222; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 0.07; }
   .name.small { font-size: 0.26px; }
   .badge { pointer-events: none; }
@@ -532,7 +532,7 @@
   .layers { position: absolute; left: 0.5rem; bottom: 0.5rem; display: inline-flex; gap: 0.25rem; flex-wrap: wrap; }
   .layer {
     display: inline-flex; align-items: center; gap: 0.25rem; font: inherit; font-size: 0.8rem; font-weight: 600; padding: 0.15rem 0.55rem;
-    border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); background: color-mix(in srgb, var(--c) 14%, #fff); color: #222; cursor: pointer;
+    border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); background: color-mix(in srgb, var(--c) 14%, #fff); color: #222; cursor: var(--cur-pointer, pointer);
   }
   .layer.off { opacity: 0.6; background: #fff; }
   .error { color: var(--danger); font-weight: 600; font-size: 0.85rem; }
@@ -554,7 +554,7 @@
     border: 2px solid var(--c, var(--accent)); background: var(--surface);
   }
   .key ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.15rem; }
-  .key button { display: flex; align-items: center; gap: 0.45rem; width: 100%; text-align: left; font: inherit; font-size: 0.85rem; padding: 0.2rem 0.35rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); cursor: pointer; }
+  .key button { display: flex; align-items: center; gap: 0.45rem; width: 100%; text-align: left; font: inherit; font-size: 0.85rem; padding: 0.2rem 0.35rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); cursor: var(--cur-pointer, pointer); }
   .key button.on, .key button:hover { background: var(--surface-2); }
   @media (max-width: 900px) {
     .overhead { grid-template-columns: 1fr; height: auto; }

@@ -234,8 +234,8 @@
   .reply-form { margin: 0.4rem 0 0.2rem 1.2rem; }
   .me { display: flex; align-items: center; gap: 0.5rem; }
   .me .field { flex: 1; }
-  .pic { position: relative; border: 0; background: none; padding: 0; cursor: pointer; border-radius: 50%; display: inline-flex; }
-  .pic:disabled { cursor: default; opacity: 0.6; }
+  .pic { position: relative; border: 0; background: none; padding: 0; cursor: var(--cur-pointer, pointer); border-radius: 50%; display: inline-flex; }
+  .pic:disabled { cursor: var(--cur-default, default); opacity: 0.6; }
   .cam {
     position: absolute; right: -3px; bottom: -3px; width: 15px; height: 15px; border-radius: 50%;
     display: grid; place-items: center; background: var(--surface); border: 1px solid var(--border); color: var(--muted);

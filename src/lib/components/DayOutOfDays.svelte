@@ -159,7 +159,7 @@
 <style>
   .view { padding: 0 0 3rem; display: grid; gap: 0.9rem; max-width: 100%; }
   .view > :global(:not(.bar)) { margin-inline: 2rem; }
-  .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+  .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: var(--cur-pointer, pointer); }
   .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; }
   .legend li { display: flex; gap: 0.35rem; align-items: center; }
   .code { display: inline-block; min-width: 2.2rem; text-align: center; font-weight: 700; border-radius: 4px; padding: 0.05rem 0.25rem; border: 1px solid var(--border); }
@@ -178,10 +178,10 @@
   .who { left: 2rem; text-align: left; min-width: 9rem; }
   .who span { display: block; font-weight: 400; }
   .cell { position: relative; font-weight: 700; min-width: 2.6rem; }
-  .mark { background: none; border: 0; width: 100%; font: inherit; font-weight: 700; color: inherit; cursor: pointer; padding: 0.1rem; border-radius: 4px; }
+  .mark { background: none; border: 0; width: 100%; font: inherit; font-weight: 700; color: inherit; cursor: var(--cur-pointer, pointer); padding: 0.1rem; border-radius: 4px; }
   .mark:hover, .mark:focus-visible { outline: 2px solid var(--accent); }
   .menu { position: absolute; top: 100%; left: 0; z-index: 5; display: grid; padding: 0.3rem; gap: 0.1rem; min-width: 11rem; text-align: left; }
-  .menu button { background: none; border: 0; text-align: left; padding: 0.35rem 0.5rem; font: inherit; font-weight: 500; cursor: pointer; border-radius: 4px; color: inherit; }
+  .menu button { background: none; border: 0; text-align: left; padding: 0.35rem 0.5rem; font: inherit; font-weight: 500; cursor: var(--cur-pointer, pointer); border-radius: 4px; color: inherit; }
   .menu button:hover, .menu button:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .menu .on { font-weight: 700; }
   .num { font-variant-numeric: tabular-nums; }

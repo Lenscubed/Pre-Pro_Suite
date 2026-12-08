@@ -86,7 +86,7 @@
 
 <style>
   .as { display: grid; gap: 0.4rem; margin: 0.6rem 0; }
-  .as label { display: flex; gap: 0.55rem; align-items: start; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+  .as label { display: flex; gap: 0.55rem; align-items: start; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: var(--cur-pointer, pointer); }
   .as label.on { border-color: var(--accent); }
   .as input { margin-top: 0.2rem; }
   .acts { display: flex; justify-content: flex-end; align-items: center; gap: 0.6rem; }

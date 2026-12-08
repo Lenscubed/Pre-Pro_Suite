@@ -505,7 +505,7 @@
   .banner.plain { height: 5rem; background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, white)); }
   .who { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }
   .look {
-    width: 3.2rem; height: 3.2rem; border-radius: 14px; flex: none; display: grid; place-items: center; border: 0; cursor: pointer;
+    width: 3.2rem; height: 3.2rem; border-radius: 14px; flex: none; display: grid; place-items: center; border: 0; cursor: var(--cur-pointer, pointer);
     background: var(--c); color: var(--on); box-shadow: var(--shadow); transition: transform 0.12s ease;
   }
   .look { overflow: hidden; padding: 0; }
@@ -555,7 +555,7 @@
   .script-actions .btn { padding: 0.3rem 0.8rem; font-size: 0.85rem; }
   .script-actions .doc { border-color: #0090ff; color: #0090ff; }
   .choose { display: grid; gap: 0.6rem; margin-bottom: 0.9rem; }
-  .pick { display: flex; gap: 0.6rem; align-items: start; padding: 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+  .pick { display: flex; gap: 0.6rem; align-items: start; padding: 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: var(--cur-pointer, pointer); }
   .pick > span { display: grid; gap: 0.35rem; flex: 1; }
   .modal-actions { display: flex; gap: 0.5rem; }
 </style>

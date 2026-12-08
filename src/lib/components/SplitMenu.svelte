@@ -54,7 +54,7 @@
   }
   .menu button {
     display: flex; align-items: center; gap: 0.5rem; text-align: left; font: inherit; color: var(--ink);
-    background: none; border: 0; border-radius: 6px; padding: 0.45rem 0.6rem; cursor: pointer; white-space: nowrap;
+    background: none; border: 0; border-radius: 6px; padding: 0.45rem 0.6rem; cursor: var(--cur-pointer, pointer); white-space: nowrap;
   }
   .menu button:hover, .menu button:focus-visible { background: var(--surface-2); }
 </style>

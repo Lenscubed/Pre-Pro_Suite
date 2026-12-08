@@ -209,7 +209,7 @@
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
   .row {
     display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; width: 100%; text-align: left; font: inherit; color: inherit;
-    background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.4rem 0.6rem; cursor: pointer;
+    background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.4rem 0.6rem; cursor: var(--cur-pointer, pointer);
   }
   .row:hover { border-color: var(--accent); }
   .row .end { margin-left: auto; }
@@ -217,12 +217,12 @@
   .desc { flex-basis: 100%; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pair { display: grid; gap: 0.3rem; }
   .groups li { display: grid; gap: 0.2rem; }
-  .cat { justify-self: start; background: none; border: 0; padding: 0; font: inherit; font-size: 0.8rem; font-weight: 700; color: var(--accent); cursor: pointer; }
+  .cat { justify-self: start; background: none; border: 0; padding: 0; font: inherit; font-size: 0.8rem; font-weight: 700; color: var(--accent); cursor: var(--cur-pointer, pointer); }
   .cat:hover { text-decoration: underline; }
   .items { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; }
   .pending { opacity: 0.6; }
   .frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem; }
-  .frame { aspect-ratio: 16 / 9; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); overflow: hidden; cursor: pointer; display: grid; place-items: center; }
+  .frame { aspect-ratio: 16 / 9; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); overflow: hidden; cursor: var(--cur-pointer, pointer); display: grid; place-items: center; }
   .frame:hover { border-color: var(--accent); }
   .frame img { width: 100%; height: 100%; object-fit: cover; }
   .error { color: var(--danger); font-weight: 600; }

@@ -131,7 +131,7 @@
   .tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 1rem 1.2rem 0; max-width: var(--page); margin: 0 auto; }
   .tabs button {
     border: 1.5px solid var(--c); background: transparent; color: var(--ink); border-radius: 999px;
-    padding: 0.2rem 0.7rem; font-weight: 600; font-size: 0.82rem; cursor: pointer;
+    padding: 0.2rem 0.7rem; font-weight: 600; font-size: 0.82rem; cursor: var(--cur-pointer, pointer);
   }
   .tabs button.on { background: color-mix(in srgb, var(--c) 22%, transparent); }
   .list { max-width: var(--page); margin: 1rem auto 3rem; padding: 1.5rem; display: grid; gap: 1rem; }

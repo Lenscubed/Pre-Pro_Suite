@@ -320,13 +320,13 @@
   .strip {
     display: grid; grid-template-columns: 2.6rem 3.2rem 1fr minmax(0, 0.8fr) 2.8rem 3.6rem 1.6rem; align-items: center; gap: 0.4rem;
     background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.18); border-radius: 5px;
-    padding: 0.35rem 0.45rem; font-size: 0.82rem; cursor: grab; position: relative;
+    padding: 0.35rem 0.45rem; font-size: 0.82rem; cursor: var(--cur-grab, grab); position: relative;
     transition: transform 0.12s ease, box-shadow 0.12s ease;
   }
   .strip:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
   .strip.dragging { opacity: 0.4; }
   .gap-before { box-shadow: 0 -3px 0 0 var(--accent); }
-  .num { font-weight: 800; font: inherit; font-weight: 800; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  .num { font-weight: 800; font: inherit; font-weight: 800; color: inherit; background: none; border: 0; padding: 0; cursor: var(--cur-pointer, pointer); text-align: left; }
   .num:hover { color: var(--accent); text-decoration: underline; }
   .num .ep { font-weight: 600; opacity: 0.65; }
   .ep-filter { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; }
@@ -344,7 +344,7 @@
   .move { position: relative; display: grid; place-items: center; width: 1.6rem; height: 1.4rem; border-radius: 4px; font-weight: 800; opacity: 0.55; }
   .move:hover, .move:focus-within { opacity: 1; background: rgb(0 0 0 / 0.08); }
   .move:focus-within { box-shadow: var(--focus); }
-  .move :global(.move-menu) { position: absolute; inset: 0; width: 100%; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; color: inherit; font-weight: 800; display: grid; place-items: center; }
+  .move :global(.move-menu) { position: absolute; inset: 0; width: 100%; border: 0; background: none; padding: 0; cursor: var(--cur-pointer, pointer); font: inherit; color: inherit; font-weight: 800; display: grid; place-items: center; }
   .banner { display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: var(--surface-2); border: 1px dashed var(--border); border-radius: 5px; padding: 0.3rem; font-weight: 700; font-size: 0.8rem; }
   .banner.missing { color: var(--danger); border-color: var(--danger); font-weight: 600; }
   .drop-end { min-height: 0.6rem; display: grid; place-items: center; }

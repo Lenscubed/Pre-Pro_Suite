@@ -541,15 +541,15 @@
   .blocking { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1rem; height: min(calc(100vh - 15rem), 52rem); min-height: 26rem; }
   .shot-col { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.7rem; min-width: 0; min-height: 0; }
   .view { position: relative; display: grid; place-items: center; min-height: 0; background: #1d1d1f; border-radius: var(--radius-sm); overflow: hidden; }
-  .view canvas { display: block; cursor: grab; touch-action: none; }
-  .view canvas.moving { cursor: grabbing; }
+  .view canvas { display: block; cursor: var(--cur-grab, grab); touch-action: none; }
+  .view canvas.moving { cursor: var(--cur-grabbing, grabbing); }
   .nav-tip {
     position: absolute; left: 0.6rem; bottom: 0.6rem; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.75rem;
-    background: rgb(0 0 0 / 0.45); color: #fff; pointer-events: auto; cursor: help; max-width: calc(100% - 1.2rem);
+    background: rgb(0 0 0 / 0.45); color: #fff; pointer-events: auto; cursor: var(--cur-help, help); max-width: calc(100% - 1.2rem);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .skies { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-  .sky { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.5rem 0.2rem 0.25rem; border: 1px solid var(--btn-edge); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 0.8rem; cursor: pointer; }
+  .sky { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.5rem 0.2rem 0.25rem; border: 1px solid var(--btn-edge); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 0.8rem; cursor: var(--cur-pointer, pointer); }
   .sky i { width: 1.1rem; height: 1.1rem; border-radius: 50%; background: linear-gradient(var(--top), var(--hz)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
   .sky.on { border-color: var(--accent); box-shadow: var(--focus); }
   .gl { padding: 2rem; color: #ddd; text-align: center; }
@@ -568,11 +568,11 @@
   .zoom { margin-left: auto; display: inline-flex; gap: 0.25rem; }
   .plan { width: 100%; aspect-ratio: 1; flex: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); touch-action: none; user-select: none; }
   .wedge { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: color-mix(in srgb, var(--accent) 45%, transparent); stroke-width: 0.03; }
-  .thing { cursor: grab; }
+  .thing { cursor: var(--cur-grab, grab); }
   .thing.on :is(rect, ellipse) { stroke: var(--accent); stroke-width: 0.07; }
   .arm { stroke: var(--accent); stroke-width: 0.04; stroke-dasharray: 0.1 0.08; }
-  .handle { fill: var(--surface); stroke: var(--accent); stroke-width: 0.06; cursor: alias; }
-  .cam rect, .cam path { fill: var(--ink); cursor: grab; }
+  .handle { fill: var(--surface); stroke: var(--accent); stroke-width: 0.06; cursor: var(--cur-pointer, alias); }
+  .cam rect, .cam path { fill: var(--ink); cursor: var(--cur-grab, grab); }
   .name { font: 700 0.36px system-ui, sans-serif; text-anchor: middle; fill: var(--ink); pointer-events: none; paint-order: stroke; stroke: var(--surface); stroke-width: 0.08; }
   .adds { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
   .adds .btn { display: inline-flex; align-items: center; gap: 0.3rem; }

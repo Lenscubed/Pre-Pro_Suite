@@ -158,7 +158,7 @@
   .row { display: flex; gap: 0.6rem; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; }
   .addr { font-weight: 600; }
   .choices { list-style: none; margin: 0 0 0.4rem; padding: 0; display: grid; gap: 4px; }
-  .choice { width: 100%; display: flex; gap: 0.5rem; align-items: flex-start; text-align: left; background: var(--surface-2); border: 1px solid transparent; border-radius: 7px; padding: 0.5rem 0.6rem; font: inherit; color: inherit; cursor: pointer; }
+  .choice { width: 100%; display: flex; gap: 0.5rem; align-items: flex-start; text-align: left; background: var(--surface-2); border: 1px solid transparent; border-radius: 7px; padding: 0.5rem 0.6rem; font: inherit; color: inherit; cursor: var(--cur-pointer, pointer); }
   .choice:hover, .choice:focus-visible { border-color: var(--ink-3); }
   .dist { margin-left: auto; white-space: nowrap; color: var(--ink-2); }
   .credit { font-size: 0.72rem; color: var(--ink-3); margin: 0 0 0.6rem; }
