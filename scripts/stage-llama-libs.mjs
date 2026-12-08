@@ -3,14 +3,15 @@
 // into src-tauri/llama-libs, which the Linux and Windows installers ship.
 // Macs link llama.cpp into the program, so there is nothing to copy there.
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+const root = fileURLToPath(new URL("..", import.meta.url));
 const dest = join(root, "src-tauri", "llama-libs");
 rmSync(dest, { recursive: true, force: true });
 mkdirSync(dest, { recursive: true });
 
-const target = join(root, "target");
+const target = resolve(root, process.env.CARGO_TARGET_DIR || "target");
 const candidates = [join(target, "release", "llama-libs")];
 if (existsSync(target)) {
   for (const t of readdirSync(target)) candidates.push(join(target, t, "release", "llama-libs"));

@@ -78,7 +78,7 @@ pub fn hint_for(id: &str, label: &str) -> String {
         "extras_silent" => "a non-speaking person with something specific to do (a footman, a porter)",
         "extras_atmosphere" => "background people filling a space (crowds, diners, pilgrims, passers-by)",
         "special_effects" => {
-            "a practical effect made on set (rain, wind, thunder and lightning, smoke, fire, gunshots, breaking glass, blood squibs)"
+            "a practical effect made on set (rain, wind, thunder and lightning, smoke, real flames, gunshots, breaking glass, blood squibs)"
         }
         "visual_effects" => {
             "an effect the script says is added later on a computer (CG creatures, screen inserts, sky replacement)"
@@ -522,8 +522,10 @@ pub fn check_prompt(
          department that supplies it (the flagged one, or a better one). If the words are \
          a figure of speech, part of a name, an action or verb, a feeling, a description \
          of how something looks or moves, a body part, a place, or a time, answer none.\n\
-         Examples: \"fire\" in \"rage burns like fire in his eyes\" is none. \"coat\" in \
-         \"a fresh coat of paint\" is none. \"glass\" in \"she drinks a glass of wine\" is \
+         Idioms are none: they describe a person, not a thing on set.\n\
+         Examples: \"fire\" in \"rage burns like fire in his eyes\" is none. \"storm\" in \
+         \"a storm of applause\" is none. \"blew up\" in \"he blew up at her\" is none. \
+         \"coat\" in \"a fresh coat of paint\" is none. \"glass\" in \"she drinks a glass of wine\" is \
          props. \"dog\" in \"a dog barks outside\" is vehicles_animals.\n\
          Answer one line per phrase, like `1: props`.\nFlagged phrases:\n",
     );
