@@ -343,9 +343,11 @@ fn main() {
             })
             .collect();
         let start = Instant::now();
+        let mut session = tagger.as_ref().map(|t| t.session().expect("a session"));
         let mut labels: Vec<ModelLabel> = Vec::new();
         for scene in work.iter().filter(|_| tagger.is_some()) {
             let tagger = tagger.as_ref().unwrap();
+            let session = session.as_mut().unwrap();
             let s0 = Instant::now();
             let (checks, fresh): (Vec<_>, Vec<_>) =
                 scene.phrases.iter().partition(|p| p.current.is_some());
@@ -358,14 +360,14 @@ fn main() {
             let names: Vec<String> = fresh.iter().map(|p| p.name.clone()).collect();
             let mut known = scene.known.clone();
             known.extend(scene.phrases.iter().map(|p| p.name.clone()));
-            let checked = tagger.check(&scene.text, &flagged, &choices).unwrap();
-            let picked = tagger.label(&scene.text, &names, &choices).unwrap();
+            let checked = session.check(&scene.text, &flagged, &choices).unwrap();
+            let picked = session.label(&scene.text, &names, &choices).unwrap();
             let finds = if scene.blocks.is_empty() {
                 Vec::new()
             } else if native {
                 native_find(tagger, &scene.text, &choices)
             } else {
-                tagger.find(&scene.text, &known, &choices).unwrap()
+                session.find(&scene.text, &known, &choices).unwrap()
             };
             let found = ws.locate_finds(id, scene, &finds).unwrap();
             if verbose {

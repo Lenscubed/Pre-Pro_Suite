@@ -17,12 +17,14 @@ use std::num::NonZeroU32;
 use std::path::Path;
 use std::sync::OnceLock;
 
+use llama_cpp_2::context::LlamaContext;
 use llama_cpp_2::context::params::LlamaContextParams;
 use llama_cpp_2::llama_backend::LlamaBackend;
 use llama_cpp_2::llama_batch::LlamaBatch;
 use llama_cpp_2::model::params::LlamaModelParams;
 use llama_cpp_2::model::{LlamaChatMessage, LlamaModel};
 use llama_cpp_2::sampling::LlamaSampler;
+use llama_cpp_2::token::LlamaToken;
 use serde::{Deserialize, Serialize};
 
 /// The model people can download, pinned by checksum so a changed or
@@ -72,27 +74,32 @@ pub struct Choice {
 /// What each built-in category covers. Custom categories use their label.
 pub fn hint_for(id: &str, label: &str) -> String {
     match id {
-        "stunts" => "a dangerous action performed by a stunt person (falls, fights, crashes)",
-        "extras_silent" => "a non-speaking person with something specific to do",
-        "extras_atmosphere" => "background people filling a space (crowds, diners, passers-by)",
+        "stunts" => "a dangerous action done by a stunt person (falls, fights, crashes, an axe swung at someone)",
+        "extras_silent" => "a non-speaking person with something specific to do (a footman, a porter)",
+        "extras_atmosphere" => "background people filling a space (crowds, diners, pilgrims, passers-by)",
         "special_effects" => {
-            "a practical effect made on set (rain, smoke, fire, breaking glass, blood squibs)"
+            "a practical effect made on set (rain, wind, thunder and lightning, smoke, fire in a stove, gunshots, breaking glass, blood)"
         }
         "visual_effects" => {
-            "an effect added after the shoot on a computer (CG creatures, screen replacements, sky changes)"
+            "an effect the script says is added later on a computer (CG creatures, screen inserts, sky replacement)"
         }
-        "props" => "an object an actor handles or uses",
+        "props" => "an object an actor handles or uses, including food, drink, letters, and weapons",
         "vehicles_animals" => "a vehicle or an animal that appears",
-        "sound_music" => "a sound or music that must be recorded or played on set",
-        "wardrobe" => "clothing, shoes or accessories someone wears",
-        "makeup_hair" => "makeup, hair, wounds, scars, tattoos or aging on a person",
+        "sound_music" => "a sound or music heard in the scene that must be played or recorded (a bell, a song, a fire alarm)",
+        "wardrobe" => "clothing, hats, shoes, or accessories someone wears",
+        "makeup_hair" => "makeup, hair, wounds, scars, tattoos, or aging on a person",
         "special_equipment" => {
-            "camera or rigging gear the shot needs (crane, drone, underwater housing)"
+            "camera or rigging gear the script asks for by name (crane, drone, Steadicam, underwater housing)"
         }
         _ => label,
     }
     .to_owned()
 }
+
+/// Categories the whole-scene read never offers: they need the writer to
+/// say so outright, and a small model reading for them mostly mistakes
+/// rooms and doors for effects or gear. The other passes still use them.
+pub const NOT_FOUND_BY_READING: [&str; 2] = ["visual_effects", "special_equipment"];
 
 fn backend() -> Result<&'static LlamaBackend> {
     static BACKEND: OnceLock<std::result::Result<LlamaBackend, String>> = OnceLock::new();
@@ -106,6 +113,9 @@ fn backend() -> Result<&'static LlamaBackend> {
         .map_err(|e| Error::Load(e.clone()))
 }
 
+/// Tokens a session's context starts with; it grows when a prompt needs more.
+const SESSION_TOKENS: usize = 4096;
+
 /// A loaded model, kept for the whole app run.
 pub struct Tagger {
     model: LlamaModel,
@@ -118,9 +128,82 @@ impl Tagger {
         Ok(Self { model })
     }
 
+    /// A working session. Use one for a whole run: the shared start of each
+    /// prompt (the instructions, then the scene) is read once and reused by
+    /// the next question about the same scene.
+    pub fn session(&self) -> Result<Session<'_>> {
+        Ok(Session {
+            model: &self.model,
+            ctx: new_context(&self.model, SESSION_TOKENS)?,
+            size: SESSION_TOKENS,
+            cached: Vec::new(),
+        })
+    }
+
     /// Picks a category (or none) for each phrase, in order.
     pub fn label(
         &self,
+        scene: &str,
+        phrases: &[String],
+        choices: &[Choice],
+    ) -> Result<Vec<Option<String>>> {
+        self.session()?.label(scene, phrases, choices)
+    }
+
+    /// Double-checks word-list suggestions; see [`Session::check`].
+    pub fn check(
+        &self,
+        scene: &str,
+        flagged: &[(String, String)],
+        choices: &[Choice],
+    ) -> Result<Vec<Option<String>>> {
+        self.session()?.check(scene, flagged, choices)
+    }
+
+    /// Reads the whole scene; see [`Session::find`].
+    pub fn find(
+        &self,
+        scene: &str,
+        known: &[String],
+        choices: &[Choice],
+    ) -> Result<Vec<(String, String)>> {
+        self.session()?.find(scene, known, choices)
+    }
+
+    /// Runs one user message through the model's chat template with a
+    /// grammar, for experiments such as the model bake-off.
+    pub fn complete(&self, user: String, grammar: &str, max_tokens: usize) -> Result<String> {
+        let mut s = self.session()?;
+        let text = s.template(None, user)?;
+        s.generate(&text, grammar, max_tokens)
+    }
+}
+
+fn new_context(model: &LlamaModel, tokens: usize) -> Result<LlamaContext<'_>> {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8)) as i32;
+    let params = LlamaContextParams::default()
+        .with_n_ctx(NonZeroU32::new(tokens as u32))
+        .with_n_batch(512)
+        .with_n_threads(threads)
+        .with_n_threads_batch(threads);
+    model
+        .new_context(backend()?, params)
+        .map_err(|e| Error::Run(e.to_string()))
+}
+
+/// A model context kept between questions, remembering what it has read.
+pub struct Session<'m> {
+    model: &'m LlamaModel,
+    ctx: LlamaContext<'m>,
+    size: usize,
+    /// Tokens in the context now, in order from position 0.
+    cached: Vec<LlamaToken>,
+}
+
+impl Session<'_> {
+    /// Picks a category (or none) for each phrase, in order.
+    pub fn label(
+        &mut self,
         scene: &str,
         phrases: &[String],
         choices: &[Choice],
@@ -136,7 +219,7 @@ impl Tagger {
     /// Double-checks word-list suggestions, given as (phrase, suggested
     /// category): for each, the category it belongs in here, or none.
     pub fn check(
-        &self,
+        &mut self,
         scene: &str,
         flagged: &[(String, String)],
         choices: &[Choice],
@@ -155,67 +238,34 @@ impl Tagger {
     /// keeps only those that appear word for word. `known` lists phrases
     /// already tagged or asked about, so the model skips them.
     pub fn find(
-        &self,
+        &mut self,
         scene: &str,
         known: &[String],
         choices: &[Choice],
     ) -> Result<Vec<(String, String)>> {
         let words = scene_words(scene);
-        if words.is_empty() || choices.is_empty() {
+        let read: Vec<Choice> = choices
+            .iter()
+            .filter(|c| !NOT_FOUND_BY_READING.contains(&c.id.as_str()))
+            .cloned()
+            .collect();
+        if words.is_empty() || read.is_empty() {
             return Ok(Vec::new());
         }
+        // The instructions list every department, so the start of the
+        // prompt matches the other questions and is read only once.
         let (system, user) = find_prompt(scene, known, choices);
         let out = self.chat(
             system,
             user,
-            &find_grammar(&words, choices),
+            &find_grammar(&words, &read),
             18 * MAX_FINDS + 8,
         )?;
-        Ok(parse_finds(&out, choices))
-    }
-
-    fn chat(
-        &self,
-        system: String,
-        user: String,
-        grammar: &str,
-        max_tokens: usize,
-    ) -> Result<String> {
-        let template = self
-            .model
-            .chat_template(None)
-            .map_err(|e| Error::Load(e.to_string()))?;
-        let chat = [
-            LlamaChatMessage::new("system".into(), system)
-                .map_err(|e| Error::Run(e.to_string()))?,
-            LlamaChatMessage::new("user".into(), user).map_err(|e| Error::Run(e.to_string()))?,
-        ];
-        let text = self
-            .model
-            .apply_chat_template(&template, &chat, true)
-            .map_err(|e| Error::Run(e.to_string()))?;
-        self.generate(&text, grammar, max_tokens)
-    }
-
-    /// Runs one user message through the model's chat template with a
-    /// grammar, for experiments such as the model bake-off.
-    pub fn complete(&self, user: String, grammar: &str, max_tokens: usize) -> Result<String> {
-        let template = self
-            .model
-            .chat_template(None)
-            .map_err(|e| Error::Load(e.to_string()))?;
-        let chat = [
-            LlamaChatMessage::new("user".into(), user).map_err(|e| Error::Run(e.to_string()))?
-        ];
-        let text = self
-            .model
-            .apply_chat_template(&template, &chat, true)
-            .map_err(|e| Error::Run(e.to_string()))?;
-        self.generate(&text, grammar, max_tokens)
+        Ok(parse_finds(&out, &read))
     }
 
     fn ask(
-        &self,
+        &mut self,
         system: String,
         user: String,
         n: usize,
@@ -225,74 +275,143 @@ impl Tagger {
         Ok(parse(&out, n, choices))
     }
 
-    fn generate(&self, prompt: &str, grammar: &str, max_tokens: usize) -> Result<String> {
+    fn template(&self, system: Option<String>, user: String) -> Result<String> {
+        let err = |e: &dyn std::fmt::Display| Error::Run(e.to_string());
+        let template = self
+            .model
+            .chat_template(None)
+            .map_err(|e| Error::Load(e.to_string()))?;
+        let mut chat = Vec::new();
+        if let Some(system) = system {
+            chat.push(LlamaChatMessage::new("system".into(), system).map_err(|e| err(&e))?);
+        }
+        chat.push(LlamaChatMessage::new("user".into(), user).map_err(|e| err(&e))?);
+        self.model
+            .apply_chat_template(&template, &chat, true)
+            .map_err(|e| err(&e))
+    }
+
+    fn chat(
+        &mut self,
+        system: String,
+        user: String,
+        grammar: &str,
+        max_tokens: usize,
+    ) -> Result<String> {
+        let text = self.template(Some(system), user)?;
+        self.generate(&text, grammar, max_tokens)
+    }
+
+    fn generate(&mut self, prompt: &str, grammar: &str, max_tokens: usize) -> Result<String> {
         let run = |e: &dyn std::fmt::Display| Error::Run(e.to_string());
         let vocab = self.model.vocab();
         let tokens = vocab.tokenize(prompt.as_bytes(), false, true);
-        let n_ctx = (tokens.len() + max_tokens + 64)
-            .next_power_of_two()
-            .max(512) as u32;
-        let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8)) as i32;
-        let params = LlamaContextParams::default()
-            .with_n_ctx(NonZeroU32::new(n_ctx))
-            .with_n_batch(512)
-            .with_n_threads(threads)
-            .with_n_threads_batch(threads);
-        let mut ctx = self
-            .model
-            .new_context(backend()?, params)
-            .map_err(|e| run(&e))?;
-
-        // Read the prompt in chunks, asking for output only after the last token.
-        let mut batch = LlamaBatch::new(512, 1);
-        let last = tokens.len() as i32 - 1;
-        for (chunk_start, chunk) in tokens.chunks(512).enumerate() {
-            batch.clear();
-            for (i, t) in chunk.iter().enumerate() {
-                let pos = (chunk_start * 512 + i) as i32;
-                batch.add(*t, pos, &[0], pos == last).map_err(|e| run(&e))?;
-            }
-            ctx.decode(&mut batch).map_err(|e| run(&e))?;
+        if tokens.is_empty() {
+            return Ok(String::new());
+        }
+        let need = tokens.len() + max_tokens + 64;
+        if need > self.size {
+            self.size = need.next_power_of_two();
+            self.ctx = new_context(self.model, self.size)?;
+            self.cached.clear();
         }
 
-        let grammar = LlamaSampler::grammar(&self.model, grammar, "root").map_err(|e| run(&e))?;
+        // Keep what the context already read of this prompt (the same
+        // instructions and scene as the last question); read the rest.
+        let mut keep = self
+            .cached
+            .iter()
+            .zip(&tokens)
+            .take_while(|(a, b)| a == b)
+            .count()
+            .min(tokens.len() - 1);
+        if keep < self.cached.len()
+            && !matches!(
+                self.ctx
+                    .clear_kv_cache_seq(Some(0), Some(keep as u32), None),
+                Ok(true)
+            )
+        {
+            // Some models (with recurrent layers) can't forget part of what
+            // they read: start over.
+            self.ctx.clear_kv_cache();
+            keep = 0;
+        }
+        self.cached.truncate(keep);
+
+        let mut batch = LlamaBatch::new(512, 1);
+        let last = tokens.len() - 1;
+        for chunk_start in (keep..tokens.len()).step_by(512) {
+            batch.clear();
+            for (pos, t) in tokens
+                .iter()
+                .enumerate()
+                .skip(chunk_start)
+                .take(512.min(tokens.len() - chunk_start))
+            {
+                batch
+                    .add(*t, pos as i32, &[0], pos == last)
+                    .map_err(|e| run(&e))?;
+            }
+            self.ctx.decode(&mut batch).map_err(|e| run(&e))?;
+        }
+        self.cached = tokens.clone();
+
+        let grammar = LlamaSampler::grammar(self.model, grammar, "root").map_err(|e| run(&e))?;
         let mut sampler = LlamaSampler::chain_simple([grammar, LlamaSampler::greedy()]);
         let mut out = Vec::new();
         for pos in (tokens.len() as i32..).take(max_tokens) {
-            let token = sampler.sample(&ctx, batch.n_tokens() - 1);
+            let token = sampler.sample(&self.ctx, batch.n_tokens() - 1);
             if vocab.is_eog(token) {
                 break;
             }
             out.extend(vocab.token_to_piece(token, false, None));
             batch.clear();
             batch.add(token, pos, &[0], true).map_err(|e| run(&e))?;
-            ctx.decode(&mut batch).map_err(|e| run(&e))?;
+            self.ctx.decode(&mut batch).map_err(|e| run(&e))?;
+            self.cached.push(token);
         }
         Ok(String::from_utf8_lossy(&out).into_owned())
     }
 }
 
-/// The instructions and the question for one scene.
-pub fn prompt(scene: &str, phrases: &[String], choices: &[Choice]) -> (String, String) {
+/// The instructions every question shares: the job, the departments, and
+/// what never counts. Identical for every scene, so it's read once a run.
+pub fn system_prompt(choices: &[Choice]) -> String {
     let mut system = String::from(
-        "You help a film crew break down a script. For each numbered phrase from the scene, \
-         answer with the one department that must supply or arrange it, or none if it is \
-         not something to supply (a body part, a feeling, a place, a time, an idea, or \
-         something already covered by the set). Most phrases are none: descriptive writing \
-         about how things move, look, or are arranged is none, and so is scenery that is \
-         only described. Pick a department only when someone on the crew would have to \
-         bring, build, rent, cast, or perform it on the day. When unsure, answer none.\nDepartments:\n",
+        "You help a film crew break down a script: find what each department must bring, \
+         build, rent, cast, or perform on the day of the shoot. Departments:\n",
     );
     for c in choices {
         system.push_str(&format!("- {}: {}\n", c.id, c.hint));
     }
-    system.push_str("- none: nothing to supply\nAnswer one line per phrase, like `1: props`.");
+    system.push_str(
+        "Never count body parts, feelings, ideas, places, rooms, doors, windows, walls, \
+         floors, buildings, gardens, times of day, people's names, figures of speech, or \
+         words about how something looks, sounds, or moves. Count a thing only when the \
+         scene really shows it. When unsure, leave it out.",
+    );
+    system
+}
+
+fn scene_block(scene: &str) -> String {
     let scene: String = scene.chars().take(MAX_SCENE_CHARS).collect();
-    let mut user = format!("Scene:\n{scene}\n\nPhrases:\n");
+    format!("Scene:\n{scene}\n\n")
+}
+
+/// The question for labeling phrases nothing tagged yet.
+pub fn prompt(scene: &str, phrases: &[String], choices: &[Choice]) -> (String, String) {
+    let mut user = scene_block(scene);
+    user.push_str(
+        "Task: for each numbered phrase from the scene, answer the one department that \
+         must supply it, or none. Most phrases are none: descriptive writing and scenery \
+         that is only described are none. Answer one line per phrase, like `1: props`.\n\
+         Phrases:\n",
+    );
     for (i, p) in phrases.iter().enumerate() {
         user.push_str(&format!("{}. {p}\n", i + 1));
     }
-    (system, user)
+    (system_prompt(choices), user)
 }
 
 /// The sentence of `scene` that holds `phrase` (the first one, matching
@@ -317,37 +436,28 @@ pub fn sentence_with(scene: &str, phrase: &str) -> String {
     scene[start..end].trim().to_owned()
 }
 
-/// The instructions and the question for double-checking the word list's
-/// suggestions in one scene. Each phrase comes with the sentence it's in,
-/// since that's where a word list goes wrong.
+/// The question for double-checking the word list's suggestions in one
+/// scene. Each phrase comes with the sentence it's in, since that's where a
+/// word list goes wrong.
 pub fn check_prompt(
     scene: &str,
     flagged: &[(String, String)],
     choices: &[Choice],
 ) -> (String, String) {
-    let mut system = String::from(
-        "You check a film crew's script breakdown. A word list flagged each numbered phrase \
-         as something a department must supply. A word list can't read, so it is often \
-         wrong. Read the sentence each phrase is in and ask: does the scene really show \
-         this thing (an object, a costume, an effect, an animal, a vehicle, a sound) so \
-         that someone on the crew has to bring, build, rent, or perform it on the day? \
-         If yes, answer the department that supplies it (the flagged one, or a better one). \
-         If the words are a figure of speech, part of a name, an action or verb, a feeling, \
-         a description of how something looks or moves, a body part, a place, or a time, \
-         answer none.\n\
+    let mut user = scene_block(scene);
+    user.push_str(
+        "Task: a word list flagged each numbered phrase as something a department must \
+         supply. A word list can't read, so it is often wrong. Read the sentence each \
+         phrase is in. If the scene really shows the thing, answer the department that \
+         supplies it (the flagged one, or a better one). If the words are a figure of \
+         speech, part of a name, a verb, a feeling, a description, a body part, a place, \
+         or a time, answer none.\n\
          Examples: \"fire\" in \"rage burns like fire in his eyes\" is none. \"coat\" in \
          \"a fresh coat of paint\" is none. \"glass\" in \"she drinks a glass of wine\" is \
-         an object she handles. \"dog\" in \"a dog barks outside\" is an animal that appears.\n\
-         Departments:\n",
-    );
-    for c in choices {
-        system.push_str(&format!("- {}: {}\n", c.id, c.hint));
-    }
-    system.push_str(
-        "- none: not something to supply here\nAnswer one line per phrase, like `1: props`.",
+         props. \"dog\" in \"a dog barks outside\" is vehicles_animals.\n\
+         Answer one line per phrase, like `1: props`.\nFlagged phrases:\n",
     );
     let scene: String = scene.chars().take(MAX_SCENE_CHARS).collect();
-    let mut user = format!("Scene:\n{scene}\n\nFlagged phrases:\n");
     for (i, (p, cat)) in flagged.iter().enumerate() {
         let sentence = sentence_with(&scene, p);
         if sentence.is_empty() {
@@ -359,7 +469,7 @@ pub fn check_prompt(
             ));
         }
     }
-    (system, user)
+    (system_prompt(choices), user)
 }
 
 /// The most quotes one scene's read can add.
@@ -385,29 +495,30 @@ pub fn scene_words(scene: &str) -> Vec<String> {
     out
 }
 
-/// The instructions and the question for reading a whole scene.
+/// The question for reading a whole scene.
 pub fn find_prompt(scene: &str, known: &[String], choices: &[Choice]) -> (String, String) {
-    let mut system = String::from(
-        "You help a film crew break down a script. Read the scene and list the things a \
-         department must supply, build, rent, or perform on the day: objects actors handle, \
-         costumes, effects, animals and vehicles, makeup, sounds, set dressing, and so on. \
-         Quote the exact words from the scene, 1 to 5 words, like `- trench coat => wardrobe`. \
-         Only list things the scene really shows. Skip figures of speech, feelings, body parts, \
-         places, times, and descriptions of how things look or move. Skip anything in the \
-         already-listed phrases. List nothing if nothing is missing. End with `end`.\nDepartments:\n",
-    );
-    for c in choices {
-        system.push_str(&format!("- {}: {}\n", c.id, c.hint));
-    }
-    let scene: String = scene.chars().take(MAX_SCENE_CHARS).collect();
-    let mut user = format!("Scene:\n{scene}\n\nAlready listed:\n");
+    let read: Vec<&str> = choices
+        .iter()
+        .map(|c| c.id.as_str())
+        .filter(|id| !NOT_FOUND_BY_READING.contains(id))
+        .collect();
+    let mut user = scene_block(scene);
+    user.push_str(&format!(
+        "Task: list the things in this scene that a department must supply and that are \
+         not already listed below: objects someone handles, clothes, effects, sounds, \
+         animals, vehicles, makeup, and extras. Quote the scene's exact words for the \
+         thing itself, 1 to 5 words (\"trench coat\", not \"puts on her coat\"), one per \
+         line, like `- trench coat => wardrobe`. Use only these departments: {}. Most \
+         important first. List nothing if nothing is missing. End with `end`.\nAlready listed:\n",
+        read.join(", ")
+    ));
     if known.is_empty() {
         user.push_str("(nothing yet)\n");
     }
     for k in known.iter().take(60) {
         user.push_str(&format!("- {k}\n"));
     }
-    (system, user)
+    (system_prompt(choices), user)
 }
 
 /// A GBNF grammar for a scene's finds: up to `MAX_FINDS` lines of
@@ -535,7 +646,8 @@ mod tests {
             &[("fired".into(), "special_effects".into())],
             &choices(),
         );
-        assert!(system.contains("A word list can't read"));
+        assert!(user.contains("A word list can't read"));
+        assert!(system.contains("Never count body parts"));
         assert!(user.ends_with(
             "1. \"fired\" in \"You're fired, says Hale.\" (flagged as special_effects)\n"
         ));

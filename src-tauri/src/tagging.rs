@@ -263,71 +263,74 @@ pub(crate) async fn run_tagging_model(
         }
     };
 
-    let total = work.len() as u64;
-    let mut labels: Vec<ModelLabel> = Vec::new();
-    for (i, scene) in work.iter().enumerate() {
-        if state.tagging.cancel.load(Ordering::SeqCst) {
-            break;
-        }
-        let _ = app.emit(
-            "tagging-progress",
-            Progress {
-                stage: "tagging",
-                done: i as u64,
-                total,
-            },
-        );
-        // Word-list suggestions get double-checked; untagged phrases get a pick.
-        let (checks, fresh): (Vec<_>, Vec<_>) =
-            scene.phrases.iter().partition(|p| p.current.is_some());
-        let checks: Vec<ModelPhrase> = checks
-            .into_iter()
-            .take(prepro_model::MAX_PHRASES)
-            .cloned()
-            .collect();
-        let fresh: Vec<ModelPhrase> = fresh
-            .into_iter()
-            .take(prepro_model::MAX_PHRASES)
-            .cloned()
-            .collect();
-        let flagged: Vec<(String, String)> = checks
-            .iter()
-            .map(|p| (p.name.clone(), p.current.clone().unwrap_or_default()))
-            .collect();
-        let names: Vec<String> = fresh.iter().map(|p| p.name.clone()).collect();
-        // Then it reads the whole scene for anything neither pass asked about.
-        let mut known = scene.known.clone();
-        known.extend(scene.phrases.iter().map(|p| p.name.clone()));
-        let read = !scene.blocks.is_empty();
-        let (t, text, ch) = (tagger.clone(), scene.text.clone(), choices.clone());
-        let (checked, picked, finds) = tauri::async_runtime::spawn_blocking(move || {
-            Ok::<_, prepro_model::Error>((
-                t.check(&text, &flagged, &ch)?,
-                t.label(&text, &names, &ch)?,
-                if read {
-                    t.find(&text, &known, &ch)?
-                } else {
-                    Vec::new()
-                },
-            ))
-        })
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())?;
-        let found = with_ws(&state, |ws| ws.locate_finds(id, scene, &finds))?;
-        for (phrase, category) in checks.into_iter().zip(checked) {
-            labels.push(ModelLabel { phrase, category });
-        }
-        for (phrase, pick) in fresh.into_iter().zip(picked) {
-            if pick.is_some() {
-                labels.push(ModelLabel {
-                    phrase,
-                    category: pick,
-                });
+    // One blocking thread holds a model session for the whole run, so each
+    // scene is read once for all three questions.
+    let scenes = work.len();
+    let handle = app.clone();
+    let labels = tauri::async_runtime::spawn_blocking(move || -> CmdResult<Vec<ModelLabel>> {
+        let state = handle.state::<AppState>();
+        let mut session = tagger.session().map_err(|e| e.to_string())?;
+        let total = work.len() as u64;
+        let mut labels: Vec<ModelLabel> = Vec::new();
+        for (i, scene) in work.iter().enumerate() {
+            if state.tagging.cancel.load(Ordering::SeqCst) {
+                break;
             }
+            let _ = handle.emit(
+                "tagging-progress",
+                Progress {
+                    stage: "tagging",
+                    done: i as u64,
+                    total,
+                },
+            );
+            // Word-list suggestions get double-checked; untagged phrases get a pick.
+            let (checks, fresh): (Vec<_>, Vec<_>) =
+                scene.phrases.iter().partition(|p| p.current.is_some());
+            let checks: Vec<ModelPhrase> = checks
+                .into_iter()
+                .take(prepro_model::MAX_PHRASES)
+                .cloned()
+                .collect();
+            let fresh: Vec<ModelPhrase> = fresh
+                .into_iter()
+                .take(prepro_model::MAX_PHRASES)
+                .cloned()
+                .collect();
+            let flagged: Vec<(String, String)> = checks
+                .iter()
+                .map(|p| (p.name.clone(), p.current.clone().unwrap_or_default()))
+                .collect();
+            let names: Vec<String> = fresh.iter().map(|p| p.name.clone()).collect();
+            // Then it reads the whole scene for anything neither pass asked about.
+            let mut known = scene.known.clone();
+            known.extend(scene.phrases.iter().map(|p| p.name.clone()));
+            let e = |e: prepro_model::Error| e.to_string();
+            let checked = session.check(&scene.text, &flagged, &choices).map_err(e)?;
+            let picked = session.label(&scene.text, &names, &choices).map_err(e)?;
+            let finds = if scene.blocks.is_empty() {
+                Vec::new()
+            } else {
+                session.find(&scene.text, &known, &choices).map_err(e)?
+            };
+            let found = with_ws(&state, |ws| ws.locate_finds(id, scene, &finds))?;
+            for (phrase, category) in checks.into_iter().zip(checked) {
+                labels.push(ModelLabel { phrase, category });
+            }
+            for (phrase, pick) in fresh.into_iter().zip(picked) {
+                if pick.is_some() {
+                    labels.push(ModelLabel {
+                        phrase,
+                        category: pick,
+                    });
+                }
+            }
+            labels.extend(found);
         }
-        labels.extend(found);
-    }
+        Ok(labels)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     let out = with_ws(&state, |ws| ws.apply_model_labels(id, &labels))?;
     Ok(TaggingResult {
         update: B64.encode(out.update),
@@ -335,6 +338,6 @@ pub(crate) async fn run_tagging_model(
         kept: out.kept,
         moved: out.moved,
         dropped: out.dropped,
-        scenes: work.len(),
+        scenes,
     })
 }

@@ -12,6 +12,8 @@
 //! pick lands as a suggestion a person accepts or rejects, like the
 //! rule-based ones.
 
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use yrs::{ReadTxn, Transact};
@@ -81,6 +83,50 @@ pub struct ModelOutcome {
     pub kept: usize,
     pub moved: usize,
     pub dropped: usize,
+}
+
+/// Last words that make a quote part of the set or a person, never
+/// something a department supplies on its own.
+const SET_WORDS: [&str; 26] = [
+    "room", "rooms", "door", "doors", "doorway", "window", "windows", "wall", "walls", "floor",
+    "corner", "house", "flat", "garden", "hall", "steps", "stairs", "ceiling", "street", "yard",
+    "side", "back", "front", "middle", "right", "left",
+];
+const BODY_WORDS: [&str; 10] = [
+    "hand",
+    "hands",
+    "head",
+    "face",
+    "eyes",
+    "arm",
+    "arms",
+    "lip",
+    "shoulders",
+    "feet",
+];
+
+/// A quote the model read as a thing that is really a place, part of the
+/// set, a body part, or a character's name.
+fn not_a_thing(quote: &str, names: &HashSet<String>) -> bool {
+    let words: Vec<String> = quote
+        .split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '\'' || c == '’'))
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            w.to_lowercase()
+                .trim_end_matches("’s")
+                .trim_end_matches("'s")
+                .to_owned()
+        })
+        .collect();
+    let Some(last) = words.last() else {
+        return true;
+    };
+    SET_WORDS.contains(&last.as_str())
+        || BODY_WORDS.contains(&last.as_str())
+        || (quote.chars().any(char::is_alphabetic)
+            && !quote.chars().any(char::is_lowercase)
+            && names.contains(last))
+        || words.iter().all(|w| names.contains(w))
 }
 
 /// Where `quote` first appears in `text` as whole words, ignoring case (byte offset).
@@ -222,10 +268,21 @@ impl Workspace {
         finds: &[(String, String)],
     ) -> Result<Vec<ModelLabel>> {
         let blocks = script::blocks(self.script(id)?);
+        // Words of character names, to skip a name read as a thing.
+        let names: HashSet<String> = blocks
+            .iter()
+            .filter(|b| b.kind == ElementKind::Character)
+            .flat_map(|b| {
+                script::cue_name(&b.text)
+                    .split_whitespace()
+                    .map(str::to_lowercase)
+                    .collect::<Vec<_>>()
+            })
+            .collect();
         let mut out: Vec<ModelLabel> = Vec::new();
         for (quote, category) in finds {
             let quote = quote.trim();
-            if quote.is_empty() {
+            if quote.is_empty() || not_a_thing(quote, &names) {
                 continue;
             }
             let found = scene.blocks.iter().find_map(|&i| {
@@ -439,6 +496,17 @@ mod tests {
                 .added,
             0
         );
+    }
+
+    #[test]
+    fn rooms_bodies_and_names_are_not_things() {
+        let names: HashSet<String> = ["mara", "hale"].iter().map(|s| s.to_string()).collect();
+        for q in ["glass door", "Room", "hands", "MARA", "Mara", "Hale's"] {
+            assert!(not_a_thing(q, &names), "{q}");
+        }
+        for q in ["REVOLVER", "red coat", "Mara's coat", "door key"] {
+            assert!(!not_a_thing(q, &names), "{q}");
+        }
     }
 
     #[test]
