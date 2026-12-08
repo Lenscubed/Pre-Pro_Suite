@@ -4,6 +4,8 @@
   import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
   import { FileX2, Trash2, WandSparkles } from "@lucide/svelte";
+  import { proOn } from "$lib/pro";
+  import { proState } from "$lib/proState.svelte";
   import PageInfo from "./PageInfo.svelte";
   // The shot list: the shots you plan for each scene. You type every shot;
   // the app only numbers them (1A, 1B…) and keeps them with their scene.
@@ -53,6 +55,8 @@
   function save(s: Shot, patch: ShotPatch) {
     void run(api.updateShot(s.id, patch));
   }
+  // Effects shots and plate notes are an advanced tool (on for Indie and Union shoots).
+  const vfxOn = $derived(proOn(proState.pro, "visual_effects"));
 </script>
 
 <div class="view">
@@ -114,7 +118,7 @@
                   {#if x.vfx}<div class="plate" title="What to film for the effects team: a clean background, green screen, tracking markers…"><span>VFX plate</span><Cell value={x.plate ?? ""} placeholder="e.g. clean plate, green screen" label="Plate note for shot {x.number}" onsave={(v) => save(x, { plate: v })} /></div>{/if}</td>
                 <td><Cell value={x.notes} placeholder="Notes" label="Notes for shot {x.number}" onsave={(v) => save(x, { notes: v })} /></td>
                 <td class="tools">
-                  <button class="btn ghost small vfx" class:on={x.vfx} aria-pressed={!!x.vfx} aria-label="Shot {x.number} has visual effects" title={x.vfx ? "Has visual effects (on the Visual effects list)" : "Mark as a visual effects shot"} onclick={() => save(x, { vfx: !x.vfx })}><WandSparkles size={15} aria-hidden="true" /></button>
+                  {#if vfxOn || x.vfx}<button class="btn ghost small vfx" class:on={x.vfx} aria-pressed={!!x.vfx} aria-label="Shot {x.number} has visual effects" title={x.vfx ? "Has visual effects (on the Visual effects list)" : "Mark as a visual effects shot"} onclick={() => save(x, { vfx: !x.vfx })}><WandSparkles size={15} aria-hidden="true" /></button>{/if}
                   <PictureButton target="shot:{x.id}" title="Shot {x.number}" />
                   <button class="btn ghost small quiet" disabled={i === 0} aria-label="Move shot {x.number} up" onclick={() => run(api.moveShot(x.id, i - 1))}>↑</button>
                   <button class="btn ghost small quiet" disabled={i === s.shots.length - 1} aria-label="Move shot {x.number} down" onclick={() => run(api.moveShot(x.id, i + 1))}>↓</button>

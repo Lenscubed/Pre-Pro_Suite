@@ -29,7 +29,7 @@ export const PRODUCTION_TYPES: ProductionType[] = [
     title: "Indie Feature",
     explains: "Longer shoots and full departments. Every standard paper, plus actor schedules and rain plans.",
     hidden: [],
-    features: ["day_out_of_days", "schedule_versions", "rest_warnings", "reference_images", "location_packets", "costs"],
+    features: ["day_out_of_days", "schedule_versions", "rest_warnings", "reference_images", "location_packets", "costs", "visual_effects"],
   },
   {
     kind: "union_shoot",
@@ -38,7 +38,7 @@ export const PRODUCTION_TYPES: ProductionType[] = [
     hidden: [],
     features: [
       "revisions", "watermarks", "day_out_of_days", "rest_warnings", "schedule_versions", "second_unit",
-      "daily_report", "union_paperwork", "costs", "reference_images", "location_packets",
+      "daily_report", "union_paperwork", "costs", "reference_images", "location_packets", "visual_effects",
     ],
   },
 ];

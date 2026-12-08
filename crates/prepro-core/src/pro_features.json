@@ -10,5 +10,6 @@
   {"key": "union_paperwork", "title": "Union Paperwork", "explains": "Actor time sheets like SAG-AFTRA's Exhibit G, with meal penalty counts.", "group": "Call Sheets and Reports", "section": "exhibit_g", "where": "Its own card on Home"},
   {"key": "costs", "title": "Equipment Costs", "explains": "Rental rates on equipment, with totals per department.", "group": "Departments", "section": "equipment", "where": "Rate, days, and totals in Equipment"},
   {"key": "reference_images", "title": "Reference Images", "explains": "Photos and sketches on shots, elements, and locations.", "group": "Departments", "section": "shot_list", "where": "Picture buttons on shots, catalog items, and locations"},
+  {"key": "visual_effects", "title": "Visual Effects Tools", "explains": "Mark things as done in post, and flag effects shots with a plate note.", "group": "Departments", "section": "shot_list", "where": "A wand button on shots and catalog items"},
   {"key": "location_packets", "title": "Location Packets", "explains": "Permit, directions, map, and photos for each location, as one PDF.", "group": "Departments", "section": "people", "where": "The Locations tab of Cast, Crew, and Locations"}
 ]

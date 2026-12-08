@@ -10,6 +10,8 @@
   import type { CategoryStyle, Element } from "$lib/types";
   import Mark from "./Mark.svelte";
   import PictureButton from "./PictureButton.svelte";
+  import { proOn } from "$lib/pro";
+  import { proState } from "$lib/proState.svelte";
 
   let { palette, onchange }: { palette: CategoryStyle[]; onchange: () => void } = $props();
 
@@ -100,6 +102,8 @@
       .map((c, position) => ({ c, position, items: elements.filter((e) => e.category === c.id) }))
       .filter((g) => g.items.length > 0),
   );
+  // "Done in post" is part of the visual effects advanced tool.
+  const vfxOn = $derived(proOn(proState.pro, "visual_effects"));
 </script>
 
 <section class="card catalog">
@@ -155,7 +159,7 @@
                   {#if e.in_post}<span class="post small" title="Done in post: on the visual effects list, off on-set lists and call sheets">Done in post</span>{/if}
                 </span>
                 <span class="acts">
-                {#if g.c.id !== "cast" && g.c.id !== "visual_effects"}
+                {#if g.c.id !== "cast" && g.c.id !== "visual_effects" && (vfxOn || e.in_post)}
                   <button class="btn ghost small post-btn quiet" class:on={e.in_post} onclick={() => togglePost(e)}
                     title={e.in_post ? "Back on set: show it on department lists and call sheets again" : "Done in post: move it to the visual effects list, off on-set lists and call sheets"}
                     aria-label={e.in_post ? `${e.name} is done on set` : `${e.name} is done in post`} aria-pressed={!!e.in_post}><WandSparkles size={14} aria-hidden="true" /></button>

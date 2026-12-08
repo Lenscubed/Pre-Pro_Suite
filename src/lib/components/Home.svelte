@@ -83,7 +83,8 @@
   let retyping = $state(false);
   let welcomed = $state(false);
   // The sample production offers a short tour the first time it opens.
-  let touring = $state(untrack(() => !prefs.tourSeen && summary.path.endsWith("Sample production")));
+  // The tour runs once, on the first production opened (after a new one's setup questions).
+  let touring = $state(untrack(() => !prefs.tourSeen));
   function pickSetting(row: SettingsRow) {
     if (row === "type") retyping = true;
     else if (row === "look") lookOpen = true;
@@ -444,7 +445,7 @@
         {/if}
       {/each}
     </div>
-    {#if touring}<Tour onclose={() => { touring = false; prefs.tourSeen = true; prefs.apply(); }} />{/if}
+    {#if touring && !typing && !retyping && !(askDetails && !welcomed)}<Tour onclose={() => { touring = false; prefs.tourSeen = true; prefs.apply(); }} />{/if}
     {#if settingsOpen}
       <Settings summary={s} {producer} onpick={pickSetting} onclose={() => (settingsOpen = false)} />
     {/if}

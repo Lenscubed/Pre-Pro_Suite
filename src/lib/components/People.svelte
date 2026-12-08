@@ -132,8 +132,8 @@
                 </td>
                 <td class="strong">{c.element.name}</td>
                 <td><Cell value={c.actor} placeholder="Actor's name" label="Actor for {c.element.name}" onsave={(v) => load(api.updateCast(c.element.id, { actor: v }), (x) => (cast = x))} /></td>
-                <td><Cell value={c.phone} placeholder="Phone" label="Phone for {c.element.name}" onsave={(v) => load(api.updateCast(c.element.id, { phone: v }), (x) => (cast = x))} /></td>
-                <td><Cell value={c.email} placeholder="Email" label="Email for {c.element.name}" onsave={(v) => load(api.updateCast(c.element.id, { email: v }), (x) => (cast = x))} /></td>
+                <td><Cell value={c.phone} check="phone" placeholder="Phone" label="Phone for {c.element.name}" onsave={(v) => load(api.updateCast(c.element.id, { phone: v }), (x) => (cast = x))} /></td>
+                <td><Cell value={c.email} check="email" placeholder="Email" label="Email for {c.element.name}" onsave={(v) => load(api.updateCast(c.element.id, { email: v }), (x) => (cast = x))} /></td>
                 {#if minors}<td class="minor"><input type="checkbox" checked={c.minor} aria-label="{c.element.name} is played by a minor" onchange={(e) => load(api.updateCast(c.element.id, { minor: e.currentTarget.checked }), (x) => (cast = x))} /></td>{/if}
                 <td class="muted">{c.scenes.join(", ") || "—"}</td>
               </tr>
@@ -160,8 +160,8 @@
                 <td class="strong"><Cell value={c.name} label="Name" onsave={(v) => load(api.updateCrew(c.id, { name: v }), (x) => (crew = x))} /></td>
                 <td><Cell value={c.role} placeholder="Role" label="Role of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { role: v }), (x) => (crew = x))} /></td>
                 <td><Cell value={c.department} placeholder="Department" label="Department of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { department: v }), (x) => (crew = x))} /></td>
-                <td><Cell value={c.phone} placeholder="Phone" label="Phone of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { phone: v }), (x) => (crew = x))} /></td>
-                <td><Cell value={c.email} placeholder="Email" label="Email of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { email: v }), (x) => (crew = x))} /></td>
+                <td><Cell value={c.phone} check="phone" placeholder="Phone" label="Phone of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { phone: v }), (x) => (crew = x))} /></td>
+                <td><Cell value={c.email} check="email" placeholder="Email" label="Email of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { email: v }), (x) => (crew = x))} /></td>
                 <td><button class="btn ghost small quiet" aria-label="Remove {c.name}" onclick={() => load(api.removeCrew(c.id), (x) => (crew = x))}><Trash2 size={15} /></button></td>
               </tr>
             {/each}
@@ -181,7 +181,7 @@
                 <td class="strong">{l.set} <PictureButton target="location:{l.set}" title={l.set} /></td>
                 <td><div class="with-tool"><Cell value={l.address} placeholder="Where you'll film" label="Address of {l.set}" onsave={(v) => load(api.updateLocation(l.set, { address: v }), (x) => (locations = x))} /><LocationLookup kind="map" location={l} onchange={(x) => (locations = x)} /></div></td>
                 <td><Cell value={l.contact} placeholder="Who to ask" label="Contact for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { contact: v }), (x) => (locations = x))} /></td>
-                <td><Cell value={l.phone} placeholder="Phone" label="Phone for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { phone: v }), (x) => (locations = x))} /></td>
+                <td><Cell value={l.phone} check="phone" placeholder="Phone" label="Phone for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { phone: v }), (x) => (locations = x))} /></td>
                 <td><Cell value={l.parking} placeholder="Parking" label="Parking at {l.set}" onsave={(v) => load(api.updateLocation(l.set, { parking: v }), (x) => (locations = x))} /></td>
                 <td><div class="with-tool"><Cell value={l.hospital} placeholder="Name and address" label="Nearest hospital to {l.set}" onsave={(v) => load(api.updateLocation(l.set, { hospital: v }), (x) => (locations = x))} /><LocationLookup kind="hospital" location={l} onchange={(x) => (locations = x)} /></div></td>
                 {#if packets}

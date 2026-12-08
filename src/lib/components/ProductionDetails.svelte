@@ -5,6 +5,7 @@
   import { Building2, Settings } from "@lucide/svelte";
   import { api, errorText } from "$lib/api";
   import type { KeyContact, ProductionInfo } from "$lib/types";
+  import { contactWarning } from "$lib/contactCheck";
   import Modal from "./Modal.svelte";
   import { onMount } from "svelte";
 
@@ -91,7 +92,7 @@
 {#if open}
   <Modal title={welcoming ? "Add Production Details?" : "Production Details"} icon={Building2} onclose={close}>
     {#if welcoming}
-      <p class="small muted">Optional, and you can change them any time from the gear button on Home. They print at the top of call sheets and the contact sheet.</p>
+      <p class="small muted">Optional, and you can change them any time in Settings on Home. They print at the top of call sheets and the contact sheet.</p>
     {:else}
       <p class="small muted">Printed at the top of call sheets and the contact sheet. All optional.</p>
     {/if}
@@ -100,6 +101,9 @@
         <label>
           <span>{f.label}</span>
           <input class="field" value={info[f.key]} placeholder={f.placeholder} onchange={(e) => save(f.key, e.currentTarget.value)} />
+          {#if (f.key === "phone" || f.key === "email") && contactWarning(f.key, String(info[f.key] ?? ""))}
+            <span class="small warn" role="status">{contactWarning(f.key, String(info[f.key] ?? ""))}</span>
+          {/if}
         </label>
       {/each}
     </div>
@@ -118,6 +122,7 @@
 {/if}
 
 <style>
+  .warn { color: var(--warn, #b56f00); }
   .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
   .form { display: grid; gap: 0.6rem; margin: 0.75rem 0; }
   label { display: grid; gap: 0.2rem; font-size: 0.85rem; font-weight: 600; }

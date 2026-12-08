@@ -3,8 +3,9 @@
   import { allowed, clean, type NumberKind } from "$lib/numeric";
   import DatePicker from "./DatePicker.svelte";
   import { suggest } from "$lib/suggest";
+  import { contactWarning, type ContactKind } from "$lib/contactCheck";
 
-  let { value, label, placeholder = "", width = "", options = [], type = "text", numeric, onsave }: {
+  let { value, label, placeholder = "", width = "", options = [], type = "text", numeric, check, onsave }: {
     value: string;
     label: string;
     placeholder?: string;
@@ -14,6 +15,8 @@
     type?: "text" | "date";
     /** Only takes numbers: whole numbers, or amounts of money. */
     numeric?: NumberKind;
+    /** A gentle hint (never a block) when this doesn't look like a phone number or email. */
+    check?: ContactKind;
     onsave: (v: string) => void;
   } = $props();
 
@@ -35,6 +38,8 @@
     if (kept) document.execCommand("insertText", false, kept);
   }
 
+  const warning = $derived(check ? contactWarning(check, value) : "");
+
   function commit(e: Event) {
     const v = (e.currentTarget as HTMLInputElement).value;
     if (v.trim() !== value) onsave(v);
@@ -51,6 +56,8 @@
   inputmode={numeric === "whole" ? "numeric" : numeric ? "decimal" : undefined}
   aria-label={label}
   aria-invalid={refused || undefined}
+  class:warn={!!warning}
+  data-help={warning || undefined}
   onbeforeinput={onbeforeinput}
   style:width={width || undefined}
   onchange={commit}
@@ -82,5 +89,6 @@
     font-size: 0.75rem; padding: 0.15rem 0.45rem; border-radius: 6px; background: var(--ink); color: var(--surface);
   }
   .cell[aria-invalid="true"] { border-color: var(--danger); }
+  .cell.warn { border-color: transparent; border-bottom: 1px dashed var(--warn, #d68a00); border-radius: 6px 6px 0 0; }
   .cell::placeholder { color: var(--ink-3); }
 </style>
