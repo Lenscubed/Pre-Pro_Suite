@@ -25,7 +25,9 @@
   import "@fontsource/courier-prime/700.css";
 
   import { api, errorText, inDesktopApp, saveFinalDraft } from "$lib/api";
-  import { BarChart3, ChevronDown, FileDown, Maximize2, Minimize2, Sparkles, Undo2 } from "@lucide/svelte";
+  import { BarChart3, ChevronDown, FileDown, Maximize2, Minimize2, MoreHorizontal, Sparkles, Undo2 } from "@lucide/svelte";
+  import { Node as PMNode } from "prosemirror-model";
+  import Modal from "./Modal.svelte";
   import ReviewStats from "./ReviewStats.svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { fromBase64, toBase64 } from "$lib/base64";
@@ -205,7 +207,10 @@
 
   async function startRevision() {
     try {
-      revisions = await api.startRevision(meta.id);
+      // A copy of the script as it is now, so cancelling can go back to it.
+      flush();
+      const before = view ? JSON.stringify(view.state.doc.toJSON()) : undefined;
+      revisions = await api.startRevision(meta.id, before);
       redrawRevisions();
       notice = `Started the ${revisions.at(-1)?.name} revision. Paragraphs you change now get a ${revisions.at(-1)?.name.toLowerCase()} star.`;
     } catch (e) {
@@ -213,20 +218,32 @@
     }
   }
 
-  /** Takes back the newest revision: its stars go, the words stay. */
+  /** Asking how to cancel the newest revision: go back to the words before it, or keep them. */
+  let cancelling = $state(false);
+  let revert = $state(true);
+
+  /** Takes back the newest revision: either the script goes back to how it
+   *  was when the revision started, or its stars go and the words stay. */
   async function cancelRevision() {
     const r = currentRevision;
+    cancelling = false;
     if (!view || !r) return;
-    let tr = view.state.tr;
-    view.state.doc.forEach((node, pos) => {
-      if (node.attrs.rev === r.id) tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, rev: null });
-    });
-    view.dispatch(tr.setMeta(revisionKey, true));
+    const before = revert && r.can_revert ? await api.revisionBefore(meta.id).catch(() => null) : null;
+    if (before) {
+      const doc = PMNode.fromJSON(schema, JSON.parse(before));
+      view.dispatch(view.state.tr.replaceWith(0, view.state.doc.content.size, doc.content).setMeta(revisionKey, true));
+    } else {
+      let tr = view.state.tr;
+      view.state.doc.forEach((node, pos) => {
+        if (node.attrs.rev === r.id) tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, rev: null });
+      });
+      view.dispatch(tr.setMeta(revisionKey, true));
+    }
     flush();
     try {
       revisions = await api.cancelRevision(meta.id);
       redrawRevisions();
-      notice = `Cancelled the ${r.name} revision.`;
+      notice = before ? `Cancelled the ${r.name} revision. The script is back to how it was when it started.` : `Cancelled the ${r.name} revision. Your changes stay.`;
     } catch (e) {
       error = errorText(e);
     }
@@ -650,9 +667,7 @@
       {/if}
       {#if !readOnly}
         <button class="btn small" onclick={startRevision} title="Start the next round of changes">Start {nextRevisionName} revision</button>
-        {#if currentRevision}
-          <button class="btn ghost small" onclick={cancelRevision} title="Started it by mistake? This removes it and its stars. Your text stays.">Cancel this revision</button>
-        {/if}
+
       {/if}
       {#if pages}
         {#if pages.locked_at}
@@ -664,8 +679,35 @@
       {/if}
       {#if currentRevision}
         <label class="small tint"><input type="checkbox" bind:checked={prefs.revisionTint} onchange={() => prefs.apply()} /> Tint the page</label>
+        {#if !readOnly}
+          <Select class="rev-more" label="More for the {currentRevision.name} revision" value=""
+            options={[{ value: "cancel", label: "Cancel this revision…" }]}
+            onchange={(v) => { if (v === "cancel") { revert = !!currentRevision?.can_revert; cancelling = true; } }}>
+            {#snippet trigger()}<MoreHorizontal size={16} aria-hidden="true" />{/snippet}
+          </Select>
+        {/if}
       {/if}
     </div>
+  {/if}
+
+  {#if cancelling && currentRevision}
+    <Modal title="Cancel the {currentRevision.name} Revision?" icon={Undo2} onclose={() => (cancelling = false)}>
+      <div class="choices" role="radiogroup" aria-label="What happens to the script">
+        <label class="choice" class:on={revert} class:off={!currentRevision.can_revert}>
+          <input type="radio" name="rev-cancel" checked={revert} disabled={!currentRevision.can_revert} onchange={() => (revert = true)} />
+          <span><b>Go back to before it started</b><br />
+            <span class="small muted">{currentRevision.can_revert ? `The script goes back to how it was when you started the ${currentRevision.name} revision. Changes since then are undone.` : "This revision was started before the app kept a copy, so it can't go back."}</span></span>
+        </label>
+        <label class="choice" class:on={!revert}>
+          <input type="radio" name="rev-cancel" checked={!revert} onchange={() => (revert = false)} />
+          <span><b>Keep my changes</b><br /><span class="small muted">The revision and its stars go. The words stay as they are now.</span></span>
+        </label>
+      </div>
+      <div class="acts">
+        <button class="btn" onclick={() => (cancelling = false)}>Keep the revision</button>
+        <button class="btn primary" onclick={cancelRevision}>Cancel revision</button>
+      </div>
+    </Modal>
   {/if}
 
   {#if readOnly}<p class="notice" role="note">View only: you can read the script but not change it. Ask your producer for script access.</p>{/if}
@@ -991,6 +1033,13 @@
   /* Revision pages are printed on colored paper; tint the page to match. */
   .tinted .editor-host :global(.page) { background: color-mix(in srgb, var(--rev-tint) 14%, #fff); }
   .revbar .tint { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; }
+  .revbar :global(.rev-more) { padding: 0.25rem 0.45rem; }
+  .choices { display: grid; gap: 0.45rem; }
+  .choice { display: flex; gap: 0.55rem; align-items: start; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: var(--cur-pointer, pointer); }
+  .choice.on { border-color: var(--accent); }
+  .choice.off { opacity: 0.6; cursor: var(--cur-default, default); }
+  .choice input { margin-top: 0.2rem; }
+  .acts { display: flex; justify-content: flex-end; gap: 0.5rem; }
   .editor-host :global(.sp) { margin: 0 0 1.25em; }
   .editor-host :global(.sp-scene_heading) { text-transform: uppercase; font-weight: 700; margin-top: 2.2em; position: relative; scroll-margin-top: 1.5rem; }
   .editor-host :global(.sp-scene_heading::before) {

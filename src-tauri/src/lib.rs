@@ -420,14 +420,20 @@ fn set_episode(
 }
 
 #[tauri::command]
-fn start_revision(state: State<AppState>, id: String) -> CmdResult<Vec<prepro_core::Revision>> {
+fn start_revision(state: State<AppState>, id: String, before: Option<String>) -> CmdResult<Vec<prepro_core::Revision>> {
     let id = parse_id(&id)?;
-    with_ws(&state, |ws| ws.start_revision(id))
+    with_ws(&state, |ws| ws.start_revision(id, before))
 }
 
 #[tauri::command]
 fn unused_elements(state: State<AppState>) -> CmdResult<Vec<Uuid>> {
     with_ws(&state, |ws| ws.unused_elements())
+}
+
+#[tauri::command]
+fn revision_before(state: State<AppState>, id: String) -> CmdResult<Option<String>> {
+    let id = parse_id(&id)?;
+    with_ws(&state, |ws| ws.revision_before(id))
 }
 
 #[tauri::command]
@@ -1627,6 +1633,7 @@ pub fn run() {
             script_revisions,
             start_revision,
             cancel_revision,
+            revision_before,
             unused_elements,
             orphan_shots,
             import_draft,

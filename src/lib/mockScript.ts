@@ -370,10 +370,11 @@ const REVISION_COLORS: Array<[string, string]> = [
 export function revisions(doc: Y.Doc): Revision[] {
   return doc.getArray<Y.Map<string>>("revisions").toArray().map((m) => ({
     id: m.get("id") ?? "", name: m.get("name") ?? "", color: m.get("color") ?? "", started: m.get("started") ?? "",
+    can_revert: !!m.get("before"),
   })).filter((r) => r.id);
 }
 
-export function startRevision(doc: Y.Doc): Revision[] {
+export function startRevision(doc: Y.Doc, before = ""): Revision[] {
   const arr = doc.getArray<Y.Map<string>>("revisions");
   const n = arr.length;
   const [base, color] = REVISION_COLORS[n % REVISION_COLORS.length];
@@ -384,8 +385,14 @@ export function startRevision(doc: Y.Doc): Revision[] {
   m.set("name", name);
   m.set("color", color);
   m.set("started", new Date().toISOString().slice(0, 10));
+  m.set("before", before);
   arr.push([m]);
   return revisions(doc);
+}
+
+export function revisionBefore(doc: Y.Doc): string | null {
+  const arr = doc.getArray<Y.Map<string>>("revisions");
+  return arr.length ? arr.get(arr.length - 1).get("before") || null : null;
 }
 
 export function cancelRevision(doc: Y.Doc): Revision[] {

@@ -42,6 +42,10 @@ pub struct Revision {
     pub color: String,
     /// `YYYY-MM-DD` the revision was started.
     pub started: String,
+    /// A copy of the script from just before it started is kept, so
+    /// cancelling it can put the words back.
+    #[serde(default)]
+    pub can_revert: bool,
 }
 
 /// The color for the revision after `count` earlier ones. After double
@@ -87,6 +91,7 @@ pub fn revisions(doc: &Doc) -> Vec<Revision> {
                     name: s("name"),
                     color: s("color"),
                     started: s("started"),
+                    can_revert: !s("before").is_empty(),
                 })
             }
             _ => None,
@@ -101,7 +106,9 @@ impl Workspace {
 
     /// Starts the next revision color. Changes people make from now on are
     /// starred in it.
-    pub fn start_revision(&mut self, script: Uuid) -> Result<Vec<Revision>> {
+    /// Starts the next revision. `before` is the editor's copy of the script
+    /// right now (its own JSON), kept so cancelling can put the words back.
+    pub fn start_revision(&mut self, script: Uuid, before: Option<String>) -> Result<Vec<Revision>> {
         self.require(DocumentKind::Script)?;
         let doc = self.script_doc(script)?;
         let arr = list(doc);
@@ -120,11 +127,30 @@ impl Workspace {
                         "started",
                         Any::from(Utc::now().format("%Y-%m-%d").to_string()),
                     ),
+                    ("before", Any::from(before.unwrap_or_default())),
                 ]),
             );
         }
         self.save_script_pub(script)?;
         self.revisions(script)
+    }
+
+    /// The editor's copy of the script from before the newest revision, if
+    /// one was kept.
+    pub fn revision_before(&self, script: Uuid) -> Result<Option<String>> {
+        let doc = self.script_doc(script)?;
+        let arr = list(doc);
+        let txn = doc.transact();
+        let Some(last) = arr.len(&txn).checked_sub(1).and_then(|i| arr.get(&txn, i)) else {
+            return Ok(None);
+        };
+        Ok(match last.to_json(&txn) {
+            Any::Map(m) => match m.get("before") {
+                Some(Any::String(s)) if !s.is_empty() => Some(s.to_string()),
+                _ => None,
+            },
+            _ => None,
+        })
     }
 
     /// Takes back the newest revision, for one started by mistake. The words
@@ -200,10 +226,13 @@ mod tests {
             .unwrap();
         let id = r.document.id;
         assert!(ws.revisions(id).unwrap().is_empty());
-        let revs = ws.start_revision(id).unwrap();
+        let revs = ws.start_revision(id, None).unwrap();
         assert_eq!(revs[0].name, "Blue");
-        let revs = ws.start_revision(id).unwrap();
+        assert!(!revs[0].can_revert);
+        let revs = ws.start_revision(id, Some("{\"type\":\"doc\"}".into())).unwrap();
         assert_eq!(revs[1].name, "Pink");
+        assert!(revs[1].can_revert);
+        assert_eq!(ws.revision_before(id).unwrap().as_deref(), Some("{\"type\":\"doc\"}"));
 
         // The editor marks the second scene's action as changed in pink.
         {

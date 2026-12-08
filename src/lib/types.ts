@@ -117,6 +117,8 @@ export interface Revision {
   name: string;
   color: string;
   started: string;
+  /** A copy from before it started is kept, so cancelling can put the words back. */
+  can_revert: boolean;
 }
 
 export interface DraftChanges {

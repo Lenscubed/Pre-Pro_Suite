@@ -958,7 +958,8 @@ export const mock = {
     throw new Error("saving a PDF needs the desktop app");
   },
   script_revisions: ({ id }: { id: string }): Revision[] => script.revisions(doc(id)),
-  start_revision: ({ id }: { id: string }): Revision[] => script.startRevision(doc(id)),
+  start_revision: ({ id, before }: { id: string; before?: string | null }): Revision[] => script.startRevision(doc(id), before ?? ""),
+  revision_before: ({ id }: { id: string }): string | null => script.revisionBefore(doc(id)),
   cancel_revision: ({ id }: { id: string }): Revision[] => script.cancelRevision(doc(id)),
   list_episodes: (): Episode[] => episodes(),
   list_versions: (): Version[] => [...need().savedVersions].sort((a, b) => b.saved_at.localeCompare(a.saved_at)),
