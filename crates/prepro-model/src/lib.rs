@@ -454,7 +454,8 @@ pub fn system_prompt(choices: &[Choice]) -> String {
         system.push_str(&format!("- {}: {}\n", c.id, c.hint));
     }
     system.push_str(
-        "Never count body parts, feelings, ideas, places, rooms, doors, windows, walls, \
+        "- none: nothing to supply (the answer for most words)\n\
+         Never count body parts, feelings, ideas, places, rooms, doors, windows, walls, \
          floors, buildings, gardens, times of day, people's names, figures of speech, or \
          words about how something looks, sounds, or moves. Count a thing only when the \
          scene really shows it. When unsure, leave it out.",
