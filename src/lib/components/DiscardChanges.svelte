@@ -1,21 +1,19 @@
 <script lang="ts">
-  // Asked when someone closes an editor with changes they haven't saved.
+  // Editors save when they close. This asks before throwing changes away
+  // on purpose, with "Discard changes".
   import { TriangleAlert } from "@lucide/svelte";
   import Modal from "./Modal.svelte";
 
-  let { onkeep, ondiscard, onsave }: {
+  let { onkeep, ondiscard }: {
     onkeep: () => void;
     ondiscard: () => void;
-    /** Offer to save first, when the editor can. */
-    onsave?: () => void;
   } = $props();
 </script>
 
-<Modal title="Close Without Saving?" icon={TriangleAlert} onclose={onkeep}>
-  <p>Your changes here aren't saved yet.</p>
+<Modal title="Discard Changes?" icon={TriangleAlert} onclose={onkeep}>
+  <p>Everything you changed since opening this goes back to how it was.</p>
   <div class="modal-actions">
-    {#if onsave}<button class="btn primary" onclick={onsave}>Save</button>{/if}
-    <button class="btn danger" onclick={ondiscard}>Close without saving</button>
+    <button class="btn danger" onclick={ondiscard}>Discard changes</button>
     <button class="btn ghost" onclick={onkeep}>Keep editing</button>
   </div>
 </Modal>

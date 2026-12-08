@@ -4,9 +4,10 @@
   // floor; people place everything, and each piece can be linked to the
   // equipment list.
   import { onMount, untrack } from "svelte";
-  import { Armchair, Box, Car, DoorOpen, Eye, EyeOff, Magnet, Map as MapIcon, Minus, PersonStanding, Plus, RectangleHorizontal, RefreshCw, Save, Table2, Trash2 } from "@lucide/svelte";
+  import { Armchair, Box, Car, DoorOpen, Eye, EyeOff, Magnet, Map as MapIcon, Minus, PersonStanding, Plus, RectangleHorizontal, RefreshCw, Table2, Trash2, Undo2 } from "@lucide/svelte";
   import Modal from "./Modal.svelte";
   import DiscardChanges from "./DiscardChanges.svelte";
+  import { UndoStack } from "$lib/undo.svelte";
   import Select from "./Select.svelte";
   import { FOOTPRINT, KINDS, LENSES, type Thing, type ThingKind } from "$lib/blocking";
   import {
@@ -58,13 +59,24 @@
   let plan = $state<Plan>(untrack(() => readPlan(start)));
   let title = $state(untrack(() => firstTitle));
   let shot = $state<string>(untrack(() => firstShot ?? ""));
-  // What was there when the editor opened, to ask before losing changes.
+  // Closing saves. What was there when it opened is kept, so "Discard
+  // changes" can be offered, and each change can be undone.
   const opened = untrack(() => JSON.stringify([title, shot, $state.snapshot(plan)]));
+  const dirty = $derived(!readOnly && JSON.stringify([title, shot, $state.snapshot(plan)]) !== opened);
   let asking = $state(false);
   function tryClose() {
-    if (!readOnly && JSON.stringify([title, shot, $state.snapshot(plan)]) !== opened) asking = true;
+    if (dirty) void save();
     else onclose();
   }
+  const history = new UndoStack(
+    () => [title, shot, $state.snapshot(plan)],
+    (json) => {
+      const [t, s, p] = JSON.parse(json);
+      title = t;
+      shot = s;
+      plan = readPlan(JSON.stringify(p));
+    },
+  );
   let selected = $state<string | null>(null);
   let hidden = $state<Dept[]>([]);
   let saving = $state(false);
@@ -219,6 +231,11 @@
 
   function onkey(e: KeyboardEvent) {
     const el = e.target as HTMLElement;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !readOnly && !el.closest("input, textarea")) {
+      e.preventDefault();
+      history.undo();
+      return;
+    }
     const it = selected ? item(selected) : undefined;
     if (readOnly || el.closest("input, textarea, [role=listbox]") || !it) return;
     if ("dept" in it ? !canGear(it as Gear) : !canSet) return;
@@ -364,10 +381,11 @@
       <div class="foot">
         <span class="grow"></span>
         {#if error}<span class="error" role="alert">{error}</span>{/if}
-        <button class="btn ghost" onclick={tryClose}>Cancel</button>
         {#if !readOnly}
-          <button class="btn primary" onclick={save} disabled={saving}><Save size={16} aria-hidden="true" /> {saving ? "Saving…" : "Save overhead"}</button>
+          <button class="btn icon-only" onclick={() => history.undo()} disabled={!history.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><Undo2 size={16} /></button>
+          {#if dirty}<button class="btn ghost" onclick={() => (asking = true)}>Discard changes</button>{/if}
         {/if}
+        <button class="btn primary" onclick={tryClose} disabled={saving}>{saving ? "Saving…" : "Done"}</button>
       </div>
     </div>
 
@@ -474,7 +492,7 @@
 </Modal>
 
 {#if asking}
-  <DiscardChanges onkeep={() => (asking = false)} ondiscard={onclose} onsave={() => { asking = false; void save(); }} />
+  <DiscardChanges onkeep={() => (asking = false)} ondiscard={onclose} />
 {/if}
 
 <style>

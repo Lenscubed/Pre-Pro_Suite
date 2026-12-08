@@ -3,9 +3,10 @@
   // camera where it would go, and save what it sees as a storyboard frame.
   // Nothing is placed for you; the stage starts empty.
   import { onDestroy, onMount, untrack } from "svelte";
-  import { Box, Camera, Car, DoorOpen, Armchair, PersonStanding, RectangleHorizontal, Table2, Trash2, Minus, Plus, Save } from "@lucide/svelte";
+  import { Box, Camera, Car, DoorOpen, Armchair, PersonStanding, RectangleHorizontal, Table2, Trash2, Minus, Plus, Undo2 } from "@lucide/svelte";
   import Modal from "./Modal.svelte";
   import DiscardChanges from "./DiscardChanges.svelte";
+  import { UndoStack } from "$lib/undo.svelte";
   import Select from "./Select.svelte";
   import {
     ASPECTS, FOOTPRINT, KINDS, LENSES, POSES, SKIES, autoSky, fovs, lensText, makeThing, newStage, readStage, shotAngle, shotSize,
@@ -41,12 +42,15 @@
   // scene's time of day; the person can change it.
   const fresh = untrack(() => !first || !JSON.parse(first).sky);
   if (fresh) untrack(() => (stage.sky = autoSky(time)));
-  let opened = untrack(() => JSON.stringify($state.snapshot(stage)));
+  let opened = $state(untrack(() => JSON.stringify($state.snapshot(stage))));
   let asking = $state(false);
+  // Closing saves; "Discard changes" goes back to how it opened.
+  const dirty = $derived(JSON.stringify($state.snapshot(stage)) !== opened);
   function tryClose() {
-    if (JSON.stringify($state.snapshot(stage)) !== opened) asking = true;
+    if (dirty && !glError) void save();
     else onclose();
   }
+  const history = new UndoStack(() => $state.snapshot(stage), (json) => (stage = readStage(json)));
   let selected = $state<string | null>(null);
   let fill = $state(true);
   let saving = $state(false);
@@ -326,6 +330,11 @@
   function onkey(e: KeyboardEvent) {
     const el = e.target as HTMLElement;
     if (el.closest("input, textarea, [role=listbox]")) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      history.undo();
+      return;
+    }
     if (viewKey(e) || !sel) return;
     const step = e.shiftKey ? 0.5 : 0.1;
     const k = e.key;
@@ -388,8 +397,9 @@
         <span class="chip">{measured.angle}</span>
         <label class="fill" title="Sets shot {shotNumber} to {fillText}"><input type="checkbox" bind:checked={fill} /> Fill these in on shot {shotNumber}</label>
         <span class="grow"></span>
-        <button class="btn ghost" onclick={tryClose}>Cancel</button>
-        <button class="btn primary" onclick={save} disabled={saving || !!glError}><Save size={16} aria-hidden="true" /> {saving ? "Saving…" : "Save frame"}</button>
+<button class="btn icon-only" onclick={() => history.undo()} disabled={!history.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><Undo2 size={16} /></button>
+        {#if dirty}<button class="btn ghost" onclick={() => (asking = true)}>Discard changes</button>{/if}
+        <button class="btn primary" onclick={tryClose} disabled={saving}>{saving ? "Saving…" : "Done"}</button>
       </div>
     </div>
 
@@ -518,7 +528,7 @@
 </Modal>
 
 {#if asking}
-  <DiscardChanges onkeep={() => (asking = false)} ondiscard={onclose} onsave={() => { asking = false; void save(); }} />
+  <DiscardChanges onkeep={() => (asking = false)} ondiscard={onclose} />
 {/if}
 
 <style>

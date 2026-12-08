@@ -35,8 +35,9 @@
   let prev: Pt | null = null;
   let changed = $state(false);
   let asking = $state(false);
+  // Closing saves; "Discard changes" goes back to how it opened.
   function tryClose() {
-    if (changed) asking = true;
+    if (changed) void save();
     else onclose();
   }
 
@@ -189,7 +190,8 @@
     <button class="btn icon-only" onclick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><Undo2 size={17} /></button>
     <button class="btn icon-only" onclick={clear} title="Start over" aria-label="Start over"><Trash2 size={17} /></button>
     <span class="grow"></span>
-    <button class="btn primary" onclick={save} disabled={busy}><Check size={16} aria-hidden="true" /> Save frame</button>
+    {#if changed}<button class="btn ghost" onclick={() => (asking = true)}>Discard changes</button>{/if}
+    <button class="btn primary" onclick={tryClose} disabled={busy}><Check size={16} aria-hidden="true" /> Done</button>
   </div>
   <canvas
     bind:this={canvas}
@@ -206,7 +208,7 @@
 </Modal>
 
 {#if asking}
-  <DiscardChanges onkeep={() => (asking = false)} ondiscard={onclose} onsave={() => { asking = false; void save(); }} />
+  <DiscardChanges onkeep={() => (asking = false)} ondiscard={onclose} />
 {/if}
 
 <style>
