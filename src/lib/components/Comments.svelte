@@ -5,7 +5,7 @@
   // Replies hang under the first comment of a thread.
   import { onMount } from "svelte";
   import { api, errorText } from "$lib/api";
-  import { avatarData, refreshAvatars, thread } from "$lib/comments.svelte";
+  import { avatarData, refreshAvatars, thread, GENERAL } from "$lib/comments.svelte";
   import Avatar from "./Avatar.svelte";
   import { prefs } from "$lib/prefs.svelte";
   import { presence, remote } from "$lib/remote.svelte";
@@ -63,7 +63,7 @@
     e.preventDefault();
     if (!text.trim()) return;
     if (!presence.me) prefs.apply();
-    await run(api.addComment({ target, author, text, place: title, link: thread.link }));
+    await run(api.addComment({ target, author, text, place: title, link: target === GENERAL ? "" : thread.link }));
     if (!error) text = "";
   }
 
@@ -71,7 +71,7 @@
     e.preventDefault();
     if (!replyText.trim()) return;
     if (!presence.me) prefs.apply();
-    await run(api.addComment({ target, author, text: replyText, parent, place: title, link: thread.link }));
+    await run(api.addComment({ target, author, text: replyText, parent, place: title, link: target === GENERAL ? "" : thread.link }));
     if (!error) {
       replyText = "";
       replyTo = null;

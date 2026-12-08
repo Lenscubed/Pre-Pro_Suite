@@ -12,7 +12,29 @@ export const thread = $state({
   link: "",
   /** Profile pictures: lowercased name → picture blob. */
   avatars: {} as Record<string, string>,
+  /** Shared with a crew (server or shared folder): only then do comments show. */
+  shared: false,
+  /** Picking a spot on the page to pin a comment to. */
+  pinning: false,
 });
+
+/** A comment about the whole production, not tied to a page. */
+export const GENERAL = "general:production";
+
+/** Comments are for working together, so a solo production doesn't see them. */
+export async function refreshShared() {
+  try {
+    const [f, srv] = await Promise.all([api.syncStatus(), api.serverStatus()]);
+    thread.shared = !!f.folder || !!srv.url;
+  } catch {
+    thread.shared = false;
+  }
+}
+
+/** Every open thread in the production. */
+export function openTotal(): number {
+  return Object.values(thread.counts).reduce((a, n) => a + n, 0);
+}
 
 export async function refreshCounts() {
   try {

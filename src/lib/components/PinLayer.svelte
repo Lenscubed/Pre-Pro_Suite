@@ -8,7 +8,6 @@
   import { onDestroy, onMount } from "svelte";
   import { openThread, thread } from "$lib/comments.svelte";
 
-  let pinning = $state(false);
   let hover = $state<DOMRect | null>(null);
   let badges = $state<Array<{ key: string; label: string; n: number; x: number; y: number }>>([]);
 
@@ -17,26 +16,26 @@
   }
 
   function move(e: MouseEvent) {
-    if (!pinning) return;
+    if (!thread.pinning) return;
     hover = spotAt(e.target)?.getBoundingClientRect() ?? null;
   }
 
   function click(e: MouseEvent) {
-    if (!pinning) return;
+    if (!thread.pinning) return;
     if (e.target instanceof Element && e.target.closest(".pin-ui")) return;
     const spot = spotAt(e.target);
     e.preventDefault();
     e.stopPropagation();
     if (!spot) return;
-    pinning = false;
+    thread.pinning = false;
     hover = null;
     openThread(`pin:${spot.dataset.pin}`, spot.dataset.pinLabel || "Pinned spot");
   }
 
   function key(e: KeyboardEvent) {
-    if (pinning && e.key === "Escape") {
+    if (thread.pinning && e.key === "Escape") {
       e.stopPropagation();
-      pinning = false;
+      thread.pinning = false;
       hover = null;
     }
   }
@@ -86,21 +85,19 @@
   </button>
 {/each}
 
-{#if pinning && hover}
+{#if thread.pinning && hover}
   <div class="spot" style:left="{hover.left - 3}px" style:top="{hover.top - 3}px" style:width="{hover.width + 6}px" style:height="{hover.height + 6}px"></div>
 {/if}
 
-<div class="pin-ui dock">
-  {#if pinning}<span class="hint card small">Click a strip, shot, frame, or call sheet part to pin a comment. <kbd>Esc</kbd> to stop.</span>{/if}
-  <button class="btn pin" class:primary={pinning} onclick={() => { pinning = !pinning; hover = null; }}
-    aria-pressed={pinning} title="Pin a comment to a spot on this page">
-    <MapPin size={16} aria-hidden="true" /> {pinning ? "Pinning…" : "Pin"}
-  </button>
-</div>
+{#if thread.pinning}
+  <div class="pin-ui dock">
+    <span class="hint card small">Click a strip, shot, frame, or call sheet part to pin a comment.</span>
+    <button class="btn small" onclick={() => { thread.pinning = false; hover = null; }}>Stop</button>
+  </div>
+{/if}
 
 <style>
-  .dock { position: fixed; right: 1rem; bottom: 1rem; z-index: 14; display: flex; align-items: center; gap: 0.5rem; }
-  .pin { display: inline-flex; align-items: center; gap: 0.35rem; box-shadow: var(--shadow-lift); }
+  .dock { position: fixed; left: 1rem; bottom: 4.2rem; z-index: 14; display: flex; align-items: center; gap: 0.5rem; }
   .hint { padding: 0.45rem 0.7rem; box-shadow: var(--shadow-lift); }
   .spot {
     position: fixed; z-index: 13; pointer-events: none; border: 2px dashed var(--accent); border-radius: 6px;

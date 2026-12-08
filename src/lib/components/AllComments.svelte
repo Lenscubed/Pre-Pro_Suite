@@ -2,10 +2,11 @@
   // Every comment thread in the production in one place: a tab for each
   // paper that has comments, replies and resolving right here, and a way to
   // go to the spot a thread was left.
-  import { ArrowRight, MapPin, MessagesSquare, Reply } from "@lucide/svelte";
+  import { ArrowRight, FileText, Globe, MapPin, MessagesSquare, Reply } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { api, errorText } from "$lib/api";
-  import { refreshAvatars, thread } from "$lib/comments.svelte";
+  import { GENERAL, openThread, refreshAvatars, thread } from "$lib/comments.svelte";
+  import { pageName } from "$lib/words";
   import { prefs } from "$lib/prefs.svelte";
   import { presence, remote } from "$lib/remote.svelte";
   import { sectionCard } from "$lib/sections";
@@ -60,6 +61,14 @@
   }
 
   const tops = $derived(list.filter((c) => !c.parent));
+  /** The page on screen, for "About this page" and "Pin to a spot". */
+  const here = $derived.by(() => {
+    try {
+      return thread.link ? ((JSON.parse(thread.link) as { kind?: string } | null)?.kind ?? "") : "";
+    } catch {
+      return "";
+    }
+  });
   const papers = $derived.by(() => {
     const out = new Map<string, { key: string; title: string; open: number }>();
     for (const c of tops) {
@@ -122,7 +131,14 @@
   }
 </script>
 
-<Modal title="All Comments" icon={MessagesSquare} wide {onclose}>
+<Modal title="Comments" icon={MessagesSquare} wide {onclose}>
+  <div class="new" aria-label="New comment">
+    {#if here}
+      <button class="btn small" onclick={() => openThread(`general:${here}`, pageName(here))}><FileText size={14} aria-hidden="true" /> About this page</button>
+      <button class="btn small" onclick={() => { thread.all = false; thread.pinning = true; }}><MapPin size={14} aria-hidden="true" /> Pin to a spot</button>
+    {/if}
+    <button class="btn small" onclick={() => openThread(GENERAL, "The whole production")}><Globe size={14} aria-hidden="true" /> About the whole production</button>
+  </div>
   <div class="tabs" role="tablist" aria-label="Which comments">
     <button role="tab" aria-selected={view === "all"} class:on={view === "all"} onclick={() => (view = "all")}>
       <MessagesSquare size={15} aria-hidden="true" /> All{#if openCount}<span class="n">{openCount}</span>{/if}
@@ -141,7 +157,7 @@
     <div class="empty">
       {#if view === "pinned"}<MapPin size={28} aria-hidden="true" />{:else}<MessagesSquare size={28} aria-hidden="true" />{/if}
       <p class="small muted">
-        {view === "pinned" ? "No open pinned comments. Press Pin at the bottom right of any page to leave one on a spot." : "No open comments here. Comments left on scenes, shoot days, and pinned spots gather here."}
+        {view === "pinned" ? "No open pinned comments. Use Pin to a spot above, on any page, to leave one." : "No open comments here. Comments left on scenes, shoot days, and pinned spots gather here."}
       </p>
     </div>
   {/if}
@@ -200,6 +216,8 @@
 </Modal>
 
 <style>
+  .new { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.8rem; }
+  .new .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
   .tabs { display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0.25rem; background: var(--surface-2); border-radius: 18px; width: fit-content; max-width: 100%; margin-bottom: 1rem; }
   .tabs button {
     display: inline-flex; align-items: center; gap: 0.35rem; border: 0; background: none; font: inherit; font-size: 0.88rem; font-weight: 600;

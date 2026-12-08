@@ -25,13 +25,14 @@
   import Comments from "$lib/components/Comments.svelte";
   import AllComments from "$lib/components/AllComments.svelte";
   import PinLayer from "$lib/components/PinLayer.svelte";
+  import CommentDock from "$lib/components/CommentDock.svelte";
   import Pane from "$lib/components/Pane.svelte";
   import SectionIcon from "$lib/components/SectionIcon.svelte";
   import { X } from "@lucide/svelte";
   import LinkedPanel from "$lib/components/LinkedPanel.svelte";
   import KnockBar from "$lib/components/KnockBar.svelte";
   import { focusScene, linked } from "$lib/linked.svelte";
-  import { openThread, refreshCounts, thread } from "$lib/comments.svelte";
+  import { openThread, refreshCounts, thread, refreshShared } from "$lib/comments.svelte";
   import { pictures, refreshPictureCounts } from "$lib/pictures.svelte";
   import Pictures from "$lib/components/Pictures.svelte";
   import { prefs } from "$lib/prefs.svelte";
@@ -213,6 +214,11 @@
     });
   });
 
+  // Comments show once the production is shared.
+  $effect(() => {
+    if (summary?.path) untrack(refreshShared);
+  });
+
   // Comment badges follow local and remote changes.
   $effect(() => {
     void remote.settled;
@@ -264,6 +270,9 @@
 
 {#if summary && nav}
   <PinLayer />
+{/if}
+{#if summary && thread.shared}
+  <CommentDock />
 {/if}
 
 {#if summary}

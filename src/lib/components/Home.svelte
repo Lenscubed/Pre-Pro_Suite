@@ -99,6 +99,7 @@
     try {
       const [f, srv] = await Promise.all([api.syncStatus(), api.serverStatus()]);
       syncing = !!f.folder || !!srv.url;
+      thread.shared = syncing;
       myAccess = srv.url ? srv.access : null;
     } catch {
       syncing = false;
@@ -375,9 +376,6 @@
         {/if}
       </div>
       <div class="group">
-        <button class="btn cmts" onclick={() => { thread.open = null; thread.all = !thread.all; }} title="Every comment in this production">
-          <MessagesSquare size={16} aria-hidden="true" /> Comments{#if openThreads}<span class="count" aria-label="{openThreads} open">{openThreads}</span>{/if}
-        </button>
         <button class="btn" onclick={() => (sharing = true)} title="Share this production with your crew">
           <Users size={16} aria-hidden="true" /> {syncing ? "Shared" : "Work together"}{#if syncing}<span class="live" aria-hidden="true"></span>{/if}
         </button>
@@ -494,11 +492,6 @@
 <style>
   .right { display: contents; }
   .you { display: flex; position: relative; grid-area: you; justify-self: end; }
-  .cmts { position: relative; }
-  .cmts .count {
-    min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem; border-radius: 999px;
-    background: var(--accent); color: var(--accent-ink, #fff); font-size: 0.68rem; font-weight: 700; display: grid; place-items: center;
-  }
   .tools .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
   .icon-only { padding: 0.45rem; }
   .live { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }
