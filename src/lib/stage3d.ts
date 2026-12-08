@@ -80,49 +80,95 @@ function poseOf(t: Thing): Pose {
   }
 }
 
+/** The torso: a turned shape from waist to shoulders, flatter front to back. */
+function torso(m: THREE.Material): THREE.Mesh {
+  const profile = [
+    [0.0, 0.02], [0.115, 0.04], [0.125, 0.12], [0.14, 0.24], [0.165, 0.36], [0.17, 0.44], [0.155, 0.5], [0.1, 0.55], [0.05, 0.57], [0.0, 0.575],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const geo = new THREE.LatheGeometry(profile, 20);
+  geo.scale(1, 1, 0.66);
+  return mesh(geo, m);
+}
+
+/** A flat arrow on the floor under a person, pointing where their body faces. */
+function facingMark(color: string): THREE.Group {
+  const g = new THREE.Group();
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.33, 40), m);
+  const tip = new THREE.Shape([new THREE.Vector2(-0.09, 0.31), new THREE.Vector2(0.09, 0.31), new THREE.Vector2(0, 0.46)]);
+  const arrow = new THREE.Mesh(new THREE.ShapeGeometry(tip), m);
+  for (const o of [ring, arrow]) {
+    o.rotation.x = -Math.PI / 2;
+    o.userData.mark = true;
+    g.add(o);
+  }
+  // The shape's +y lies along -z once flat: in front of the person.
+  g.position.y = 0.004;
+  return g;
+}
+
 function person(t: Thing, names: boolean): THREE.Group {
   const g = new THREE.Group();
   const skin = mat(t.color, 0.6);
+  const hair = mat("#3a302b");
   const p = poseOf(t);
+  g.add(facingMark(t.color));
   const hips = new THREE.Group();
   hips.position.y = p.hips;
   g.add(hips);
-  hips.add(mesh(new THREE.CapsuleGeometry(0.13, 0.08, 4, 12), skin, 0, 0.02, 0));
-  // Spine and chest.
-  hips.add(mesh(new THREE.CapsuleGeometry(0.15, 0.22, 4, 12), skin, 0, 0.3, 0));
+  // Pelvis, then the torso up to the shoulders.
+  const pelvis = mesh(new THREE.SphereGeometry(0.13, 16, 12), skin, 0, 0.02, 0);
+  pelvis.scale.set(1.08, 0.8, 0.78);
+  hips.add(pelvis);
+  const body = torso(skin);
+  body.position.y = 0.02;
+  hips.add(body);
+  hips.add(mesh(new THREE.CylinderGeometry(0.042, 0.05, 0.1, 12), skin, 0, 0.62, 0));
   const head = new THREE.Group();
-  head.position.y = 0.72;
+  head.position.y = 0.74;
   head.rotation.y = -rad(t.head ?? 0);
   hips.add(head);
-  head.add(mesh(new THREE.SphereGeometry(0.11, 18, 14), skin));
-  // A nose, so you can tell which way they face.
-  const nose = mesh(new THREE.ConeGeometry(0.025, 0.06, 8), mat("#33302c"), 0, 0, -0.12);
-  nose.rotation.x = -Math.PI / 2;
-  head.add(nose);
-  hips.add(mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.1, 10), skin, 0, 0.6, 0));
+  const skull = mesh(new THREE.SphereGeometry(0.1, 20, 16), skin);
+  skull.scale.set(0.9, 1.12, 1);
+  head.add(skull);
+  // Hair over the top and back of the head, so the face shows which way they look.
+  const back = mesh(new THREE.SphereGeometry(0.106, 20, 12, 0, Math.PI, 0, Math.PI * 0.62), hair);
+  back.scale.set(0.92, 1.12, 1.02);
+  head.add(back);
+  const top = mesh(new THREE.SphereGeometry(0.107, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.3), hair);
+  top.scale.set(0.92, 1.12, 1.02);
+  head.add(top);
+  // A small nose in the skin color.
+  head.add(mesh(new THREE.SphereGeometry(0.02, 10, 8), skin, 0, -0.01, -0.1));
 
   for (const side of [-1, 1] as const) {
     const left = side === -1;
-    const leg = limb(0.45, 0.07, skin);
-    leg.pivot.position.set(0.1 * side, 0, 0);
+    const leg = limb(0.45, 0.075, skin);
+    leg.pivot.position.set(0.085 * side, 0, 0);
     leg.pivot.rotation.x = left ? p.lt : p.rt;
-    const shin = limb(0.43, 0.06, skin);
+    const shin = limb(0.43, 0.055, skin);
     shin.pivot.rotation.x = left ? p.lk : p.rk;
     leg.end.add(shin.pivot);
-    const foot = mesh(new THREE.BoxGeometry(0.1, 0.06, 0.22), skin, 0, -0.03, -0.05);
+    const foot = new THREE.Group();
     // Feet stay flat on the floor whatever the knee does.
     foot.rotation.x = -((left ? p.lt : p.rt) + (left ? p.lk : p.rk));
+    const sole = mesh(new THREE.CapsuleGeometry(0.042, 0.13, 4, 10), skin, 0, -0.035, -0.06);
+    sole.rotation.x = Math.PI / 2;
+    sole.scale.set(1.1, 1, 0.75);
+    foot.add(sole);
     shin.end.add(foot);
     hips.add(leg.pivot);
 
-    const arm = limb(0.3, 0.05, skin);
-    arm.pivot.position.set(0.21 * side, 0.52, 0);
+    const arm = limb(0.29, 0.05, skin);
+    arm.pivot.position.set(0.195 * side, 0.5, 0);
     arm.pivot.rotation.x = (left ? p.la : p.ra) + rad(left ? (t.leftArm ?? 0) : (t.rightArm ?? 0));
     arm.pivot.rotation.z = p.spread * side;
-    const fore = limb(0.28, 0.045, skin);
+    const fore = limb(0.26, 0.04, skin);
     fore.pivot.rotation.x = left ? p.le : p.re;
     arm.end.add(fore.pivot);
-    fore.end.add(mesh(new THREE.SphereGeometry(0.055, 10, 8), skin));
+    const hand = mesh(new THREE.CapsuleGeometry(0.035, 0.06, 4, 8), skin, 0, -0.05, 0);
+    hand.scale.set(0.75, 1, 1);
+    fore.end.add(hand);
     hips.add(arm.pivot);
   }
 
@@ -299,9 +345,15 @@ export class StageView {
     const seen = new Set<string>();
     for (const t of stage.things) {
       seen.add(t.id);
-      const key = JSON.stringify(t) + (stage.names ? "n" : "");
+      // Moving or turning a thing only moves it; other changes rebuild it.
+      const { x, z, turn, ...shape } = t;
+      const key = JSON.stringify(shape) + (stage.names ? "n" : "");
       const old = this.objects.get(t.id);
-      if (old?.key === key) continue;
+      if (old?.key === key) {
+        old.obj.position.set(x, 0, z);
+        old.obj.rotation.y = -rad(turn);
+        continue;
+      }
       if (old) {
         this.scene.remove(old.obj);
         dispose(old.obj);
@@ -328,7 +380,9 @@ export class StageView {
   }
 
   render(width: number, height: number) {
-    this.renderer.setSize(width, height, false);
+    const c = this.renderer.domElement;
+    const dpr = this.renderer.getPixelRatio();
+    if (c.width !== Math.floor(width * dpr) || c.height !== Math.floor(height * dpr)) this.renderer.setSize(width, height, false);
     this.renderer.render(this.scene, this.camera);
   }
 

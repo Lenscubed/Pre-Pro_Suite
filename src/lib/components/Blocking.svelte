@@ -115,12 +115,21 @@
     });
     return () => ro?.disconnect();
   });
-  onDestroy(() => view?.dispose());
+  onDestroy(() => {
+    cancelAnimationFrame(frame);
+    view?.dispose();
+  });
 
+  // One redraw per screen frame, however many mouse moves come in.
+  let frame = 0;
   function draw() {
-    if (!view) return;
-    view.update($state.snapshot(stage) as Stage);
-    view.render(size.w, size.h);
+    if (!view || frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (!view) return;
+      view.update($state.snapshot(stage) as Stage);
+      view.render(size.w, size.h);
+    });
   }
   $effect(() => {
     void JSON.stringify(stage);
@@ -172,7 +181,8 @@
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
     return { x: p.x, z: p.y };
   }
-  const snap = (v: number) => Math.round(v * 20) / 20;
+  /** No snapping: positions keep to the centimeter. */
+  const snap = (v: number) => Math.round(v * 100) / 100;
   const angleTo = (from: { x: number; z: number }, to: { x: number; z: number }) =>
     ((Math.atan2(to.x - from.x, -(to.z - from.z)) * 180) / Math.PI + 360) % 360;
 
@@ -213,7 +223,7 @@
       }
     } else if (drag.what === "turn") {
       const t = stage.things.find((x) => x.id === (drag as { id: string }).id);
-      if (t) t.turn = Math.round(angleTo(t, p) / 5) * 5 % 360;
+      if (t) t.turn = Math.round(angleTo(t, p)) % 360;
     } else if (drag.what === "cam") {
       stage.camera.x = snap(p.x + drag.dx);
       stage.camera.z = snap(p.z + drag.dz);
@@ -246,13 +256,16 @@
     if (!target) return 4;
     return Math.max(0.6, Math.hypot(target.x - c.x, 1 - c.height, target.z - c.z));
   }
-  function setCamera(pos: Look, pan: number, tilt: number) {
+  /** Moves the camera. While dragging nothing is rounded, so small moves add up smoothly; it's tidied when the drag ends. */
+  function setCamera(pos: Look, pan: number, tilt: number, exact = !!nav) {
     const c = stage.camera;
-    c.x = r1(pos.x);
-    c.z = r1(pos.z);
-    c.height = r1(Math.min(30, Math.max(0.05, pos.y)));
-    c.pan = Math.round((((pan % 360) + 360) % 360) * 10) / 10;
-    c.tilt = Math.round(Math.min(89, Math.max(-89, tilt)) * 10) / 10;
+    const r = exact ? (v: number) => v : r1;
+    const a = exact ? (v: number) => v : (v: number) => Math.round(v * 10) / 10;
+    c.x = r(pos.x);
+    c.z = r(pos.z);
+    c.height = r(Math.min(30, Math.max(0.05, pos.y)));
+    c.pan = a(((pan % 360) + 360) % 360);
+    c.tilt = a(Math.min(89, Math.max(-89, tilt)));
   }
   function orbit(dPan: number, dTilt: number, dist = pivotDistance()) {
     const c = stage.camera;
@@ -301,8 +314,11 @@
     }
   }
   function navUp() {
+    if (!nav) return;
     nav = null;
     moving = false;
+    const c = stage.camera;
+    setCamera({ x: c.x, y: c.height, z: c.z }, c.pan, c.tilt, false);
   }
   function onwheel(e: WheelEvent) {
     e.preventDefault();
