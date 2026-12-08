@@ -112,7 +112,7 @@ pub fn set_library_dir(dir: PathBuf) {
 }
 
 /// Folders that may hold llama.cpp's compute modules, best first.
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(not(target_os = "macos"), target_arch = "x86_64"))]
 fn library_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = LIBRARY_DIR.get().cloned().into_iter().collect();
     if let Some(exe) = std::env::current_exe()
@@ -132,7 +132,7 @@ fn library_dirs() -> Vec<PathBuf> {
 
 /// Loads the best CPU module for this computer, and the graphics module
 /// when the computer can run it.
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(not(target_os = "macos"), target_arch = "x86_64"))]
 fn load_modules() -> std::result::Result<(), String> {
     let has_cpu = |d: &Path| {
         std::fs::read_dir(d).is_ok_and(|mut r| {
@@ -147,7 +147,7 @@ fn load_modules() -> std::result::Result<(), String> {
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(not(all(not(target_os = "macos"), target_arch = "x86_64")))]
 fn load_modules() -> std::result::Result<(), String> {
     Ok(())
 }

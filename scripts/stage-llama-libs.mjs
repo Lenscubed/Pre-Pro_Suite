@@ -20,8 +20,9 @@ const found = candidates
   .filter((d) => existsSync(d) && readdirSync(d).length > 0)
   .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
 
-if (process.platform === "darwin") {
-  console.log("llama-libs: not needed on macOS");
+if (process.platform === "darwin" || process.arch !== "x64") {
+  // Macs and ARM computers link llama.cpp into the program.
+  console.log("llama-libs: not needed here");
 } else if (found.length === 0) {
   console.error("llama-libs: no built libraries found; build the app in release mode first");
   process.exit(1);

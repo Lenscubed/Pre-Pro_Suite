@@ -15,8 +15,9 @@ thiserror = { workspace = true }
 # compute code in loadable modules: the best CPU variant for the computer is
 # picked at start (plain, AVX2, AVX-512, ...), and the Vulkan module uses a
 # graphics card when one is there and is skipped when it isn't. Macs use
-# Metal, built in.
-[target.'cfg(not(target_os = "macos"))'.dependencies]
+# Metal, built in. Other processors (ARM Linux) link a plain CPU build in:
+# their older compilers can't build every ARM variant.
+[target.'cfg(all(not(target_os = "macos"), target_arch = "x86_64"))'.dependencies]
 llama-cpp-2 = { version = "0.1.161", default-features = false, features = ["dynamic-backends", "vulkan"] }
 # Named directly so the build script learns where llama.cpp put its libraries.
 llama-cpp-sys-2 = { version = "0.1.161", default-features = false }
