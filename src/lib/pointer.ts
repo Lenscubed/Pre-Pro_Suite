@@ -38,108 +38,113 @@ interface Drawing {
 
 const ARROW = "M4.5 3.2 L4.5 17.6 L8.1 14.5 L10.6 19.9 L13 18.8 L10.6 13.6 L15.4 13.4 Z";
 
-/** The open hand: palm and four fingers. */
-const HAND = [
-  { shape: "M7 11 h11 v5 a4.5 4.5 0 0 1 -4.5 4.5 h-2 a4.5 4.5 0 0 1 -4.5 -4.5 Z" },
-  { line: "M8.2 11 V7.8", w: 2.4 },
-  { line: "M11 11 V5.4", w: 2.4 },
-  { line: "M13.8 11 V5.9", w: 2.4 },
-  { line: "M16.6 11 V7.4", w: 2.4 },
-  { line: "M7.2 14.5 L5.2 12.2", w: 2.4 },
+const PALM = "M6.4 11 h12.2 v5 a4.6 4.6 0 0 1 -4.6 4.6 h-3 a4.6 4.6 0 0 1 -4.6 -4.6 Z";
+/** Grooves between fingers, drawn in the rim color. */
+const grooves = (xs: number[], top: number, bottom: number) =>
+  xs.map((x) => `<path d="M${x} ${top} V${bottom}" fill="none" stroke-width="0.9" stroke-linecap="round"/>`).join("");
+
+/** An open hand: four fingers of the same length. */
+const HAND: Part[] = [
+  { shape: PALM },
+  { shape: "M6.6 6.4 h11.8 v6 h-11.8 Z" },
+  { line: "M5.6 15.4 L4.4 13.4", w: 3.6 },
 ];
 
 const ROUNDED: Record<CursorKind, Drawing> = {
   default: { parts: [{ shape: ARROW }], x: 4.5, y: 3.2 },
   progress: {
-    parts: [{ shape: ARROW }, { line: "M18 14 a3 3 0 1 1 -3 3", w: 1.8 }],
+    parts: [{ shape: ARROW }, { shape: "M11.2 14.2 L15.8 14.2 L15.8 18.6 L12.6 18.6 Z" }, { shape: "M18 12.6 a3.9 3.9 0 1 1 -0.01 0 Z" }],
     x: 4.5, y: 3.2,
+    marks: `<path d="M18 14.4 a2.1 2.1 0 1 1 -2.1 2.1" fill="none" stroke-width="1" stroke-linecap="round"/>`,
   },
   pointer: {
+    // The index finger stands up; the other three sit in an even row.
     parts: [
-      { shape: "M7.2 12 h10.6 v4.2 a4.6 4.6 0 0 1 -4.6 4.6 h-1.6 a4.6 4.6 0 0 1 -4.4 -3.4 Z" },
-      { line: "M9.6 12.4 V4.4", w: 2.6 },
-      { line: "M12.4 12 V9.6", w: 2.4 },
-      { line: "M15.1 12 V10.1", w: 2.4 },
-      { line: "M7.4 16 L5.6 13.6", w: 2.4 },
+      { shape: PALM },
+      { shape: "M10.4 9.4 h8.2 v4 h-8.2 Z" },
+      { line: "M8.6 12 V4.4", w: 3.6 },
+      { line: "M5.6 15.4 L4.4 13.4", w: 3.6 },
     ],
-    x: 9.6, y: 3.2,
+    x: 8.6, y: 2.6,
+    marks: grooves([13.2, 15.9], 9, 11.6),
   },
   text: {
     parts: [
-      { line: "M12 4.6 V19.4", w: 1.7 },
-      { line: "M9.8 4.6 H14.2", w: 1.5 },
-      { line: "M9.8 19.4 H14.2", w: 1.5 },
+      { line: "M12 4.8 V19.2", w: 4 },
+      { line: "M9.6 4.2 H14.4", w: 3.4 },
+      { line: "M9.6 19.8 H14.4", w: 3.4 },
     ],
     x: 12, y: 12,
   },
-  grab: { parts: HAND, x: 12, y: 12 },
+  grab: { parts: HAND, x: 12, y: 12, marks: grooves([9.6, 12.5, 15.4], 5.6, 10.4) },
   grabbing: {
-    parts: [
-      { shape: "M7 10.6 h11 v5.4 a4.5 4.5 0 0 1 -4.5 4.5 h-2 a4.5 4.5 0 0 1 -4.5 -4.5 Z" },
-      { line: "M8.4 10.6 V9.4", w: 2.4 },
-      { line: "M11.1 10.6 V8.8", w: 2.4 },
-      { line: "M13.8 10.6 V8.8", w: 2.4 },
-      { line: "M16.5 10.6 V9.4", w: 2.4 },
-    ],
+    parts: [{ shape: PALM }, { shape: "M6.6 9 h11.8 v4 h-11.8 Z" }],
     x: 12, y: 12,
+    marks: grooves([9.6, 12.5, 15.4], 8.2, 10.8),
   },
   move: {
     parts: [
-      { line: "M12 4.6 V19.4 M4.6 12 H19.4", w: 1.8 },
-      { shape: "M12 2.6 L14.6 5.6 H9.4 Z" },
-      { shape: "M12 21.4 L14.6 18.4 H9.4 Z" },
-      { shape: "M2.6 12 L5.6 9.4 V14.6 Z" },
-      { shape: "M21.4 12 L18.4 9.4 V14.6 Z" },
+      { line: "M12 5 V19 M5 12 H19", w: 3.6 },
+      { shape: "M12 2.4 L15.2 6 H8.8 Z" },
+      { shape: "M12 21.6 L15.2 18 H8.8 Z" },
+      { shape: "M2.4 12 L6 8.8 V15.2 Z" },
+      { shape: "M21.6 12 L18 8.8 V15.2 Z" },
     ],
     x: 12, y: 12,
   },
   "not-allowed": {
-    parts: [{ line: "M12 5.5 a6.5 6.5 0 1 1 -0.01 0 Z", w: 2.4 }, { line: "M7.4 7.4 L16.6 16.6", w: 2.4 }],
+    parts: [{ shape: "M12 3.8 a8.2 8.2 0 1 1 -0.01 0 Z" }],
     x: 12, y: 12,
+    marks: `<circle cx="12" cy="12" r="4.4" fill="none" stroke-width="1.6"/><path d="M8.9 8.9 L15.1 15.1" stroke-width="1.6" stroke-linecap="round"/>`,
   },
   help: {
-    parts: [{ shape: ARROW }, { shape: "M18 12.4 a3.6 3.6 0 1 1 -0.01 0 Z" }],
+    parts: [{ shape: ARROW }, { shape: "M11.2 14.2 L15.8 14.2 L15.8 18.6 L12.6 18.6 Z" }, { shape: "M18 12.6 a3.9 3.9 0 1 1 -0.01 0 Z" }],
     x: 4.5, y: 3.2,
-    marks: `<path d="M16.9 15 q0-1.2 1.1-1.2 q1.1 0 1.1 1 q0 .7-.8 1 q-.3.2-.3.6" fill="none" stroke-width="0.9" stroke-linecap="round"/><circle cx="18" cy="18.1" r="0.5"/>`,
+    marks: `<path d="M16.9 15.4 q0-1.2 1.1-1.2 q1.1 0 1.1 1 q0 .7-.8 1 q-.3.2-.3.6" fill="none" stroke-width="1" stroke-linecap="round"/><circle cx="18" cy="18.5" r="0.55"/>`,
   },
   crosshair: {
-    parts: [{ line: "M12 3.5 V9.5 M12 14.5 V20.5 M3.5 12 H9.5 M14.5 12 H20.5", w: 1.6 }, { shape: "M12 10.8 a1.2 1.2 0 1 1 -0.01 0 Z" }],
+    parts: [{ line: "M12 3.6 V20.4 M3.6 12 H20.4", w: 3.4 }],
     x: 12, y: 12,
+    marks: `<circle cx="12" cy="12" r="0.9"/>`,
   },
   "zoom-in": {
-    parts: [{ line: "M10 4.4 a5.6 5.6 0 1 1 -0.01 0 Z", w: 2 }, { line: "M14.2 14.2 L19.4 19.4", w: 2.6 }],
+    parts: [{ shape: "M10 3.4 a6.6 6.6 0 1 1 -0.01 0 Z" }, { line: "M14.6 14.6 L19.6 19.6", w: 4 }],
     x: 10, y: 10,
     marks: `<path d="M10 7.6 V12.4 M7.6 10 H12.4" stroke-width="1.4" stroke-linecap="round"/>`,
   },
   "ew-resize": {
-    parts: [{ line: "M6 12 H18", w: 1.8 }, { shape: "M3 12 L7 8.6 V15.4 Z" }, { shape: "M21 12 L17 8.6 V15.4 Z" }],
+    parts: [{ line: "M6 12 H18", w: 3.6 }, { shape: "M2.6 12 L7 8.4 V15.6 Z" }, { shape: "M21.4 12 L17 8.4 V15.6 Z" }],
     x: 12, y: 12,
   },
   "ns-resize": {
-    parts: [{ line: "M12 6 V18", w: 1.8 }, { shape: "M12 3 L8.6 7 H15.4 Z" }, { shape: "M12 21 L8.6 17 H15.4 Z" }],
+    parts: [{ line: "M12 6 V18", w: 3.6 }, { shape: "M12 2.6 L8.4 7 H15.6 Z" }, { shape: "M12 21.4 L8.4 17 H15.6 Z" }],
     x: 12, y: 12,
   },
 };
 
-/** How round the corners are, and how thin the rim is, in 24ths of the pointer. */
-const ROUND = 1.5;
-const RIM = 0.9;
+/** How round the corners are, in 24ths of the pointer. */
+const ROUND = 1.4;
+/** The rim, inside the edge, in screen pixels. */
+const RIM_PX = 2;
 
-function draw(d: Drawing, fill: string, rim: string): string {
-  const pass = (color: string, extra: number) =>
+function draw(d: Drawing, fill: string, rim: string, scale: number): string {
+  const RIM = RIM_PX / scale;
+  const pass = (color: string) =>
     d.parts
       .map((p) =>
         "shape" in p
-          ? `<path d="${p.shape}" fill="${color}" stroke="${color}" stroke-width="${2 * ROUND + extra}" stroke-linejoin="round"/>`
-          : `<path d="${p.line}" fill="none" stroke="${color}" stroke-width="${p.w + extra}" stroke-linecap="round" stroke-linejoin="round"/>`,
+          ? `<path d="${p.shape}" fill="${color}" stroke="${color}" stroke-width="${2 * ROUND}" stroke-linejoin="round"/>`
+          : `<path d="${p.line}" fill="none" stroke="${color}" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"/>`,
       )
       .join("");
-  // A soft shadow, then the rim, then the color: the rim is just RIM wide.
+  // The outline sits inside the edge: the whole shape in the rim color, then
+  // the color on top, shrunk by the rim's width, so nothing gets fatter.
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">` +
-    `<g opacity="0.22" transform="translate(0 0.6)">${pass("#000", 2 * RIM + 1)}</g>` +
-    pass(rim, 2 * RIM) +
-    pass(fill, 0) +
+    `<defs><filter id="in" x="-10%" y="-10%" width="120%" height="120%"><feMorphology operator="erode" radius="${RIM}"/></filter></defs>` +
+    `<g opacity="0.2" transform="translate(0 0.7)">${pass("#000")}</g>` +
+    pass(rim) +
+    `<g filter="url(#in)">${pass(fill)}</g>` +
     (d.marks ? `<g fill="${rim}" stroke="${rim}">${d.marks}</g>` : "") +
     `</svg>`
   );
@@ -152,12 +157,12 @@ const rimFor = (dark: boolean) => (dark ? "#ffffff" : "#1c2024");
 const OLD_ARROW = "M5 3 L5 24.5 L10.4 19.4 L14 27.6 L17.6 26 L14 18 L21.5 18 Z";
 
 /** One pointer as an SVG picture, with its hot spot, or null for the system's. */
-export function pointerSvg(style: PointerStyle, color: string, kind: CursorKind = "default", dark = false): { svg: string; x: number; y: number; size: number } | null {
+export function pointerSvg(style: PointerStyle, color: string, kind: CursorKind = "default", dark = false, scale = 2): { svg: string; x: number; y: number; size: number } | null {
   const c = safe(color);
   const rim = rimFor(dark);
   if (style === "rounded") {
     const d = ROUNDED[kind];
-    return { svg: draw(d, c, rim), x: d.x, y: d.y, size: SIZE };
+    return { svg: draw(d, c, rim, scale), x: d.x, y: d.y, size: SIZE };
   }
   if (kind !== "default") return null;
   const open = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">`;
@@ -187,11 +192,13 @@ export function pointerSvg(style: PointerStyle, color: string, kind: CursorKind 
 
 const cache = new Map<string, string>();
 
+const pixelScale = () => Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)));
+
 async function toCss(pic: { svg: string; x: number; y: number; size: number }, fallback: string): Promise<string> {
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pic.svg)}`;
   await img.decode();
-  const scale = Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)));
+  const scale = pixelScale();
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = pic.size * scale;
   canvas.getContext("2d")!.drawImage(img, 0, 0, pic.size * scale, pic.size * scale);
@@ -208,7 +215,7 @@ async function toCss(pic: { svg: string; x: number; y: number; size: number }, f
 export async function pointerCss(style: PointerStyle, color: string, dark: boolean): Promise<Partial<Record<CursorKind, string>>> {
   const out: Partial<Record<CursorKind, string>> = {};
   for (const kind of CURSOR_KINDS) {
-    const pic = pointerSvg(style, color, kind, dark);
+    const pic = pointerSvg(style, color, kind, dark, pixelScale());
     if (!pic) continue;
     const key = `${style}|${color}|${kind}|${dark}`;
     let css = cache.get(key);
