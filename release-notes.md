@@ -10,6 +10,7 @@
 - The script page has a focus button that hides the scene list and side panel.
 - A five-step tour of Production Home the first time you open a production.
 - Smarter suggestions now read each whole scene. Besides checking the word list's picks, the optional model quotes things the word list missed, using only the scene's own words. Everything it finds is a suggestion you accept or reject.
+- The suggestions model is about three times faster and makes fewer wrong picks: it skips rooms, doors, body parts, and character names, and leaves figures of speech alone. It uses the best instructions your processor has, and on Windows and Linux it can use your graphics card.
 - Settings opens each choice beside its list, and pop-ups grow with the window. Drawing, 3D blocking, and overheads fill a big screen.
 - 3D blocking: figures look more like people, a floor arrow shows which way each one faces, Shift+drag pans smoothly, and dragging is smoother with no snapping. Overheads snapping starts off too.
 - Cancelling a script revision now asks whether to go back to the script as it was when the revision started, or keep your changes. It's in the ⋯ menu at the end of the revision bar.
