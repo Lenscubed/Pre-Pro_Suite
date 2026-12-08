@@ -1,0 +1,23 @@
+# Tagging model bake-off (see bakeoff/README.md). Runs on pushes to the
+# bakeoff branch only, since it downloads several models and takes a while.
+name: Bake-off
+on:
+  push:
+    branches: [bakeoff]
+permissions:
+  contents: read
+jobs:
+  texts:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fetch public-domain plays from Project Gutenberg
+        run: |
+          mkdir texts
+          for id in 4093 2542 844 7986 1756 994; do
+            curl -sSfL --retry 3 "https://www.gutenberg.org/cache/epub/$id/pg$id.txt" -o "texts/pg$id.txt" || echo "missing $id"
+          done
+          ls -la texts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: texts
+          path: texts
