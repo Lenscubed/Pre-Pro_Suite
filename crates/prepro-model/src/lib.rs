@@ -513,23 +513,31 @@ pub fn check_prompt(
     flagged: &[(String, String)],
     choices: &[Choice],
 ) -> (String, String) {
-    let mut user = scene_block(scene);
-    user.push_str(
-        "Task: a word list flagged each numbered phrase as something a department must \
-         supply. A word list can't read, so it is often wrong. Read the sentence each \
-         phrase is in and ask: does the scene really show this thing (an object, a \
-         costume, an effect, an animal, a vehicle, a sound) so that someone on the crew \
-         has to bring, build, rent, or perform it on the day? If yes, answer the \
-         department that supplies it (the flagged one, or a better one). If the words are \
-         a figure of speech, part of a name, an action or verb, a feeling, a description \
-         of how something looks or moves, a body part, a place, or a time, answer none.\n\
-         Idioms are none: they describe a person, not a thing on set.\n\
-         Examples: \"fire\" in \"rage burns like fire in his eyes\" is none. \"storm\" in \
-         \"a storm of applause\" is none. \"blew up\" in \"he blew up at her\" is none. \
-         \"coat\" in \"a fresh coat of paint\" is none. \"glass\" in \"she drinks a glass of wine\" is \
-         props. \"dog\" in \"a dog barks outside\" is vehicles_animals.\n\
-         Answer one line per phrase, like `1: props`.\nFlagged phrases:\n",
+    // Its own instructions, not the shared ones: with the shared prompt the
+    // model kept figures of speech ("on fire tonight") as effects.
+    let mut system = String::from(
+        "You check a film crew's script breakdown. A word list flagged each numbered phrase \
+         as something a department must supply. A word list can't read, so it is often \
+         wrong. Read the sentence each phrase is in and ask: does the scene really show \
+         this thing (an object, a costume, an effect, an animal, a vehicle, a sound) so \
+         that someone on the crew has to bring, build, rent, or perform it on the day? \
+         If yes, answer the department that supplies it (the flagged one, or a better one). \
+         If the words are a figure of speech, part of a name, an action or verb, a feeling, \
+         a description of how something looks or moves, a body part, a place, or a time, \
+         answer none.\n\
+         Examples: \"fire\" in \"rage burns like fire in his eyes\" is none. \"coat\" in \
+         \"a fresh coat of paint\" is none. \"glass\" in \"she drinks a glass of wine\" is \
+         an object she handles. \"dog\" in \"a dog barks outside\" is an animal that appears.\n\
+         Departments:\n",
     );
+    for c in choices {
+        system.push_str(&format!("- {}: {}\n", c.id, c.hint));
+    }
+    system.push_str(
+        "- none: not something to supply here\nAnswer one line per phrase, like `1: props`.",
+    );
+    let mut user = scene_block(scene);
+    user.push_str("Flagged phrases:\n");
     let scene: String = scene.chars().take(MAX_SCENE_CHARS).collect();
     for (i, (p, cat)) in flagged.iter().enumerate() {
         let sentence = sentence_with(&scene, p);
@@ -542,7 +550,7 @@ pub fn check_prompt(
             ));
         }
     }
-    (system_prompt(choices), user)
+    (system, user)
 }
 
 /// The most quotes one scene's read can add.
@@ -719,8 +727,7 @@ mod tests {
             &[("fired".into(), "special_effects".into())],
             &choices(),
         );
-        assert!(user.contains("A word list can't read"));
-        assert!(system.contains("Never count body parts"));
+        assert!(system.contains("A word list can't read"));
         assert!(user.ends_with(
             "1. \"fired\" in \"You're fired, says Hale.\" (flagged as special_effects)\n"
         ));
