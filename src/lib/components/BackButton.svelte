@@ -21,6 +21,6 @@
 
 <style>
   .back { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
-  .back img, .home img { display: block; }
+  .home img { display: block; }
   .home { display: inline-grid; place-items: center; padding-inline: 0.5rem; margin-right: -0.25rem; }
 </style>
