@@ -17,7 +17,4 @@ jobs:
             curl -sSfL --retry 3 "https://www.gutenberg.org/cache/epub/$id/pg$id.txt" -o "texts/pg$id.txt" || echo "missing $id"
           done
           ls -la texts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: texts
-          path: texts
+          for f in texts/*.txt; do echo "=====FILE $f"; cat "$f"; done
