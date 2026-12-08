@@ -1,20 +1,11 @@
-- 3D blocking for storyboards: place posable mannequins and simple props (boxes, chairs, tables, doors, cars, and walls) on a stage, set the camera's lens, height, tilt, lean, and aspect ratio, and save what it sees as a frame. It can also fill in the shot's lens, size, and angle. Open any blocked frame again to change it.
-- Overheads, a new section: a plan of each setup seen from above, where camera, lighting, grip, and sound place their gear (cameras with a view wedge, lights with beams, stands, flags, dolly track, boom, and more). Start one from a shot's 3D blocking, which brings its people, props, and camera along, or from an empty floor. Every piece gets a number for the key and can be linked to the equipment list. Print them as a PDF, one plan per page.
-- Choose paperwork: hide the paperwork a production won't use from Production Home, the jump list, and packages. Nothing in it is deleted.
-- Suggestions and new breakdown items use tidy capitalization instead of the script's: "REVOLVER" becomes "Revolver" and "MARA" becomes "Mara".
-- Suggestion stats: see how many suggestions in each category were accepted, moved to another category, or rejected, for the word list and the model apart. Open it from the suggestions panel.
-- Union paperwork (an advanced tool): actor time sheets laid out like SAG-AFTRA's Exhibit G. Who works, their call, and start/work/finish fill in from the call sheet and day out of days; you type the real times, and late meals are counted as meal penalties. The PDF has a column for each actor to sign.
-- Save a package as one combined PDF with a bookmark for each paper, or as separate PDFs in a zip. Actor time sheets go in too when union paperwork is on.
-- Email alerts now go out when someone mentions you with @ in a comment.
-- Overheads, round two: turn snapping on or off (a finer grid shows while it's on), drag gear and set pieces straight onto the floor, and each department changes only its own gear. Overheads made from a storyboard frame stay linked both ways: move the set or camera on the overhead and the frame is redrawn, re-block the frame and the overhead follows.
-- 3D blocking now moves like Blender: drag to orbit, Shift+drag to pan, scroll to move in, and the number pad for front, side, and top views. Mannequins and props have a clean sketched look, and the sky shows the time of day (day, overcast, golden hour, dusk, dawn, or night), picked from the scene heading and the call sheet's weather.
-- Drawing: smoother strokes (circles come out round), a bigger drawing window, and room for all three buttons on empty storyboard tiles.
-- Closing an overhead, a 3D blocking, or a drawing with unsaved changes now asks first.
-- Production Home: the tools sit on their own row under the title in labeled groups, and the paperwork follows the order of the work. The Home button shows a back arrow and the app icon.
-- Comments: reply, resolve, and jump to the spot right from the all-comments view, with a tab for each paper.
-- Find (Ctrl+K) searches the whole production: people, locations, gear, shots, overheads, comments, and words in the script.
-- Production Look: add a wallpaper behind Home and every page (dimmed and blurred so text stays readable). Colors now sit above the photo button.
-- A pointer in the color of the page you're on, with four styles to pick from in Accessibility (or keep your system pointer).
-- The last producer can't be removed by accident, and a production with no producer offers "Make me the producer".
-- "Linked" buttons now read "See linked", and the dark-mode overhead buttons are readable.
-- Small fixes: shoot day headers wrap in narrow windows, and the review buttons wrap instead of running off the card.
+- Simpler from the first minute: a new production asks what you're making (Student Short, Indie Feature, or Union Shoot) and shows just the paperwork and tools that fit. Change it any time in Settings.
+- Production Home follows the work in three steps: Prepare the Script, Plan the Shoot, and Shoot Days. Click anywhere on a card to open it. The catalog and breakdown colors fold away until you want them.
+- One Settings pop-up for everything: production type, icon, colors and wallpaper, company details, which paperwork shows, advanced tools, saved versions, text size and pointer, theme, paper size, and a tour.
+- Plain page names first, with the film term beside them: Scene Needs (Breakdown Sheets), Shooting Schedule (Stripboard), Floor Plans (Overheads), and Actor Schedule (Day Out of Days). Point at the film term to see what it means. Prefer the film terms? Turn on "Use film terms" in Settings.
+- Overheads, 3D blocking, and drawings save when you close them. Undo steps back one change at a time, and "Discard changes" goes back to how it opened.
+- Ctrl+S works everywhere, and each page shows a small "Saved" check.
+- "Print this" on every page, with "Print everything" (every paper in one zip or one combined PDF) right in its menu and on Home.
+- Comments live in one button in the bottom-left corner once a production is shared. Comment on the page you're on, pin a comment to a spot, or comment on the whole production. Solo productions don't see comments at all.
+- Row tools (move, remove, copy) appear when you point at a row, so lists are calmer.
+- The script page has a focus button that hides the scene list and side panel.
+- A five-step tour of Production Home the first time you open the sample production.
