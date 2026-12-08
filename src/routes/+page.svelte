@@ -109,6 +109,12 @@
     p.ahead = p.ahead!.slice(0, -1);
   }
   /** The mouse's side buttons go back and forward, like a web browser. Not while a pop-up is open. */
+  let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+  function onResize() {
+    document.documentElement.classList.add("resizing");
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => document.documentElement.classList.remove("resizing"), 200);
+  }
   function onMouseNav(e: MouseEvent) {
     if (e.button !== 3 && e.button !== 4) return;
     e.preventDefault();
@@ -278,7 +284,7 @@
   const palette = $derived(summary?.categories.map((c) => c.category) ?? []);
 </script>
 
-<svelte:window onkeydown={onkey} onmouseup={onMouseNav} onauxclick={(e) => (e.button === 3 || e.button === 4) && e.preventDefault()} onpointerdowncapture={noteModifier} onkeydowncapture={noteModifier} />
+<svelte:window onkeydown={onkey} onresize={onResize} onmouseup={onMouseNav} onauxclick={(e) => (e.button === 3 || e.button === 4) && e.preventDefault()} onpointerdowncapture={noteModifier} onkeydowncapture={noteModifier} />
 <FieldHelp />
 
 {#if summary && jump.open}

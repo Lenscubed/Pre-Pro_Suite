@@ -542,8 +542,10 @@
   .copy-note { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.9rem; margin: 0 0 1rem; flex-wrap: wrap; }
   .copy-note span { flex: 1; min-width: 14rem; }
   .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; font-weight: 700; color: var(--accent); }
-  .layout { display: grid; grid-template-columns: 1fr 21rem; gap: 1.5rem; align-items: start; }
-  @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+  /* Sizes follow Home's own width smoothly: the side column narrows before it
+     drops below, and cards keep a steady size as columns come and go. */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(16rem, 26cqi, 21rem); gap: clamp(1rem, 2cqi, 1.5rem); align-items: start; }
+  @container home (max-width: 820px) { .layout { grid-template-columns: minmax(0, 1fr); } }
   .stages { display: grid; gap: 1.6rem; min-width: 0; }
   .stage { display: grid; gap: 0.75rem; }
   .stage-head { display: flex; align-items: center; gap: 0.7rem; }
@@ -553,7 +555,7 @@
     width: 1.9rem; height: 1.9rem; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.9rem;
     background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
   }
-  .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 1rem; }
+  .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: clamp(0.7rem, 1.4cqi, 1rem); }
   aside { display: grid; gap: 1rem; }
   .error { color: var(--danger); font-weight: 600; }
   .script-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.2rem; }
