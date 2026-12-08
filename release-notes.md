@@ -4,7 +4,7 @@
 - Plain page names first, with the film term beside them: Scene Needs (Breakdown Sheets), Shooting Schedule (Stripboard), Floor Plans (Overheads), and Actor Schedule (Day Out of Days). Point at the film term to see what it means. Prefer the film terms? Turn on "Use film terms" in Settings.
 - Overheads, 3D blocking, and drawings save when you close them. Undo steps back one change at a time, and "Discard changes" goes back to how it opened.
 - Ctrl+S works everywhere, and each page shows a small "Saved" check.
-- "Print this" on every page, with "Print everything" (every paper in one zip or one combined PDF) right in its menu and on Home.
+- "Save PDF" on every page, with "Save everything" (every paper in one zip or one combined PDF) right in its menu and on Home.
 - Comments live in one button in the bottom-left corner once a production is shared. Comment on the page you're on, pin a comment to a spot, or comment on the whole production. Solo productions don't see comments at all.
 - Row tools (move, remove, copy) appear when you point at a row, so lists are calmer.
 - The script page has a focus button that hides the scene list and side panel.

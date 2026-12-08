@@ -2,7 +2,7 @@
   // Print the script as pages, the way it looks in Final Draft: plain, with
   // one actor's lines highlighted for them to learn, or as the script
   // supervisor's lined script (a line down the page for each shot).
-  import { Printer } from "@lucide/svelte";
+  import { FileDown } from "@lucide/svelte";
   import Modal from "./Modal.svelte";
   import Select from "./Select.svelte";
   import PdfButton from "./PdfButton.svelte";
@@ -42,15 +42,15 @@
 </script>
 
 <span class="group">
-  <button class="btn ghost" class:has-menu={more.length > 0} onclick={show} title="Print the script as pages, an actor's lines, or a lined script">
-    <Printer size={15} aria-hidden="true" /> Print
+  <button class="btn ghost" class:has-menu={more.length > 0} onclick={show} title="Save the script as pages, an actor's lines, or a lined script">
+    <FileDown size={15} aria-hidden="true" /> Save PDF
   </button>
   {#if more.length}<SplitMenu items={more} label="Other ways to save the script" />{/if}
 </span>
 
 {#if open}
-  <Modal title="Print the Script" icon={Printer} onclose={() => (open = false)}>
-    <div class="kinds" role="radiogroup" aria-label="What to print">
+  <Modal title="Save the Script as PDF" icon={FileDown} onclose={() => (open = false)}>
+    <div class="kinds" role="radiogroup" aria-label="What to save">
       {#each KINDS as k}
         <label class="kind" class:on={kind === k.value}>
           <input type="radio" name="print-kind" value={k.value} bind:group={kind} />

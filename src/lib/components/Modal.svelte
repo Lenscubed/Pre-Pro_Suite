@@ -16,6 +16,7 @@
     onclose,
     wide = false,
     huge = false,
+    brand = false,
     children,
   }: {
     title: string;
@@ -24,6 +25,8 @@
     wide?: boolean;
     /** For big views such as the team chart. */
     huge?: boolean;
+    /** The app's own purple, not the page's color: for things about the whole production. */
+    brand?: boolean;
     children: Snippet;
   } = $props();
 
@@ -65,6 +68,7 @@
   class="modal card"
   class:wide
   class:huge={huge}
+  class:brand
   style:z-index={21 + depth * 2}
   role="dialog"
   aria-modal="true"

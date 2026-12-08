@@ -151,3 +151,7 @@ html.autoscrolling, html.autoscrolling * { cursor: var(--cur-move, all-scroll) !
 
 /* Side panels stop above the round Comments button in the corner. */
 body:has(.comment-dock) .side-panel { bottom: 5rem; }
+
+/* The app's own purple inside a page's colors (Modal's `brand`). */
+.brand { --accent: #6e56cf; --accent-ink: #ffffff; --focus: 0 0 0 3px rgba(110, 86, 207, 0.35); }
+:root[data-theme="dark"] .brand { --accent: #9b8afb; --accent-ink: #111214; --focus: 0 0 0 3px rgba(155, 138, 251, 0.35); }

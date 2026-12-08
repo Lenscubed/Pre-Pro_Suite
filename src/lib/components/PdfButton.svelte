@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Printer, Stamp } from "@lucide/svelte";
+  import { FileDown, Stamp } from "@lucide/svelte";
   import Modal from "./Modal.svelte";
   // "Save PDF" with a paper size picker. In a plain browser it prints instead.
   import { api, errorText, inDesktopApp, savePdf } from "$lib/api";
@@ -38,7 +38,7 @@
       ? [{ label: "Spreadsheet (CSV or Excel)", icon: FileSpreadsheet, title: "For Excel, Google Sheets, or other tools", run: () => (sheetOpen = true) }]
       : []),
     ...more,
-    { label: "Print everything…", icon: Package, title: "Every paper in this production at once: one zip or one combined PDF", run: () => (allOpen = true) },
+    { label: "Save everything…", icon: Package, title: "Every paper in this production at once: one zip or one combined PDF", run: () => (allOpen = true) },
   ]);
   let allOpen = $state(false);
   // Watermarked PDFs (pro tool): a name printed across every page.
@@ -77,8 +77,8 @@
 {#if status}<span class="small" class:error={failed} class:ok={!failed} role="status">{status}</span>{/if}
 <span class="group">
   <button class="btn pdf" class:primary={!quiet} class:has-menu={menu.length > 0} onclick={start} disabled={busy} {title}>
-    <Printer size={15} aria-hidden="true" />
-    {busy ? "Saving…" : what ? `Print ${what}` : "Print this"}
+    <FileDown size={15} aria-hidden="true" />
+    {busy ? "Saving…" : what ? `Save ${what} as PDF` : "Save PDF"}
   </button>
   {#if menu.length}<SplitMenu items={menu} primary={!quiet} />{/if}
 </span>
@@ -90,7 +90,7 @@
     <p class="small muted">Prints a name across every page, so a leaked copy can be traced back. Leave it empty for no watermark.</p>
     <form class="wm" onsubmit={(e) => { e.preventDefault(); asking = false; void run(); }}>
       <input class="field" bind:value={watermark} placeholder="Who it's for, e.g. Sam Lee" aria-label="Name to watermark this PDF with" />
-      <button class="btn primary" type="submit"><Printer size={15} aria-hidden="true" /> {watermark.trim() ? "Save watermarked PDF" : "Save PDF"}</button>
+      <button class="btn primary" type="submit"><FileDown size={15} aria-hidden="true" /> {watermark.trim() ? "Save watermarked PDF" : "Save PDF"}</button>
     </form>
   </Modal>
 {/if}

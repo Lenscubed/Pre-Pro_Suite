@@ -9,10 +9,14 @@
   import Modal from "./Modal.svelte";
   import { onMount } from "svelte";
   import Select from "./Select.svelte";
+  import { proState } from "$lib/proState.svelte";
+  import { proOn } from "$lib/pro";
+  import { pageName } from "$lib/words";
+  import { readableAccent, sectionCard, SECTION_ICONS } from "$lib/sections";
 
   let { label = false, bare = false, ondone }: {
     label?: boolean;
-    /** No button: opens right away (from a page's Print menu), calls ondone when closed. */
+    /** No button: opens right away (from a page's Save PDF menu), calls ondone when closed. */
     bare?: boolean;
     ondone?: () => void;
   } = $props();
@@ -30,6 +34,30 @@
   let busy = $state(false);
   let status = $state("");
   let error = $state("");
+
+  /** The papers that go in, in the package's order, each in its page's color. */
+  const papers = $derived.by(() => {
+    const pro = proState.pro;
+    const hidden = pro?.hidden ?? [];
+    const whole = !pick;
+    const list: { key: string; label: string }[] = [
+      { key: "call_sheets", label: whole ? "Call sheets and sides, every day" : "Call sheet and sides" },
+      ...(proOn(pro, "union_paperwork") ? [{ key: "exhibit_g", label: pageName("exhibit_g") }] : []),
+      ...(whole ? [{ key: "script", label: "Script" }] : []),
+      { key: "stripboard", label: pageName("stripboard") },
+      { key: "shot_list", label: pageName("shot_list") },
+      { key: "storyboards", label: pageName("storyboards") },
+      { key: "overheads", label: pageName("overheads") },
+      { key: "breakdown", label: pageName("breakdown") },
+      { key: "departments", label: pageName("departments") },
+      { key: "equipment", label: pageName("equipment") },
+      { key: "people", label: proOn(pro, "location_packets") ? "Contact sheet and location packets" : "Contact sheet" },
+      ...(whole && proOn(pro, "day_out_of_days") ? [{ key: "day_out_of_days", label: pageName("day_out_of_days") }] : []),
+    ];
+    return list
+      .filter((x) => !hidden.includes(x.key))
+      .map((x) => ({ ...x, color: readableAccent(sectionCard(x.key)?.accent ?? "#6e56cf", prefs.theme), Icon: SECTION_ICONS[x.key] }));
+  });
 
   async function show() {
     open = true;
@@ -59,19 +87,22 @@
 </script>
 
 {#if !bare}
-<button class="btn" class:icon-only={!label} onclick={show} aria-label={label ? undefined : "Print everything"} title="Every paper at once: one zip of PDFs or one combined PDF">
-  <Package size={label ? 16 : 17} aria-hidden="true" />{#if label} Print everything{/if}
+<button class="btn" class:icon-only={!label} onclick={show} aria-label={label ? undefined : "Save everything"} title="Every paper at once: one zip of PDFs or one combined PDF">
+  <Package size={label ? 16 : 17} aria-hidden="true" />{#if label} Save everything{/if}
 </button>
 {/if}
 
 {#if open}
-  <Modal title="Print Everything" icon={Package} onclose={close}>
-    <p class="small muted">Every PDF together, ready to send or print.</p>
+  <Modal title="Save Everything" icon={Package} brand onclose={close}>
+    <p class="small muted">Every paper as PDFs, ready to send or print.</p>
     <Select label="What to include" value={pick} onchange={(v) => (pick = v)}
       options={[{ value: "", label: "The whole production" }, ...days.map((d) => ({ value: d.id, label: `${dayLabel(d)}${shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}` }))]} />
-    <p class="small muted">
-      {pick ? "That day's call sheet and sides, the schedule, shot list, breakdown sheets, location packets, and department lists." : "Every day's call sheet and sides, the script, and all other paperwork."}
-    </p>
+    <ul class="papers" aria-label="What goes in">
+      {#each papers as x (x.key)}
+        <li style:--c={x.color}><span class="dot" aria-hidden="true">{#if x.Icon}<x.Icon size={14} />{/if}</span>{x.label}</li>
+      {/each}
+    </ul>
+    <p class="small muted">Papers with nothing in them yet are left out.</p>
     <div class="as" role="radiogroup" aria-label="Save as">
       <label class:on={!combined}><input type="radio" name="pkg-as" checked={!combined} onchange={() => (combined = false)} /> <span><b>Separate PDFs in a zip</b><br /><span class="small muted">Easy to send each person just their papers.</span></span></label>
       <label class:on={combined}><input type="radio" name="pkg-as" checked={combined} onchange={() => (combined = true)} /> <span><b>One combined PDF</b><br /><span class="small muted">One file to print, with a bookmark for each paper.</span></span></label>
@@ -91,4 +122,10 @@
   .as input { margin-top: 0.2rem; }
   .acts { display: flex; justify-content: flex-end; align-items: center; gap: 0.6rem; }
   .error { color: var(--danger); }
+  .papers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.3rem 0.8rem; }
+  .papers li { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; min-width: 0; }
+  .dot {
+    flex: none; width: 1.5rem; height: 1.5rem; border-radius: 7px; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--c) 15%, transparent); color: var(--c);
+  }
 </style>

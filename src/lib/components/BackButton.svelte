@@ -16,7 +16,6 @@
 {/if}
 <button class="btn ghost back" onclick={onback} aria-label="Back to {to}">
   <ArrowLeft size={16} aria-hidden="true" />
-  {#if to === "Home"}<img src="/app-logo.svg" alt="" width="20" height="20" />{/if}
   {to}
 </button>
 
