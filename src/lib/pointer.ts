@@ -44,9 +44,13 @@ const grooves = (xs: number[], top: number, bottom: number) =>
   xs.map((x) => `<path d="M${x} ${top} V${bottom}" fill="none" stroke-width="0.9" stroke-linecap="round"/>`).join("");
 
 /** An open hand: four fingers of the same length. */
+const finger = (x: number, top: number, bottom = 12.4): Part => ({ shape: `M${x - 1.45} ${top} h2.9 V${bottom} h-2.9 Z` });
 const HAND: Part[] = [
   { shape: PALM },
-  { shape: "M6.6 6.4 h11.8 v6 h-11.8 Z" },
+  finger(8.05, 6.8),
+  finger(10.95, 6.0),
+  finger(13.85, 6.2),
+  finger(16.75, 7.2),
   { line: "M5.6 15.4 L4.4 13.4", w: 3.6 },
 ];
 
@@ -55,18 +59,20 @@ const ROUNDED: Record<CursorKind, Drawing> = {
   progress: {
     parts: [{ shape: ARROW }, { shape: "M11.2 14.2 L15.8 14.2 L15.8 18.6 L12.6 18.6 Z" }, { shape: "M18 12.6 a3.9 3.9 0 1 1 -0.01 0 Z" }],
     x: 4.5, y: 3.2,
-    marks: `<path d="M18 14.4 a2.1 2.1 0 1 1 -2.1 2.1" fill="none" stroke-width="1" stroke-linecap="round"/>`,
+    marks: `<circle cx="18" cy="16.5" r="4.8" fill="none" stroke-width="1"/><path d="M18 14.4 a2.1 2.1 0 1 1 -2.1 2.1" fill="none" stroke-width="1" stroke-linecap="round"/>`,
   },
   pointer: {
     // The index finger stands up; the other three sit in an even row.
     parts: [
       { shape: PALM },
-      { shape: "M10.4 9.4 h8.2 v4 h-8.2 Z" },
+      finger(11.85, 9.2, 13.4),
+      finger(14.7, 9.5, 13.4),
+      finger(17.15, 10.1, 13.4),
       { line: "M8.6 12 V4.4", w: 3.6 },
       { line: "M5.6 15.4 L4.4 13.4", w: 3.6 },
     ],
     x: 8.6, y: 2.6,
-    marks: grooves([13.2, 15.9], 9, 11.6),
+    marks: grooves([13.3, 16.0], 9.2, 11.6),
   },
   text: {
     parts: [
@@ -76,9 +82,9 @@ const ROUNDED: Record<CursorKind, Drawing> = {
     ],
     x: 12, y: 12,
   },
-  grab: { parts: HAND, x: 12, y: 12, marks: grooves([9.6, 12.5, 15.4], 5.6, 10.4) },
+  grab: { parts: HAND, x: 12, y: 12, marks: grooves([9.5, 12.4, 15.3], 6.4, 10.4) },
   grabbing: {
-    parts: [{ shape: PALM }, { shape: "M6.6 9 h11.8 v4 h-11.8 Z" }],
+    parts: [{ shape: PALM }, finger(8.05, 9.4), finger(10.95, 8.8), finger(13.85, 8.9), finger(16.75, 9.6)],
     x: 12, y: 12,
     marks: grooves([9.6, 12.5, 15.4], 8.2, 10.8),
   },
@@ -100,7 +106,7 @@ const ROUNDED: Record<CursorKind, Drawing> = {
   help: {
     parts: [{ shape: ARROW }, { shape: "M11.2 14.2 L15.8 14.2 L15.8 18.6 L12.6 18.6 Z" }, { shape: "M18 12.6 a3.9 3.9 0 1 1 -0.01 0 Z" }],
     x: 4.5, y: 3.2,
-    marks: `<path d="M16.9 15.4 q0-1.2 1.1-1.2 q1.1 0 1.1 1 q0 .7-.8 1 q-.3.2-.3.6" fill="none" stroke-width="1" stroke-linecap="round"/><circle cx="18" cy="18.5" r="0.55"/>`,
+    marks: `<circle cx="18" cy="16.5" r="4.8" fill="none" stroke-width="1"/><path d="M16.9 15.4 q0-1.2 1.1-1.2 q1.1 0 1.1 1 q0 .7-.8 1 q-.3.2-.3.6" fill="none" stroke-width="1" stroke-linecap="round"/><circle cx="18" cy="18.5" r="0.55"/>`,
   },
   crosshair: {
     parts: [{ line: "M12 3.6 V20.4 M3.6 12 H20.4", w: 3.4 }],
