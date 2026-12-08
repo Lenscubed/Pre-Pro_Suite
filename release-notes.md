@@ -1,11 +1,21 @@
 - Simpler from the first minute: a new production asks what you're making (Student Short, Indie Feature, or Union Shoot) and shows just the paperwork and tools that fit. Change it any time in Settings.
 - Production Home follows the work in three steps: Prepare the Script, Plan the Shoot, and Shoot Days. Click anywhere on a card to open it. The catalog and breakdown colors fold away until you want them.
 - One Settings pop-up for everything: production type, icon, colors and wallpaper, company details, which paperwork shows, advanced tools, saved versions, text size and pointer, theme, paper size, and a tour.
-- Plain page names first, with the film term beside them: Scene Needs (Breakdown Sheets), Shooting Schedule (Stripboard), Floor Plans (Overheads), and Actor Schedule (Day Out of Days). Point at the film term to see what it means. Prefer the film terms? Turn on "Use film terms" in Settings.
+- Plain page names first, with the film term beside them: Scene Needs (Breakdown Sheets), Shooting Schedule (Stripboard), Floor Plans (Overheads), and Actor Schedule (Day Out of Days). Point at the film term to see what it means. Prefer the film terms? Turn on "Use film terms" in Settings, and pages go by the film term alone.
 - Overheads, 3D blocking, and drawings save when you close them. Undo steps back one change at a time, and "Discard changes" goes back to how it opened.
 - Ctrl+S works everywhere, and each page shows a small "Saved" check.
 - "Save PDF" on every page, with "Save everything" (every paper in one zip or one combined PDF) right in its menu and on Home.
-- Comments live in one button in the bottom-left corner once a production is shared. Comment on the page you're on, pin a comment to a spot, or comment on the whole production. Solo productions don't see comments at all.
+- Comments live in one round button in the bottom-right corner once a production is shared. Comment on the page you're on, pin a comment to a spot, or comment on the whole production. Solo productions don't see comments at all.
 - Row tools (move, remove, copy) appear when you point at a row, so lists are calmer.
 - The script page has a focus button that hides the scene list and side panel.
-- A five-step tour of Production Home the first time you open the sample production.
+- A five-step tour of Production Home the first time you open a production.
+- Smarter suggestions now read each whole scene. Besides checking the word list's picks, the optional model quotes things the word list missed, using only the scene's own words. Everything it finds is a suggestion you accept or reject.
+- Settings opens each choice beside its list, and pop-ups grow with the window. Drawing, 3D blocking, and overheads fill a big screen.
+- 3D blocking: figures look more like people, a floor arrow shows which way each one faces, Shift+drag pans smoothly, and dragging is smoother with no snapping. Overheads snapping starts off too.
+- Cancelling a script revision now asks whether to go back to the script as it was when the revision started, or keep your changes. It's in the ⋯ menu at the end of the revision bar.
+- The mouse's back and forward buttons move between pages. Pages opened from a link get a Home button beside Back.
+- See Linked opens under the page's top bar without pushing the page aside.
+- "Save everything" lists every paper it will include, in each page's color.
+- Phone and email fields show a gentle hint when something doesn't look right. They never block saving.
+- Visual effects tools ("Done in post", effects shots, and plate notes) are now an advanced tool, on for Indie Feature and Union Shoot.
+- Fixes: PDF watermarks always sit on top, even over the call sheet's colored boxes. Banner pictures show whole. Tooltips and field suggestions use the app's own style. Time fields on dark-mode strips stay readable. Home reflows evenly as the window changes size.
