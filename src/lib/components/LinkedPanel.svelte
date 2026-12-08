@@ -79,10 +79,23 @@
     load(sid);
   });
 
-  // Pages make room for the panel on wide screens.
+  // The panel sits over the page, just under its top bar, so the page
+  // doesn't jump sideways when it opens.
+  let top = $state(72);
+  function placeUnderBar() {
+    const bar = document.querySelector(".pane.active .bar") ?? document.querySelector(".pane .bar");
+    top = Math.max(8, Math.round((bar?.getBoundingClientRect().bottom ?? 64) + 8));
+  }
   $effect(() => {
-    document.documentElement.classList.add("side-open");
-    return () => document.documentElement.classList.remove("side-open");
+    placeUnderBar();
+    const ro = new ResizeObserver(placeUnderBar);
+    const bar = document.querySelector(".pane.active .bar") ?? document.querySelector(".pane .bar");
+    if (bar) ro.observe(bar);
+    addEventListener("scroll", placeUnderBar, true);
+    return () => {
+      ro.disconnect();
+      removeEventListener("scroll", placeUnderBar, true);
+    };
   });
 
   function onkey(e: KeyboardEvent) {
@@ -90,9 +103,9 @@
   }
 </script>
 
-<svelte:window onkeydown={onkey} />
+<svelte:window onkeydown={onkey} onresize={placeUnderBar} />
 
-<aside class="linked card" aria-label="Everything tied to this scene">
+<aside class="linked card" style:top="{top}px" aria-label="Everything tied to this scene">
   <header>
     <div>
       <p class="eyebrow">Linked to</p>

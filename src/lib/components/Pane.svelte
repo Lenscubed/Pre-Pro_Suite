@@ -3,8 +3,10 @@
   // color, and it becomes the active pane when clicked or focused.
   import { setContext, type Snippet } from "svelte";
 
-  let { backLabel, active, split, style, onactivate, children }: {
+  let { backLabel, active, split, style, onactivate, onhome, children }: {
     backLabel: string;
+    /** Straight to Home, for pages reached through a link. */
+    onhome: () => void;
     active: boolean;
     split: boolean;
     style: string;
@@ -16,6 +18,7 @@
     get label() {
       return backLabel;
     },
+    home: () => onhome(),
   });
 </script>
 

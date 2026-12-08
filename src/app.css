@@ -127,11 +127,6 @@ html.autoscrolling, html.autoscrolling * { cursor: var(--cur-move, all-scroll) !
 }
 .flash { animation: scene-flash 1.6s ease-out; border-radius: var(--radius-sm); }
 
-/* Room for the linked panel beside the page on wide screens. */
-@media (min-width: 1200px) {
-  html.side-open body { padding-right: 23rem; }
-}
-
 /* Quiet rows: row tools (move, remove, copy) stay out of sight until the
    row is pointed at or reached with the keyboard. Touch screens, which
    can't point, always show them. */

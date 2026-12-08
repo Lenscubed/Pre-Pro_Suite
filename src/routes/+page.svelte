@@ -379,7 +379,7 @@
             <button class="btn ghost small icon-only tab-x" onclick={() => closePane(i)} aria-label="Close this side" title="Close this side (Ctrl+\ closes the other one)"><X size={14} /></button>
           </div>
         {/if}
-        <Pane backLabel={backLabel(i)} active={i === active} {split} style={split ? sectionStyle(kind, prefs.theme) : ""} onactivate={() => (active = i)}>
+        <Pane backLabel={backLabel(i)} active={i === active} {split} style={split ? sectionStyle(kind, prefs.theme) : ""} onactivate={() => (active = i)} onhome={() => (panes[i] = { nav: null, trail: [], ahead: p.nav ? [p.nav] : [] })}>
           {@render page(i)}
         </Pane>
       </div>
