@@ -49,10 +49,13 @@ class Prefs {
   filmTerms = $state<boolean>(load("prepro.filmTerms", false));
   /** The Production Home tour was seen (or skipped). */
   tourSeen = $state<boolean>(load("prepro.tourSeen", false));
+  /** Rule-of-thirds lines over storyboard frames while drawing or framing. */
+  thirds = $state<boolean>(load("prepro.thirds", false));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
     localStorage.setItem("prepro.theme", JSON.stringify(this.theme));
+    localStorage.setItem("prepro.thirds", JSON.stringify(this.thirds));
     localStorage.setItem("prepro.patterns", JSON.stringify(this.patterns));
     localStorage.setItem("prepro.paper", JSON.stringify(this.paper));
     localStorage.setItem("prepro.myName", JSON.stringify(this.myName));

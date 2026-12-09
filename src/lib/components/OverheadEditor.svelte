@@ -26,6 +26,7 @@
     cast = [],
     equipment,
     readOnly = false,
+    fresh = false,
     mine = null,
     onaddequipment,
     onsave,
@@ -44,6 +45,9 @@
     cast?: string[];
     equipment: EquipmentItem[];
     readOnly?: boolean;
+    /** Not saved yet but already filled in (from a storyboard's 3D blocking):
+     *  Done saves it even with no changes. */
+    fresh?: boolean;
     /** Departments whose gear this person places; null = all. */
     mine?: string[] | null;
     /** Adds a row to the equipment list and returns its id. */
@@ -65,7 +69,7 @@
   const dirty = $derived(!readOnly && JSON.stringify([title, shot, $state.snapshot(plan)]) !== opened);
   let asking = $state(false);
   function tryClose() {
-    if (dirty) void save();
+    if (dirty || (fresh && !readOnly)) void save();
     else onclose();
   }
   const history = new UndoStack(

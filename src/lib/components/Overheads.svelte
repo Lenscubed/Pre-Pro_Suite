@@ -260,6 +260,7 @@
     cast={editScene.scene.cast}
     {equipment}
     {readOnly}
+    fresh={!editing.overhead && !!editing.frame}
     mine={myDepts}
     onaddequipment={addEquipment}
     onsave={save}

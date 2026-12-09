@@ -6,6 +6,7 @@
   import { Box, Camera, Car, DoorOpen, Armchair, PersonStanding, RectangleHorizontal, Table2, Trash2, Minus, Plus, Undo2 } from "@lucide/svelte";
   import Modal from "./Modal.svelte";
   import DiscardChanges from "./DiscardChanges.svelte";
+  import Thirds from "./Thirds.svelte";
   import { UndoStack } from "$lib/undo.svelte";
   import Select from "./Select.svelte";
   import {
@@ -402,9 +403,12 @@
         {#if glError}
           <p class="muted gl">{glError}</p>
         {:else}
-          <canvas bind:this={canvas} style:width="{size.w}px" style:height="{size.h}px" aria-label="What the camera sees. Drag to orbit, Shift+drag to pan, scroll to move in."
-            class:moving onpointerdown={navDown} onpointermove={navMove} onpointerup={navUp} onpointercancel={navUp} onwheel={onwheel}
-            onauxclick={(e) => e.preventDefault()}></canvas>
+          <div class="frame" style:width="{size.w}px" style:height="{size.h}px">
+            <canvas bind:this={canvas} style:width="{size.w}px" style:height="{size.h}px" aria-label="What the camera sees. Drag to orbit, Shift+drag to pan, scroll to move in."
+              class:moving onpointerdown={navDown} onpointermove={navMove} onpointerup={navUp} onpointercancel={navUp} onwheel={onwheel}
+              onauxclick={(e) => e.preventDefault()}></canvas>
+            <Thirds />
+          </div>
           <span class="nav-tip" title="Number pad: 1 front, 3 side, 7 top (Ctrl for the other side), 2 4 6 8 turn around, + and − move in and out">
             Drag to orbit · Shift+drag to pan · Scroll to move in
           </span>
@@ -419,7 +423,8 @@
         <span class="chip">{measured.angle}</span>
         <label class="fill" title="Sets shot {shotNumber} to {fillText}"><input type="checkbox" bind:checked={fill} /> Fill these in on shot {shotNumber}</label>
         <span class="grow"></span>
-<button class="btn icon-only" onclick={() => history.undo()} disabled={!history.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><Undo2 size={16} /></button>
+<Thirds button />
+        <button class="btn icon-only" onclick={() => history.undo()} disabled={!history.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><Undo2 size={16} /></button>
         {#if dirty}<button class="btn ghost" onclick={() => (asking = true)}>Discard changes</button>{/if}
         <button class="btn primary" onclick={tryClose} disabled={saving}>{saving ? "Saving…" : "Done"}</button>
       </div>
@@ -557,6 +562,7 @@
   .blocking { display: grid; grid-template-columns: minmax(0, 1fr) clamp(19rem, 22vw, 24rem); gap: 1rem; height: calc(96vh - 10.5rem); min-height: 26rem; }
   .shot-col { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.7rem; min-width: 0; min-height: 0; }
   .view { position: relative; display: grid; place-items: center; min-height: 0; background: #1d1d1f; border-radius: var(--radius-sm); overflow: hidden; }
+  .frame { position: relative; }
   .view canvas { display: block; cursor: var(--cur-grab, grab); touch-action: none; }
   .view canvas.moving { cursor: var(--cur-grabbing, grabbing); }
   .nav-tip {

@@ -6,6 +6,7 @@
   import { onMount } from "svelte";
   import Modal from "./Modal.svelte";
   import DiscardChanges from "./DiscardChanges.svelte";
+  import Thirds from "./Thirds.svelte";
 
   let { title, start = null, onsave, onclose }: {
     title: string;
@@ -196,10 +197,13 @@
     <button class="btn icon-only" class:on={erasing} onclick={() => (erasing = !erasing)} title="Eraser" aria-label="Eraser" aria-pressed={erasing}><Eraser size={17} /></button>
     <button class="btn icon-only" onclick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo"><Undo2 size={17} /></button>
     <button class="btn icon-only" onclick={clear} title="Start over" aria-label="Start over"><Trash2 size={17} /></button>
+    <span class="sep"></span>
+    <Thirds button />
     <span class="grow"></span>
     {#if changed}<button class="btn ghost" onclick={() => (asking = true)}>Discard changes</button>{/if}
     <button class="btn primary" onclick={tryClose} disabled={busy}><Check size={16} aria-hidden="true" /> Done</button>
   </div>
+  <div class="frame">
   <canvas
     bind:this={canvas}
     width={W}
@@ -211,6 +215,8 @@
     onpointerup={up}
     onpointercancel={up}
   ></canvas>
+  <Thirds />
+  </div>
   <p class="small muted">Stick figures are fine. Draw where the camera sees, not how it looks.</p>
 </Modal>
 
@@ -228,6 +234,7 @@
   .sep { width: 1px; height: 1.4rem; background: var(--border); margin: 0 0.2rem; }
   .grow { flex: 1; }
   .btn.primary { display: inline-flex; align-items: center; gap: 0.3rem; }
-  canvas { width: min(100%, calc((96vh - 12rem) * 16 / 9)); margin: 0 auto; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; touch-action: none; cursor: var(--cur-crosshair, crosshair); display: block; }
+  .frame { position: relative; width: min(100%, calc((96vh - 12rem) * 16 / 9)); margin: 0 auto; }
+  canvas { width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; touch-action: none; cursor: var(--cur-crosshair, crosshair); display: block; }
   canvas.erasing { cursor: var(--cur-crosshair, cell); }
 </style>
