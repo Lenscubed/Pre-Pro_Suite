@@ -272,7 +272,14 @@ pub fn export_package(
     }
     for (id, title) in plan.scripts.iter().filter(|_| plan.shows("breakdown")) {
         add(format!("Breakdown sheets - {title}"), &mut |p| {
-            crate::breakdown_pdf(s(), id.to_string(), p, false, paper, plan.day_scenes.as_ref())
+            crate::breakdown_pdf(
+                s(),
+                id.to_string(),
+                p,
+                false,
+                paper,
+                plan.day_scenes.as_ref(),
+            )
         });
     }
     for (id, label) in plan

@@ -1888,10 +1888,12 @@ mod storyboard_tests {
 
     #[test]
     fn storyboard_outlines_hug_each_picture() {
-        let shot = |n: &str| serde_json::json!({
-            "id": prepro_core::Uuid::new_v4(), "sid": "s1", "number": n, "size": "WS", "angle": "", "movement": "",
-            "lens": "", "description": "A shot", "notes": "", "done": false
-        });
+        let shot = |n: &str| {
+            serde_json::json!({
+                "id": prepro_core::Uuid::new_v4(), "sid": "s1", "number": n, "size": "WS", "angle": "", "movement": "",
+                "lens": "", "description": "A shot", "notes": "", "done": false
+            })
+        };
         let shots: Vec<prepro_core::Shot> = vec![
             serde_json::from_value(shot("1A")).unwrap(),
             serde_json::from_value(shot("1B")).unwrap(),
@@ -1908,8 +1910,24 @@ mod storyboard_tests {
                 "drawn": true, "caption": "", "available": true
             })).unwrap()
         };
-        let frames = vec![frame(&scene.shots[0], "wide"), frame(&scene.shots[1], "scope")];
-        let pdf = storyboard("Test", &[scene], &frames, |b| Some(if b == "wide" { png(1280, 720) } else { png(1280, 536) }), Paper::UsLetter).unwrap();
+        let frames = vec![
+            frame(&scene.shots[0], "wide"),
+            frame(&scene.shots[1], "scope"),
+        ];
+        let pdf = storyboard(
+            "Test",
+            &[scene],
+            &frames,
+            |b| {
+                Some(if b == "wide" {
+                    png(1280, 720)
+                } else {
+                    png(1280, 536)
+                })
+            },
+            Paper::UsLetter,
+        )
+        .unwrap();
         assert!(pdf.starts_with(b"%PDF"));
         if let Ok(dir) = std::env::var("PREPRO_PDF_OUT") {
             std::fs::write(format!("{dir}/storyboard.pdf"), &pdf).unwrap();
