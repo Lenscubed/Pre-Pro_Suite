@@ -1,116 +1,18 @@
-/* 0.8 DRAFT: Studio looks, picked in Settings → Look.
-   Studio = cool greys, squarer corners, a tidy "edit bay" feel, Manrope.
+/* The 0.8 look, "Fog" (from the Studio drafts): light cool greys, Manrope,
+   rounder buttons (not pills), and a toolbar in the card color.
    The app's own color is a NEUTRAL grey taken from the UI itself, so it is
    never mistaken for one paperwork type: only each page brings its own
    section color (Script blue, Scene Needs red, and so on). Section colors
-   stay the same in every look: they are the confetti in the app icon.
-   "Classic" (no data-look) is the 0.7 look.
-
-   Variations (data-look):
-     studio           Slate: blue-grey, dark toolbar
-     studio-graphite  Graphite: true greys, no blue tint, dark toolbar
-     studio-fog       Fog: lighter and airier, rounder buttons, toolbar in the card color
-     studio-ink       Ink: Slate with dark top bars on every page */
+   are the confetti in the app icon.
+   Loaded after app.css, so these tokens replace the ones there. */
 
 @import "@fontsource-variable/manrope/index.css";
 
-/* ---- Shared by every Studio variation -------------------------------- */
-:root[data-look^="studio"] {
+:root {
   --font-ui: "Manrope Variable", "Manrope", system-ui, sans-serif;
   --radius: 10px;
   --radius-sm: 6px;
-  --btn-radius: 8px;
-  --accent-ink: #ffffff;
-  --brand-ink: #ffffff;
-}
-:root[data-look^="studio"][data-theme="dark"] {
-  --accent-ink: #0d1117;
-  --brand-ink: #0d1117;
-}
-[data-look^="studio"] h1 { font-weight: 800; letter-spacing: -0.03em; }
-[data-look^="studio"] .bar { box-shadow: 0 1px 0 var(--border); }
-
-/* Home: a colored edge on the left like a file tab, flat filled Open
-   buttons, square step numbers, and the toolbar in the chrome color. */
-:root[data-look^="studio"] .papers .paper { border-top: 1px solid var(--border); border-left: 4px solid var(--accent); }
-:root[data-look^="studio"] .papers .paper .open { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: transparent; }
-:root[data-look^="studio"] .stage-head .num { border-radius: 6px; background: var(--chrome); color: var(--chrome-ink); }
-:root[data-look^="studio"] nav.tools { background: var(--chrome); border-color: var(--chrome); }
-:root[data-look^="studio"] nav.tools .btn { background: transparent; color: var(--chrome-ink); border-color: color-mix(in srgb, var(--chrome-ink) 22%, transparent); }
-:root[data-look^="studio"] nav.tools .btn:hover { background: color-mix(in srgb, var(--chrome-ink) 10%, transparent); box-shadow: none; }
-
-/* ---- Slate ------------------------------------------------------------ */
-:root[data-look="studio"], :root[data-look="studio-ink"] {
-  --bg: #eef1f5;
-  --surface: #ffffff;
-  --surface-2: #f3f5f8;
-  --border: #dde2ea;
-  --btn-edge: #c5ccd8;
-  --ink: #121826;
-  --ink-2: #4f5a6b;
-  --ink-3: #8a94a6;
-  --accent: #1b2330;
-  --brand: #1b2330;
-  --focus: 0 0 0 3px rgba(79, 90, 107, 0.4);
-  --chrome: #121826;
-  --chrome-ink: #ffffff;
-  --shadow: 0 1px 2px rgba(18, 24, 38, 0.08), 0 2px 8px rgba(18, 24, 38, 0.05);
-  --shadow-lift: 0 2px 4px rgba(18, 24, 38, 0.1), 0 10px 24px rgba(18, 24, 38, 0.12);
-}
-:root[data-look="studio"][data-theme="dark"], :root[data-look="studio-ink"][data-theme="dark"] {
-  --bg: #0d1117;
-  --surface: #151b24;
-  --surface-2: #1c2430;
-  --border: #263040;
-  --btn-edge: #364152;
-  --ink: #e8edf4;
-  --ink-2: #a9b4c4;
-  --ink-3: #6b778a;
-  --accent: #dfe5ee;
-  --brand: #dfe5ee;
-  --focus: 0 0 0 3px rgba(169, 180, 196, 0.45);
-  --chrome: #06080c;
-  --chrome-ink: #e8edf4;
-}
-
-/* ---- Graphite --------------------------------------------------------- */
-:root[data-look="studio-graphite"] {
-  --bg: #ececec;
-  --surface: #ffffff;
-  --surface-2: #f4f4f4;
-  --border: #dedede;
-  --btn-edge: #c8c8c8;
-  --ink: #1a1a1a;
-  --ink-2: #555555;
-  --ink-3: #8f8f8f;
-  --accent: #262626;
-  --brand: #262626;
-  --focus: 0 0 0 3px rgba(85, 85, 85, 0.4);
-  --chrome: #1a1a1a;
-  --chrome-ink: #ffffff;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.05);
-  --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.1), 0 10px 24px rgba(0, 0, 0, 0.12);
-}
-:root[data-look="studio-graphite"][data-theme="dark"] {
-  --bg: #111111;
-  --surface: #1b1b1b;
-  --surface-2: #232323;
-  --border: #2e2e2e;
-  --btn-edge: #444444;
-  --ink: #ededed;
-  --ink-2: #b0b0b0;
-  --ink-3: #777777;
-  --accent: #e6e6e6;
-  --brand: #e6e6e6;
-  --focus: 0 0 0 3px rgba(176, 176, 176, 0.45);
-  --chrome: #050505;
-  --chrome-ink: #ededed;
-  --accent-ink: #111111;
-  --brand-ink: #111111;
-}
-
-/* ---- Fog: lighter, rounder buttons, toolbar in the card color --------- */
-:root[data-look="studio-fog"] {
+  --btn-radius: 12px;
   --bg: #f4f6f8;
   --surface: #ffffff;
   --surface-2: #eef1f4;
@@ -120,16 +22,16 @@
   --ink-2: #566273;
   --ink-3: #909aa8;
   --accent: #3a4656;
+  --accent-ink: #ffffff;
   --brand: #3a4656;
+  --brand-ink: #ffffff;
   --focus: 0 0 0 3px rgba(86, 98, 115, 0.35);
   --chrome: var(--surface);
   --chrome-ink: var(--ink);
-  /* Rounder buttons than the other Studio looks, but not pills. */
-  --btn-radius: 12px;
   --shadow: 0 1px 2px rgba(30, 39, 51, 0.05), 0 2px 10px rgba(30, 39, 51, 0.04);
   --shadow-lift: 0 2px 4px rgba(30, 39, 51, 0.08), 0 10px 24px rgba(30, 39, 51, 0.1);
 }
-:root[data-look="studio-fog"][data-theme="dark"] {
+:root[data-theme="dark"] {
   --bg: #171b21;
   --surface: #1f242c;
   --surface-2: #262c35;
@@ -139,23 +41,25 @@
   --ink-2: #aab3c0;
   --ink-3: #737d8b;
   --accent: #c9d2de;
+  --accent-ink: #171b21;
   --brand: #c9d2de;
+  --brand-ink: #171b21;
   --focus: 0 0 0 3px rgba(170, 179, 192, 0.4);
   --chrome: var(--surface);
   --chrome-ink: var(--ink);
-  --accent-ink: #171b21;
-  --brand-ink: #171b21;
 }
-:root[data-look="studio-fog"] .papers .paper { box-shadow: none; }
-:root[data-look="studio-fog"] .papers .paper:hover { box-shadow: var(--shadow-lift); }
-:root[data-look="studio-fog"] nav.tools { border-color: var(--border); }
-:root[data-look="studio-fog"] nav.tools .btn { border-color: var(--btn-edge); }
-:root[data-look="studio-fog"] nav.tools .btn:hover { background: var(--surface-2); }
-:root[data-look="studio-fog"] .stage-head .num { background: var(--accent); color: var(--accent-ink); }
 
-/* ---- Ink: Slate colors, with every page's top bar in the dark chrome --- */
-[data-look="studio-ink"] .bar {
-  background: var(--chrome); color: var(--chrome-ink); border-bottom-color: var(--chrome); box-shadow: none;
-  --surface: var(--chrome); --ink: var(--chrome-ink); --ink-2: color-mix(in srgb, var(--chrome-ink) 70%, transparent);
-  --btn-edge: color-mix(in srgb, var(--chrome-ink) 22%, transparent);
-}
+:root h1 { font-weight: 800; letter-spacing: -0.03em; }
+:root .bar { box-shadow: 0 1px 0 var(--border); }
+
+/* Home: a colored edge on the left like a file tab, flat filled Open
+   buttons, rounded-square step numbers, and the toolbar in the card color.
+   (Scoped to .papers / .stage-head / nav.tools: a bare .num leaks into
+   table cells.) */
+:root .papers .paper { border-top: 1px solid var(--border); border-left: 4px solid var(--accent); box-shadow: none; }
+:root .papers .paper:hover { box-shadow: var(--shadow-lift); }
+:root .papers .paper .open { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: transparent; }
+:root .stage-head .num { border-radius: 6px; background: var(--accent); color: var(--accent-ink); }
+:root nav.tools { background: var(--chrome); border-color: var(--border); }
+:root nav.tools .btn { background: transparent; color: var(--chrome-ink); border-color: var(--btn-edge); }
+:root nav.tools .btn:hover { background: var(--surface-2); box-shadow: none; }

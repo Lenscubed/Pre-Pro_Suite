@@ -75,7 +75,19 @@
     active = Math.max(0, options.findIndex((o) => o.value === value));
     if (options[active]?.disabled) active = enabled[0] ?? -1;
     await tick();
+    fit();
     reveal();
+  }
+
+  // Keep the whole menu inside the window: an icon menu (⋯) near the right
+  // edge opens leftward, lined up with its button's right side.
+  function fit() {
+    if (!list || !button) return;
+    const w = list.getBoundingClientRect().width;
+    const r = button.getBoundingClientRect();
+    let left = place.left;
+    if (left + w > innerWidth - 8) left = trigger ? r.right - w : innerWidth - 8 - w;
+    place = { ...place, left: Math.max(8, left) };
   }
 
   // Scrolls only the menu (scrollIntoView could scroll the page, which closes it).

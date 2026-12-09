@@ -174,15 +174,12 @@
     }
     // The pointer takes the same color.
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
-    const want = prefs.pointer;
-    void prefs.look;
     const dark = prefs.theme === "dark";
-    const clear = () => CURSOR_KINDS.forEach((k) => root.removeProperty(`--cur-${k}`));
-    void pointerCss(want, accent, dark).then((css) => {
-      if (prefs.pointer !== want) return;
-      clear();
-      for (const [k, v] of Object.entries(css)) root.setProperty(`--cur-${k}`, v);
-    }).catch(clear);
+    try {
+      for (const [k, v] of Object.entries(pointerCss(accent, dark))) root.setProperty(`--cur-${k}`, v);
+    } catch {
+      CURSOR_KINDS.forEach((k) => root.removeProperty(`--cur-${k}`));
+    }
   });
 
   // The production's wallpaper, behind every page.

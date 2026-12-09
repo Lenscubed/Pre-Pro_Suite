@@ -9,7 +9,7 @@
 <script lang="ts">
   // The app's one pop-up: an icon, a short title, and the content. Use it
   // instead of long scrolling sections.
-  import { onDestroy, onMount, type Component, type Snippet } from "svelte";
+  import { onDestroy, onMount, tick, type Component, type Snippet } from "svelte";
   import { X } from "@lucide/svelte";
 
   let {
@@ -89,6 +89,18 @@
     return { destroy: () => node.remove() };
   }
 
+  // A click on the list beside this pop-up (Settings) closes this one and
+  // goes on to what was clicked, so another row opens in one click.
+  async function backdropClick(e: MouseEvent) {
+    const r = beside ? partner?.getBoundingClientRect() : undefined;
+    const inList = r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    onclose();
+    if (!inList) return;
+    await tick();
+    const hit = document.elementFromPoint(e.clientX, e.clientY);
+    hit?.closest<HTMLElement>("button, label, input, a")?.click();
+  }
+
   function onkey(e: KeyboardEvent) {
     if (e.key === "Escape" && stack.at(-1) === me) {
       e.stopPropagation();
@@ -99,7 +111,7 @@
 
 <svelte:window onkeydown={onkey} />
 
-<div class="backdrop" class:clear={beside} use:portal style:z-index={20 + depth * 2} onclick={onclose} aria-hidden="true"></div>
+<div class="backdrop" class:clear={beside} use:portal style:z-index={20 + depth * 2} onclick={backdropClick} aria-hidden="true"></div>
 <div
   use:portal
   bind:this={panel}

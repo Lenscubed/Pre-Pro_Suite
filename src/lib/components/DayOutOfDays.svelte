@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onScreen } from "$lib/onScreen";
   import SaveStatus from "./SaveStatus.svelte";
   import FilmTerm from "./FilmTerm.svelte";
   import { pageName } from "$lib/words";
@@ -127,7 +128,7 @@
                       aria-label="{r.character}, {dood.days[di]?.label ?? `day ${di + 1}`}: {c ? CODE_NAMES[c] : 'not needed'}. Change"
                       onclick={() => (menu = menu === key ? "" : key)}>{c || "·"}</button>
                     {#if menu === key}
-                      <div class="menu card" role="menu">
+                      <div class="menu card" role="menu" use:onScreen>
                         {#each OPTIONS as o (o.label)}
                           {#if o.mark !== null || c}
                             <button role="menuitem" class:on={o.mark !== null && MARK_CODE[o.mark] === c}

@@ -9,7 +9,6 @@
   $effect(() => {
     // Re-run whenever a preference changes.
     void prefs.theme;
-    void prefs.look;
     void prefs.patterns;
     void prefs.paper;
     void prefs.autoUpdate;

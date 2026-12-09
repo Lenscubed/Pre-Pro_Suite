@@ -10,6 +10,7 @@
 </script>
 
 <script lang="ts">
+  import { onScreen } from "$lib/onScreen";
   // The small arrow beside a main button (Save PDF, Print) that opens a menu
   // of the other ways to save the same thing, such as a spreadsheet.
   import { ChevronDown } from "@lucide/svelte";
@@ -33,7 +34,7 @@
     <ChevronDown size={15} aria-hidden="true" />
   </button>
   {#if open}
-    <div class="menu" role="menu">
+    <div class="menu" role="menu" use:onScreen>
       {#each items as it (it.label)}
         <button role="menuitem" title={it.title} onclick={() => { open = false; it.run(); }}>
           {#if it.icon}{@const I = it.icon}<I size={15} />{/if}

@@ -1,17 +1,8 @@
-// The app's mouse pointers, drawn in the color of the page you're on. The
-// Rounded style has a pointer for every state (arrow, hand, text, grab,
-// move, and so on); the other styles draw the arrow and leave the rest to
-// the system. People who prefer their system pointer pick "System".
-
-export type PointerStyle = "system" | "classic" | "outline" | "rounded" | "dot";
-
-export const POINTER_STYLES: Array<{ value: PointerStyle; label: string }> = [
-  { value: "rounded", label: "Rounded" },
-  { value: "classic", label: "Classic" },
-  { value: "outline", label: "Outline" },
-  { value: "dot", label: "Dot" },
-  { value: "system", label: "System" },
-];
+// The app's mouse pointers ("Rounded"), drawn in the color of the page
+// you're on, with a pointer for every state (arrow, hand, text, grab, move,
+// and so on). They are painted straight onto a canvas, shape by shape, with
+// no SVG filters: filters drew differently on each system's web view, which
+// left rims off-center or the colored middle missing.
 
 /** Every pointer state the app draws, by its CSS cursor name. */
 export const CURSOR_KINDS = [
@@ -28,20 +19,22 @@ type Part =
   /** A line of the given width. */
   | { line: string; w: number };
 
+type Mark = { d: string; w?: number };
+
 /** A pointer: its parts, its hot spot, and any marks drawn in the rim color on top. */
 interface Drawing {
   parts: Part[];
   x: number;
   y: number;
-  marks?: string;
+  /** Marks in the rim color: strokes of width w, or filled when w is left out. */
+  marks?: Mark[];
 }
 
 const ARROW = "M4.5 3.2 L4.5 17.6 L8.1 14.5 L10.6 19.9 L13 18.8 L10.6 13.6 L15.4 13.4 Z";
 
 const PALM = "M6.4 11 h12.2 v5 a4.6 4.6 0 0 1 -4.6 4.6 h-3 a4.6 4.6 0 0 1 -4.6 -4.6 Z";
 /** Grooves between fingers, drawn in the rim color. */
-const grooves = (xs: number[], top: number, bottom: number) =>
-  xs.map((x) => `<path d="M${x} ${top} V${bottom}" fill="none" stroke-width="0.9" stroke-linecap="round"/>`).join("");
+const grooves = (xs: number[], top: number, bottom: number): Mark[] => xs.map((x) => ({ d: `M${x} ${top} V${bottom}`, w: 0.9 }));
 
 /** An open hand: four fingers of the same length. */
 const finger = (x: number, top: number, bottom = 12.4): Part => ({ shape: `M${x - 1.45} ${top} h2.9 V${bottom} h-2.9 Z` });
@@ -59,7 +52,7 @@ const ROUNDED: Record<CursorKind, Drawing> = {
   progress: {
     parts: [{ shape: ARROW }, { shape: "M11.2 14.2 L15.8 14.2 L15.8 18.6 L12.6 18.6 Z" }, { shape: "M18 12.6 a3.9 3.9 0 1 1 -0.01 0 Z" }],
     x: 4.5, y: 3.2,
-    marks: `<circle cx="18" cy="16.5" r="4.8" fill="none" stroke-width="1"/><path d="M18 14.4 a2.1 2.1 0 1 1 -2.1 2.1" fill="none" stroke-width="1" stroke-linecap="round"/>`,
+    marks: [{ d: "M13.2 16.5 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0 Z", w: 1 }, { d: "M18 14.4 a2.1 2.1 0 1 1 -2.1 2.1", w: 1 }],
   },
   pointer: {
     // The index finger stands up; the other three sit in an even row.
@@ -101,22 +94,22 @@ const ROUNDED: Record<CursorKind, Drawing> = {
   "not-allowed": {
     parts: [{ shape: "M12 3.8 a8.2 8.2 0 1 1 -0.01 0 Z" }],
     x: 12, y: 12,
-    marks: `<circle cx="12" cy="12" r="4.4" fill="none" stroke-width="1.6"/><path d="M8.9 8.9 L15.1 15.1" stroke-width="1.6" stroke-linecap="round"/>`,
+    marks: [{ d: "M7.6 12 a4.4 4.4 0 1 0 8.8 0 a4.4 4.4 0 1 0 -8.8 0 Z", w: 1.6 }, { d: "M8.9 8.9 L15.1 15.1", w: 1.6 }],
   },
   help: {
     parts: [{ shape: ARROW }, { shape: "M11.2 14.2 L15.8 14.2 L15.8 18.6 L12.6 18.6 Z" }, { shape: "M18 12.6 a3.9 3.9 0 1 1 -0.01 0 Z" }],
     x: 4.5, y: 3.2,
-    marks: `<circle cx="18" cy="16.5" r="4.8" fill="none" stroke-width="1"/><path d="M16.9 15.4 q0-1.2 1.1-1.2 q1.1 0 1.1 1 q0 .7-.8 1 q-.3.2-.3.6" fill="none" stroke-width="1" stroke-linecap="round"/><circle cx="18" cy="18.5" r="0.55"/>`,
+    marks: [{ d: "M13.2 16.5 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0 Z", w: 1 }, { d: "M16.9 15.4 q0-1.2 1.1-1.2 q1.1 0 1.1 1 q0 .7-.8 1 q-.3.2-.3.6", w: 1 }, { d: "M17.45 18.5 a0.55 0.55 0 1 0 1.1 0 a0.55 0.55 0 1 0 -1.1 0 Z" }],
   },
   crosshair: {
     parts: [{ line: "M12 3.6 V20.4 M3.6 12 H20.4", w: 3.4 }],
     x: 12, y: 12,
-    marks: `<circle cx="12" cy="12" r="0.9"/>`,
+    marks: [{ d: "M11.1 12 a0.9 0.9 0 1 0 1.8 0 a0.9 0.9 0 1 0 -1.8 0 Z" }],
   },
   "zoom-in": {
     parts: [{ shape: "M10 3.4 a6.6 6.6 0 1 1 -0.01 0 Z" }, { line: "M14.6 14.6 L19.6 19.6", w: 4 }],
     x: 10, y: 10,
-    marks: `<path d="M10 7.6 V12.4 M7.6 10 H12.4" stroke-width="1.4" stroke-linecap="round"/>`,
+    marks: [{ d: "M10 7.6 V12.4 M7.6 10 H12.4", w: 1.4 }],
   },
   "ew-resize": {
     parts: [{ line: "M6 12 H18", w: 3.6 }, { shape: "M2.6 12 L7 8.4 V15.6 Z" }, { shape: "M21.4 12 L17 8.4 V15.6 Z" }],
@@ -130,103 +123,99 @@ const ROUNDED: Record<CursorKind, Drawing> = {
 
 /** How round the corners are, in 24ths of the pointer. */
 const ROUND = 1.4;
-/** The rim, inside the edge, in screen pixels. */
-const RIM_PX = 2;
+/** The rim, inside the edge, in pointer units (1 unit = 1 screen point). */
+const RIM = 1;
 
-function draw(d: Drawing, fill: string, rim: string, scale: number): string {
-  const RIM = RIM_PX / scale;
-  const pass = (color: string) =>
-    d.parts
-      .map((p) =>
-        "shape" in p
-          ? `<path d="${p.shape}" fill="${color}" stroke="${color}" stroke-width="${2 * ROUND}" stroke-linejoin="round"/>`
-          : `<path d="${p.line}" fill="none" stroke="${color}" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"/>`,
-      )
-      .join("");
-  // The outline sits inside the edge: the whole shape in the rim color, then
-  // the color on top, shrunk by the rim's width, so nothing gets fatter.
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">` +
-    `<defs><filter id="in" x="-10%" y="-10%" width="120%" height="120%"><feMorphology operator="erode" radius="${RIM}"/></filter></defs>` +
-    `<g opacity="0.2" transform="translate(0 0.7)">${pass("#000")}</g>` +
-    pass(rim) +
-    `<g filter="url(#in)">${pass(fill)}</g>` +
-    (d.marks ? `<g fill="${rim}" stroke="${rim}">${d.marks}</g>` : "") +
-    `</svg>`
-  );
+/** How light a #rgb or #rrggbb color is, 0 to 1. */
+function lightness(hex: string): number {
+  let h = hex.slice(1);
+  if (h.length < 6) h = [...h.slice(0, 3)].map((c) => c + c).join("");
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+/** The rim: dark on light pages, white on dark ones, unless the color itself
+ *  is very light (the grey app color in dark mode), which gets a dark rim. */
+const rimFor = (dark: boolean, fill: string) => (dark && lightness(fill) < 0.55 ? "#ffffff" : "#1c2024");
+const safe = (color: string) => (/^#[0-9a-f]{3,8}$/i.test(color) ? color : "#3a4656");
 
-const safe = (color: string) => (/^#[0-9a-f]{3,8}$/i.test(color) ? color : "#6e56cf");
-/** The rim: dark on light pages, white on dark ones. */
-const rimFor = (dark: boolean) => (dark ? "#ffffff" : "#1c2024");
-
-const OLD_ARROW = "M5 3 L5 24.5 L10.4 19.4 L14 27.6 L17.6 26 L14 18 L21.5 18 Z";
-
-/** One pointer as an SVG picture, with its hot spot, or null for the system's. */
-export function pointerSvg(style: PointerStyle, color: string, kind: CursorKind = "default", dark = false, scale = 2): { svg: string; x: number; y: number; size: number } | null {
-  const c = safe(color);
-  const rim = rimFor(dark);
-  if (style === "rounded") {
-    const d = ROUNDED[kind];
-    return { svg: draw(d, c, rim, scale), x: d.x, y: d.y, size: SIZE };
+/**
+ * Paints one pointer at `scale` device pixels per unit. The rim is the
+ * whole shape in the rim color; the color goes on top with every edge
+ * pulled in by the rim's width, so the shape never gets fatter.
+ */
+export function paintPointer(ctx: CanvasRenderingContext2D, kind: CursorKind, color: string, dark: boolean, scale: number) {
+  const d = ROUNDED[kind];
+  const fill = safe(color);
+  const rim = rimFor(dark, fill);
+  const paths = d.parts.map((p) => ({ p, path: new Path2D("shape" in p ? p.shape : p.line) }));
+  const pass = (c: string, inset: number) => {
+    ctx.fillStyle = ctx.strokeStyle = c;
+    for (const { p, path } of paths) {
+      if ("shape" in p) {
+        // The stroke rounds the corners; a thinner one pulls the edge in.
+        const w = 2 * ROUND - 2 * inset;
+        ctx.fill(path);
+        if (w > 0) {
+          ctx.lineWidth = w;
+          ctx.stroke(path);
+        }
+      } else {
+        ctx.lineWidth = Math.max(0.6, p.w - 2 * inset);
+        ctx.stroke(path);
+      }
+    }
+  };
+  ctx.save();
+  ctx.scale(scale, scale);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  // A soft shadow just below.
+  ctx.save();
+  ctx.globalAlpha = 0.2;
+  ctx.translate(0, 0.7);
+  pass("#000", 0);
+  ctx.restore();
+  pass(rim, 0);
+  pass(fill, RIM);
+  ctx.fillStyle = ctx.strokeStyle = rim;
+  for (const m of d.marks ?? []) {
+    const path = new Path2D(m.d);
+    if (m.w) {
+      ctx.lineWidth = m.w;
+      ctx.stroke(path);
+    } else ctx.fill(path);
   }
-  if (kind !== "default") return null;
-  const open = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">`;
-  switch (style) {
-    case "classic":
-      return {
-        svg: `${open}<path d="${OLD_ARROW}" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="4" stroke-linejoin="miter"/>` +
-          `<path d="${OLD_ARROW}" fill="${c}" stroke="#fff" stroke-width="1.8" stroke-linejoin="miter"/></svg>`,
-        x: 5, y: 3, size: 32,
-      };
-    case "outline":
-      return {
-        svg: `${open}<path d="${OLD_ARROW}" fill="none" stroke="rgba(0,0,0,0.25)" stroke-width="4.4" stroke-linejoin="round"/>` +
-          `<path d="${OLD_ARROW}" fill="#fff" stroke="${c}" stroke-width="2.4" stroke-linejoin="round"/></svg>`,
-        x: 5, y: 3, size: 32,
-      };
-    case "dot":
-      return {
-        svg: `${open}<circle cx="16" cy="16" r="7.5" fill="rgba(0,0,0,0.28)"/><circle cx="16" cy="16" r="6.6" fill="#fff"/>` +
-          `<circle cx="16" cy="16" r="4.6" fill="${c}"/></svg>`,
-        x: 16, y: 16, size: 32,
-      };
-    default:
-      return null;
-  }
+  ctx.restore();
 }
 
 const cache = new Map<string, string>();
 
 const pixelScale = () => Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)));
 
-async function toCss(pic: { svg: string; x: number; y: number; size: number }, fallback: string): Promise<string> {
-  const img = new Image();
-  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pic.svg)}`;
-  await img.decode();
+function toCss(kind: CursorKind, color: string, dark: boolean): string {
   const scale = pixelScale();
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = pic.size * scale;
-  canvas.getContext("2d")!.drawImage(img, 0, 0, pic.size * scale, pic.size * scale);
+  canvas.width = canvas.height = SIZE * scale;
+  paintPointer(canvas.getContext("2d")!, kind, color, dark, scale);
   const png = canvas.toDataURL("image/png");
-  const x = Math.round(pic.x);
-  const y = Math.round(pic.y);
+  const d = ROUNDED[kind];
+  const x = Math.round(d.x);
+  const y = Math.round(d.y);
+  const fallback = kind === "default" ? "auto" : kind;
   return scale > 1 ? `-webkit-image-set(url("${png}") ${scale}x) ${x} ${y}, ${fallback}` : `url("${png}") ${x} ${y}, ${fallback}`;
 }
 
 /**
- * CSS cursor values for every state, drawn to PNG first because not every
- * system's web view takes SVG pointers. A state left out uses the system's.
+ * CSS cursor values for every state, as PNGs because not every system's web
+ * view takes SVG pointers.
  */
-export async function pointerCss(style: PointerStyle, color: string, dark: boolean): Promise<Partial<Record<CursorKind, string>>> {
-  const out: Partial<Record<CursorKind, string>> = {};
+export function pointerCss(color: string, dark: boolean): Record<CursorKind, string> {
+  const out = {} as Record<CursorKind, string>;
   for (const kind of CURSOR_KINDS) {
-    const pic = pointerSvg(style, color, kind, dark, pixelScale());
-    if (!pic) continue;
-    const key = `${style}|${color}|${kind}|${dark}`;
+    const key = `${color}|${kind}|${dark}|${pixelScale()}`;
     let css = cache.get(key);
     if (!css) {
-      css = await toCss(pic, kind === "default" ? "auto" : kind);
+      css = toCss(kind, color, dark);
       cache.set(key, css);
     }
     out[kind] = css;

@@ -70,6 +70,8 @@
     background: var(--ink); color: var(--surface); font-size: 0.8rem; font-weight: 500; line-height: 1.35;
     text-transform: none; letter-spacing: normal; box-shadow: var(--shadow); animation: in 0.12s ease-out;
   }
+  /* Dark mode: a dark tip with a light edge, not a bright white box. */
+  :global(:root[data-theme="dark"]) .tip { background: #0c0f13; color: var(--ink); box-shadow: 0 0 0 1px var(--border), var(--shadow-lift); }
   .tip.up { transform: translateY(-100%); }
   @keyframes in { from { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .tip { animation: none; } }

@@ -1,11 +1,8 @@
 // Display preferences, kept in the browser's local storage.
 
 import type { Paper } from "./types";
-import type { PointerStyle } from "./pointer";
 
 type Theme = "light" | "dark";
-/** 0.8 draft looks (looks.css). "classic" is the 0.7 look. */
-export type Look = "classic" | "studio" | "studio-graphite" | "studio-fog" | "studio-ink";
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -48,20 +45,13 @@ class Prefs {
   scriptSide = $state<"suggestions" | "shots" | "storyboards">(load("prepro.scriptSide", "suggestions"));
   /** How big everything is drawn: 1 is 100%. */
   zoom = $state<number>(load("prepro.zoom", 1));
-  /** The mouse pointer: drawn in the page's color, or the system's own. */
-  pointer = $state<PointerStyle>(load("prepro.pointer", "rounded"));
   /** Page names as film crews say them (Stripboard), with the plain name beside. */
   filmTerms = $state<boolean>(load("prepro.filmTerms", false));
   /** The Production Home tour was seen (or skipped). */
   tourSeen = $state<boolean>(load("prepro.tourSeen", false));
-  /** The app's look: colors, font, and corners (0.8 draft). */
-  look = $state<Look>(load("prepro.look", "studio-fog"));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
-    if (this.look === "classic") delete document.documentElement.dataset.look;
-    else document.documentElement.dataset.look = this.look;
-    localStorage.setItem("prepro.look", JSON.stringify(this.look));
     localStorage.setItem("prepro.theme", JSON.stringify(this.theme));
     localStorage.setItem("prepro.patterns", JSON.stringify(this.patterns));
     localStorage.setItem("prepro.paper", JSON.stringify(this.paper));
@@ -72,7 +62,7 @@ class Prefs {
     localStorage.setItem("prepro.onlineLookups", JSON.stringify(this.onlineLookups));
     localStorage.setItem("prepro.zoom", JSON.stringify(this.zoom));
     localStorage.setItem("prepro.scriptSide", JSON.stringify(this.scriptSide));
-    localStorage.setItem("prepro.pointer", JSON.stringify(this.pointer));
+    localStorage.removeItem("prepro.pointer");
     localStorage.setItem("prepro.filmTerms", JSON.stringify(this.filmTerms));
     localStorage.setItem("prepro.tourSeen", JSON.stringify(this.tourSeen));
   }
