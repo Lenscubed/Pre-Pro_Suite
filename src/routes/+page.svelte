@@ -175,6 +175,7 @@
     // The pointer takes the same color.
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
     const want = prefs.pointer;
+    void prefs.look;
     const dark = prefs.theme === "dark";
     const clear = () => CURSOR_KINDS.forEach((k) => root.removeProperty(`--cur-${k}`));
     void pointerCss(want, accent, dark).then((css) => {

@@ -70,7 +70,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn {
   display: inline-flex; align-items: center; gap: 0.4rem;
   border: 1px solid var(--btn-edge); background: var(--surface); color: var(--ink);
-  border-radius: 999px; padding: 0.5rem 1rem; font-weight: 600; cursor: var(--cur-pointer, pointer);
+  border-radius: var(--btn-radius, 999px); padding: 0.5rem 1rem; font-weight: 600; cursor: var(--cur-pointer, pointer);
   transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
 }
 .btn:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
@@ -155,8 +155,8 @@ html.autoscrolling, html.autoscrolling * { cursor: var(--cur-move, all-scroll) !
 body:has(.comment-dock) .side-panel { bottom: 5rem; }
 
 /* The app's own purple inside a page's colors (Modal's `brand`). */
-.brand { --accent: #6e56cf; --accent-ink: #ffffff; --focus: 0 0 0 3px rgba(110, 86, 207, 0.35); }
-:root[data-theme="dark"] .brand { --accent: #9b8afb; --accent-ink: #111214; --focus: 0 0 0 3px rgba(155, 138, 251, 0.35); }
+.brand { --accent: var(--brand, #6e56cf); --accent-ink: var(--brand-ink, #ffffff); --focus: 0 0 0 3px color-mix(in srgb, var(--brand, #6e56cf) 35%, transparent); }
+:root[data-theme="dark"] .brand { --accent: var(--brand, #9b8afb); --accent-ink: var(--brand-ink, #111214); --focus: 0 0 0 3px color-mix(in srgb, var(--brand, #9b8afb) 35%, transparent); }
 
 /* While the window is being resized, nothing animates, so cards move in step
    with the window instead of easing behind it (set in +page). */
