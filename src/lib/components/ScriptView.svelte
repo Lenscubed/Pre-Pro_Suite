@@ -17,15 +17,15 @@
   import { liveCursors, type LiveCursors } from "$lib/cursors";
   import { prefs } from "$lib/prefs.svelte";
   import * as Y from "yjs";
-  import { EditorState, TextSelection } from "prosemirror-state";
+  import { EditorState, Plugin, TextSelection } from "prosemirror-state";
   import { EditorView } from "prosemirror-view";
-  import { undo, ySyncPlugin, yUndoPlugin, yUndoPluginKey } from "y-prosemirror";
+  import { undo, ySyncPlugin, ySyncPluginKey, yUndoPlugin, yUndoPluginKey } from "y-prosemirror";
   import { setBlockType } from "prosemirror-commands";
   import "@fontsource/courier-prime/400.css";
   import "@fontsource/courier-prime/700.css";
 
   import { api, errorText, inDesktopApp, saveFinalDraft } from "$lib/api";
-  import { BarChart3, ChevronDown, FileDown, Maximize2, Minimize2, MoreHorizontal, Sparkles, Undo2 } from "@lucide/svelte";
+  import { BarChart3, Check, ChevronDown, FileDown, Maximize2, Minimize2, MoreHorizontal, Pencil, Sparkles, Undo2 } from "@lucide/svelte";
   import { Node as PMNode } from "prosemirror-model";
   import Modal from "./Modal.svelte";
   import SplitMenu from "./SplitMenu.svelte";
@@ -35,7 +35,7 @@
   import { withAlpha } from "$lib/color";
   import { BLOCKS, BLOCK_LABELS, schema, type BlockType } from "$lib/screenplay";
   import { currentBlockType, focusKey, popKey, revisionKey, revisionMarks, sceneNumbers, screenplayKeymap, tagFocus, tagPop, tagsIn, type TagHit } from "$lib/editorPlugins";
-  import type { CategoryStyle, DocumentMeta, PagesInfo, Revision, Scene } from "$lib/types";
+  import type { CategoryStyle, DocumentMeta, Element as CatalogElement, PagesInfo, Revision, Scene } from "$lib/types";
   import Mark from "./Mark.svelte";
   import ScriptPrint from "./ScriptPrint.svelte";
   import ProgressRing from "./ProgressRing.svelte";
@@ -132,7 +132,7 @@
   const scene = $derived(scenes[sceneIndex] ?? null);
   // The tag the cursor sits in (no selection), so it can be changed or removed.
   const tagHere = $derived(
-    selectionText || reviewMode || readOnly ? null : (tags.find((t) => t.from < cursorPos && cursorPos < t.to) ?? null),
+    selectionText || readOnly ? null : (tags.find((t) => t.from < cursorPos && cursorPos < t.to && !(reviewMode && t.status === "suggested")) ?? null),
   );
 
   // --- Sync with the core ---------------------------------------------------
@@ -290,12 +290,13 @@
         plugins: [
           ySyncPlugin(fragment), cursors.plugin, yUndoPlugin(), ...screenplayKeymap(), sceneNumbers(), tagFocus(), tagPop(),
           revisionMarks({ current: () => revCurrent, colors: () => revColors }),
+          reviewLock,
         ],
       }),
       attributes: { class: "page", spellcheck: "true", "aria-label": "Screenplay" },
-      // Reviewing locks the text so a stray key can't change the script;
-      // leaving review mode unlocks it.
-      editable: () => !readOnly && !reviewMode,
+      // Reviewing locks the words (see reviewLock) but the page still takes
+      // clicks, selections, and the review keys.
+      editable: () => !readOnly,
       dispatchTransaction(this: EditorView, tr) {
         // `this` is the view; y-prosemirror dispatches during construction,
         // before our `view` variable is assigned.
@@ -317,6 +318,18 @@
           tagSelection(palette[i]);
           return true;
         }
+        // While reviewing, the review keys work here too (after a click on the page).
+        if (reviewMode && reviewKey(e)) {
+          e.preventDefault();
+          return true;
+        }
+        return false;
+      },
+      handleClick(_v, pos) {
+        // While reviewing, clicking a suggestion makes it the one under review.
+        if (!reviewMode) return false;
+        const k = suggestions.findIndex((t) => t.from <= pos && pos <= t.to);
+        if (k >= 0) reviewIndex = k;
         return false;
       },
     });
@@ -334,6 +347,15 @@
   });
 
   // --- Review ---------------------------------------------------------------
+  /** While reviewing, the words can't change: only tags go on and off (and
+   *  changes from other people or undo still come in). */
+  const reviewLock = new Plugin({
+    filterTransaction(tr) {
+      if (!reviewMode || !tr.docChanged || tr.getMeta(ySyncPluginKey) || tr.getMeta(revisionKey)) return true;
+      return tr.steps.every((st) => ["addMark", "removeMark"].includes(st.toJSON().stepType));
+    },
+  });
+
   const keyLabels = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
   function keyIndex(e: KeyboardEvent): number {
     const keys = keyLabels;
@@ -407,6 +429,9 @@
   /** Accepts one suggestion (or every matching one), as `category`. */
   async function accept(hit: TagHit, all = false, category = hit.category) {
     if (!view) return;
+    // A character is a name: accepting one accepts them everywhere. (Other
+    // words can mean different things in different places, so not those.)
+    if (category === "cast" && hit.category === "cast") all = true;
     try {
       const element = await api.resolveElement(category, hit.name || hit.text);
       // Positions may have moved while we waited: find the targets again.
@@ -500,37 +525,128 @@
     prefs.scriptSide = "suggestions";
     prefs.apply();
     reviewSteps = [];
-    view?.setProps({}); // re-reads `editable`
     reviewIndex = 0;
     reviewPanel?.focus();
   }
 
   function stopReview() {
     reviewMode = false;
-    view?.setProps({});
+    renaming = false;
     show(null);
     view?.focus();
   }
 
-  async function onReviewKey(e: KeyboardEvent) {
-    if (!current) {
-      if (e.key === "Escape") stopReview();
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
-        e.preventDefault();
-        undoReview();
-      }
-      return;
+  /** The review keys. Returns whether the key was one of them. */
+  function reviewKey(e: KeyboardEvent): boolean {
+    const undoKey = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey;
+    if (e.key === "Escape") {
+      if (renaming) renaming = false;
+      else stopReview();
+      return true;
     }
+    if (undoKey) {
+      undoReview();
+      return true;
+    }
+    if (!current || e.altKey || e.ctrlKey || e.metaKey) return false;
     const i = keyIndex(e);
     if (e.key === "ArrowDown" || e.key === "j") reviewIndex = Math.min(reviewIndex + 1, suggestions.length - 1);
     else if (e.key === "ArrowUp" || e.key === "k") reviewIndex = Math.max(reviewIndex - 1, 0);
-    else if (e.key === "Enter") await accept(current, e.shiftKey);
+    else if (e.key === "Enter") void accept(current, e.shiftKey);
     else if (e.key === "Backspace" || e.key === "Delete") reject(current, e.shiftKey);
-    else if (e.key === "Escape") stopReview();
-    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) undoReview();
-    else if (i >= 0 && palette[i]) await accept(current, e.shiftKey, palette[i].id);
-    else return;
-    e.preventDefault();
+    else if (e.key === "F2" || e.key === "r") startRename();
+    else if (i >= 0 && palette[i]) void accept(current, e.shiftKey, palette[i].id);
+    else return false;
+    return true;
+  }
+
+  function onReviewKey(e: KeyboardEvent) {
+    // Typing a new name: the keys are the field's.
+    if ((e.target as HTMLElement).closest("input, textarea")) return;
+    if (reviewKey(e)) e.preventDefault();
+  }
+
+  // --- Changing tags by hand while reviewing ------------------------------
+  /** Renaming the suggestion under review: what the side panel and the
+   *  breakdown call it ("bag" → "Mara's gym bag"), so two different bags
+   *  become two things. */
+  let renaming = $state(false);
+  let newName = $state("");
+  function startRename() {
+    if (!current) return;
+    newName = current.name || current.text;
+    renaming = true;
+  }
+  function rename(t: TagHit, name: string) {
+    renaming = false;
+    const n = name.trim();
+    if (!view || !n || n === t.name) return;
+    const now = tagsIn(view.state.doc).find((x) => x.from === t.from && x.to === t.to);
+    if (!now) return;
+    const tr = view.state.tr.removeMark(t.from, t.to, schema.marks.tag);
+    tr.addMark(t.from, t.to, schema.marks.tag.create({ category: t.category, name: n, element: null, status: t.status, check: t.check }));
+    view.dispatch(tr);
+    reviewPanel?.focus();
+  }
+  /** Renames an accepted tag here only: it becomes its own thing in the breakdown. */
+  async function renameTag(t: TagHit, name: string) {
+    renamingTag = false;
+    const n = name.trim();
+    if (!view || !n || n === t.name) return;
+    try {
+      const element = await api.resolveElement(t.category, n);
+      const now = tagsIn(view.state.doc).find((x) => x.from === t.from && x.to === t.to);
+      if (!now) return;
+      const tr = view.state.tr.removeMark(t.from, t.to, schema.marks.tag);
+      tr.addMark(t.from, t.to, schema.marks.tag.create({ category: t.category, name: n, element: element.id, status: "accepted" }));
+      view.dispatch(tr);
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+  let renamingTag = $state(false);
+  let newTagName = $state("");
+  $effect(() => {
+    void tagHere;
+    renamingTag = false;
+  });
+
+  /** Moves the suggestion under review onto the selected words ("computer" → "computer chair"). */
+  function moveCurrentToSelection() {
+    if (!view || !current || !selectionText) return;
+    const t = current;
+    const { from, to } = view.state.selection;
+    const tr = view.state.tr.removeMark(t.from, t.to, schema.marks.tag).removeMark(from, to, schema.marks.tag);
+    tr.addMark(from, to, schema.marks.tag.create({ category: t.category, name: selectionText, element: null, status: "suggested", check: t.check === "dropped" ? null : t.check }));
+    view.dispatch(tr);
+    const k = tagsIn(view.state.doc).filter((x) => x.status === "suggested" && x.check !== "dropped").findIndex((x) => x.from === from);
+    if (k >= 0) reviewIndex = k;
+  }
+  const selectionTouchesCurrent = $derived.by(() => {
+    void version;
+    if (!view || !reviewMode || !current || !selectionText) return false;
+    const { from, to } = view.state.selection;
+    const ra = view.state.doc.resolve(from);
+    const rc = view.state.doc.resolve(current.from);
+    // Same paragraph, overlapping or right next to it.
+    return ra.parent === rc.parent && from <= current.to + 1 && to >= current.from - 1;
+  });
+
+  /** Things already in the breakdown, so selected words can join one
+   *  ("car" → the existing "beat-up car"). */
+  let known = $state<CatalogElement[]>([]);
+  $effect(() => {
+    if (!selectionText || readOnly) return;
+    untrack(() => api.listElements().then((els) => (known = els), () => {}));
+  });
+  async function tagAsExisting(id: string) {
+    if (!view || !selectionText) return;
+    const e = known.find((x) => x.id === id);
+    if (!e) return;
+    const { from, to } = view.state.selection;
+    const tr = view.state.tr.removeMark(from, to, schema.marks.tag);
+    tr.addMark(from, to, schema.marks.tag.create({ category: e.category, name: e.name, element: e.id, status: "accepted" }));
+    view.dispatch(tr);
   }
 
   let model = $state<TaggingModel>();
@@ -767,14 +883,35 @@
           {#each palette as c (c.id)}
             <button class="chip" class:on={c.id === here.category} style:--c={c.color} onmousedown={(e) => e.preventDefault()} onclick={() => retag(here, c.id)}>{c.label}</button>
           {/each}
+          {#if renamingTag}
+            <form class="rename" onsubmit={(e) => { e.preventDefault(); renameTag(here, newTagName); }}>
+              <input class="field small" bind:value={newTagName} aria-label="New name" />
+              <button class="btn small primary" aria-label="Save name"><Check size={14} aria-hidden="true" /></button>
+            </form>
+          {:else if here.status === "accepted"}
+            <button class="btn ghost small" onmousedown={(e) => e.preventDefault()} onclick={() => { newTagName = here.name || here.text; renamingTag = true; }}
+              title="Give this one its own name, so it's a different thing in the breakdown"><Pencil size={13} aria-hidden="true" /> Rename</button>
+          {/if}
           <button class="btn ghost small" onmousedown={(e) => e.preventDefault()} onclick={untagAtCursor}>Remove tag</button>
         </div>
-      {:else if selectionText && !reviewMode}
+      {:else if selectionText && !readOnly}
         <div class="tagbar card" role="toolbar" aria-label="Tag the selected words">
+          {#if selectionTouchesCurrent && current}
+            <button class="btn small primary" onmousedown={(e) => e.preventDefault()} onclick={moveCurrentToSelection}
+              title="Make the suggestion cover exactly these words">Use for this suggestion</button>
+            <span class="small muted">or</span>
+          {/if}
           <span class="small muted">Tag “{selectionText.length > 24 ? selectionText.slice(0, 24) + "…" : selectionText}” as</span>
           {#each palette as c, i}
             <button class="chip" style:--c={c.color} onmousedown={(e) => e.preventDefault()} onclick={() => tagSelection(c)} title="Alt+{['1','2','3','4','5','6','7','8','9','0','-','='][i]}">{c.label}</button>
           {/each}
+          {#if known.length}
+            <Select class="same-as" label="Add to something already in the breakdown" placeholder="Same as…" value=""
+              options={known.map((e) => ({ value: e.id, label: e.name, group: catById.get(e.category)?.c.label ?? e.category }))
+                .sort((a, b) => (a.group ?? "").localeCompare(b.group ?? "") || a.label.localeCompare(b.label))}
+              title="Add these words to something already tagged, like “car” to “beat-up car”"
+              onchange={tagAsExisting} />
+          {/if}
         </div>
       {/if}
       <div bind:this={host} class="editor-host"></div>
@@ -809,9 +946,18 @@
         {#if reviewMode && current}
           {@const cat = catById.get(current.category)}
           <p class="small muted">{reviewIndex + 1} of {suggestions.length}</p>
-          <p class="current">
-            {#if cat}<Mark category={cat.c} position={cat.i} text={tidyName(current.category, current.name || current.text)} />{:else}{tidyName(current.category, current.name || current.text)}{/if}
-          </p>
+          {#if renaming}
+            <form class="rename" onsubmit={(e) => { e.preventDefault(); if (current) rename(current, newName); }}>
+              <!-- svelte-ignore a11y_autofocus -->
+              <input class="field" bind:value={newName} aria-label="Name in the breakdown" autofocus onkeydown={(e) => { if (e.key === "Escape") { e.stopPropagation(); renaming = false; reviewPanel?.focus(); } }} />
+              <button class="btn small primary" aria-label="Save name"><Check size={14} aria-hidden="true" /></button>
+            </form>
+          {:else}
+            <p class="current">
+              {#if cat}<Mark category={cat.c} position={cat.i} text={tidyName(current.category, current.name || current.text)} />{:else}{tidyName(current.category, current.name || current.text)}{/if}
+              <button class="btn ghost small icon-only" onclick={startRename} title="Rename what it's called in the breakdown (R)" aria-label="Rename"><Pencil size={13} aria-hidden="true" /></button>
+            </p>
+          {/if}
           {#if smart(current)}<p class="small smart-note"><Sparkles size={13} aria-hidden="true" /> Smarter suggestion: the model {current.check === "moved" ? "moved it to this category" : "read the scene and picked it"}.</p>{/if}
           <div class="as">
             <span class="muted small">as</span>
@@ -833,7 +979,8 @@
           <p class="small muted keys">
             <kbd>Shift</kbd> with either does every “{tidyName(current.category, current.name || current.text)}”. <kbd>↑</kbd><kbd>↓</kbd> move.
             Number keys pick a different category: <kbd>1</kbd> {palette[0]?.label}, <kbd>6</kbd> {palette[5]?.label}…
-            <kbd>Ctrl</kbd><kbd>Z</kbd> undo. <kbd>Esc</kbd> back to writing.
+            <kbd>R</kbd> rename. <kbd>Ctrl</kbd><kbd>Z</kbd> undo. <kbd>Esc</kbd> back to writing.
+            Select words on the page to tag them or fix this suggestion's words.
           </p>
         {:else if reviewMode}
           <p><strong>All caught up.</strong></p>
@@ -972,6 +1119,10 @@
   }
   .chip.on { background: var(--c); color: #fff; }
   .as { display: flex; align-items: center; gap: 0.45rem; }
+  .rename { display: flex; gap: 0.35rem; align-items: center; }
+  .rename input { flex: 1; min-width: 0; }
+  .current { display: flex; align-items: center; gap: 0.3rem; }
+  :global(.select.same-as) { padding: 0.15rem 0.5rem; font-size: 0.8rem; }
   :global(.select.as-cat) { flex: 1; min-width: 0; }
 
   /* minmax(0, 1fr) lets long words wrap instead of widening the panel past its
