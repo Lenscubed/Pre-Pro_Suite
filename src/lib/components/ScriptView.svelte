@@ -614,13 +614,102 @@
   /** Moves the suggestion under review onto the selected words ("computer" → "computer chair"). */
   function moveCurrentToSelection() {
     if (!view || !current || !selectionText) return;
-    const t = current;
     const { from, to } = view.state.selection;
+    setCurrentRange(from, to);
+  }
+
+  /** Puts the suggestion under review on the words from `from` to `to`. */
+  function setCurrentRange(from: number, to: number) {
+    if (!view || !current || to <= from) return;
+    const t = current;
+    if (t.from === from && t.to === to) return;
+    const words = view.state.doc.textBetween(from, to, " ").trim();
+    if (!words) return;
     const tr = view.state.tr.removeMark(t.from, t.to, schema.marks.tag).removeMark(from, to, schema.marks.tag);
-    tr.addMark(from, to, schema.marks.tag.create({ category: t.category, name: selectionText, element: null, status: "suggested", check: t.check === "dropped" ? null : t.check }));
+    tr.addMark(from, to, schema.marks.tag.create({ category: t.category, name: words, element: null, status: "suggested", check: t.check === "dropped" ? null : t.check }));
     view.dispatch(tr);
     const k = tagsIn(view.state.doc).filter((x) => x.status === "suggested" && x.check !== "dropped").findIndex((x) => x.from === from);
     if (k >= 0) reviewIndex = k;
+  }
+
+  // --- Drag handles on the suggestion under review -------------------------
+  // Two handles sit at the start and end of the outlined words on the page;
+  // dragging one moves that end, a whole word at a time, within its paragraph.
+  let paperWrap = $state<HTMLElement>();
+  type Spot = { x: number; y: number; h: number };
+  let handles = $state<{ a: Spot; b: Spot } | null>(null);
+  let dragRange: { from: number; to: number } | null = null;
+  let drag: { end: "a" | "b"; start: number; stop: number } | null = null;
+
+  function placeHandles() {
+    if (!view || view.isDestroyed || !reviewMode || !current || !paperWrap) return void (handles = null);
+    const r = dragRange ?? current;
+    try {
+      const s = view.coordsAtPos(r.from, 1);
+      const e = view.coordsAtPos(r.to, -1);
+      const w = paperWrap.getBoundingClientRect();
+      const at = (x: number, c: { top: number; bottom: number }): Spot => ({
+        x: x - w.left + paperWrap!.scrollLeft, y: c.top - w.top + paperWrap!.scrollTop, h: c.bottom - c.top,
+      });
+      handles = { a: at(s.left, s), b: at(e.right, e) };
+    } catch {
+      handles = null;
+    }
+  }
+  $effect(() => {
+    void version;
+    void currentKey;
+    void reviewMode;
+    void focus;
+    const f = requestAnimationFrame(placeHandles);
+    return () => cancelAnimationFrame(f);
+  });
+
+  const wordChar = (c: string | undefined) => !!c && /[\p{L}\p{N}'’-]/u.test(c);
+
+  function grab(e: PointerEvent, end: "a" | "b") {
+    if (!view || !current) return;
+    e.preventDefault();
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const rp = view.state.doc.resolve(current.from);
+    // Stop at the paragraph's edges and at the next tag either side.
+    const cur = current;
+    const others = tagsIn(view.state.doc).filter((t) => t.from >= rp.start() && t.to <= rp.end() && !(t.from === cur.from && t.to === cur.to));
+    const start = Math.max(rp.start(), ...others.filter((t) => t.to <= cur.from).map((t) => t.to));
+    const stop = Math.min(rp.end(), ...others.filter((t) => t.from >= cur.to).map((t) => t.from));
+    drag = { end, start, stop };
+    dragRange = { from: current.from, to: current.to };
+  }
+
+  function dragMove(e: PointerEvent) {
+    if (!drag || !dragRange || !view) return;
+    const hit = view.posAtCoords({ left: e.clientX, top: e.clientY });
+    if (!hit) return;
+    const text = view.state.doc.textBetween(drag.start, drag.stop, "\n");
+    let i = Math.min(Math.max(hit.pos, drag.start), drag.stop) - drag.start;
+    if (drag.end === "a") {
+      while (i > 0 && wordChar(text[i - 1])) i--;
+      while (i < text.length && text[i] === " ") i++;
+      dragRange = { from: Math.min(drag.start + i, dragRange.to - 1), to: dragRange.to };
+    } else {
+      while (i < text.length && wordChar(text[i])) i++;
+      while (i > 0 && text[i - 1] === " ") i--;
+      dragRange = { from: dragRange.from, to: Math.max(drag.start + i, dragRange.from + 1) };
+    }
+    view.dispatch(view.state.tr.setMeta(focusKey, dragRange));
+    placeHandles();
+  }
+
+  function drop() {
+    if (!drag) return;
+    const r = dragRange;
+    drag = null;
+    dragRange = null;
+    if (r) setCurrentRange(r.from, r.to);
+    if (view && current) view.dispatch(view.state.tr.setMeta(focusKey, { from: current.from, to: current.to }));
+    placeHandles();
+    reviewPanel?.focus({ preventScroll: true });
   }
   const selectionTouchesCurrent = $derived.by(() => {
     void version;
@@ -871,6 +960,7 @@
     </nav>
 
     <main
+      bind:this={paperWrap}
       class="paper-wrap"
       class:reviewing={reviewMode}
       class:tinted={revisionsOn && prefs.revisionTint && !!currentRevision}
@@ -915,6 +1005,14 @@
         </div>
       {/if}
       <div bind:this={host} class="editor-host"></div>
+      {#if reviewMode && handles && current && !readOnly}
+        {#each [["a", handles.a], ["b", handles.b]] as const as [end, h] (end)}
+          <span class="grip {end}" role="slider" aria-label={end === "a" ? "Move the start of this suggestion" : "Move the end of this suggestion"}
+            aria-valuenow={end === "a" ? current.from : current.to} tabindex="-1" title="Drag to change which words this suggestion covers"
+            style:left="{h.x}px" style:top="{h.y}px" style:height="{h.h}px"
+            onpointerdown={(e) => grab(e, end)} onpointermove={dragMove} onpointerup={drop} onpointercancel={drop}></span>
+        {/each}
+      {/if}
     </main>
 
     <aside class="side" class:wide={!!split}>
@@ -980,7 +1078,7 @@
             <kbd>Shift</kbd> with either does every “{tidyName(current.category, current.name || current.text)}”. <kbd>↑</kbd><kbd>↓</kbd> move.
             Number keys pick a different category: <kbd>1</kbd> {palette[0]?.label}, <kbd>6</kbd> {palette[5]?.label}…
             <kbd>R</kbd> rename. <kbd>Ctrl</kbd><kbd>Z</kbd> undo. <kbd>Esc</kbd> back to writing.
-            Select words on the page to tag them or fix this suggestion's words.
+            Drag the dots at either end to change its words, or select words on the page to tag them.
           </p>
         {:else if reviewMode}
           <p><strong>All caught up.</strong></p>
@@ -1119,6 +1217,12 @@
   }
   .chip.on { background: var(--c); color: #fff; }
   .as { display: flex; align-items: center; gap: 0.45rem; }
+  /* Drag handles at each end of the suggestion under review. */
+  .grip { position: absolute; width: 2px; margin-left: -1px; background: var(--accent); z-index: 3; touch-action: none; cursor: var(--cur-ew-resize, ew-resize); }
+  .grip::before { content: ""; position: absolute; left: 50%; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); transform: translateX(-50%); box-shadow: var(--shadow); }
+  .grip.a::before { top: -10px; }
+  .grip.b::before { bottom: -10px; }
+  .grip::after { content: ""; position: absolute; inset: -6px -8px; }
   .rename { display: flex; gap: 0.35rem; align-items: center; }
   .rename input { flex: 1; min-width: 0; }
   .current { display: flex; align-items: center; gap: 0.3rem; }

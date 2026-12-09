@@ -92,13 +92,17 @@
   // A click on the list beside this pop-up (Settings) closes this one and
   // goes on to what was clicked, so another row opens in one click.
   async function backdropClick(e: MouseEvent) {
-    const r = beside ? partner?.getBoundingClientRect() : undefined;
-    const inList = r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    // What's under the click in the list, found before closing: the list
+    // moves back to the middle once this pop-up is gone.
+    let hit: HTMLElement | null | undefined = null;
+    if (beside && partner) {
+      const under = document.elementsFromPoint(e.clientX, e.clientY).find((el) => partner!.contains(el));
+      hit = under?.closest<HTMLElement>("button, label, input, a");
+    }
     onclose();
-    if (!inList) return;
+    if (!hit) return;
     await tick();
-    const hit = document.elementFromPoint(e.clientX, e.clientY);
-    hit?.closest<HTMLElement>("button, label, input, a")?.click();
+    if (hit.isConnected) hit.click();
   }
 
   function onkey(e: KeyboardEvent) {

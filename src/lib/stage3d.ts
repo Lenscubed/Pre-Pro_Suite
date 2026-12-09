@@ -110,7 +110,6 @@ function facingMark(color: string): THREE.Group {
 function person(t: Thing, names: boolean): THREE.Group {
   const g = new THREE.Group();
   const skin = mat(t.color, 0.6);
-  const hair = mat("#3a302b");
   const p = poseOf(t);
   g.add(facingMark(t.color));
   const hips = new THREE.Group();
@@ -131,15 +130,8 @@ function person(t: Thing, names: boolean): THREE.Group {
   const skull = mesh(new THREE.SphereGeometry(0.1, 20, 16), skin);
   skull.scale.set(0.9, 1.12, 1);
   head.add(skull);
-  // Hair over the top and back of the head, so the face shows which way they look.
-  const back = mesh(new THREE.SphereGeometry(0.106, 20, 12, 0, Math.PI, 0, Math.PI * 0.62), hair);
-  back.scale.set(0.92, 1.12, 1.02);
-  head.add(back);
-  const top = mesh(new THREE.SphereGeometry(0.107, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.3), hair);
-  top.scale.set(0.92, 1.12, 1.02);
-  head.add(top);
-  // A small nose in the skin color.
-  head.add(mesh(new THREE.SphereGeometry(0.02, 10, 8), skin, 0, -0.01, -0.1));
+  // A plain head, like an artist's mannequin: no hair or nose. The ring
+  // and arrow on the floor show which way they face.
 
   for (const side of [-1, 1] as const) {
     const left = side === -1;
