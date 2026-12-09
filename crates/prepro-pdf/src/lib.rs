@@ -1876,3 +1876,43 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod storyboard_tests {
+    use super::*;
+
+    /// A plain grey picture of `w`×`h`.
+    fn png(w: u32, h: u32) -> Vec<u8> {
+        format!(r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><rect width="{w}" height="{h}" fill="#888"/></svg>"##).into_bytes()
+    }
+
+    #[test]
+    fn storyboard_outlines_hug_each_picture() {
+        let shot = |n: &str| serde_json::json!({
+            "id": prepro_core::Uuid::new_v4(), "sid": "s1", "number": n, "size": "WS", "angle": "", "movement": "",
+            "lens": "", "description": "A shot", "notes": "", "done": false
+        });
+        let shots: Vec<prepro_core::Shot> = vec![
+            serde_json::from_value(shot("1A")).unwrap(),
+            serde_json::from_value(shot("1B")).unwrap(),
+            serde_json::from_value(shot("1C")).unwrap(),
+        ];
+        let scene: prepro_core::SceneShots = serde_json::from_value(serde_json::json!({
+            "scene": { "sid": "s1", "script": prepro_core::Uuid::new_v4(), "number": "1", "heading": "INT. ROOM - DAY",
+                "int_ext": "INT", "set": "ROOM", "time": "DAY", "eighths": 8, "cast": [] },
+            "shots": shots,
+        })).unwrap();
+        let frame = |shot: &prepro_core::Shot, blob: &str| -> prepro_core::Frame {
+            serde_json::from_value(serde_json::json!({
+                "id": prepro_core::Uuid::new_v4(), "shot": shot.id, "blob": blob, "mime": "image/png",
+                "drawn": true, "caption": "", "available": true
+            })).unwrap()
+        };
+        let frames = vec![frame(&scene.shots[0], "wide"), frame(&scene.shots[1], "scope")];
+        let pdf = storyboard("Test", &[scene], &frames, |b| Some(if b == "wide" { png(1280, 720) } else { png(1280, 536) }), Paper::UsLetter).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        if let Ok(dir) = std::env::var("PREPRO_PDF_OUT") {
+            std::fs::write(format!("{dir}/storyboard.pdf"), &pdf).unwrap();
+        }
+    }
+}

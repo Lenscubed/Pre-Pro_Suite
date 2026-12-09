@@ -21,6 +21,8 @@ struct Plan {
     dood: bool,
     equipment: bool,
     time_sheets: bool,
+    /// For one shoot day: the scenes on it, so breakdown sheets are only theirs.
+    day_scenes: Option<std::collections::HashSet<String>>,
     /// Paperwork the production hid (Production Home card keys).
     hidden: Vec<String>,
 }
@@ -180,6 +182,18 @@ pub fn export_package(
             dood: ws.pro_on("day_out_of_days"),
             equipment: !ws.equipment().is_empty(),
             time_sheets: ws.pro_on("union_paperwork"),
+            day_scenes: day.map(|x| {
+                board
+                    .days
+                    .iter()
+                    .filter(|d| d.id == x)
+                    .flat_map(|d| d.strips.iter())
+                    .filter_map(|st| match st {
+                        prepro_core::board::BoardStrip::Scene { scene } => Some(scene.sid.clone()),
+                        _ => None,
+                    })
+                    .collect()
+            }),
             hidden: ws.project().manifest().pro.hidden.clone(),
         })
     })?;
@@ -258,7 +272,7 @@ pub fn export_package(
     }
     for (id, title) in plan.scripts.iter().filter(|_| plan.shows("breakdown")) {
         add(format!("Breakdown sheets - {title}"), &mut |p| {
-            crate::export_breakdown_pdf(s(), id.to_string(), p, false, paper)
+            crate::breakdown_pdf(s(), id.to_string(), p, false, paper, plan.day_scenes.as_ref())
         });
     }
     for (id, label) in plan

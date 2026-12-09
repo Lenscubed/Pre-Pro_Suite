@@ -460,8 +460,21 @@ fn export_breakdown_pdf(
     include_suggested: bool,
     paper: Paper,
 ) -> CmdResult<()> {
+    breakdown_pdf(state, id, path, include_suggested, paper, None)
+}
+
+/// Breakdown sheets for a script, or only for the scenes in `only` (one
+/// shoot day's package). Errors when no scene is left.
+pub(crate) fn breakdown_pdf(
+    state: State<AppState>,
+    id: String,
+    path: String,
+    include_suggested: bool,
+    paper: Paper,
+    only: Option<&std::collections::HashSet<String>>,
+) -> CmdResult<()> {
     let id = parse_id(&id)?;
-    let (production, script, scenes, palette) = with_ws(&state, |ws| {
+    let (production, script, mut scenes, palette) = with_ws(&state, |ws| {
         let m = ws.project().manifest();
         let script = m
             .documents
@@ -471,6 +484,12 @@ fn export_breakdown_pdf(
             .unwrap_or_default();
         Ok((m.title.clone(), script, ws.scenes(id)?, m.palette.clone()))
     })?;
+    if let Some(only) = only {
+        scenes.retain(|s| only.contains(&s.sid));
+        if scenes.is_empty() {
+            return Err("none of this script's scenes are on that day".into());
+        }
+    }
     let pdf = marked(&state, || {
         prepro_pdf::breakdown_sheets(
             &production,

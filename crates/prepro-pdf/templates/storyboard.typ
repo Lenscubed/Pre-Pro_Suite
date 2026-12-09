@@ -15,9 +15,13 @@
 #set text(font: "Atkinson Hyperlegible", size: 9pt, fill: luma(20))
 
 #let panel(p) = block(breakable: false, width: 100%)[
-  #block(width: 100%, height: 1.9in, stroke: 0.8pt + luma(120), radius: 2pt, clip: true, inset: 0pt)[
-    #if p.path != "" { align(center + horizon, image(p.path, width: 100%, height: 100%, fit: "contain")) }
-  ]
+  // The outline hugs the picture, whatever its shape (16:9 sketches,
+  // 2.39:1 camera frames). An empty panel is 16:9.
+  #if p.path != "" {
+    block(width: 100%, stroke: 0.8pt + luma(120), radius: 2pt, clip: true, inset: 0pt, image(p.path, width: 100%))
+  } else {
+    layout(size => block(width: 100%, height: size.width * 9 / 16, stroke: 0.8pt + luma(120), radius: 2pt, inset: 0pt))
+  }
   #v(-6pt)
   #text(weight: "bold", p.number) #if p.how != "" [#h(4pt) #text(fill: luma(90), p.how)]
   #if p.text != "" [\ #text(8.5pt, p.text)]
