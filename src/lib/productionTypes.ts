@@ -5,6 +5,8 @@
 import type { ProTools } from "./types";
 
 export type ProductionKind = "student_short" | "indie_feature" | "union_shoot";
+/** Picked by hand at setup: which paperwork shows and which tools are on. */
+export const CUSTOM_KIND = "custom";
 
 export interface ProductionType {
   kind: ProductionKind;

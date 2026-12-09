@@ -1784,7 +1784,7 @@ export const mock = {
       if (!features.includes(f)) features.push(f);
     }
     const hidden = [...new Set((pro.hidden ?? []).filter((h) => h && h !== "script"))];
-    const kind = ["student_short", "indie_feature", "union_shoot"].includes(pro.kind ?? "") ? pro.kind : "";
+    const kind = ["student_short", "indie_feature", "union_shoot", "custom"].includes(pro.kind ?? "") ? pro.kind : "";
     need().pro = { enabled: pro.enabled, features, hidden, kind };
     return summary();
   },

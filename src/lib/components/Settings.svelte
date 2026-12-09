@@ -20,7 +20,7 @@
     onclose: () => void;
   } = $props();
 
-  const kind = $derived(PRODUCTION_TYPES.find((t) => t.kind === summary.pro.kind)?.title ?? "Not set");
+  const kind = $derived(summary.pro.kind === "custom" ? "Custom" : (PRODUCTION_TYPES.find((t) => t.kind === summary.pro.kind)?.title ?? "Not set"));
   const hidden = $derived(summary.pro.hidden?.length ?? 0);
   const tools = $derived(summary.pro.enabled ? summary.pro.features.length : 0);
 

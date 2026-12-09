@@ -118,14 +118,15 @@ pub struct ProTools {
     #[serde(default)]
     pub hidden: Vec<String>,
     /// The kind of production picked at setup ("student_short",
-    /// "indie_feature", "union_shoot"), or empty. Only a starting point:
+    /// "indie_feature", "union_shoot", "custom"), or empty. Only a starting point:
     /// `features` and `hidden` are what count.
     #[serde(default)]
     pub kind: String,
 }
 
 /// Production types offered at setup.
-pub const PRODUCTION_KINDS: [&str; 3] = ["student_short", "indie_feature", "union_shoot"];
+/// "custom" means the person picked the paperwork and tools by hand.
+pub const PRODUCTION_KINDS: [&str; 4] = ["student_short", "indie_feature", "union_shoot", "custom"];
 
 /// One pro feature, for the settings screen.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

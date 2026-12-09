@@ -26,7 +26,7 @@
   import { cameFrom, jump } from "$lib/nav.svelte";
   import { onMount, untrack } from "svelte";
   import { remote } from "$lib/remote.svelte";
-  import { api, errorText, inDesktopApp } from "$lib/api";
+  import { api, errorText, inDesktopApp, pickScriptFile } from "$lib/api";
   import { toBase64 } from "$lib/base64";
   import { PAPERWORK, STAGES, nextSteps, shown, type PaperworkCard as Card } from "$lib/paperwork";
   import ChoosePaperwork from "./ChoosePaperwork.svelte";
@@ -127,7 +127,22 @@
   async function importFile(e: Event) {
     const file = (e.currentTarget as HTMLInputElement).files?.[0];
     if (fileInput) fileInput.value = "";
-    if (!file) return;
+    if (file) return importPicked(file);
+  }
+
+  // The desktop app uses the system's own file chooser, which lists PDFs and
+  // Word files too (the web picker on Linux showed only plain text).
+  async function chooseScript() {
+    if (!inDesktopApp) return fileInput?.click();
+    try {
+      const file = await pickScriptFile();
+      if (file) await importPicked(file);
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
+  async function importPicked(file: File) {
     const ext = file.name.toLowerCase().split(".").pop() ?? "";
     if (ext === "doc") {
       error = "That's an old Word file: open it in Word and save it as .docx first.";
@@ -300,13 +315,13 @@
                 <button class="btn small doc" onclick={() => onnav({ kind: "script", doc: d })}>{d.title}</button>
               {/each}
             {/if}
-            <button class="btn small" onclick={() => fileInput?.click()} disabled={importing} title={scripts.length ? "Bring in a newer version of the script. Your tags stay where the words didn't change." : undefined}>
+            <button class="btn small" onclick={chooseScript} disabled={importing} title={scripts.length ? "Bring in a newer version of the script. Your tags stay where the words didn't change." : undefined}>
               {importing ? "Importing…" : !scripts.length ? "Import a script…" : proOn(s.pro, "tv_episodes") ? "Import…" : "Import a new draft…"}
             </button>
             {#if !scripts.length}
               <button class="btn small" onclick={startScript} disabled={importing}>Start a new script</button>
             {/if}
-            <input bind:this={fileInput} type="file" accept=".fountain,.spmd,.txt,.fdx,.pdf,.docx,.doc,text/plain" onchange={importFile} hidden />
+            <input bind:this={fileInput} type="file" accept=".fountain,.spmd,.txt,.fdx,.pdf,.docx,.doc,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" onchange={importFile} hidden />
           </div>
           {#if draftNote}<p class="small muted" role="status">{draftNote}</p>{/if}
         </PaperworkCard>

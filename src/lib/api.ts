@@ -326,6 +326,27 @@ export async function pickSpreadsheet(): Promise<string | null> {
   return typeof picked === "string" ? picked : null;
 }
 
+/** Script files the app reads, for the file chooser. */
+export const SCRIPT_EXTENSIONS = ["fountain", "spmd", "txt", "fdx", "pdf", "docx", "doc"];
+
+/**
+ * Asks for a script file with the system's own chooser and reads it. Desktop
+ * app only: the web page's file picker on Linux showed only plain text files.
+ */
+export async function pickScriptFile(): Promise<File | null> {
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({
+    multiple: false,
+    filters: [
+      { name: "Scripts (PDF, Word, Final Draft, Fountain, text)", extensions: SCRIPT_EXTENSIONS },
+      { name: "All files", extensions: ["*"] },
+    ],
+  });
+  if (typeof picked !== "string") return null;
+  const bytes = await invoke<ArrayBuffer>("read_picked_file", { path: picked });
+  return new File([bytes], picked.split(/[\\/]/).pop() ?? picked);
+}
+
 export async function pickFolder(): Promise<string | null> {
   if (!inDesktopApp) return null;
   const { open } = await import("@tauri-apps/plugin-dialog");

@@ -1522,6 +1522,14 @@ fn prepare_list_import(
     prepro_core::sheet_import::prepare_import(&bytes, &path, kind).map_err(|e| e.to_string())
 }
 
+/// A file the person just picked in the system's file chooser, as raw bytes
+/// (script import: the web file picker on Linux hid PDFs and Word files).
+#[tauri::command]
+fn read_picked_file(path: String) -> CmdResult<tauri::ipc::Response> {
+    let bytes = std::fs::read(&path).map_err(|e| format!("couldn't open {path}: {e}"))?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[tauri::command]
 fn import_list(
     state: State<AppState>,
@@ -1610,6 +1618,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            read_picked_file,
             pages_info,
             lock_pages,
             export_script_pdf,
