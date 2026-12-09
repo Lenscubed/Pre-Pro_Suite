@@ -320,7 +320,9 @@ impl Workspace {
             });
             let Some((block, at)) = found else { continue };
             let text = &blocks[block].text;
-            let name = text[at..at + quote.len()].to_owned();
+            // "computer" in "the computer chair" means the chair.
+            let end = lexicon::compound_end(text, at, at + quote.len()).unwrap_or(at + quote.len());
+            let name = text[at..end].to_owned();
             let start = utf16_len(&text[..at]);
             let len = utf16_len(&name);
             let covered = |b: usize, s: u32, l: u32| b == block && start < s + l && s < start + len;

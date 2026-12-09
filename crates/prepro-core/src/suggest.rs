@@ -193,6 +193,10 @@ pub fn suggest(
                 // Catalog names first: they carry a known category and element.
                 for e in catalog.iter().filter(|e| e.name.chars().count() >= 3) {
                     for at in find_words(&b.text, &e.name) {
+                        // "Computer" isn't in "the computer chair".
+                        if lexicon::compound_end(&b.text, at, at + e.name.len()).is_some() {
+                            continue;
+                        }
                         let start = utf16_len(&b.text[..at]);
                         let matched = &b.text[at..at + e.name.len()];
                         push(

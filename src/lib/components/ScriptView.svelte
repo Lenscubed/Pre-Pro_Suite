@@ -28,6 +28,7 @@
   import { BarChart3, ChevronDown, FileDown, Maximize2, Minimize2, MoreHorizontal, Sparkles, Undo2 } from "@lucide/svelte";
   import { Node as PMNode } from "prosemirror-model";
   import Modal from "./Modal.svelte";
+  import SplitMenu from "./SplitMenu.svelte";
   import ReviewStats from "./ReviewStats.svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { fromBase64, toBase64 } from "$lib/base64";
@@ -83,10 +84,8 @@
     void version;
     return view ? tagsIn(view.state.doc) : [];
   });
-  // Suggestions the model set aside stay hidden unless asked for.
-  let showDropped = $state(false);
-  const dropped = $derived(tags.filter((t) => t.status === "suggested" && t.check === "dropped").length);
-  const suggestions = $derived(tags.filter((t) => t.status === "suggested" && (showDropped || t.check !== "dropped")));
+  // Suggestions the model set aside stay hidden.
+  const suggestions = $derived(tags.filter((t) => t.status === "suggested" && t.check !== "dropped"));
   const accepted = $derived(tags.filter((t) => t.status === "accepted").length);
   const current = $derived(suggestions[Math.min(reviewIndex, suggestions.length - 1)] ?? null);
   /** The model found or double-checked it ("smarter" suggestions), versus the word list alone. */
@@ -537,35 +536,45 @@
   let model = $state<TaggingModel>();
   let modelInstalled = $state<boolean | null>(null);
   let finding = $state(false);
-  // Offer the model once, the first time a script with text is open.
-  const offerModel = $derived(inDesktopApp && modelInstalled === false && !prefs.modelOffered && !readOnly && scenes.length > 0);
 
-  function closeOffer() {
-    prefs.modelOffered = true;
-    prefs.apply();
-  }
-
-  /** The word list, then the model too when it's installed: one step. */
+  /**
+   * The word list, then the model: one step. In the desktop app the model is
+   * needed (the word list alone guesses too much), so the first time this
+   * offers the download, then carries on.
+   */
   async function findSuggestions() {
+    if (inDesktopApp && !modelInstalled) {
+      model?.openDialog();
+      return;
+    }
     flush();
     finding = true;
+    const key = (t: TagHit) => `${t.from}:${t.to}:${t.category}:${t.name}`;
+    const before = new Set(view ? tagsIn(view.state.doc).map(key) : []);
     try {
       const r = await api.suggestTags(meta.id);
       Y.applyUpdate(ydoc, fromBase64(r.update), "core");
       let count = r.count;
-      let setAside = 0;
-      if (modelInstalled && model) {
+      if (inDesktopApp && model) {
         flush();
         const m = await model.run();
         if (m) {
           Y.applyUpdate(ydoc, fromBase64(m.update), "core");
           count += m.count;
-          setAside = m.dropped;
           count -= m.dropped;
+        } else if (view) {
+          // Stopped or failed: take back the word list's unchecked guesses
+          // from this run, so only checked suggestions ever show.
+          const tr = view.state.tr;
+          for (const t of tagsIn(view.state.doc)) {
+            if (t.status === "suggested" && !t.check && !before.has(key(t))) tr.removeMark(t.from, t.to, schema.marks.tag);
+          }
+          view.dispatch(tr);
+          notice = "Stopped. Nothing new was added.";
+          return;
         }
       }
       notice = count > 0 ? `Found ${count} new suggestion${count === 1 ? "" : "s"}` : "No new suggestions";
-      if (setAside) notice += `. The model set aside ${setAside} that don't fit their scene.`;
       await refreshScenes();
     } catch (e) {
       error = errorText(e);
@@ -646,8 +655,15 @@
     <span class="muted small status">{saving ? "Saving…" : savedFdx || "Saved"}</span>
     <ScriptPrint scriptId={meta.id} title={meta.title}
       more={inDesktopApp ? [{ label: "Final Draft file", icon: FileDown, title: "Accepted tags carry over", run: saveFdx }] : []} />
-    {#if inDesktopApp && !readOnly}<TaggingModel bind:this={model} bind:installed={modelInstalled} scriptId={meta.id} />{/if}
-    <button class="btn" onclick={findSuggestions} disabled={finding}>{finding ? "Finding…" : "Find suggestions"}</button>
+    {#if inDesktopApp && !readOnly}<TaggingModel bind:this={model} bind:installed={modelInstalled} scriptId={meta.id} ondownloaded={findSuggestions} />{/if}
+    {#if !readOnly}
+      <span class="find">
+        <button class="btn" class:has-menu={inDesktopApp} onclick={findSuggestions} disabled={finding} title="Read the script and mark what each scene needs, for you to review">
+          <Sparkles size={15} aria-hidden="true" /> {finding ? "Finding…" : "Find suggestions"}
+        </button>
+        {#if inDesktopApp}<SplitMenu label="Suggestions model" items={[{ label: "Suggestions model…", icon: Sparkles, title: "Download or delete the model that reads the script", run: () => model?.openDialog() }]} />{/if}
+      </span>
+    {/if}
     <button class="btn primary" onclick={startReview} disabled={!suggestions.length}>Review {suggestions.length}</button>
   </header>
 
@@ -761,7 +777,7 @@
           {/each}
         </div>
       {/if}
-      <div bind:this={host} class="editor-host" class:show-dropped={showDropped}></div>
+      <div bind:this={host} class="editor-host"></div>
     </main>
 
     <aside class="side" class:wide={!!split}>
@@ -773,16 +789,6 @@
       </div>
       {#if split}
         <ScenePane sid={scene?.sid ?? null} mode={split} onopen={() => scene && (split === "shots" ? onshots : onstoryboards)?.(scene.sid)} />
-      {/if}
-      {#if offerModel}
-        <section class="card offer" aria-label="Smarter suggestions">
-          <h3><Sparkles size={16} aria-hidden="true" /> Smarter Suggestions</h3>
-          <p class="small muted">An optional model finds things the word list misses, like “the glock” → Props. One 2.1 GB download, then it works offline as part of “Find suggestions”.</p>
-          <div class="actions">
-            <button class="btn primary" onclick={() => { closeOffer(); model?.openDialog(); }}>Get it</button>
-            <button class="btn ghost" onclick={closeOffer}>Not now</button>
-          </div>
-        </section>
       {/if}
       <!-- The panel takes keys while it has focus; buttons inside do the same by mouse. -->
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -800,11 +806,6 @@
           <h3>Suggestions</h3>
           <span class="muted small">{suggestions.length} to review · {accepted} accepted</span>
         </div>
-        {#if dropped}
-          <button class="btn ghost small" onclick={() => { showDropped = !showDropped; reviewIndex = 0; }} title="Word-list suggestions the model thinks don't fit their scene">
-            {showDropped ? "Hide" : "Show"} what the model dropped ({dropped})
-          </button>
-        {/if}
         {#if reviewMode && current}
           {@const cat = catById.get(current.category)}
           <p class="small muted">{reviewIndex + 1} of {suggestions.length}</p>
@@ -812,7 +813,6 @@
             {#if cat}<Mark category={cat.c} position={cat.i} text={tidyName(current.category, current.name || current.text)} />{:else}{tidyName(current.category, current.name || current.text)}{/if}
           </p>
           {#if smart(current)}<p class="small smart-note"><Sparkles size={13} aria-hidden="true" /> Smarter suggestion: the model {current.check === "moved" ? "moved it to this category" : "read the scene and picked it"}.</p>{/if}
-          {#if current.check === "dropped"}<p class="small muted">The model thinks this isn't something to supply in this scene.</p>{/if}
           <div class="as">
             <span class="muted small">as</span>
             <Select
@@ -844,7 +844,8 @@
           <button class="btn" onclick={stopReview}>Back to writing</button>
         {:else}
           <p class="small muted">
-            Dotted words are suggestions. Press Review to go through them, or select any words to tag them yourself.
+            {#if suggestions.length}Dotted words are suggestions. Press Review to go through them, or select any words to tag them yourself.
+            {:else}Press Find suggestions and the app reads the script and marks what each scene needs. Or select any words to tag them yourself.{/if}
           </p>
           {#if notice}<p class="small notice">{notice}</p>{/if}
         {/if}
@@ -926,6 +927,8 @@
   .script-view { height: var(--pane-h, 100vh); display: flex; flex-direction: column;  container-type: inline-size; }
   .script-view > .cols { flex: 1; min-height: 0; }
   :global(.select.type) { padding: 0.35rem 0.5rem; }
+  .find { display: inline-flex; }
+  .find .has-menu { border-top-right-radius: 0; border-bottom-right-radius: 0; }
   .status { min-width: 4.5rem; text-align: right; }
   .error { color: var(--danger); font-weight: 600; padding: 0.4rem 1.2rem; }
   .cols { display: grid; grid-template-columns: 15rem 1fr auto; min-height: 0; }
@@ -967,8 +970,6 @@
     border: 1.5px solid var(--c); color: var(--ink); background: color-mix(in srgb, var(--c) 16%, transparent);
     border-radius: 999px; font-size: 0.75rem; font-weight: 650; padding: 0.1rem 0.55rem; cursor: var(--cur-pointer, pointer);
   }
-  .offer { padding: 1rem; display: grid; gap: 0.5rem; border-color: var(--accent); }
-  .offer h3 { display: flex; align-items: center; gap: 0.4rem; }
   .chip.on { background: var(--c); color: #fff; }
   .as { display: flex; align-items: center; gap: 0.45rem; }
   :global(.select.as-cat) { flex: 1; min-width: 0; }
@@ -1057,7 +1058,6 @@
     text-decoration: underline dotted 2px var(--c); text-underline-offset: 4px;
   }
   .editor-host :global(.tag-dropped) { background: none; text-decoration: none; }
-  .editor-host.show-dropped :global(.tag-dropped) { background: none; text-decoration: line-through 1.5px color-mix(in srgb, var(--c) 60%, transparent); }
   .editor-host :global(.tag-pop) { animation: tag-pop 0.45s ease-out; display: inline-block; }
   @keyframes tag-pop {
     0% { transform: scale(1); }

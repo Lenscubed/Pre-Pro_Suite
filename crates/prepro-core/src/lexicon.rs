@@ -87,6 +87,64 @@ const BREAKS: &[&str] = &[
     "as", "is", "are", "was", "were", "that", "which", "who", "than", "then",
 ];
 
+/// Words that often follow a thing without being part of its name: verbs
+/// in the past tense, helpers, and words like "away" or "steady". Used to
+/// tell "the computer chair" (one thing) from "the gun went off".
+const NOT_COMPOUND: &[&str] = &[
+    // Helpers and common irregular past tenses.
+    "is", "was", "are", "were", "be", "been", "has", "had", "have", "does", "did", "do", "can", "could", "will",
+    "would", "shall", "should", "may", "might", "must", "went", "came", "fell", "sat", "stood", "lay", "ran",
+    "broke", "flew", "hit", "shot", "rang", "sang", "hung", "held", "took", "gave", "got", "made", "left", "felt",
+    "saw", "spun", "slid", "struck", "burst", "blew", "drew", "grew", "threw", "shook", "woke", "rose", "swung",
+    "stuck", "cut", "let", "put", "set", "sank", "drank", "beat", "bit", "lit", "led", "spat", "split", "spread",
+    "sprang", "stung", "swept", "tore", "wore", "won", "wound", "wrote", "dug", "caught", "bought", "brought",
+    "fought", "crept", "kept", "slept", "wept", "leapt", "sent", "spent", "bent", "built", "hid", "fed", "fled",
+    "sped", "bled", "met", "quit", "fit", "sprung", "begun", "began", "done", "gone", "seen", "taken", "fallen",
+    // Words that describe where or how, after the thing.
+    "away", "back", "down", "up", "off", "out", "over", "around", "behind", "ahead", "together", "apart", "inside",
+    "outside", "upstairs", "downstairs", "too", "again", "here", "there", "now", "still", "just", "only", "also",
+    "even", "soon", "alone", "steady", "tight", "high", "low", "close", "open", "shut", "aside", "ready", "loose",
+    "free", "full", "empty", "first", "last", "next", "already", "almost", "nearby", "below", "above", "across",
+    "along", "against", "beside", "between", "toward", "towards", "under", "underneath", "upon", "within",
+    "without", "while", "when", "where", "if", "so", "yet", "not", "no", "very", "right", "left", "forward",
+];
+
+/// Where a noun phrase really ends, when the word right after `end` makes
+/// it a longer name: "computer" in "a computer chair" is part of "computer
+/// chair", not a computer. Returns the byte offset after that word.
+/// A plural ("dogs bark") or a word that reads as a verb, adverb, or
+/// helper ("the gun fires", "the gun went off") ends the phrase where it is.
+pub fn compound_end(text: &str, start: usize, end: usize) -> Option<usize> {
+    let head = text[start..end].rsplit(' ').next().unwrap_or("").to_lowercase();
+    if head.ends_with('s') && !head.ends_with("ss") {
+        return None;
+    }
+    let rest = text[end..].strip_prefix(' ')?;
+    let len = rest
+        .find(|c: char| !(c.is_alphabetic() || c == '-'))
+        .unwrap_or(rest.len());
+    let word = &rest[..len];
+    // "chair." and "chair," end a sentence or a list there; so does "chair"
+    // followed by more text: only the word itself matters.
+    let w = word.to_lowercase();
+    let plain = w.len() >= 3 && w == word && w.chars().all(|c| c.is_ascii_lowercase());
+    if !plain
+        || NOT_COMPOUND.contains(&w.as_str())
+        || BREAKS.contains(&w.as_str())
+        || DETERMINERS.contains(&w.as_str())
+        || adverb(&w)
+        || (w.ends_with('s') && !w.ends_with("ss"))
+        || w.ends_with("ed")
+        || w.ends_with("ing")
+        || ABSTRACT.contains(w.as_str())
+        // An apostrophe right after ("the car's") makes it a possessive, not a name.
+        || rest[len..].starts_with(['\'', '’'])
+    {
+        return None;
+    }
+    Some(end + 1 + len)
+}
+
 /// Most words a modifier may span before the thing itself: "a battered old leather suitcase".
 const MAX_MODIFIERS: usize = 3;
 
@@ -200,9 +258,14 @@ pub fn mentions(text: &str) -> Vec<Mention> {
                 }
             }
         }
-        if let Some((f, l, category)) = found {
+        if let Some((f, mut l, category)) = found {
             let start = ws[f].0;
-            let end = ws[l].0 + ws[l].1.len();
+            let mut end = ws[l].0 + ws[l].1.len();
+            // "the computer chair": the chair, not a computer.
+            if let Some(e) = compound_end(text, start, end) {
+                end = e;
+                l += 1;
+            }
             out.push(Mention {
                 start,
                 len: end - start,
@@ -356,6 +419,17 @@ mod tests {
             found("Mara's battered suitcase."),
             vec![("battered suitcase".to_owned(), "props")]
         );
+    }
+
+    #[test]
+    fn keeps_compound_names_whole() {
+        assert_eq!(
+            found("He spins in the computer chair."),
+            vec![("computer chair".to_owned(), "props")]
+        );
+        assert_eq!(found("The gun fires."), vec![("gun".to_owned(), "props")]);
+        assert_eq!(found("The gun went off."), vec![("gun".to_owned(), "props")]);
+        assert_eq!(found("She holds the gun steady."), vec![("gun".to_owned(), "props")]);
     }
 
     #[test]

@@ -864,9 +864,9 @@ export const mock = {
     const document = mock.add_document({ kind: "script", title });
     const doc = new Y.Doc();
     script.writeScript(doc, source);
-    const suggestions = script.suggest(doc, p.elements);
+    // Like the core: suggestions wait for "Find suggestions".
     p.docs.set(document.id, doc);
-    return { document, scenes: script.scenes(doc).length, suggestions };
+    return { document, scenes: script.scenes(doc).length, suggestions: 0 };
   },
   import_draft({ id, source }: { id: string; source: string }): ImportDraft {
     const p = need();
@@ -875,8 +875,7 @@ export const mock = {
     if (!document) throw new Error(`no document with id ${id}`);
     const rev = p.pro.enabled && p.pro.features.includes("revisions") ? (script.revisions(d).at(-1)?.id ?? null) : null;
     const changes = script.replaceDraft(d, source, rev);
-    const suggestions = script.suggest(d, p.elements);
-    return { document, scenes: script.scenes(d).length, suggestions, changes };
+    return { document, scenes: script.scenes(d).length, suggestions: 0, changes };
   },
   import_draft_file(): ImportDraft {
     throw new Error("reading PDF and Word files needs the desktop app");

@@ -294,8 +294,9 @@ impl Workspace {
     }
 
     /// Imports a screenplay (Fountain or Final Draft .fdx, detected from the
-    /// text) as a new script document and suggests breakdown tags for it. The
-    /// writer's text is stored exactly as parsed.
+    /// text) as a new script document. The writer's text is stored exactly as
+    /// parsed. Breakdown suggestions wait for "Find suggestions" (the word
+    /// list and the model together), so nothing half-checked shows first.
     pub fn import_script(&mut self, source: &str, fallback_title: &str) -> Result<ImportResult> {
         self.require(DocumentKind::Script)?;
         let parsed = if fdx::looks_like_fdx(source) {
@@ -330,7 +331,8 @@ impl Workspace {
 
     /// Imports a new draft of an existing script from a file of any kind we
     /// read. Unchanged paragraphs keep their tags, matching scenes keep their
-    /// place in schedules and shot lists, and the new text gets suggestions.
+    /// place in schedules and shot lists. New text gets suggestions with the
+    /// next "Find suggestions".
     pub fn import_draft_file(&mut self, id: Uuid, bytes: &[u8]) -> Result<ImportDraft> {
         self.require(DocumentKind::Script)?;
         let parsed = if pdf::looks_like_pdf(bytes) {
@@ -371,7 +373,7 @@ impl Workspace {
             None
         };
         let changes = script::replace_draft(doc, &parsed, rev.as_deref());
-        let suggestions = self.suggest_in(id)?;
+        let suggestions = 0;
         self.save_script(id)?;
         let document = self
             .project
@@ -464,7 +466,8 @@ impl Workspace {
         self.outbox.watch(meta.id, &doc);
         self.outbox.announce(meta.id, &doc);
         self.scripts.insert(meta.id, doc);
-        let suggestions = self.suggest_in(meta.id)? + imported;
+        // Only tags the file itself carried (Final Draft's tagger).
+        let suggestions = imported;
         self.save_script(meta.id)?;
         let scenes = script::scenes(&self.scripts[&meta.id]).len();
         Ok(ImportResult {
@@ -640,6 +643,7 @@ mod tests {
         let mut ws = Workspace::create(dir.path().join("D"), "D").unwrap();
         let first = "INT. KITCHEN - NIGHT\n\nMara holds a REVOLVER.\n\nEXT. ROAD - DAY\n\nDust.\n\nINT. BARN - DAY\n\nHay.\n";
         let id = ws.import_script(first, "s").unwrap().document.id;
+        ws.suggest_tags(id).unwrap();
         let before = ws.scenes(id).unwrap();
         let tagged_before = before[0].tags.len();
         assert!(tagged_before > 0, "the word list tags the revolver");
@@ -733,8 +737,11 @@ mod tests {
         let r = ws.import_script(SCRIPT, "fallback").unwrap();
         assert_eq!(r.document.title, "Short");
         assert_eq!(r.scenes, 2);
-        assert!(r.suggestions >= 4, "got {}", r.suggestions);
+        // Importing suggests nothing; "Find suggestions" does.
+        assert_eq!(r.suggestions, 0);
         let id = r.document.id;
+        let (_, n) = ws.suggest_tags(id).unwrap();
+        assert!(n >= 4, "got {n}");
 
         // Suggestions aren't in department lists until accepted.
         let gun = ws.resolve_element("props", "revolver").unwrap();
@@ -828,6 +835,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut ws = Workspace::create(dir.path().join("S"), "S").unwrap();
         let r = ws.import_script(SCRIPT, "x").unwrap();
+        let (_, n) = ws.suggest_tags(r.document.id).unwrap();
+        assert!(n > 0);
         let (_, n) = ws.suggest_tags(r.document.id).unwrap();
         assert_eq!(n, 0);
         assert!(ws.import_script("   \n\n", "x").is_err());
