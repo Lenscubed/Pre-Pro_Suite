@@ -22,8 +22,7 @@
   import { proState } from "$lib/proState.svelte";
   import { isEditing, listenForRemoteChanges, remote } from "$lib/remote.svelte";
   import { onMount, tick, untrack } from "svelte";
-  import Comments from "$lib/components/Comments.svelte";
-  import AllComments from "$lib/components/AllComments.svelte";
+  import ChatPanel from "$lib/components/ChatPanel.svelte";
   import PinLayer from "$lib/components/PinLayer.svelte";
   import CommentDock from "$lib/components/CommentDock.svelte";
   import Pane from "$lib/components/Pane.svelte";
@@ -32,7 +31,8 @@
   import LinkedPanel from "$lib/components/LinkedPanel.svelte";
   import KnockBar from "$lib/components/KnockBar.svelte";
   import { focusScene, linked } from "$lib/linked.svelte";
-  import { openThread, refreshCounts, thread, refreshShared } from "$lib/comments.svelte";
+  import { refreshCounts, thread, refreshShared } from "$lib/comments.svelte";
+  import { pageSurface } from "$lib/pins";
   import { pictures, refreshPictureCounts } from "$lib/pictures.svelte";
   import Pictures from "$lib/components/Pictures.svelte";
   import { prefs } from "$lib/prefs.svelte";
@@ -209,36 +209,37 @@
     proState.pro = summary?.pro ?? null;
   });
 
-  // New comments remember the page they were left on, for the all-comments view.
+  // New comments remember the page they were left on; "This page" in the
+  // chat covers every page on screen (both sides of the split view).
   $effect(() => {
     thread.link = nav ? JSON.stringify(nav) : "";
+    thread.here = panes.map((p) => (p.nav ? JSON.stringify(p.nav) : ""));
   });
 
-  /** Goes to where a thread was left, then opens it there. */
-  /** From All Comments: just the page it was left on; pins show there. */
-  function goToComment(c: Comment) {
+  /** From the chat: goes to the page a thread was left on; its pin shows there. */
+  async function goToComment(c: Comment) {
     const to = c.link ? (JSON.parse(c.link) as Nav | null) : null;
-    thread.all = false;
-    if (c.link && JSON.stringify(nav) !== c.link) panes[active] = { nav: to, trail: [] };
-  }
-
-  async function openFromAll(c: Comment) {
-    const back = c.link ? (JSON.parse(c.link) as Nav | null) : null;
     if (c.link && JSON.stringify(nav) !== c.link) {
-      panes[active] = { nav: back, trail: [] };
+      panes[active] = { nav: to, trail: [] };
       await tick();
     }
-    thread.all = false;
-    openThread(c.target, c.place || "Comments");
+    thread.view = "here";
+    thread.selected = c.id;
   }
 
-  // A comment thread belongs to the screen it was opened on.
+  // One thing's comments belong to the screen they were opened on.
   $effect(() => {
     void nav;
     untrack(() => {
       thread.open = null;
+      thread.draft = null;
       pictures.open = null;
     });
+  });
+
+  // On wide windows the page makes room for the chat panel.
+  $effect(() => {
+    document.documentElement.classList.toggle("chat-open", !!summary && thread.panel);
   });
 
   // Comments show once the production is shared.
@@ -295,7 +296,7 @@
   {/key}
 {/if}
 
-{#if summary && nav}
+{#if summary}
   <PinLayer />
 {/if}
 {#if summary && thread.shared}
@@ -306,18 +307,12 @@
   <KnockBar />
 {/if}
 
-{#if summary && linked.sid && !thread.open && !thread.all}
+{#if summary && linked.sid && !thread.panel}
   <LinkedPanel sid={linked.sid} {palette} documents={summary.documents} onnav={fromLinked} onclose={() => (linked.sid = null)} />
 {/if}
 
-{#if summary && thread.all && !thread.open}
-  <AllComments onclose={() => (thread.all = false)} ongo={goToComment} onchange={refreshCounts} />
-{/if}
-
-{#if summary && thread.open}
-  {#key thread.open.target}
-    <Comments target={thread.open.target} title={thread.open.title} onclose={() => (thread.open = null)} onchange={refreshCounts} />
-  {/key}
+{#if summary && thread.panel}
+  <ChatPanel ongo={goToComment} />
 {/if}
 
 {#snippet page(i: number)}
@@ -362,7 +357,7 @@
     <DepartmentList {palette} category={nav.category} onback={() => goBack(i)} />
   {:else}
     <Home {summary} askDetails={justCreated && i === 0} onsummary={(s) => (summary = s)}
-      onclose={() => { summary = null; panes = [{ nav: null, trail: [] }]; active = 0; thread.open = null; pictures.open = null; linked.sid = null; }}
+      onclose={() => { summary = null; panes = [{ nav: null, trail: [] }]; active = 0; thread.open = null; thread.panel = false; thread.draft = null; pictures.open = null; linked.sid = null; }}
       onnav={(n) => { go(n, i); justCreated = false; }} onbeside={split ? undefined : () => openBeside(null)} />
   {/if}
 {/snippet}
@@ -384,7 +379,9 @@
           </div>
         {/if}
         <Pane backLabel={backLabel(i)} active={i === active} {split} style={split ? sectionStyle(kind, prefs.theme) : ""} onactivate={() => (active = i)} onhome={() => (panes[i] = { nav: null, trail: [], ahead: p.nav ? [p.nav] : [] })}>
-          {@render page(i)}
+          <div class="pin-surface" data-pin-surface={pageSurface(p.nav)} data-pin-label={tabTitle(p.nav)} data-pin-link={p.nav ? JSON.stringify(p.nav) : ""}>
+            {@render page(i)}
+          </div>
         </Pane>
       </div>
     {/each}
@@ -405,6 +402,7 @@
   .wallpaper::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 74%, transparent); }
   .panes.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; padding: 0.5rem; height: 100vh; box-sizing: border-box; }
   .col { min-width: 0; }
+  .pin-surface { position: relative; }
   .panes.split .col {
     position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 0; border-radius: 14px; overflow: hidden;
     background: color-mix(in srgb, var(--bg) 60%, transparent); border: 1px solid var(--border);

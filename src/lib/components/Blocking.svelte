@@ -16,8 +16,10 @@
   import { fullSize } from "$lib/shotSizes";
   import type { StageView } from "$lib/stage3d";
 
-  let { title, shotNumber, start = "", cast = [], time = null, weather, onsave, onclose }: {
+  let { title, shotNumber, start = "", cast = [], time = null, weather, pin = null, onsave, onclose }: {
     title: string;
+    /** Lets chat pins sit on the picture: the pin surface's key and name. */
+    pin?: { key: string; label: string } | null;
     shotNumber: string;
     /** The scene heading's time of day, such as "NIGHT", for the first sky. */
     time?: string | null;
@@ -403,7 +405,7 @@
         {#if glError}
           <p class="muted gl">{glError}</p>
         {:else}
-          <div class="frame" style:width="{size.w}px" style:height="{size.h}px">
+          <div class="frame" data-pin-surface={pin?.key} data-pin-label={pin?.label} style:width="{size.w}px" style:height="{size.h}px">
             <canvas bind:this={canvas} style:width="{size.w}px" style:height="{size.h}px" aria-label="What the camera sees. Drag to orbit, Shift+drag to pan, scroll to move in."
               class:moving onpointerdown={navDown} onpointermove={navMove} onpointerup={navUp} onpointercancel={navUp} onwheel={onwheel}
               onauxclick={(e) => e.preventDefault()}></canvas>

@@ -1,5 +1,7 @@
 - A new look, "Fog": light cool greys, the Manrope font, softly rounded buttons, and a calm grey for the app's own color, so it never gets mixed up with a paperwork color. Each page still has its own color.
 - New pointers, drawn cleanly on every system. The pointer choices are gone from Settings.
+- Chat is one panel: the round button opens it on any page. "This page" shows the conversations here, "Everything" shows them all with filters, and the small Comment buttons on scenes and shots open the same panel. Replies, Resolve, @mentions, pictures, and Go there all live in it.
+- Pins go anywhere: click the pin in the message box, then click any spot on a page or inside a pop-up (a storyboard drawing, 3D blocking, or an overhead). Pins stay on their spot and carry the same number as their message.
 - Settings: clicking another row opens it straight away, instead of only closing the one that was open.
 - A fourth production type, Custom: tick the paperwork and advanced tools yourself.
 - Script import uses your computer's own file picker, so PDF and Word scripts show up.

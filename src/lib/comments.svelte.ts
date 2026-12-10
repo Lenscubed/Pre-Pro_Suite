@@ -1,21 +1,37 @@
-// Open-comment counts for the little badges, which thread is open, the
-// all-comments panel, and profile pictures.
+// The chat panel's shared state: every comment, open counts for the badges,
+// what the panel shows, the pins on screen, and profile pictures.
 
 import { api } from "./api";
+import type { Comment } from "./types";
 
 export const thread = $state({
   counts: {} as Record<string, number>,
+  /** Every comment in the production, oldest first, for the chat panel and the pins. */
+  list: [] as Comment[],
+  /** The chat panel is open. */
+  panel: false,
+  /** "here": this page (and any pop-up on it); "all": everything. */
+  view: "here" as "here" | "all",
+  /** One thing's comments (a scene, a shot), from its Comment button. */
   open: null as { target: string; title: string } | null,
-  /** The all-comments panel. */
-  all: false,
+  /** The thread picked in the panel or on a pin (its first comment's id). */
+  selected: null as string | null,
   /** A link back to the page on screen (a Nav as JSON), saved with new comments. */
   link: "",
+  /** The links of every page on screen (both sides of the split view). */
+  here: [] as string[],
+  /** Surfaces on screen that can take a pin (pages and open pop-ups). */
+  surfaces: [] as string[],
+  /** Numbers of the open pins on screen, by target. */
+  numbers: {} as Record<string, number>,
   /** Profile pictures: lowercased name → picture blob. */
   avatars: {} as Record<string, string>,
   /** Shared with a crew (server or shared folder): only then do comments show. */
   shared: false,
-  /** Picking a spot on the page to pin a comment to. */
+  /** Picking a spot to pin a message to. */
   pinning: false,
+  /** The spot picked for the next message. */
+  draft: null as { target: string; label: string; link: string } | null,
 });
 
 /** A comment about the whole production, not tied to a page. */
@@ -38,9 +54,10 @@ export function openTotal(): number {
 
 export async function refreshCounts() {
   try {
-    thread.counts = await api.commentCounts();
+    [thread.counts, thread.list] = await Promise.all([api.commentCounts(), api.comments()]);
   } catch {
     thread.counts = {};
+    thread.list = [];
   }
 }
 
@@ -52,9 +69,19 @@ export async function refreshAvatars() {
   }
 }
 
+/** Opens the chat panel on one thing's comments (a scene, a shot). */
 export function openThread(target: string, title: string) {
-  thread.all = false;
   thread.open = { target, title };
+  thread.selected = null;
+  thread.panel = true;
+}
+
+/** Opens the chat panel on this page, with one thread picked. */
+export function showThread(id: string | null) {
+  thread.open = null;
+  thread.view = "here";
+  thread.selected = id;
+  thread.panel = true;
 }
 
 /** A square, small JPEG of a photo for a profile picture, as base64. */

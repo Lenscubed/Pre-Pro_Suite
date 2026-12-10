@@ -213,12 +213,13 @@
 </div>
 
 {#if drawing}
-  <SketchPad title="Shot {drawing.shot.number}" start={drawing.start ?? null} onsave={saveDrawing} onclose={() => (drawing = null)} />
+  <SketchPad title="Shot {drawing.shot.number}" start={drawing.start ?? null} pin={drawing.frame ? { key: `frame:${drawing.frame.id}`, label: `Shot ${drawing.shot.number} frame` } : null} onsave={saveDrawing} onclose={() => (drawing = null)} />
 {/if}
 
 {#if blocking && Blocking}
   {#await Blocking then B}
     <B title="Shot {blocking.shot.number}: 3D Blocking" shotNumber={blocking.shot.number} start={blocking.frame?.stage ?? ""} cast={blocking.cast}
+      pin={blocking.frame ? { key: `frame:${blocking.frame.id}:3d`, label: `Shot ${blocking.shot.number} 3D blocking` } : null}
       time={blocking.time} weather={() => weatherFor(blocking!.sid)}
       onsave={saveBlocking} onclose={() => (blocking = null)} />
   {/await}
