@@ -173,7 +173,15 @@
   /** Gives the same person another job: a second crew line with their contact details. */
   const addJob = (p: Person, role: string) => {
     const from = p.jobs.find((j) => j.crew)?.crew;
-    return run(() => api.addCrew({ name: p.name, role, department: findRole(role)?.department ?? "Other", phone: from?.phone ?? "", email: from?.email ?? "" }));
+    return run(async () => {
+      // Someone invited who isn't on the crew list yet: their first job goes
+      // on the list too, or the new line would take its place on the chart.
+      if (!from && p.member?.role.trim()) {
+        const r = p.member.role;
+        await api.addCrew({ name: p.name, role: r, department: findRole(r)?.department ?? "Other", phone: "", email: p.member.email ?? "" });
+      }
+      await api.addCrew({ name: p.name, role, department: findRole(role)?.department ?? "Other", phone: from?.phone ?? "", email: from?.email ?? p.member?.email ?? "" });
+    });
   };
   const removeJob = (c: Card) =>
     run(async () => {
@@ -289,7 +297,7 @@
           </li>
         {/each}
       </ul>
-      {#if p.jobs.some((j) => j.crew)}
+      {#if p.jobs.length}
         <Select label="Add another job" value="" placeholder="+ Add another job"
           options={roleOptions.filter((o) => !p.jobs.some((x) => same(x.role, o.value)))} onchange={(v) => addJob(p, v)} />
       {/if}

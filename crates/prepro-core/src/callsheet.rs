@@ -386,8 +386,7 @@ impl Workspace {
         }
         cast.sort_by_key(|c| (c.number.unwrap_or(u32::MAX), c.character.clone()));
 
-        let crew = self
-            .crew()
+        let crew = crate::people::one_per_person(self.crew())
             .into_iter()
             .map(|member| CrewCall {
                 call: f(&format!("crew:{}", member.id)),

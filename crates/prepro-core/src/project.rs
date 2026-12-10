@@ -75,6 +75,11 @@ pub struct Manifest {
     /// 1 = Visual effects (0.4).
     #[serde(default)]
     pub palette_level: u32,
+    /// Documents deleted on purpose (a script someone removed). Merges keep
+    /// every computer's list, so a sync never brings one back. The file
+    /// itself stays in `docs/`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub removed: Vec<Uuid>,
 }
 
 /// The latest `palette_level`.
@@ -209,6 +214,7 @@ impl Project {
                 updated_at: None,
                 pro: ProTools::default(),
                 palette_level: PALETTE_LEVEL,
+                removed: Vec::new(),
             },
             root,
         };
@@ -346,6 +352,28 @@ impl Project {
         Ok(meta)
     }
 
+    /// Takes a document out of the project for good (on every computer it
+    /// syncs with). The catalog can't go.
+    pub fn remove_document(&mut self, id: Uuid) -> Result<DocumentMeta> {
+        let at = self
+            .manifest
+            .documents
+            .iter()
+            .position(|d| d.id == id)
+            .ok_or_else(|| Error::Invalid("that document is already gone".into()))?;
+        if self.manifest.documents[at].kind == DocumentKind::Catalog {
+            return Err(Error::Invalid(
+                "the breakdown lists can't be deleted".into(),
+            ));
+        }
+        let meta = self.manifest.documents.remove(at);
+        if !self.manifest.removed.contains(&id) {
+            self.manifest.removed.push(id);
+        }
+        self.write_manifest()?;
+        Ok(meta)
+    }
+
     /// Replaces the palette after checking it.
     pub fn set_palette(&mut self, palette: Vec<CategoryStyle>) -> Result<()> {
         validate_palette(&palette).map_err(Error::Invalid)?;
@@ -405,8 +433,21 @@ impl Project {
         }
         let mut changed = false;
         let mut added = Vec::new();
+        for id in &other.removed {
+            if !self.manifest.removed.contains(id) {
+                self.manifest.removed.push(*id);
+                changed = true;
+            }
+        }
+        let removed = self.manifest.removed.clone();
+        let before = self.manifest.documents.len();
+        self.manifest
+            .documents
+            .retain(|d| d.kind == DocumentKind::Catalog || !removed.contains(&d.id));
+        changed |= self.manifest.documents.len() != before;
         for d in &other.documents {
             if d.kind == DocumentKind::Catalog
+                || removed.contains(&d.id)
                 || self.manifest.documents.iter().any(|m| m.id == d.id)
             {
                 continue;

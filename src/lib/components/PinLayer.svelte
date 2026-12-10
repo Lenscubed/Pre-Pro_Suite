@@ -175,7 +175,7 @@
   .pin.draft { background: var(--accent); color: var(--accent-ink); pointer-events: none; animation: drop 0.2s ease-out; }
   @keyframes drop { from { translate: 0 -8px; opacity: 0; } }
   .dock {
-    position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 0.6rem;
+    position: fixed; left: 0; right: 0; margin-inline: auto; width: fit-content; bottom: 1.2rem; z-index: 90; display: flex; align-items: center; gap: 0.6rem;
     padding: 0.4rem 0.4rem 0.4rem 0.9rem; border-radius: 999px; background: var(--accent); color: var(--accent-ink); box-shadow: var(--shadow-lift);
   }
   .hint { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; font-size: 0.9rem; white-space: nowrap; }

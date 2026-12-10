@@ -291,7 +291,15 @@ impl Workspace {
         let before_title = self.project.manifest().title.clone();
         let before_palette = self.project.manifest().palette.clone();
         let before_pro = self.project.manifest().pro.clone();
+        let removed_before = self.project.manifest().removed.len();
         let added = self.project.merge_manifest(other)?;
+        // Scripts someone else deleted leave this computer too.
+        let gone = self.project.manifest().removed.len() != removed_before;
+        if gone {
+            let keep = self.script_ids();
+            self.scripts.retain(|id, _| keep.contains(id));
+            self.reindex_pub()?;
+        }
         for meta in &added {
             match meta.kind {
                 DocumentKind::Script => {
@@ -305,6 +313,7 @@ impl Workspace {
             }
         }
         let changed = !added.is_empty()
+            || gone
             || before_title != self.project.manifest().title
             || before_palette != self.project.manifest().palette
             || before_pro != self.project.manifest().pro;
@@ -419,6 +428,32 @@ mod tests {
             .unwrap();
         let out = from.take_outgoing();
         to.apply_remote(&out).unwrap()
+    }
+
+    #[test]
+    fn a_deleted_script_stays_deleted_everywhere() {
+        let (_d, mut a, mut b) = pair();
+        let made = a
+            .import_script("INT. KITCHEN - NIGHT\n\nMara waits.\n", "Night")
+            .unwrap();
+        let id = made.document.id;
+        exchange(&mut a, &mut b);
+        assert!(b.script_ids().contains(&id));
+        // B still has the old manifest that lists the script.
+        let old = b.project().manifest().clone();
+        a.remove_script(id).unwrap();
+        assert!(!a.script_ids().contains(&id));
+        assert!(a.summary().is_ok());
+        let _ = a.board();
+        a.merge_manifest(&old).unwrap();
+        assert!(
+            !a.script_ids().contains(&id),
+            "an older manifest doesn't bring it back"
+        );
+        assert!(b.merge_manifest(&a.project().manifest().clone()).unwrap());
+        assert!(!b.script_ids().contains(&id));
+        assert!(b.scenes(id).is_err());
+        assert!(a.remove_script(id).is_err());
     }
 
     #[test]

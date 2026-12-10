@@ -31,3 +31,15 @@ describe("geo", () => {
     expect(sunTimes("2027-01-04", "", [loc], "07:00", "")!.sunrise).toMatch(/^07:5\d$/);
   });
 });
+
+describe("time zone choices", () => {
+  it("lists zones by region with their offset", async () => {
+    const { timeZoneOptions, offsetLabel } = await import("./geo");
+    const winter = new Date("2026-01-15T12:00:00Z");
+    expect(offsetLabel("America/Los_Angeles", winter)).toBe("UTC−8");
+    expect(offsetLabel("Asia/Kolkata", winter)).toBe("UTC+5:30");
+    expect(offsetLabel("UTC", winter)).toBe("UTC");
+    const la = timeZoneOptions(winter).find((o) => o.value === "America/Los_Angeles");
+    expect(la).toEqual({ value: "America/Los_Angeles", label: "Los Angeles (UTC−8)", group: "America" });
+  });
+});

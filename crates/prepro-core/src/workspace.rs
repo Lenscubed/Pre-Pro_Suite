@@ -276,6 +276,26 @@ impl Workspace {
         Ok(meta)
     }
 
+    /// Deletes a script, on every computer the production syncs with. Its
+    /// scenes leave the schedule and the scene counts; things in the
+    /// breakdown lists stay, since they may be used elsewhere.
+    pub fn remove_script(&mut self, id: Uuid) -> Result<()> {
+        self.require(DocumentKind::Script)?;
+        let kind = self
+            .project
+            .manifest()
+            .documents
+            .iter()
+            .find(|d| d.id == id)
+            .map(|d| d.kind);
+        if kind != Some(DocumentKind::Script) {
+            return Err(Error::Invalid("that script is already gone".into()));
+        }
+        self.project.remove_document(id)?;
+        self.scripts.remove(&id);
+        self.reindex()
+    }
+
     /// Turns pro tools on or off for the whole production. Producer only
     /// when shared, like the palette.
     pub fn set_pro(&mut self, pro: crate::project::ProTools) -> Result<()> {

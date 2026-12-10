@@ -429,6 +429,6 @@
   /* On wide windows the page makes room; on narrow ones the panel slides over it. */
   @media (min-width: 1200px) {
     :global(html.chat-open body) { padding-right: 24rem; }
-    :global(html.chat-open .modal:not(.beside)) { left: calc((100vw - 24rem) / 2) !important; max-width: calc(100vw - 26rem); }
+    :global(html.chat-open .modal:not(.beside)) { right: 24rem; max-width: calc(100vw - 26rem); }
   }
 </style>

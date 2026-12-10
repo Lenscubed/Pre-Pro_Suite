@@ -316,6 +316,44 @@ pub struct CrewMember {
     pub email: String,
 }
 
+/// One entry per person, for lists people read (call sheets, the contact
+/// sheet). Someone with several jobs, like a producer who also directs, has
+/// a crew line per job; here they appear once, in their first line's place,
+/// with every job ("Producer, Director") and the first phone and email given.
+/// The entry keeps the first line's id, so a call time set for them sticks.
+pub fn one_per_person(crew: Vec<CrewMember>) -> Vec<CrewMember> {
+    let mut out: Vec<CrewMember> = Vec::new();
+    for c in crew {
+        let key = c.name.trim().to_lowercase();
+        match out
+            .iter_mut()
+            .find(|o| !key.is_empty() && o.name.trim().to_lowercase() == key)
+        {
+            Some(o) => {
+                let role = c.role.trim();
+                if !role.is_empty() && !o.role.split(", ").any(|r| r.eq_ignore_ascii_case(role)) {
+                    o.role = if o.role.trim().is_empty() {
+                        role.to_owned()
+                    } else {
+                        format!("{}, {role}", o.role)
+                    };
+                }
+                for (mine, theirs) in [
+                    (&mut o.phone, &c.phone),
+                    (&mut o.email, &c.email),
+                    (&mut o.department, &c.department),
+                ] {
+                    if mine.trim().is_empty() {
+                        *mine = theirs.clone();
+                    }
+                }
+            }
+            None => out.push(c),
+        }
+    }
+    out
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct CrewPatch {
     pub name: Option<String>,
@@ -728,5 +766,30 @@ mod tests {
         assert!(remove_crew(&doc, id));
         assert!(crew(&doc).is_empty());
         assert!(update_crew(&doc, id, &CrewPatch::default()).is_err());
+    }
+
+    #[test]
+    fn one_line_per_person_with_every_job() {
+        let line = |name: &str, role: &str, phone: &str| CrewMember {
+            id: Uuid::new_v4(),
+            name: name.into(),
+            role: role.into(),
+            department: String::new(),
+            phone: phone.into(),
+            email: String::new(),
+        };
+        let first = line("Jo Park", "Producer", "");
+        let id = first.id;
+        let out = one_per_person(vec![
+            first,
+            line("Ana", "Gaffer", "555-0101"),
+            line("jo park ", "Director", "555-0199"),
+            line("Jo Park", "Director", ""),
+        ]);
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].id, id);
+        assert_eq!(out[0].role, "Producer, Director");
+        assert_eq!(out[0].phone, "555-0199");
+        assert_eq!(out[1].name, "Ana");
     }
 }

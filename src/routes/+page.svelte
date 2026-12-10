@@ -23,6 +23,7 @@
   import { isEditing, listenForRemoteChanges, remote } from "$lib/remote.svelte";
   import { onMount, tick, untrack } from "svelte";
   import ChatPanel from "$lib/components/ChatPanel.svelte";
+  import ContextMenu from "$lib/components/ContextMenu.svelte";
   import PinLayer from "$lib/components/PinLayer.svelte";
   import CommentDock from "$lib/components/CommentDock.svelte";
   import Pane from "$lib/components/Pane.svelte";
@@ -285,6 +286,7 @@
 
 <svelte:window onkeydown={onkey} onresize={onResize} onmouseup={onMouseNav} onauxclick={(e) => (e.button === 3 || e.button === 4) && e.preventDefault()} onpointerdowncapture={noteModifier} onkeydowncapture={noteModifier} />
 <FieldHelp />
+<ContextMenu />
 
 {#if summary && jump.open}
   <QuickJump {summary} onjump={jumpTo} onclose={() => (jump.open = false)} />

@@ -7,6 +7,8 @@
   import type { KeyContact, ProductionInfo } from "$lib/types";
   import { contactWarning } from "$lib/contactCheck";
   import Modal from "./Modal.svelte";
+  import Select from "./Select.svelte";
+  import { deviceTimeZone, timeZoneOptions } from "$lib/geo";
   import { onMount } from "svelte";
 
   let { iconOnly = false, first = false, bare = false, ondone }: {
@@ -74,8 +76,15 @@
     { key: "address", label: "Office address", placeholder: "Where paperwork and questions go" },
     { key: "phone", label: "Office phone", placeholder: "Phone" },
     { key: "email", label: "Office email", placeholder: "Email" },
-    { key: "time_zone", label: "Time zone", placeholder: "e.g. America/Los_Angeles (for sunrise and sunset)" },
   ];
+  /** Every zone, with this computer's on top as a quick pick. */
+  const zones = $derived.by(() => {
+    const all = timeZoneOptions();
+    const mine = deviceTimeZone();
+    const here = all.find((z) => z.value === mine);
+    const kept = info.time_zone && !all.some((z) => z.value === info.time_zone) ? [{ value: info.time_zone, label: info.time_zone.replace(/_/g, " "), group: "Other" }] : [];
+    return [...(here ? [{ ...here, label: `${here.label}, this computer`, group: "This Computer" }] : []), ...kept, ...all];
+  });
 </script>
 
 {#if bare}<!-- opened from Settings -->
@@ -106,6 +115,11 @@
           {/if}
         </label>
       {/each}
+      <div class="tz">
+        <span>Time zone</span>
+        <Select label="Time zone" value={info.time_zone} options={zones} placeholder="Pick where you're shooting…" onchange={(v) => save("time_zone", v)} />
+        <span class="small muted">For sunrise and sunset on call sheets. Type a city to jump to it.</span>
+      </div>
     </div>
     {#if error}<p class="small error" role="alert">{error}</p>{/if}
     <h3>Key contacts</h3>
@@ -125,7 +139,8 @@
   .warn { color: var(--warn, #b56f00); }
   .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
   .form { display: grid; gap: 0.6rem; margin: 0.75rem 0; }
-  label { display: grid; gap: 0.2rem; font-size: 0.85rem; font-weight: 600; }
+  label, .tz { display: grid; gap: 0.2rem; font-size: 0.85rem; font-weight: 600; }
+  .tz .muted { font-weight: 400; }
   h3 { font-size: 0.9rem; margin: 1rem 0 0.4rem; }
   .keys { list-style: none; padding: 0; margin: 0 0 0.4rem; display: grid; gap: 0.25rem; font-size: 0.9rem; }
   .error { color: var(--danger); }

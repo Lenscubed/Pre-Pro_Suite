@@ -46,7 +46,7 @@
   function placeBeside() {
     if (!partner || !panel) return;
     const gap = 16;
-    partner.style.left = partner.style.transform = "";
+    partner.style.left = partner.style.right = partner.style.margin = "";
     const a = partner.getBoundingClientRect().width;
     const b = panel.getBoundingClientRect().width;
     const fits = a + gap + b <= innerWidth - 32;
@@ -57,7 +57,8 @@
     }
     const x = (innerWidth - (a + gap + b)) / 2;
     partner.style.left = `${x}px`;
-    partner.style.transform = "none";
+    partner.style.right = "auto";
+    partner.style.margin = "0";
     panel.style.left = `${x + a + gap}px`;
   }
 
@@ -77,7 +78,7 @@
     stack = stack.filter((s) => s !== me);
     if (anchor?.id === me) anchor = null;
     if (partner) {
-      partner.style.left = partner.style.transform = "";
+      partner.style.left = partner.style.right = partner.style.margin = "";
       removeEventListener("resize", placeBeside);
     }
   });
@@ -140,10 +141,12 @@
 <style>
   .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.28); }
   .backdrop.clear { background: transparent; }
-  .modal.beside { transform: none; animation: slide-in 0.16s ease-out; }
+  .modal.beside { right: auto; margin: 0; animation: slide-in 0.16s ease-out; }
   @keyframes slide-in { from { opacity: 0; translate: -12px 0; } }
   .modal {
-    position: fixed; top: clamp(1rem, 8vh, 5rem); left: 50%; transform: translateX(-50%);
+    /* Centered with margins, not a half-width shift: a shift by half of an odd
+       width lands between pixels, and some systems then blur the text. */
+    position: fixed; top: clamp(1rem, 8vh, 5rem); left: 0; right: 0; margin-inline: auto;
     /* Sizes follow the window, within limits that keep lines easy to read. */
     width: min(calc(100vw - 2rem), clamp(28rem, 34vw, 34rem)); max-height: calc(100vh - 2 * clamp(1rem, 8vh, 5rem)); overflow: auto;
     padding: 1.1rem 1.25rem 1.25rem; display: grid; gap: 0.9rem;

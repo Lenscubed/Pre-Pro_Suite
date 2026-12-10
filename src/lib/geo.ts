@@ -137,3 +137,38 @@ export function usesMiles(): boolean {
 export function distanceText(km: number): string {
   return usesMiles() ? `${(km / 1.609344).toFixed(1)} mi` : `${km.toFixed(1)} km`;
 }
+
+/** A few common zones, for systems that can't list them all. */
+const COMMON_ZONES = [
+  "America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York", "America/Toronto", "America/Mexico_City",
+  "America/Sao_Paulo", "Europe/London", "Europe/Paris", "Europe/Berlin", "Africa/Lagos", "Africa/Johannesburg",
+  "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney", "Pacific/Auckland", "UTC",
+];
+
+/** "UTC−8" or "UTC+5:30" for a zone now. */
+export function offsetLabel(zone: string, now = new Date()): string {
+  const date = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-${String(now.getUTCDate()).padStart(2, "0")}`;
+  const m = utcOffset(date, zone, { lat: 0, lon: 0 });
+  const sign = m < 0 ? "−" : "+";
+  const a = Math.abs(m);
+  return m === 0 ? "UTC" : `UTC${sign}${Math.floor(a / 60)}${a % 60 ? `:${String(a % 60).padStart(2, "0")}` : ""}`;
+}
+
+/** Every time zone as a choice, grouped by region, cities in plain words:
+ *  "Los Angeles (UTC−8)" under America. */
+export function timeZoneOptions(now = new Date()): Array<{ value: string; label: string; group: string }> {
+  let zones: string[] = [];
+  try {
+    zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+  } catch {
+    zones = [];
+  }
+  if (!zones.length) zones = COMMON_ZONES;
+  return zones
+    .map((z) => {
+      const [region, ...rest] = z.split("/");
+      const place = (rest.length ? rest.join(", ") : region).replace(/_/g, " ");
+      return { value: z, label: `${place} (${offsetLabel(z, now)})`, group: rest.length ? region.replace(/_/g, " ") : "Other" };
+    })
+    .sort((a, b) => a.group.localeCompare(b.group) || a.label.localeCompare(b.label));
+}

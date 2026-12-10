@@ -308,6 +308,12 @@ fn new_script(state: State<AppState>, title: String) -> CmdResult<ImportResult> 
     with_ws(&state, |ws| ws.new_script(&title))
 }
 
+/// Deletes a script on every computer the production syncs with.
+#[tauri::command]
+fn remove_script(state: State<AppState>, id: Uuid) -> CmdResult<()> {
+    with_ws(&state, |ws| ws.remove_script(id))
+}
+
 /// Imports a new draft of a script from text (Fountain or .fdx).
 #[tauri::command]
 fn import_draft(
@@ -1692,6 +1698,7 @@ pub fn run() {
             resolve_element,
             import_script,
             new_script,
+            remove_script,
             doc_state,
             apply_update,
             suggest_tags,

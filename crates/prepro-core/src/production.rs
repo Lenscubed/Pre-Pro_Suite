@@ -305,7 +305,7 @@ impl Workspace {
         Ok(ContactSheet {
             production: self.project().manifest().title.clone(),
             info: self.production_info(),
-            crew: self.crew(),
+            crew: crate::people::one_per_person(self.crew()),
             cast: self.cast_list()?,
         })
     }

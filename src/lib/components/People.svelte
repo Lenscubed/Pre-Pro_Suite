@@ -59,8 +59,28 @@
     cast = moved(cast, a, b);
     void load(api.reorderCast(cast.map((c) => c.element.id)), (x) => (cast = x));
   });
-  const crewDrag = new RowDrag(() => crew.length, (a, b) => {
-    crew = moved(crew, a, b);
+  /** Crew lines with each person's other jobs right under their first one,
+   *  so someone who produces and directs is one name with two jobs. */
+  const crewShown = $derived.by(() => {
+    const out: Array<{ c: CrewMember; more: boolean }> = [];
+    const key = (c: CrewMember) => c.name.trim().toLowerCase();
+    for (const c of crew) {
+      if (out.some((x) => key(x.c) && key(x.c) === key(c))) continue;
+      out.push({ c, more: false });
+      if (key(c)) for (const d of crew) if (d !== c && key(d) === key(c)) out.push({ c: d, more: true });
+    }
+    return out;
+  });
+  /** Every crew line of the same person as `c`. */
+  const linesOf = (c: CrewMember) => crew.filter((x) => x.name.trim().toLowerCase() === c.name.trim().toLowerCase());
+  /** A person's phone or email, from whichever of their jobs has it. */
+  const personal = (c: CrewMember, k: "phone" | "email") => linesOf(c).map((x) => x[k]).find((v) => v.trim()) ?? "";
+  /** A person's name, phone, or email: the same on all of their jobs. */
+  async function updatePerson(c: CrewMember, patch: { name?: string; phone?: string; email?: string }) {
+    for (const x of linesOf(c)) await load(api.updateCrew(x.id, patch), (v) => (crew = v));
+  }
+  const crewDrag = new RowDrag(() => crewShown.length, (a, b) => {
+    crew = moved(crewShown.map((x) => x.c), a, b);
     void load(api.reorderCrew(crew.map((c) => c.id)), (x) => (crew = x));
   });
   const locDrag = new RowDrag(() => locations.length, (a, b) => {
@@ -154,15 +174,23 @@
         <table>
           <thead><tr><th class="g"></th><th>Name</th><th>Role</th><th>Department</th><th>Phone</th><th>Email</th><th></th></tr></thead>
           <tbody>
-            {#each crew as c, i (c.id)}
-              <tr {...crewDrag.row(i)}>
+            {#each crewShown as { c, more }, i (c.id)}
+              <tr {...crewDrag.row(i)} class:more>
                 <td class="g"><DragHandle drag={crewDrag} index={i} label={c.name} /></td>
-                <td class="strong"><Cell value={c.name} label="Name" onsave={(v) => load(api.updateCrew(c.id, { name: v }), (x) => (crew = x))} /></td>
+                {#if more}
+                  <td class="muted small also" title="Another job for {c.name}">Also</td>
+                {:else}
+                  <td class="strong"><Cell value={c.name} label="Name" onsave={(v) => updatePerson(c, { name: v })} /></td>
+                {/if}
                 <td><Cell value={c.role} placeholder="Role" label="Role of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { role: v }), (x) => (crew = x))} /></td>
                 <td><Cell value={c.department} placeholder="Department" label="Department of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { department: v }), (x) => (crew = x))} /></td>
-                <td><Cell value={c.phone} check="phone" placeholder="Phone" label="Phone of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { phone: v }), (x) => (crew = x))} /></td>
-                <td><Cell value={c.email} check="email" placeholder="Email" label="Email of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { email: v }), (x) => (crew = x))} /></td>
-                <td><button class="btn ghost small quiet" aria-label="Remove {c.name}" onclick={() => load(api.removeCrew(c.id), (x) => (crew = x))}><Trash2 size={15} /></button></td>
+                {#if more}
+                  <td></td><td></td>
+                {:else}
+                  <td><Cell value={personal(c, "phone")} check="phone" placeholder="Phone" label="Phone of {c.name}" onsave={(v) => updatePerson(c, { phone: v })} /></td>
+                  <td><Cell value={personal(c, "email")} check="email" placeholder="Email" label="Email of {c.name}" onsave={(v) => updatePerson(c, { email: v })} /></td>
+                {/if}
+                <td><button class="btn ghost small quiet" aria-label={more ? `Remove ${c.name}'s ${c.role || "other"} job` : `Remove ${c.name}`} onclick={() => load(api.removeCrew(c.id), (x) => (crew = x))}><Trash2 size={15} /></button></td>
               </tr>
             {/each}
           </tbody>
@@ -211,6 +239,8 @@
   th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.4rem; border-bottom: 2px solid var(--border); }
   td { padding: 0.15rem 0.2rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
   .strong { font-weight: 700; padding-left: 0.4rem; }
+  tr.more td { border-top: 0; }
+  .also { padding-left: 1.2rem; }
   .n { width: 3.5rem; }
   .add { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 0.5rem; margin-bottom: 1rem; }
   .btn.small { padding: 0.2rem 0.5rem; font-size: 0.8rem; }

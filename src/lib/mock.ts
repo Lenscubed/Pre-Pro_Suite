@@ -455,6 +455,25 @@ function locationList(): Location[] {
 const COMMENT_TARGET = /^(scene|day|shot|element|location|general|pin):.{1,160}$/;
 
 /** Mirrors the core: `@Name` for a known crew member or actor, longest name first. */
+/** One entry per person, every job joined: mirrors core people::one_per_person. */
+export function onePerPerson(crew: CrewMember[]): CrewMember[] {
+  const out: CrewMember[] = [];
+  for (const c of crew) {
+    const key = c.name.trim().toLowerCase();
+    const o = key ? out.find((x) => x.name.trim().toLowerCase() === key) : undefined;
+    if (!o) {
+      out.push({ ...c });
+      continue;
+    }
+    const role = c.role.trim();
+    if (role && !o.role.split(", ").some((r) => r.toLowerCase() === role.toLowerCase())) o.role = o.role.trim() ? `${o.role}, ${role}` : role;
+    if (!o.phone.trim()) o.phone = c.phone;
+    if (!o.email.trim()) o.email = c.email;
+    if (!o.department.trim()) o.department = c.department;
+  }
+  return out;
+}
+
 function commentMentions(text: string): string[] {
   const names = [...new Set([...crewList().map((c) => c.name), ...castList().map((c) => c.actor)].filter((n) => n.trim()))]
     .sort((a, b) => b.length - a.length);
@@ -689,7 +708,7 @@ function callSheet(dayId: string): CallSheet {
     times: { crew_call: get("crew_call"), shoot_call: get("shoot_call"), lunch: get("lunch"), wrap: get("wrap"), weather: get("weather"), sunrise: get("sunrise"), sunset: get("sunset"), notes: get("notes") },
     scenes, banners: d.strips.flatMap((s) => (s.kind === "banner" ? [s.text] : [])), eighths: d.eighths,
     locations: sets.flatMap((k) => allLocations.filter((l) => l.set === k)),
-    cast, crew: crewList().map((member) => ({ member, call: get(`crew:${member.id}`) })), needs,
+    cast, crew: onePerPerson(crewList()).map((member) => ({ member, call: get(`crew:${member.id}`) })), needs,
     info: productionInfo(), key_contacts: keyContacts(),
     plan: planDay({ crew_call: get("crew_call"), shoot_call: get("shoot_call"), lunch: get("lunch"), wrap: get("wrap"), weather: "", sunrise: "", sunset: "", notes: "" }, scenes),
     sun: sunTimes(d.date, productionInfo().time_zone, sets.flatMap((k) => allLocations.filter((l) => l.set === k)), get("crew_call"), get("shoot_call")),
@@ -841,6 +860,14 @@ export const mock = {
     for (const c of new Set(p.elements.map((e) => e.category)))
       for (const d of script.department(scriptDocs(), p.elements, c)) if (d.scenes.length) used.add(d.element.id);
     return p.elements.filter((e) => e.from_script && !used.has(e.id)).map((e) => e.id);
+  },
+  /** Mirrors Workspace::remove_script: the document leaves for good. */
+  remove_script({ id }: { id: string }): void {
+    const p = need();
+    const i = p.documents.findIndex((d) => d.id === id && d.kind === "script");
+    if (i < 0) throw new Error("that script is already gone");
+    p.documents.splice(i, 1);
+    p.docs.delete(id);
   },
   new_script({ title }: { title: string }): ImportResult {
     const document = mock.add_document({ kind: "script", title: title.trim() || "Script" });

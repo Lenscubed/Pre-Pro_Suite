@@ -4,6 +4,7 @@ import { tracked } from "./saveStatus.svelte";
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { formalName, rememberFolder, suggestPath } from "./fileNames";
+import { pickedBytes } from "./base64";
 import { mock } from "./mock";
 import type {
   Hospital,
@@ -136,6 +137,7 @@ export const api = {
   importScript: (source: string, fileName: string) => call<ImportResult>("import_script", { source, fileName }),
   /** A PDF or Word script, as base64 bytes. */
   newScript: (title: string) => call<ImportResult>("new_script", { title }),
+  removeScript: (id: string) => call<void>("remove_script", { id }),
   importScriptFile: (data: string, fileName: string) => call<ImportResult>("import_script_file", { data, fileName }),
   importDraft: (id: string, source: string) => call<ImportDraft>("import_draft", { id, source }),
   importDraftFile: (id: string, data: string) => call<ImportDraft>("import_draft_file", { id, data }),
@@ -343,8 +345,8 @@ export async function pickScriptFile(): Promise<File | null> {
     ],
   });
   if (typeof picked !== "string") return null;
-  const bytes = await invoke<ArrayBuffer>("read_picked_file", { path: picked });
-  return new File([bytes], picked.split(/[\\/]/).pop() ?? picked);
+  const raw = await invoke<ArrayBuffer | ArrayBufferView | number[]>("read_picked_file", { path: picked });
+  return new File([pickedBytes(raw)], picked.split(/[\\/]/).pop() ?? picked);
 }
 
 export async function pickFolder(): Promise<string | null> {

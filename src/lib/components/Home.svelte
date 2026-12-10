@@ -38,7 +38,7 @@
   import { setWallpaper } from "$lib/wallpaper.svelte";
   import Modal from "./Modal.svelte";
   import Select from "./Select.svelte";
-  import { Columns2, EyeOff, FileUp, MessagesSquare } from "@lucide/svelte";
+  import { Columns2, EyeOff, FileUp, MessagesSquare, Trash2 } from "@lucide/svelte";
   import { thread } from "$lib/comments.svelte";
   import type { ImportDraft } from "$lib/types";
   import { PRODUCTION_ICONS, lookOf } from "$lib/productionLook";
@@ -252,6 +252,18 @@
     if (remote.settled) untrack(refresh);
   });
   let error = $state("");
+  /** The script waiting for "Delete" to be confirmed. */
+  let deleting = $state<DocumentMeta | null>(null);
+  async function removeScript(d: DocumentMeta) {
+    try {
+      await api.removeScript(d.id);
+      deleting = null;
+      await refresh();
+    } catch (e) {
+      error = errorText(e);
+      deleting = null;
+    }
+  }
 
   async function refresh() {
     try {
@@ -312,7 +324,10 @@
           <div class="script-actions">
             {#if !proOn(s.pro, "tv_episodes")}
               {#each scripts as d (d.id)}
-                <button class="btn small doc" onclick={() => onnav({ kind: "script", doc: d })}>{d.title}</button>
+                <span class="doc-pair">
+                  <button class="btn small doc" onclick={() => onnav({ kind: "script", doc: d })}>{d.title}</button>
+                  <button class="btn small quiet icon-only del" onclick={() => (deleting = d)} title="Delete this script" aria-label="Delete {d.title}"><Trash2 size={14} /></button>
+                </span>
               {/each}
             {/if}
             <button class="btn small" onclick={chooseScript} disabled={importing} title={scripts.length ? "Bring in a newer version of the script. Your tags stay where the words didn't change." : undefined}>
@@ -509,6 +524,18 @@
   </Modal>
 {/if}
 
+{#if deleting}
+  {@const d = deleting}
+  <Modal title="Delete This Script?" icon={Trash2} onclose={() => (deleting = null)}>
+    <p>“{d.title}” goes away for everyone on this production, with its tags. Its scenes leave the schedule.</p>
+    <p class="small muted">Things in your breakdown lists stay. A saved version from before keeps a copy.</p>
+    <div class="modal-actions">
+      <button class="btn danger" onclick={() => removeScript(d)}>Delete</button>
+      <button class="btn ghost" onclick={() => (deleting = null)}>Keep it</button>
+    </div>
+  </Modal>
+{/if}
+
 <style>
   .right { display: contents; }
   .you { display: flex; position: relative; grid-area: you; justify-self: end; }
@@ -576,6 +603,8 @@
   .script-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.2rem; }
   .script-actions .btn { padding: 0.3rem 0.8rem; font-size: 0.85rem; }
   .script-actions .doc { border-color: #0090ff; color: #0090ff; }
+  .doc-pair { display: inline-flex; align-items: center; gap: 0.1rem; }
+  .script-actions .del { padding: 0.3rem; display: grid; place-items: center; }
   .choose { display: grid; gap: 0.6rem; margin-bottom: 0.9rem; }
   .pick { display: flex; gap: 0.6rem; align-items: start; padding: 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: var(--cur-pointer, pointer); }
   .pick > span { display: grid; gap: 0.35rem; flex: 1; }

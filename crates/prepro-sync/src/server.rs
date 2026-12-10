@@ -777,6 +777,20 @@ fn on_message(
                     allowed.documents.push(d.clone());
                 }
             }
+            // Deleting a script takes the right to change scripts.
+            for id in &manifest.removed {
+                let kind = allowed
+                    .documents
+                    .iter()
+                    .find(|d| d.id == *id)
+                    .map(|d| d.kind);
+                if access.can_edit(prepro_core::DocumentKind::Script)
+                    && kind.is_none_or(|k| k == prepro_core::DocumentKind::Script)
+                    && !allowed.removed.contains(id)
+                {
+                    allowed.removed.push(*id);
+                }
+            }
             if access.producer {
                 allowed.title = manifest.title.clone();
                 allowed.palette = manifest.palette.clone();

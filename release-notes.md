@@ -2,6 +2,13 @@
 - New pointers, drawn cleanly on every system. The pointer choices are gone from Settings.
 - Chat is one panel: the round button opens it on any page. "This page" shows the conversations here, "Everything" shows them all with filters, and the small Comment buttons on scenes and shots open the same panel. Replies, Resolve, @mentions, pictures, and Go there all live in it.
 - Pins go anywhere: click the pin in the message box, then click any spot on a page or inside a pop-up (a storyboard drawing, 3D blocking, or an overhead). Pins stay on their spot and carry the same number as their message.
+- Script import from PDF, Fountain, and Word files works again on Linux (it filled the page with numbers).
+- Delete a script: hover its name on Production Home and click the bin. It goes away for everyone; your breakdown lists stay.
+- Someone with more than one job (a producer who also directs) shows once in crew lists, call sheets, and the contact sheet, with every job. On the crew page their other jobs sit right under their name.
+- The team chart lets you add another job for anyone, not just yourself.
+- Production details has a real time zone picker: type a city to find it.
+- Right-click opens the app's own menu (Cut, Copy, Paste, Select all), so the pointer stays. Shift + right-click still opens the system menu.
+- Pop-up text is sharp: pop-ups no longer sit between pixels.
 - Settings: clicking another row opens it straight away, instead of only closing the one that was open.
 - A fourth production type, Custom: tick the paperwork and advanced tools yourself.
 - Script import uses your computer's own file picker, so PDF and Word scripts show up.
