@@ -254,9 +254,16 @@
   let error = $state("");
   /** The script waiting for "Delete" to be confirmed. */
   let deleting = $state<DocumentMeta | null>(null);
+  /** Also delete the breakdown things only this script tagged. */
+  let alsoTags = $state(false);
   async function removeScript(d: DocumentMeta) {
     try {
+      const before = new Set(await api.unusedElements());
       await api.removeScript(d.id);
+      if (alsoTags) {
+        // Things that became unused just now were tagged only in this script.
+        for (const id of await api.unusedElements()) if (!before.has(id)) await api.removeElement(id);
+      }
       deleting = null;
       await refresh();
     } catch (e) {
@@ -326,7 +333,7 @@
               {#each scripts as d (d.id)}
                 <span class="doc-pair">
                   <button class="btn small doc" onclick={() => onnav({ kind: "script", doc: d })}>{d.title}</button>
-                  <button class="btn small quiet icon-only del" onclick={() => (deleting = d)} title="Delete this script" aria-label="Delete {d.title}"><Trash2 size={14} /></button>
+                  <button class="btn small quiet icon-only del" onclick={() => { alsoTags = false; deleting = d; }} title="Delete this script" aria-label="Delete {d.title}"><Trash2 size={14} /></button>
                 </span>
               {/each}
             {/if}
@@ -527,10 +534,12 @@
 {#if deleting}
   {@const d = deleting}
   <Modal title="Delete This Script?" icon={Trash2} onclose={() => (deleting = null)}>
-    <p>“{d.title}” goes away for everyone on this production, with its tags. Its scenes leave the schedule.</p>
-    <p class="small muted">Things in your breakdown lists stay. A saved version from before keeps a copy.</p>
+    <p>“{d.title}” goes away for everyone on this production. Its scenes leave the schedule.</p>
+    <p class="warn small">Everything you tagged in it (props, costumes, cast, and so on) stays in your Department Lists, Cast, and Equipment unless you also delete it here.</p>
+    <label class="check small"><input type="checkbox" bind:checked={alsoTags} /> Also delete the things only this script tagged</label>
+    <p class="small muted">A saved version from before keeps a copy.</p>
     <div class="modal-actions">
-      <button class="btn danger" onclick={() => removeScript(d)}>Delete</button>
+      <button class="btn danger" onclick={() => removeScript(d)}>{alsoTags ? "Delete script and its things" : "Delete script"}</button>
       <button class="btn ghost" onclick={() => (deleting = null)}>Keep it</button>
     </div>
   </Modal>
@@ -544,11 +553,12 @@
   .live { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }
   .home { container: home / inline-size; max-width: var(--page); margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.5rem; }
   .access-note { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.8rem; margin: 0 0 1rem; }
+  .warn { margin: 0.6rem 0 0.4rem; padding: 0.5rem 0.7rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warn, #e8a33d) 14%, var(--surface)); }
+  .check { display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.4rem; }
   .banner { display: block; width: 100%; height: 9rem; border-radius: var(--radius); margin-bottom: -0.4rem; box-shadow: var(--shadow); }
-  /* The whole picture always shows, whatever its shape; a blurred copy fills the sides. */
-  .banner.pic { position: relative; overflow: hidden; height: clamp(7rem, 16vw, 13rem); background: var(--pic) center / cover; }
-  .banner.pic::before { content: ""; position: absolute; inset: -24px; background: inherit; filter: blur(22px) brightness(0.9); }
-  .banner.pic img { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; }
+  /* The picture fills the whole banner, cropped at the edges if its shape differs. */
+  .banner.pic { position: relative; overflow: hidden; height: clamp(7rem, 16vw, 13rem); }
+  .banner.pic img { position: relative; display: block; width: 100%; height: 100%; object-fit: cover; }
   .banner.plain { height: 5rem; background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, white)); }
   .who { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }
   .look {

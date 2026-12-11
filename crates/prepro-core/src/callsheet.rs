@@ -219,6 +219,9 @@ pub struct DayPlan {
     #[serde(default)]
     pub end: String,
     pub wrap: String,
+    /// When each banner starts, side by side with the call sheet's `banners`.
+    #[serde(default)]
+    pub banner_times: Vec<String>,
 }
 
 /// Lunch comes within six hours of crew call, the usual rule, and lasts half an hour.
@@ -263,14 +266,40 @@ pub fn format_time(min: u32, twelve_hour: bool) -> String {
     }
 }
 
+/// The banners the stripboard offers, and how many minutes each takes on
+/// the day. Lunch is the meal break (its time follows the six-hour rule).
+pub const BANNERS: [(&str, u32); 6] = [
+    ("Lunch", LUNCH),
+    ("Company move", 30),
+    ("Second meal", 30),
+    ("Safety meeting", 15),
+    ("Rehearsal", 30),
+    ("Break", 15),
+];
+
+/// Minutes a banner takes, by its name (0 for one typed before banners had kinds).
+pub fn banner_minutes(text: &str) -> u32 {
+    BANNERS
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(text.trim()))
+        .map_or(0, |(_, m)| *m)
+}
+
+fn is_lunch(text: &str) -> bool {
+    text.trim().eq_ignore_ascii_case("lunch")
+}
+
 /// Works the day out from scene estimates: scenes from the shooting call
-/// (or crew call plus prep) with setup time between them, lunch at a "Lunch"
-/// banner, at the typed lunch time, or before the scene that would run past
-/// six hours from crew call, and wrap a wrap time after the last scene.
+/// (or crew call plus prep) with setup time between them, banners taking
+/// their minutes where they sit, lunch at a Lunch banner (or the typed lunch
+/// time, or before the scene that would run past six hours from crew call),
+/// and wrap a wrap time after the last scene.
+///
+/// `banners` are each banner's text and how many scenes come before it.
 pub fn plan_day(
     times: &CallTimes,
     scenes: &[SceneStrip],
-    lunch_banner: Option<usize>,
+    banners: &[(String, usize)],
 ) -> Option<DayPlan> {
     if scenes.is_empty() || scenes.iter().any(|s| s.minutes.is_none()) {
         return None;
@@ -284,11 +313,28 @@ pub fn plan_day(
         .or_else(|| parse_time(&times.crew_call).map(|(c, twelve)| (c + prep, twelve)))?;
     let crew = parse_time(&times.crew_call).map_or(start.saturating_sub(prep), |(c, _)| c);
     let typed_lunch = parse_time(&times.lunch).map(|(l, _)| l);
+    // A Lunch banner between scenes is where lunch goes.
+    let lunch_banner = banners
+        .iter()
+        .find(|(t, at)| is_lunch(t) && *at > 0 && *at < scenes.len())
+        .map(|(_, at)| *at);
     let mut t = start;
     let mut lunch = None;
     let mut lunch_before = None;
     let mut starts = Vec::with_capacity(scenes.len());
+    let mut banner_times = vec![String::new(); banners.len()];
+    // Banners other than Lunch at position `i`: each starts now and takes its time.
+    let mut run_banners = |i: usize, t: &mut u32| {
+        for (k, (text, at)) in banners.iter().enumerate() {
+            if *at == i && !(is_lunch(text) && lunch_banner == Some(*at)) {
+                banner_times[k] = format_time(*t, twelve);
+                *t += banner_minutes(text);
+            }
+        }
+    };
+    let mut end = start;
     for (i, s) in scenes.iter().enumerate() {
+        run_banners(i, &mut t);
         let m = s.minutes.unwrap_or(0);
         // Setup comes before every scene but the first (after lunch too).
         let gap = if i > 0 { setup } else { 0 };
@@ -306,13 +352,23 @@ pub fn plan_day(
         t += gap;
         starts.push(format_time(t, twelve));
         t += m;
+        end = t;
+    }
+    run_banners(scenes.len(), &mut t);
+    let lunch_text = lunch.map(|l| format_time(l, twelve));
+    // The Lunch banner between scenes shows the lunch time.
+    for (k, (text, at)) in banners.iter().enumerate() {
+        if is_lunch(text) && lunch_banner == Some(*at) {
+            banner_times[k] = lunch_text.clone().unwrap_or_default();
+        }
     }
     Some(DayPlan {
         starts,
-        lunch: lunch.map(|l| format_time(l, twelve)),
+        lunch: lunch_text,
         lunch_before,
-        end: format_time(t, twelve),
+        end: format_time(end, twelve),
         wrap: format_time(t + wrap_out, twelve),
+        banner_times,
     })
 }
 
@@ -414,13 +470,11 @@ impl Workspace {
                 _ => {}
             }
         }
-        // A "Lunch" banner between scenes is where lunch goes.
-        let lunch_banner = banners
+        let placed: Vec<(String, usize)> = banners
             .iter()
-            .zip(&banner_before)
-            .find(|(t, at)| t.trim().eq_ignore_ascii_case("lunch") && **at > 0)
-            .map(|(_, at)| *at)
-            .filter(|at| *at < scenes.len());
+            .cloned()
+            .zip(banner_before.iter().copied())
+            .collect();
 
         // Locations: sets of the day's scenes, in shooting order.
         let sets: Vec<String> = {
@@ -532,7 +586,7 @@ impl Workspace {
             prep: f("prep"),
             wrap_out: f("wrap_out"),
         };
-        let plan = plan_day(&times, &scenes, lunch_banner);
+        let plan = plan_day(&times, &scenes, &placed);
         let auto = auto_calls(&times);
         let info = self.production_info();
         // Written like the call times; 12-hour unless they're typed as 24-hour.
@@ -681,29 +735,37 @@ mod tests {
         };
         // With 20 minutes of setup between scenes: 8:00, 10:20, and the second
         // scene ends at 13:20, past 7:00 + 6h, so lunch comes next, then setup.
-        let p = plan_day(&times, &[strip(120), strip(180), strip(90)], None).unwrap();
+        let p = plan_day(&times, &[strip(120), strip(180), strip(90)], &[]).unwrap();
         assert_eq!(p.starts, ["8:00 AM", "10:20 AM", "2:10 PM"]);
         assert_eq!(p.lunch.as_deref(), Some("1:20 PM"));
         assert_eq!(p.lunch_before, Some(2));
         assert_eq!(p.end, "3:40 PM");
         assert_eq!(p.wrap, "4:10 PM", "wrap is 30 minutes after the last scene");
         // A Lunch banner puts lunch where it sits.
-        let p = plan_day(&times, &[strip(60), strip(60), strip(60)], Some(1)).unwrap();
+        let p = plan_day(
+            &times,
+            &[strip(60), strip(60), strip(60)],
+            &[("Lunch".into(), 1), ("Company move".into(), 2)],
+        )
+        .unwrap();
         assert_eq!(p.lunch_before, Some(1));
         assert_eq!(p.lunch.as_deref(), Some("9:00 AM"));
+        // 9:00 lunch to 9:30, setup, scene 2 9:50 to 10:50, then the move takes 30 minutes.
+        assert_eq!(p.banner_times, ["9:00 AM", "10:50 AM"]);
+        assert_eq!(p.starts[2], "11:40 AM");
         // Typed setup, and crew call alone: shooting starts after an hour of prep.
         let only_crew = CallTimes {
             crew_call: "7:00 AM".into(),
             setup: "0".into(),
             ..Default::default()
         };
-        let p = plan_day(&only_crew, &[strip(60), strip(60)], None).unwrap();
+        let p = plan_day(&only_crew, &[strip(60), strip(60)], &[]).unwrap();
         assert_eq!(p.starts, ["8:00 AM", "9:00 AM"]);
         // No plan without a call time or with a scene not estimated.
-        assert!(plan_day(&CallTimes::default(), &[strip(60)], None).is_none());
+        assert!(plan_day(&CallTimes::default(), &[strip(60)], &[]).is_none());
         let mut missing = strip(60);
         missing.minutes = None;
-        assert!(plan_day(&times, &[strip(60), missing], None).is_none());
+        assert!(plan_day(&times, &[strip(60), missing], &[]).is_none());
 
         // Either call fills the other.
         assert_eq!(auto_calls(&only_crew).shoot_call, "8:00 AM");

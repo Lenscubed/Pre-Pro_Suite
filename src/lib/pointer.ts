@@ -62,11 +62,12 @@ const ROUNDED: Record<CursorKind, Drawing> = {
       finger(11.85, 9.2, 13.4),
       finger(14.7, 9.5, 13.4),
       finger(17.15, 10.1, 13.4),
-      { line: "M8.6 12 V4.4", w: 3.6 },
+      // As wide as the other fingers, so it doesn't look skinny.
+      finger(8.85, 4.6, 13.4),
       { line: "M5.6 15.4 L4.4 13.4", w: 3.6 },
     ],
-    x: 8.6, y: 2.6,
-    marks: grooves([13.3, 16.0], 9.2, 11.6),
+    x: 8.85, y: 2.8,
+    marks: grooves([10.45, 13.3, 16.0], 9.2, 11.6),
   },
   text: {
     parts: [
@@ -127,20 +128,11 @@ const ROUND = 2;
 /** The rim, inside the edge, in pointer units (1 unit = 1 screen point). */
 const RIM = 1;
 
-/** How light a #rgb or #rrggbb color is, 0 to 1. */
-function lightness(hex: string): number {
-  let h = hex.slice(1);
-  if (h.length < 6) h = [...h.slice(0, 3)].map((c) => c + c).join("");
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-/** The rim: the outline color of the app's floating panels, so the pointer
- *  matches them. If that's too close to the pointer's own color to see,
- *  it falls back to near-black or white, whichever stands out. */
-function rimFor(dark: boolean, fill: string, outline?: string): string {
-  const edge = outline && /^#[0-9a-f]{3,8}$/i.test(outline) ? outline : dark ? "#313945" : "#e1e6ec";
-  if (Math.abs(lightness(edge) - lightness(fill)) >= 0.35) return edge;
-  return lightness(fill) > 0.5 ? "#1c2024" : "#ffffff";
+/** The rim: one color on every page, whatever the pointer's color. The
+ *  app's off-white text color in dark mode, its dark grey in light mode
+ *  (Fog's --ink), passed in as `outline`. */
+function rimFor(dark: boolean, _fill: string, outline?: string): string {
+  return outline && /^#[0-9a-f]{3,8}$/i.test(outline) ? outline : dark ? "#e6eaf0" : "#1e2733";
 }
 const safe = (color: string) => (/^#[0-9a-f]{3,8}$/i.test(color) ? color : "#3a4656");
 

@@ -167,7 +167,7 @@
     position: relative; display: flex; align-items: center; gap: 0.7rem; padding: 0.9rem; min-height: 4.5rem;
     border-radius: var(--radius-sm); overflow: hidden; background: color-mix(in srgb, var(--c) 10%, var(--surface));
   }
-  .preview > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .preview > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .preview .fill { position: absolute; inset: -20px; background: center / cover; filter: blur(18px) brightness(0.9); }
   .preview .tile, .preview strong { position: relative; }
   .preview strong { background: var(--surface); padding: 0.15rem 0.5rem; border-radius: 6px; }

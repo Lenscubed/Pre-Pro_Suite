@@ -30,3 +30,7 @@
 - Stripboard: drag banners, the version panel opens below the bar, and Things to Check links to the right row and lets you mark items as OK.
 - Call sheets: click a time to set it, times are written one way (7 becomes 7:00 AM), prep, setup, and wrap times fill in crew call, scene starts, and wrap, banners sit in place with times, notes are shared with the stripboard, and Send out shows only when working together.
 - Deleting a crew member, equipment row, or shot shows Undo next to Saved for a few seconds.
+- Pointers: the pointing finger is as wide as the others, and every pointer has the same outline (off-white in dark mode, dark grey in light mode).
+- Production banners fill their space instead of shrinking to fit.
+- Script: the outline and drag handles always sit on top of tag colors. Deleting a script says its tagged things stay in your lists, with an option to delete them too.
+- Stripboard banners come from a fixed list (Lunch, Company move, Second meal, Safety meeting, Rehearsal, Break), each with a usual length that call sheets count when working out times. Scenes not yet scheduled no longer look like they can be reordered.

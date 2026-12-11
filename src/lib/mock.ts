@@ -685,7 +685,6 @@ function callSheet(dayId: string): CallSheet {
     if (s.kind === "scene") seen++;
     else if (s.kind === "banner") { banners.push(s.text); bannerBefore.push(seen); }
   }
-  const lunchAt = bannerBefore.find((at, i) => banners[i].trim().toLowerCase() === "lunch" && at > 0 && at < scenes.length) ?? null;
   const times: CallTimes = {
     crew_call: get("crew_call"), shoot_call: get("shoot_call"), lunch: get("lunch"), wrap: get("wrap"), weather: get("weather"),
     sunrise: get("sunrise"), sunset: get("sunset"), notes: d.notes || get("notes"), setup: get("setup"), prep: get("prep"), wrap_out: get("wrap_out"),
@@ -732,7 +731,7 @@ function callSheet(dayId: string): CallSheet {
     locations: sets.flatMap((k) => allLocations.filter((l) => l.set === k)),
     cast, crew: onePerPerson(crewList()).map((member) => ({ member, call: get(`crew:${member.id}`) })), needs,
     info: productionInfo(), key_contacts: keyContacts(),
-    plan: planDay(times, scenes, lunchAt),
+    plan: planDay(times, scenes, banners.map((b, i) => [b, bannerBefore[i]] as [string, number])),
     auto: autoCalls(times),
     sun: sunTimes(d.date, productionInfo().time_zone, sets.flatMap((k) => allLocations.filter((l) => l.set === k)), get("crew_call"), get("shoot_call")),
   };

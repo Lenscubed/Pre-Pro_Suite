@@ -712,7 +712,29 @@
   let dragRange: { from: number; to: number } | null = null;
   let drag: { end: "a" | "b"; start: number; stop: number } | null = null;
 
+  /** The outline around the focused words, one box per line. It's drawn
+   *  above the page so tag colors and outlines never cover it. */
+  let outline = $state<Array<{ x: number; y: number; w: number; h: number }>>([]);
+  function placeOutline() {
+    if (!view || view.isDestroyed || !paperWrap) return void (outline = []);
+    const w = paperWrap.getBoundingClientRect();
+    const lines = new Map<number, { left: number; right: number; top: number; bottom: number }>();
+    for (const el of view.dom.querySelectorAll(".tag-focus")) {
+      for (const r of el.getClientRects()) {
+        if (!r.width) continue;
+        const key = Math.round(r.top);
+        const l = lines.get(key);
+        if (l) Object.assign(l, { left: Math.min(l.left, r.left), right: Math.max(l.right, r.right), bottom: Math.max(l.bottom, r.bottom) });
+        else lines.set(key, { left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+      }
+    }
+    outline = [...lines.values()].map((l) => ({
+      x: l.left - w.left + paperWrap!.scrollLeft, y: l.top - w.top + paperWrap!.scrollTop, w: l.right - l.left, h: l.bottom - l.top,
+    }));
+  }
+
   function placeHandles() {
+    placeOutline();
     if (!view || view.isDestroyed || !reviewMode || !current || !paperWrap) return void (handles = null);
     const r = dragRange ?? current;
     try {
@@ -734,6 +756,12 @@
     void focus;
     const f = requestAnimationFrame(placeHandles);
     return () => cancelAnimationFrame(f);
+  });
+  // The page reflows when the window changes size, so the outline follows.
+  $effect(() => {
+    const again = () => requestAnimationFrame(placeHandles);
+    window.addEventListener("resize", again);
+    return () => window.removeEventListener("resize", again);
   });
 
   const wordChar = (c: string | undefined) => !!c && /[\p{L}\p{N}'’-]/u.test(c);
@@ -1143,6 +1171,9 @@
         </div>
       {/if}
       <div bind:this={host} class="editor-host"></div>
+      {#each outline as o, i (i)}
+        <span class="focus-box" aria-hidden="true" style:left="{o.x - 2}px" style:top="{o.y - 2}px" style:width="{o.w + 4}px" style:height="{o.h + 4}px"></span>
+      {/each}
       {#if reviewMode && handles && current && !readOnly}
         {#each [["a", handles.a], ["b", handles.b]] as const as [end, h] (end)}
           <span class="grip {end}" role="slider" aria-label={end === "a" ? "Move the start of this suggestion" : "Move the end of this suggestion"}
@@ -1492,10 +1523,10 @@
     100% { transform: scale(1); }
   }
   /* Top and bottom only, so words split by other marks still read as one outlined run. */
-  .editor-host :global(.tag-focus) {
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-    box-shadow: 0 -2.5px 0 var(--accent), 0 2.5px 0 var(--accent);
-  }
+  .editor-host :global(.tag-focus) { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  /* The page is its own layer, so the focus outline and drag handles always sit on top of it. */
+  .editor-host { isolation: isolate; }
+  .focus-box { position: absolute; z-index: 2; pointer-events: none; border-top: 2.5px solid var(--accent); border-bottom: 2.5px solid var(--accent); }
   .reviewing .editor-host :global(.page) { caret-color: transparent; }
   /* Half a screen in the two-pane view: the scene list folds away and the side panel narrows, so the page keeps its shape. */
   @container (max-width: 1100px) {

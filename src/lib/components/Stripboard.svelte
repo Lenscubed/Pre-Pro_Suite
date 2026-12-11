@@ -15,7 +15,7 @@
   import RestWarnings from "./RestWarnings.svelte";
   import ScheduleVersions from "./ScheduleVersions.svelte";
   import { api, errorText } from "$lib/api";
-  import { formatDuration, parseDuration } from "$lib/dayPlan";
+  import { BANNERS, bannerMinutes, formatDuration, parseDuration } from "$lib/dayPlan";
   import { showLinked } from "$lib/linked.svelte";
   import { dayLabel, formatPages, sceneNum, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
   import { proOn } from "$lib/pro";
@@ -42,7 +42,7 @@
   /** Where a dragged strip would land: day id ("" = not scheduled) and index. */
   let drop = $state<{ day: string; index: number } | null>(null);
   let bannerFor = $state<string | null>(null);
-  let bannerText = $state("");
+  let bannerText = $state(BANNERS[0][0]);
 
   async function run(p: Promise<Board>) {
     try {
@@ -158,9 +158,7 @@
   }
 
   async function addBanner(d: BoardDay) {
-    if (!bannerText.trim()) return;
     await run(api.addBanner(d.id, d.strips.length, bannerText));
-    bannerText = "";
     bannerFor = null;
   }
 </script>
@@ -173,7 +171,7 @@
     data-scene={s.sid}
     data-pin-label="Scene {s.number} strip"
     class:dragging={dragging === s.sid}
-    class:gap-before={drop?.day === day && drop.index === index && dragging !== s.sid}
+    class:gap-before={day !== "" && drop?.day === day && drop.index === index && dragging !== s.sid}
     style:--strip={k.color}
     title="{k.label}. Drag to schedule."
     draggable="true"
@@ -283,7 +281,7 @@
                   ondragstart={(e) => bannerStart(e, d.id, i)} ondragend={dragEnd}
                   ondragover={(e) => dragOverRow(e, d.id, i)} ondrop={dropHere}>
                   {#if s.kind === "banner"}
-                    <span>{s.text}</span>
+                    <span>{s.text}{#if bannerMinutes(s.text)}<span class="banner-min"> · {formatDuration(bannerMinutes(s.text))}</span>{/if}</span>
                     <button class="btn ghost small quiet" onclick={() => run(api.removeBanner(d.id, i))} aria-label="Remove banner {s.text}"><Trash2 size={15} /></button>
                   {:else}
                     <span>A scene here was deleted from the script.</span>
@@ -298,12 +296,13 @@
           </ul>
           {#if bannerFor === d.id}
             <form class="banner-form" onsubmit={(e) => { e.preventDefault(); void addBanner(d); }}>
-              <input class="field" bind:value={bannerText} placeholder="e.g. Company move, Lunch" aria-label="Banner text" />
+              <Select class="banner-pick" bind:value={bannerText} label="Banner"
+                options={BANNERS.map(([name, m]) => ({ value: name, label: `${name} · ${formatDuration(m)}` }))} />
               <button class="btn small" type="submit">Add</button>
               <button class="btn ghost small" type="button" onclick={() => (bannerFor = null)}>Cancel</button>
             </form>
           {:else}
-            <button class="btn ghost small add-banner" onclick={() => { bannerFor = d.id; bannerText = ""; }} title="A banner is a line on the schedule that isn't a scene, like a company move (the whole crew changing location) or lunch">+ Banner</button>
+            <button class="btn ghost small add-banner" onclick={() => { bannerFor = d.id; bannerText = BANNERS[0][0]; }} title="A banner is a line on the schedule that isn't a scene, like lunch or a company move (the whole crew changing location). Drag it to where it happens; call sheets give it its time.">+ Banner</button>
           {/if}
         </article>
       {:else}
@@ -377,7 +376,9 @@
   .banner.missing { color: var(--danger); border-color: var(--danger); font-weight: 600; }
   .drop-end { min-height: 0.6rem; display: grid; place-items: center; }
   .empty { padding: 0.6rem; }
-  .banner-form { display: flex; gap: 0.4rem; }
+  .banner-form { display: flex; gap: 0.4rem; align-items: center; }
+  .banner-form :global(.banner-pick) { width: auto; min-width: 12rem; }
+  .banner-min { font-weight: 500; opacity: 0.7; }
   .add-banner { justify-self: start; }
   .empty-days { padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }
   @media (max-width: 900px) { .columns { grid-template-columns: 1fr; } .pool { position: static; max-height: none; } }

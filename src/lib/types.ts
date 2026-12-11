@@ -904,6 +904,8 @@ export interface DayPlan {
   /** When the last scene ends; wrap adds the wrap time. */
   end?: string;
   wrap: string;
+  /** When each banner starts, side by side with the call sheet's banners. */
+  banner_times?: string[];
 }
 
 /** How a category's suggestions fared in review (core review_stats.rs). */

@@ -23,8 +23,10 @@ describe("day plan", () => {
     expect(p.lunch_before).toBe(2);
     expect(p.end).toBe("3:40 PM");
     expect(p.wrap).toBe("4:10 PM");
-    p = planDay(t, [strip(60), strip(60), strip(60)], 1)!;
+    p = planDay(t, [strip(60), strip(60), strip(60)], [["Lunch", 1], ["Company move", 2]])!;
     expect([p.lunch_before, p.lunch]).toEqual([1, "9:00 AM"]);
+    expect(p.banner_times).toEqual(["9:00 AM", "10:50 AM"]);
+    expect(p.starts[2]).toBe("11:40 AM");
     const onlyCrew = times({ crew_call: "7:00 AM", setup: "0" });
     expect(planDay(onlyCrew, [strip(60), strip(60)])!.starts).toEqual(["8:00 AM", "9:00 AM"]);
     expect(autoCalls(onlyCrew).shoot_call).toBe("8:00 AM");

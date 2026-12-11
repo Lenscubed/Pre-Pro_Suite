@@ -126,7 +126,7 @@
       if ((s.banner_before?.[k] ?? s.scenes.length) !== i) return [];
       // A Lunch banner becomes the lunch row.
       if (text.trim().toLowerCase() === "lunch" && s.plan?.lunch_before === i) return [];
-      const time = s.plan ? (s.plan.starts[i] ?? s.plan.end ?? "") : "";
+      const time = s.plan?.banner_times?.[k] ?? "";
       return [{ text, time }];
     });
   }

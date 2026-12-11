@@ -187,7 +187,7 @@
     const accent = css.getPropertyValue("--accent").trim();
     const dark = prefs.theme === "dark";
     try {
-      for (const [k, v] of Object.entries(pointerCss(accent, dark, css.getPropertyValue("--border").trim()))) root.setProperty(`--cur-${k}`, v);
+      for (const [k, v] of Object.entries(pointerCss(accent, dark, css.getPropertyValue("--ink").trim()))) root.setProperty(`--cur-${k}`, v);
     } catch {
       CURSOR_KINDS.forEach((k) => root.removeProperty(`--cur-${k}`));
     }

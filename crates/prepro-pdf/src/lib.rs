@@ -420,15 +420,16 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
             .banners
             .iter()
             .zip(&sheet.banner_before)
-            .filter(|(_, at)| **at == i)
-            .filter(|(t, _)| {
+            .enumerate()
+            .filter(|(_, (_, at))| **at == i)
+            .filter(|(_, (t, _))| {
                 // A Lunch banner shows as the lunch row instead.
                 !(t.trim().eq_ignore_ascii_case("lunch")
                     && plan.is_some_and(|p| p.lunch_before == Some(i)))
             })
-            .map(|(t, _)| {
+            .map(|(k, (t, _))| {
                 let time = plan
-                    .map(|p| p.starts.get(i).cloned().unwrap_or_else(|| p.end.clone()))
+                    .and_then(|p| p.banner_times.get(k).cloned())
                     .unwrap_or_default();
                 serde_json::json!({ "text": t, "time": time })
             })
@@ -1337,6 +1338,7 @@ mod tests {
                 lunch_before: Some(1),
                 end: "2:30 PM".into(),
                 wrap: "3:00 PM".into(),
+                banner_times: vec!["1:30 PM".into()],
             }),
             auto: Default::default(),
             banners: vec!["Company move".into()],

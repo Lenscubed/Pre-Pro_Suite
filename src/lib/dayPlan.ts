@@ -78,8 +78,23 @@ export function formatTime(min: number, twelve: boolean): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${m} ${h < 12 ? "AM" : "PM"}`;
 }
 
-export function planDay(times: CallTimes, scenes: SceneStrip[], lunchBanner: number | null = null): DayPlan | null {
+/** The banners the stripboard offers and their minutes, like prepro_core::BANNERS. */
+export const BANNERS: Array<[string, number]> = [
+  ["Lunch", LUNCH],
+  ["Company move", 30],
+  ["Second meal", 30],
+  ["Safety meeting", 15],
+  ["Rehearsal", 30],
+  ["Break", 15],
+];
+
+export const bannerMinutes = (text: string) => BANNERS.find(([n]) => n.toLowerCase() === text.trim().toLowerCase())?.[1] ?? 0;
+const isLunch = (text: string) => text.trim().toLowerCase() === "lunch";
+
+/** Like prepro_core::plan_day; `banners` are each banner's text and how many scenes come before it. */
+export function planDay(times: CallTimes, scenes: SceneStrip[], banners: Array<[string, number]> = []): DayPlan | null {
   if (!scenes.length || scenes.some((s) => s.minutes == null)) return null;
+  const lunchBanner = banners.find(([t, at]) => isLunch(t) && at > 0 && at < scenes.length)?.[1] ?? null;
   const setup = minutesOr(times.setup, SETUP);
   const prep = minutesOr(times.prep, PREP);
   const wrapOut = minutesOr(times.wrap_out, WRAP_OUT);
@@ -93,7 +108,17 @@ export function planDay(times: CallTimes, scenes: SceneStrip[], lunchBanner: num
   let lunch: number | null = null;
   let lunchBefore: number | null = null;
   const starts: string[] = [];
+  const bannerTimes: string[] = banners.map(() => "");
+  const runBanners = (i: number) => {
+    banners.forEach(([text, at], k) => {
+      if (at !== i || (isLunch(text) && at === lunchBanner)) return;
+      bannerTimes[k] = formatTime(t, twelve);
+      t += bannerMinutes(text);
+    });
+  };
+  let end = start;
   for (const [i, s] of scenes.entries()) {
+    runBanners(i);
     const m = s.minutes ?? 0;
     const gap = i > 0 ? setup : 0;
     const due = typed !== null ? t >= typed : lunchBanner !== null ? i === lunchBanner : t + gap + Math.floor(m / 2) > crew + MEAL_DUE;
@@ -105,13 +130,18 @@ export function planDay(times: CallTimes, scenes: SceneStrip[], lunchBanner: num
     t += gap;
     starts.push(formatTime(t, twelve));
     t += m;
+    end = t;
   }
+  runBanners(scenes.length);
+  const lunchText = lunch === null ? null : formatTime(lunch, twelve);
+  banners.forEach(([text, at], k) => isLunch(text) && at === lunchBanner && (bannerTimes[k] = lunchText ?? ""));
   return {
     starts,
-    lunch: lunch === null ? null : formatTime(lunch, twelve),
+    lunch: lunchText,
     lunch_before: lunchBefore,
-    end: formatTime(t, twelve),
+    end: formatTime(end, twelve),
     wrap: formatTime(t + wrapOut, twelve),
+    banner_times: bannerTimes,
   };
 }
 
