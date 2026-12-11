@@ -107,6 +107,8 @@ describe("browser mock mirrors the core's rules", () => {
     mock.close_project();
     mock.create_project({ path: "/tmp/R", title: "R" });
     mock.import_script({ source: "INT. BUS - NIGHT\n\nMARA\nHi.\n", fileName: "s.fountain" });
+    // On the cast list: only cast reaches the stripboard.
+    const mara = mock.add_element({ category: "cast", name: "Mara", notes: "" });
     const day = mock.add_shoot_day({ date: "2027-01-04" }).days[0].id;
     const sid = mock.board().unscheduled[0].sid;
     mock.move_strip({ sid, day, index: 0 });
@@ -114,7 +116,7 @@ describe("browser mock mirrors the core's rules", () => {
     expect([r.scenes[0].status, r.eighths_done]).toEqual(["done", r.scenes[0].scene.eighths]);
     r = mock.update_daily_report({ day, patch: { first_shot: " 8:40 AM ", delays: "Rain" } });
     expect([r.actual.first_shot, r.delays]).toEqual(["8:40 AM", "Rain"]);
-    r = mock.set_report_cast({ day, element: null, character: "Mara", arrived: "7am", wrapped: null });
+    r = mock.set_report_cast({ day, element: mara.id, character: "Mara", arrived: "7am", wrapped: null });
     expect(r.cast[0].arrived).toBe("7am");
     expect(mock.set_report_scene({ day, sid, status: "unknown" }).scenes[0].status).toBe("unknown");
   });

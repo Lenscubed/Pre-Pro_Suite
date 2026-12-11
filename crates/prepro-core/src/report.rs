@@ -278,6 +278,8 @@ mod tests {
             "s",
         )
         .unwrap();
+        // On the cast list: only cast reaches the stripboard.
+        let mara = ws.add_element("cast", "Mara", "").unwrap();
         ws.add_shoot_day("2027-01-04").unwrap();
         let b = ws.board();
         let day = b.days[0].id;
@@ -325,7 +327,7 @@ mod tests {
         assert_eq!(r.actual.first_shot, "8:40 AM");
         assert_eq!(r.delays, "Rain, 40 minutes");
         let r = ws
-            .set_report_cast(day, None, "Mara", Some("7am".into()), None)
+            .set_report_cast(day, Some(mara.id), "Mara", Some("7am".into()), None)
             .unwrap();
         assert_eq!(r.cast[0].arrived, "7am");
         // The call sheet's own fields are untouched.

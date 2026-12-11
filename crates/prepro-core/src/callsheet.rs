@@ -594,6 +594,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut ws = Workspace::create(dir.path().join("p"), "The Long Night").unwrap();
         let imported = ws.import_script(SCRIPT, "s").unwrap();
+        // On the cast list: only cast reaches the stripboard.
+        let hale = ws.add_element("cast", "Hale", "").unwrap();
         // Accept MARA and the revolver, as a person would.
         let mara = ws.resolve_element("cast", "MARA").unwrap();
         let gun = ws.resolve_element("props", "REVOLVER").unwrap();
@@ -675,8 +677,8 @@ mod tests {
         .unwrap();
         ws.update_cast_call(
             day,
-            None,
-            "HALE",
+            Some(hale.id),
+            "Hale",
             &CastCallPatch {
                 on_set: Some("8:00 AM".into()),
                 ..Default::default()

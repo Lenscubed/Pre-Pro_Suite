@@ -282,6 +282,8 @@ mod tests {
         let mut ws = Workspace::create(dir.path().join("p"), "T").unwrap();
         ws.import_script("INT. BUS - NIGHT\n\nMARA\nHi.\n", "s")
             .unwrap();
+        // On the cast list: only cast reaches the stripboard.
+        let mara = ws.add_element("cast", "Mara", "").unwrap();
         ws.add_shoot_day("2027-01-04").unwrap();
         let b = ws.board();
         let day = b.days[0].id;
@@ -297,7 +299,7 @@ mod tests {
         let g = ws
             .set_actor_times(
                 day,
-                None,
+                Some(mara.id),
                 "Mara",
                 &ActorTimesPatch {
                     makeup_in: Some("6am".into()),

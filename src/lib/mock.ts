@@ -218,13 +218,16 @@ function allStrips(): SceneStrip[] {
     ? episodes().map((e) => ({ id: e.script, episode: e.number || null }))
     : p.documents.filter((d) => d.kind === "script").map((d) => ({ id: d.id, episode: null as string | null }));
   const numbers = new Map(castList().map((m) => [m.element.name.toUpperCase(), { n: m.number, name: m.element.name }]));
-  return list
-    .flatMap((d) =>
-      script.scenes(doc(d.id)).map((s) => {
+  // Like Workspace::all_strips: speakers count only once they're cast.
+  const all = list.map((d) => ({ d, scenes: script.scenes(doc(d.id)) }));
+  const onCast = new Set([...all.flatMap((x) => [...script.castNames(x.scenes).keys()]), ...[...numbers.keys()].map(script.matchKey)]);
+  return all
+    .flatMap(({ d, scenes }) =>
+      scenes.map((s) => {
         const seen = new Set<string>();
         const cast = [
           ...s.tags.filter((t) => t.category === "cast" && t.status === "accepted").map((t) => t.name),
-          ...s.speaking,
+          ...s.speaking.filter((n) => onCast.has(script.matchKey(n))),
         ].filter((n) => !seen.has(n.toUpperCase()) && seen.add(n.toUpperCase()));
         // Numbered cast first, lowest first; the rest keep their order.
         const people = cast
@@ -859,7 +862,10 @@ export const mock = {
     const used = new Set<string>();
     for (const c of new Set(p.elements.map((e) => e.category)))
       for (const d of script.department(scriptDocs(), p.elements, c)) if (d.scenes.length) used.add(d.element.id);
-    return p.elements.filter((e) => e.from_script && !used.has(e.id)).map((e) => e.id);
+    // Like Workspace::unused_elements: still in the script by name counts too.
+    const named = new Set(scriptDocs().flatMap((d) => script.scenes(d)).flatMap((s) => s.tags)
+      .filter((t) => t.status === "accepted").flatMap((t) => [...(t.words ?? []), t.name].map((w) => `${t.category}|${script.matchKey(w)}`)));
+    return p.elements.filter((e) => e.from_script && !used.has(e.id) && !named.has(`${e.category}|${script.matchKey(e.name)}`)).map((e) => e.id);
   },
   /** Mirrors Workspace::remove_script: the document leaves for good. */
   remove_script({ id }: { id: string }): void {

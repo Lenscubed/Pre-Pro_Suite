@@ -3,6 +3,7 @@
 // suggester live in crates/prepro-core; this one only handles the basics.
 
 import * as Y from "yjs";
+import { matchKey } from "./matchKey";
 import type { DraftChanges, DepartmentItem, Element, Revision, Scene, SceneTag, TextHit } from "./types";
 
 const HEADING = /^(INT|EXT|EST|INT\.\/EXT|I\/E)[. ]/i;
@@ -302,6 +303,8 @@ export function search(doc: Y.Doc, query: string, limit = 20): TextHit[] {
   return out;
 }
 
+export { matchKey };
+
 export function scenes(doc: Y.Doc): Scene[] {
   const out: Scene[] = [];
   for (const b of blocks(doc)) {
@@ -332,15 +335,42 @@ export function scenes(doc: Y.Doc): Scene[] {
       const n = text.split("(")[0].trim();
       if (n && !scene.speaking.includes(n)) scene.speaking.push(n);
     }
-    for (const d of (b.text?.toDelta() ?? []) as Array<{ attributes?: { tag?: SceneTag } }>) {
+    for (const d of (b.text?.toDelta() ?? []) as Array<{ insert?: unknown; attributes?: { tag?: SceneTag } }>) {
       const t = d.attributes?.tag;
       if (!t) continue;
+      const word = typeof d.insert === "string" ? d.insert.trim() : "";
       const dup = scene.tags.find((x) => x.category === t.category && (x.element && t.element ? x.element === t.element : x.name.toLowerCase() === t.name.toLowerCase()));
-      if (!dup) scene.tags.push({ ...t });
-      else if (t.status === "accepted") Object.assign(dup, t);
+      if (!dup) scene.tags.push({ category: t.category, name: t.name, element: t.element, status: t.status, words: word ? [word] : [] });
+      else {
+        const words = dup.words ?? [];
+        if (word && !words.some((w) => w.toLowerCase() === word.toLowerCase())) words.push(word);
+        if (t.status === "accepted" && dup.status !== "accepted") Object.assign(dup, { name: t.name, element: t.element, status: t.status });
+        dup.words = words;
+      }
     }
   }
+  nameSpeakers(out);
   return out;
+}
+
+/** Mirrors script::cast_names: accepted cast tag names by script words and name. */
+export function castNames(scenes: Scene[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const t of scenes.flatMap((s) => s.tags))
+    if (t.category === "cast" && t.status === "accepted")
+      for (const w of [...(t.words ?? []), t.name]) {
+        const k = matchKey(w);
+        if (k && !names.has(k)) names.set(k, t.name);
+      }
+  return names;
+}
+
+function nameSpeakers(scenes: Scene[]) {
+  const names = castNames(scenes);
+  for (const s of scenes) {
+    const seen = new Set<string>();
+    s.speaking = s.speaking.map((n) => names.get(matchKey(n)) ?? n).filter((n) => !seen.has(n.toLowerCase()) && !!seen.add(n.toLowerCase()));
+  }
 }
 
 export function department(docs: Y.Doc[], elements: Element[], category: string): DepartmentItem[] {

@@ -148,9 +148,14 @@ pub struct Block {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SceneTag {
     pub category: String,
+    /// The tag name: what the breakdown calls it ("John Smith").
     pub name: String,
     pub element: Option<String>,
     pub status: TagStatus,
+    /// The script's own words for it, as written ("JOHN"), once per
+    /// spelling. Matching goes by these; people read the tag name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -683,6 +688,7 @@ pub fn scenes(doc: &Doc) -> Vec<Scene> {
                 name: tag.name.clone(),
                 element: tag.element.clone(),
                 status: tag.status,
+                words: vec![span.text.trim().to_owned()],
             };
             let dup = scene.tags.iter_mut().find(|t| {
                 t.category == st.category
@@ -693,8 +699,18 @@ pub fn scenes(doc: &Doc) -> Vec<Scene> {
             });
             match dup {
                 // An accepted mention wins over a suggested one.
-                Some(existing) if st.status == TagStatus::Accepted => *existing = st,
-                Some(_) => {}
+                Some(existing) => {
+                    let mut words = std::mem::take(&mut existing.words);
+                    for w in &st.words {
+                        if !w.is_empty() && !words.iter().any(|x| x.eq_ignore_ascii_case(w)) {
+                            words.push(w.clone());
+                        }
+                    }
+                    if st.status == TagStatus::Accepted && existing.status != TagStatus::Accepted {
+                        *existing = st;
+                    }
+                    existing.words = words;
+                }
                 None => scene.tags.push(st),
             }
         }
@@ -702,7 +718,49 @@ pub fn scenes(doc: &Doc) -> Vec<Scene> {
     if let Some(prev) = out.last_mut() {
         finish(prev, lines);
     }
+    name_speakers(&mut out);
     out
+}
+
+/// How a name is matched: no capitals, no extension like "(V.O.)", no
+/// "'s", single spaces. "JOHN'S (CONT'D)" and "John" both give "john".
+pub fn match_key(words: &str) -> String {
+    let base = cue_name(words).to_lowercase();
+    let base = base
+        .trim_end_matches("'s")
+        .trim_end_matches("\u{2019}s")
+        .trim_end_matches(['\'', '\u{2019}']);
+    base.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The tag names of accepted cast, by [`match_key`] of their script words
+/// and of the tag name itself, across all of `scenes`.
+pub fn cast_names(scenes: &[Scene]) -> HashMap<String, String> {
+    let mut names = HashMap::new();
+    for t in scenes.iter().flat_map(|s| s.tags.iter()) {
+        if t.category == "cast" && t.status == TagStatus::Accepted {
+            for w in t.words.iter().chain(std::iter::once(&t.name)) {
+                names.entry(match_key(w)).or_insert_with(|| t.name.clone());
+            }
+        }
+    }
+    names.remove("");
+    names
+}
+
+/// Speakers go by their cast tag name when they have one: "JOHN" reads
+/// "John Smith" once JOHN is accepted as John Smith anywhere.
+fn name_speakers(scenes: &mut [Scene]) {
+    let names = cast_names(scenes);
+    for s in scenes.iter_mut() {
+        let mut seen = std::collections::HashSet::new();
+        let spoken = std::mem::take(&mut s.speaking);
+        s.speaking = spoken
+            .into_iter()
+            .map(|n| names.get(&match_key(&n)).cloned().unwrap_or(n))
+            .filter(|n| seen.insert(n.to_lowercase()))
+            .collect();
+    }
 }
 
 /// A fresh document with the editor's text encoding (UTF-16 offsets).
@@ -716,6 +774,14 @@ pub fn new_doc() -> Doc {
 #[cfg(test)]
 mod search_tests {
     use super::*;
+
+    #[test]
+    fn names_match_however_the_script_writes_them() {
+        for w in ["JOHN", "John's", "JOHN (V.O.)", "john  ", "JOHN\u{2019}S"] {
+            assert_eq!(match_key(w), "john", "{w}");
+        }
+        assert_eq!(match_key("Old  Man"), "old man");
+    }
 
     #[test]
     fn finds_lines_by_every_word() {

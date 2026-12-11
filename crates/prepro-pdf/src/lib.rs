@@ -1106,6 +1106,7 @@ mod tests {
             name: name.into(),
             element: None,
             status,
+            words: Vec::new(),
         }
     }
 

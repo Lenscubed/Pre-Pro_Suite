@@ -298,6 +298,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut ws = Workspace::create(dir.path().join("S"), "S").unwrap();
         ws.import_script(SCRIPT, "x").unwrap();
+        // On the cast list: only cast reaches the stripboard.
+        ws.add_element("cast", "Mara", "").unwrap();
+        // On the cast list: only cast reaches the stripboard.
+        ws.add_element("cast", "Hale", "").unwrap();
         ws.add_shoot_day("2027-03-01").unwrap();
         let b = ws.add_shoot_day("2027-03-01").unwrap();
         let (d1, d2) = (b.days[0].id, b.days[1].id);

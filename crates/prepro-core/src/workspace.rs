@@ -240,11 +240,32 @@ impl Workspace {
             .into_iter()
             .map(|u| u.element)
             .collect();
+        // Also by name: a tag can point at an older copy of the element (a
+        // rename, an earlier import), and it's still in the script.
+        let named: std::collections::HashSet<(String, String)> = self
+            .scripts
+            .values()
+            .flat_map(crate::script::scenes)
+            .flat_map(|s| s.tags)
+            .filter(|t| t.status == crate::script::TagStatus::Accepted)
+            .flat_map(|t| {
+                let c = t.category.clone();
+                t.words
+                    .iter()
+                    .chain(std::iter::once(&t.name))
+                    .map(|w| (c.clone(), crate::script::match_key(w)))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
         Ok(self
             .catalog
             .elements()
             .into_iter()
-            .filter(|e| e.from_script && !used.contains(&e.id.to_string()))
+            .filter(|e| {
+                e.from_script
+                    && !used.contains(&e.id.to_string())
+                    && !named.contains(&(e.category.clone(), crate::script::match_key(&e.name)))
+            })
             .map(|e| e.id)
             .collect())
     }

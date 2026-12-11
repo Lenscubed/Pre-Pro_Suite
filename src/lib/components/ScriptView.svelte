@@ -1,6 +1,7 @@
 <script lang="ts">
   import { PAGES_HELP } from "$lib/words";
   import { tidyName } from "$lib/tidyName";
+  import { matchKey } from "$lib/matchKey";
   import ScenePane from "./ScenePane.svelte";
   import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
@@ -88,6 +89,11 @@
   const suggestions = $derived(tags.filter((t) => t.status === "suggested" && t.check !== "dropped"));
   const accepted = $derived(tags.filter((t) => t.status === "accepted").length);
   const current = $derived(suggestions[Math.min(reviewIndex, suggestions.length - 1)] ?? null);
+  /** How many times the words under review are tagged in the script, suggested or accepted. */
+  const appears = $derived(current ? tags.filter((t) => matchKey(t.text) === matchKey(current.text)).length : 0);
+  const acceptedTags = $derived(tags.filter((t) => t.status === "accepted"));
+  /** Which list the side panel shows: what's left to review, or what's accepted. */
+  let listing = $state<"review" | "accepted">("review");
   /** The model found or double-checked it ("smarter" suggestions), versus the word list alone. */
   const smart = (t: TagHit) => t.check === "kept" || t.check === "moved";
 
@@ -104,7 +110,7 @@
       if (node.type === schema.nodes.scene_heading) heads.push(pos);
     });
     const out: Array<{ i: number; items: Array<{ t: TagHit; k: number }> }> = [];
-    suggestions.forEach((t, k) => {
+    (listing === "accepted" ? acceptedTags : suggestions).forEach((t, k) => {
       let i = -1;
       while (i + 1 < heads.length && heads[i + 1] < t.from) i++;
       const g = out.at(-1);
@@ -114,9 +120,17 @@
     return out;
   });
   function pickSuggestion(k: number) {
+    if (listing === "accepted") return goToTag(acceptedTags[k]);
     if (!reviewMode) startReview();
     reviewIndex = k;
     reviewPanel?.focus();
+  }
+  /** Jumps to a tag on the page and opens its bar. */
+  function goToTag(t: TagHit | undefined) {
+    if (!view || !t) return;
+    picked = true;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, t.from + 1 > t.to ? t.from : t.from + 1)));
+    requestAnimationFrame(() => view?.domAtPos(t.from).node.parentElement?.scrollIntoView({ block: "center", behavior: "smooth" }));
   }
 
   // Which scene the cursor is in, by counting headings before it.
@@ -131,9 +145,52 @@
   });
   const scene = $derived(scenes[sceneIndex] ?? null);
   // The tag the cursor sits in (no selection), so it can be changed or removed.
+  // Only after a click (or a jump from the list), so typing past a tag doesn't pop the bar up.
+  let picked = $state(false);
   const tagHere = $derived(
-    selectionText || readOnly ? null : (tags.find((t) => t.from < cursorPos && cursorPos < t.to && !(reviewMode && t.status === "suggested")) ?? null),
+    selectionText || readOnly || !picked ? null : (tags.find((t) => t.from <= cursorPos && cursorPos <= t.to && t.from < t.to && !(reviewMode && t.status === "suggested")) ?? null),
   );
+  const tagHereKey = $derived(tagHere ? `${tagHere.from}:${tagHere.to}` : "");
+  // Outside review, the tag the bar is about gets the same outline as a suggestion under review.
+  $effect(() => {
+    void tagHereKey;
+    const on = reviewMode;
+    untrack(() => {
+      if (!view || on) return;
+      const f = focusKey.getState(view.state);
+      const want = tagHere ? { from: tagHere.from, to: tagHere.to } : null;
+      if ((f?.from ?? -1) !== (want?.from ?? -1) || (f?.to ?? -1) !== (want?.to ?? -1)) view.dispatch(view.state.tr.setMeta(focusKey, want));
+    });
+  });
+
+  // The tag bar floats just above its words, so the page never moves for it.
+  let barAt = $state<{ x: number; y: number; below: boolean } | null>(null);
+  let barH = $state(0);
+  function placeBar() {
+    if (!view || view.isDestroyed || !paperWrap) return void (barAt = null);
+    const from = tagHere ? tagHere.from : view.state.selection.from;
+    const to = tagHere ? tagHere.to : view.state.selection.to;
+    if (!tagHere && !selectionText) return void (barAt = null);
+    try {
+      const a = view.coordsAtPos(from, 1);
+      const b = view.coordsAtPos(to, -1);
+      const w = paperWrap.getBoundingClientRect();
+      const top = Math.min(a.top, b.top) - w.top + paperWrap.scrollTop;
+      const bottom = Math.max(a.bottom, b.bottom) - w.top + paperWrap.scrollTop;
+      const below = top - barH - 10 < paperWrap.scrollTop;
+      barAt = { x: (a.left + (a.top === b.top ? b.right : a.left)) / 2 - w.left + paperWrap.scrollLeft, y: below ? bottom + 8 : top - barH - 8, below };
+    } catch {
+      barAt = null;
+    }
+  }
+  $effect(() => {
+    void tagHereKey;
+    void selectionText;
+    void barH;
+    void version;
+    const f = requestAnimationFrame(placeBar);
+    return () => cancelAnimationFrame(f);
+  });
 
   // --- Sync with the core ---------------------------------------------------
   let pending: Uint8Array[] = [];
@@ -311,6 +368,7 @@
         version++;
       },
       handleKeyDown(_v, e) {
+        if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) picked = false;
         // Alt+1..9,0,-,= tags the selected words with that category.
         const i = keyIndex(e);
         if (e.altKey && i >= 0 && selectionText) {
@@ -326,6 +384,7 @@
         return false;
       },
       handleClick(_v, pos) {
+        picked = true;
         // While reviewing, clicking a suggestion makes it the one under review.
         if (!reviewMode) return false;
         const k = suggestions.findIndex((t) => t.from <= pos && pos <= t.to);
@@ -387,6 +446,11 @@
   function sameTag(a: TagHit, b: { category: string; name: string }) {
     return a.category === b.category && a.name.toLowerCase() === b.name.toLowerCase();
   }
+  /** The same thing in the script: same category and the same script words
+   *  (ignoring capitals, "'s", and extensions), whatever its tag name. */
+  function sameWords(a: TagHit, b: TagHit) {
+    return a.category === b.category && (matchKey(a.text) === matchKey(b.text) || a.name.toLowerCase() === b.name.toLowerCase());
+  }
 
   const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -427,23 +491,24 @@
   }
 
   /** Accepts one suggestion (or every matching one), as `category`. */
-  async function accept(hit: TagHit, all = false, category = hit.category) {
+  async function accept(hit: TagHit, all = false, category = hit.category, existing: CatalogElement | null = null) {
     if (!view) return;
+    if (existing) category = existing.category;
     // A character is a name: accepting one accepts them everywhere. (Other
     // words can mean different things in different places, so not those.)
     if (category === "cast" && hit.category === "cast") all = true;
     try {
-      const element = await api.resolveElement(category, hit.name || hit.text);
+      const element = existing ?? (await api.resolveElement(category, hit.name || hit.text));
       // Positions may have moved while we waited: find the targets again.
       const now = tagsIn(view.state.doc).filter((t) => t.status === "suggested");
       const exact = now.find((t) => t.from === hit.from && sameTag(t, hit));
       const nearest = now.filter((t) => sameTag(t, hit)).sort((a, b) => Math.abs(a.from - hit.from) - Math.abs(b.from - hit.from))[0];
       const one = exact ?? nearest;
-      const targets = all ? now.filter((t) => sameTag(t, hit)) : one ? [one] : [];
+      const targets = all ? now.filter((t) => sameWords(t, hit)) : one ? [one] : [];
       const tr = view.state.tr;
       for (const t of targets) {
         tr.removeMark(t.from, t.to, schema.marks.tag);
-        tr.addMark(t.from, t.to, schema.marks.tag.create({ category, name: hit.name || hit.text, element: element.id, status: "accepted" }));
+        tr.addMark(t.from, t.to, schema.marks.tag.create({ category, name: existing ? existing.name : hit.name || hit.text, element: element.id, status: "accepted" }));
       }
       for (const t of targets) count(t, t.category === category ? "accepted" : "changed");
       if (!reduceMotion()) tr.setMeta(popKey, targets.map((t) => ({ from: t.from, to: t.to })));
@@ -459,7 +524,7 @@
   function reject(hit: TagHit, all = false) {
     if (!view) return;
     const now = tagsIn(view.state.doc).filter((t) => t.status === "suggested");
-    const targets = all ? now.filter((t) => sameTag(t, hit)) : now.filter((t) => t.from === hit.from).slice(0, 1);
+    const targets = all ? now.filter((t) => sameWords(t, hit)) : now.filter((t) => t.from === hit.from).slice(0, 1);
     const tr = view.state.tr;
     for (const t of targets) tr.removeMark(t.from, t.to, schema.marks.tag);
     view.dispatch(tr);
@@ -552,7 +617,7 @@
     const i = keyIndex(e);
     if (e.key === "ArrowDown" || e.key === "j") reviewIndex = Math.min(reviewIndex + 1, suggestions.length - 1);
     else if (e.key === "ArrowUp" || e.key === "k") reviewIndex = Math.max(reviewIndex - 1, 0);
-    else if (e.key === "Enter") void accept(current, e.shiftKey);
+    else if (e.key === "Enter") void acceptCurrent(e.shiftKey);
     else if (e.key === "Backspace" || e.key === "Delete") reject(current, e.shiftKey);
     else if (e.key === "F2" || e.key === "r") startRename();
     else if (i >= 0 && palette[i]) void accept(current, e.shiftKey, palette[i].id);
@@ -725,9 +790,38 @@
    *  ("car" → the existing "beat-up car"). */
   let known = $state<CatalogElement[]>([]);
   $effect(() => {
-    if (!selectionText || readOnly) return;
+    if ((!selectionText && !reviewMode) || readOnly) return;
+    void accepted;
     untrack(() => api.listElements().then((els) => (known = els), () => {}));
   });
+  const knownOptions = $derived(
+    known
+      .map((e) => ({ value: e.id, label: e.name, group: catById.get(e.category)?.c.label ?? e.category }))
+      .sort((a, b) => (a.group ?? "").localeCompare(b.group ?? "") || a.label.localeCompare(b.label)),
+  );
+  /** "Same as": picked for you when the same script words were accepted before. */
+  let sameAs = $state("");
+  $effect(() => {
+    void currentKey;
+    untrack(() => {
+      const c = current;
+      const before = c ? acceptedTags.find((t) => t.element && matchKey(t.text) === matchKey(c.text)) : null;
+      sameAs = before?.element && known.some((e) => e.id === before.element) ? before.element : "";
+    });
+  });
+  $effect(() => {
+    // Once the list arrives, pick again.
+    void known;
+    untrack(() => {
+      const c = current;
+      if (!c || sameAs) return;
+      const before = acceptedTags.find((t) => t.element && matchKey(t.text) === matchKey(c.text));
+      if (before?.element && known.some((e) => e.id === before.element)) sameAs = before.element;
+    });
+  });
+  const sameAsElement = $derived(known.find((e) => e.id === sameAs) ?? null);
+  /** Accept, into the "Same as" pick when there is one. */
+  const acceptCurrent = (all = false) => current && accept(current, all, current.category, sameAsElement);
   async function tagAsExisting(id: string) {
     if (!view || !selectionText) return;
     const e = known.find((x) => x.id === id);
@@ -737,6 +831,21 @@
     tr.addMark(from, to, schema.marks.tag.create({ category: e.category, name: e.name, element: e.id, status: "accepted" }));
     view.dispatch(tr);
   }
+
+  /** A short fingerprint of the script's words. */
+  function textKey(text: string): string {
+    let h = 5381;
+    for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+    return `${text.length}:${h >>> 0}`;
+  }
+  /** Whether Find suggestions ran, and whether the words changed since. */
+  const scan = $derived.by(() => {
+    void version;
+    const m = ydoc.getMap<string>("scan");
+    const at = m.get("at");
+    if (!at || !view) return null;
+    return { at: new Date(at), changed: m.get("text") !== textKey(view.state.doc.textContent) };
+  });
 
   let model = $state<TaggingModel>();
   let modelInstalled = $state<boolean | null>(null);
@@ -780,6 +889,14 @@
         }
       }
       notice = count > 0 ? `Found ${count} new suggestion${count === 1 ? "" : "s"}` : "No new suggestions";
+      if (view) {
+        // Remember the run, so the button can say whether the script changed since.
+        const m = ydoc.getMap("scan");
+        ydoc.transact(() => {
+          m.set("at", new Date().toISOString());
+          m.set("text", textKey(view!.state.doc.textContent));
+        });
+      }
       await refreshScenes();
     } catch (e) {
       error = errorText(e);
@@ -863,13 +980,21 @@
     {#if inDesktopApp && !readOnly}<TaggingModel bind:this={model} bind:installed={modelInstalled} scriptId={meta.id} ondownloaded={findSuggestions} />{/if}
     {#if !readOnly}
       <span class="find">
-        <button class="btn" class:has-menu={inDesktopApp} onclick={findSuggestions} disabled={finding} title="Read the script and mark what each scene needs, for you to review">
-          <Sparkles size={15} aria-hidden="true" /> {finding ? "Finding…" : "Find suggestions"}
+        <button class="btn" class:has-menu={inDesktopApp} class:done={scan && !scan.changed} onclick={findSuggestions} disabled={finding}
+          title={!scan ? "Read the script and mark what each scene needs, for you to review"
+            : scan.changed ? `The script changed since suggestions were found (${scan.at.toLocaleDateString()}). Read it again for new ones.`
+            : `Suggestions found ${scan.at.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. You can run it again any time.`}>
+          {#if scan && !scan.changed && !finding}<Check size={15} aria-hidden="true" />{:else}<Sparkles size={15} aria-hidden="true" />{/if}
+          {finding ? "Finding…" : !scan ? "Find suggestions" : scan.changed ? "Find new suggestions" : "Suggestions found"}
         </button>
         {#if inDesktopApp}<SplitMenu label="Suggestions model" items={[{ label: "Suggestions model…", icon: Sparkles, title: "Download or delete the model that reads the script", run: () => model?.openDialog() }]} />{/if}
       </span>
     {/if}
-    <button class="btn primary" onclick={startReview} disabled={!suggestions.length}>Review {suggestions.length}</button>
+    {#if reviewMode}
+      <button class="btn primary reviewing" onclick={stopReview} aria-pressed="true" title="Stop reviewing and go back to writing (Esc)"><Check size={15} aria-hidden="true" /> Reviewing · Done</button>
+    {:else}
+      <button class="btn primary" onclick={startReview} disabled={!suggestions.length} aria-pressed="false">Review {suggestions.length}</button>
+    {/if}
   </header>
 
   {#if revisionsOn}
@@ -968,8 +1093,9 @@
     >
       {#if tagHere}
         {@const here = tagHere}
-        <div class="tagbar card" role="toolbar" aria-label="Change this tag">
-          <span class="small muted">“{here.text.length > 24 ? here.text.slice(0, 24) + "…" : here.text}” is {catById.get(here.category)?.c.label ?? here.category}{here.status === "suggested" ? " (suggested)" : ""}. Change to</span>
+        <div class="tagbar card" class:below={barAt?.below} role="toolbar" aria-label="Change this tag" bind:clientHeight={barH}
+          style:left="{barAt?.x ?? 0}px" style:top="{barAt?.y ?? 0}px" style:visibility={barAt ? "visible" : "hidden"}>
+          <span class="small muted"><b class="words">“{here.text.length > 24 ? here.text.slice(0, 24) + "…" : here.text}”</b>{#if here.name && matchKey(here.name) !== matchKey(here.text)} (tag name {here.name}){/if} is {catById.get(here.category)?.c.label ?? here.category}{here.status === "suggested" ? " (suggested)" : ""}. Change to</span>
           {#each palette as c (c.id)}
             <button class="chip" class:on={c.id === here.category} style:--c={c.color} onmousedown={(e) => e.preventDefault()} onclick={() => retag(here, c.id)}>{c.label}</button>
           {/each}
@@ -985,7 +1111,8 @@
           <button class="btn ghost small" onmousedown={(e) => e.preventDefault()} onclick={untagAtCursor}>Remove tag</button>
         </div>
       {:else if selectionText && !readOnly}
-        <div class="tagbar card" role="toolbar" aria-label="Tag the selected words">
+        <div class="tagbar card" class:below={barAt?.below} role="toolbar" aria-label="Tag the selected words" bind:clientHeight={barH}
+          style:left="{barAt?.x ?? 0}px" style:top="{barAt?.y ?? 0}px" style:visibility={barAt ? "visible" : "hidden"}>
           {#if selectionTouchesCurrent && current}
             <button class="btn small primary" onmousedown={(e) => e.preventDefault()} onclick={moveCurrentToSelection}
               title="Make the suggestion cover exactly these words">Use for this suggestion</button>
@@ -996,9 +1123,8 @@
             <button class="chip" style:--c={c.color} onmousedown={(e) => e.preventDefault()} onclick={() => tagSelection(c)} title="Alt+{['1','2','3','4','5','6','7','8','9','0','-','='][i]}">{c.label}</button>
           {/each}
           {#if known.length}
-            <Select class="same-as" label="Add to something already in the breakdown" placeholder="Same as…" value=""
-              options={known.map((e) => ({ value: e.id, label: e.name, group: catById.get(e.category)?.c.label ?? e.category }))
-                .sort((a, b) => (a.group ?? "").localeCompare(b.group ?? "") || a.label.localeCompare(b.label))}
+            <Select class="same-as" label="Add to a tag that's already in the breakdown" placeholder="Same as…" value=""
+              options={knownOptions}
               title="Add these words to something already tagged, like “car” to “beat-up car”"
               onchange={tagAsExisting} />
           {/if}
@@ -1056,6 +1182,7 @@
               <button class="btn ghost small icon-only" onclick={startRename} title="Rename what it's called in the breakdown (R)" aria-label="Rename"><Pencil size={13} aria-hidden="true" /></button>
             </p>
           {/if}
+          {#if appears > 1}<p class="small muted appears">Appears {appears} times in the script. <kbd>Shift</kbd> + Accept does them all.</p>{/if}
           {#if smart(current)}<p class="small smart-note"><Sparkles size={13} aria-hidden="true" /> Smarter suggestion: the model {current.check === "moved" ? "moved it to this category" : "read the scene and picked it"}.</p>{/if}
           <div class="as">
             <span class="muted small">as</span>
@@ -1067,8 +1194,17 @@
               onchange={(v) => current && accept(current, false, v)}
             />
           </div>
+          {#if knownOptions.length}
+            <div class="as">
+              <span class="muted small">same as</span>
+              <Select class="same-as" label="Add to a tag that's already in the breakdown" placeholder="Nothing yet: a new tag"
+                value={sameAs} options={[{ value: "", label: "Nothing: a new tag" }, ...knownOptions]}
+                title="Add these words to a tag you already have, by its tag name"
+                onchange={(v) => (sameAs = v)} />
+            </div>
+          {/if}
           <div class="actions">
-            <button class="btn primary" onclick={() => accept(current)}>Accept <kbd>Enter</kbd></button>
+            <button class="btn primary" onclick={() => acceptCurrent()}>{sameAsElement ? `Add to ${sameAsElement.name}` : "Accept"} <kbd>Enter</kbd></button>
             <button class="btn" onclick={() => reject(current)}>Reject <kbd>⌫</kbd></button>
             {#if reviewSteps.length}
               <button class="btn ghost" onclick={undoReview} title="Undo the last accept or reject (Ctrl+Z)"><Undo2 size={16} /> Undo</button>
@@ -1094,8 +1230,14 @@
           </p>
           {#if notice}<p class="small notice">{notice}</p>{/if}
         {/if}
+        {#if accepted}
+          <div class="list-tabs" role="tablist" aria-label="Which tags to list">
+            <button role="tab" aria-selected={listing === "review"} class:on={listing === "review"} onclick={() => (listing = "review")}>To review · {suggestions.length}</button>
+            <button role="tab" aria-selected={listing === "accepted"} class:on={listing === "accepted"} onclick={() => (listing = "accepted")}>Accepted · {accepted}</button>
+          </div>
+        {/if}
         {#if byScene.length}
-          <div class="by-scene" aria-label="Suggestions by scene">
+          <div class="by-scene" aria-label={listing === "accepted" ? "Accepted tags by scene" : "Suggestions by scene"}>
             {#each byScene as g (g.i)}
               {@const sc = scenes[g.i]}
               {@const open = !closedScenes.has(g.i)}
@@ -1110,7 +1252,7 @@
                     {#each g.items as it (it.k)}
                       {@const cat = catById.get(it.t.category)}
                       <li>
-                        <button class="sitem" class:here={reviewMode && current === it.t} onclick={() => pickSuggestion(it.k)}>
+                        <button class="sitem" class:here={listing === "review" && reviewMode && current === it.t} onclick={() => pickSuggestion(it.k)}>
                           {#if cat}<Mark category={cat.c} position={cat.i} text={tidyName(it.t.category, it.t.name || it.t.text)} />{:else}{tidyName(it.t.category, it.t.name || it.t.text)}{/if}
                           <span class="small muted">{cat?.c.label ?? it.t.category}</span>
                           {#if smart(it.t)}<span class="spark" title="Smarter suggestion (from the model)"><Sparkles size={13} aria-label="Smarter suggestion" /></span>{/if}
@@ -1207,10 +1349,27 @@
   .dots i { width: 7px; height: 7px; border-radius: 50%; }
 
   .paper-wrap { overflow: auto; padding: 2rem 1.5rem 6rem; background: var(--surface-2); position: relative; }
+  /* Floats over the page just above (or below) its words: the page never moves for it. */
   .tagbar {
-    position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center;
-    padding: 0.5rem 0.7rem; margin: -1rem auto 1rem; max-width: 50rem;
+    position: absolute; z-index: 4; display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center;
+    padding: 0.5rem 0.7rem; width: max-content; max-width: min(42rem, calc(100% - 2rem));
+    translate: -50% 0; box-shadow: var(--shadow-lift);
   }
+  .tagbar::after {
+    content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; translate: -50% 0; rotate: 45deg;
+    background: var(--surface); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  }
+  .tagbar.below::after { bottom: auto; top: -6px; rotate: 225deg; }
+  .tagbar .words { color: var(--ink); }
+  .appears { margin: 0.2rem 0 0; }
+  .find .btn.done { color: var(--ink-2); }
+  .reviewing { box-shadow: inset 0 0 0 2px var(--accent-ink), 0 0 0 2px var(--accent); }
+  .list-tabs { display: flex; gap: 0.25rem; margin: 0.6rem 0 0.2rem; }
+  .list-tabs button {
+    flex: 1; border: 1px solid var(--border); background: transparent; color: var(--ink-2); border-radius: 999px;
+    font: inherit; font-size: 0.78rem; font-weight: 650; padding: 0.2rem 0.5rem; cursor: var(--cur-pointer, pointer);
+  }
+  .list-tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .chip {
     border: 1.5px solid var(--c); color: var(--ink); background: color-mix(in srgb, var(--c) 16%, transparent);
     border-radius: 999px; font-size: 0.75rem; font-weight: 650; padding: 0.1rem 0.55rem; cursor: var(--cur-pointer, pointer);
@@ -1219,7 +1378,7 @@
   .as { display: flex; align-items: center; gap: 0.45rem; }
   /* Drag handles at each end of the suggestion under review. */
   .grip { position: absolute; width: 2px; margin-left: -1px; background: var(--accent); z-index: 3; touch-action: none; cursor: var(--cur-ew-resize, ew-resize); }
-  .grip::before { content: ""; position: absolute; left: 50%; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); transform: translateX(-50%); box-shadow: var(--shadow); }
+  .grip::before { content: ""; position: absolute; left: 50%; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--border); transform: translateX(-50%); box-shadow: var(--shadow); }
   .grip.a::before { top: -10px; }
   .grip.b::before { bottom: -10px; }
   .grip::after { content: ""; position: absolute; inset: -6px -8px; }
@@ -1319,7 +1478,11 @@
     40% { transform: scale(1.12); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); }
     100% { transform: scale(1); }
   }
-  .editor-host :global(.tag-focus) { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+  /* Top and bottom only, so words split by other marks still read as one outlined run. */
+  .editor-host :global(.tag-focus) {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow: 0 -2.5px 0 var(--accent), 0 2.5px 0 var(--accent);
+  }
   .reviewing .editor-host :global(.page) { caret-color: transparent; }
   /* Half a screen in the two-pane view: the scene list folds away and the side panel narrows, so the page keeps its shape. */
   @container (max-width: 1100px) {

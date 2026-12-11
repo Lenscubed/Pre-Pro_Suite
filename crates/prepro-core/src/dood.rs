@@ -346,6 +346,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut ws = Workspace::create(dir.path().join("p"), "Test").unwrap();
         ws.import_script(script, "s").unwrap();
+        // On the cast list: only cast reaches the stripboard.
+        let on_cast = ws.add_element("cast", "Hale", "").unwrap();
         for date in ["2027-01-04", "2027-01-05", "2027-01-06"] {
             ws.add_shoot_day(date).unwrap();
         }
@@ -367,11 +369,13 @@ mod tests {
         );
 
         let dood = ws
-            .set_dood_mark(d2, None, "hale", Some(DoodMark::Drop))
+            .set_dood_mark(d2, Some(on_cast.id), "hale", Some(DoodMark::Drop))
             .unwrap();
         let hale = dood.rows.iter().find(|r| r.character == "Hale").unwrap();
         assert_eq!(hale.cells, ["SW", "D", "PWF"]);
-        let dood = ws.set_dood_mark(d2, None, "HALE", None).unwrap();
+        let dood = ws
+            .set_dood_mark(d2, Some(on_cast.id), "HALE", None)
+            .unwrap();
         assert_eq!(dood.rows[0].cells[1], "H");
         assert!(
             ws.set_dood_mark(Uuid::new_v4(), None, "HALE", None)

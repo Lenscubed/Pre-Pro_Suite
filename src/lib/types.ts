@@ -82,9 +82,12 @@ export type TagStatus = "suggested" | "accepted";
 
 export interface SceneTag {
   category: string;
+  /** The tag name: what the breakdown calls it. */
   name: string;
   element: string | null;
   status: TagStatus;
+  /** The script's own words for it, once per spelling (empty when unknown). */
+  words?: string[];
 }
 
 /** A script line that matches a search (prepro_core::script::TextHit). */

@@ -284,35 +284,38 @@ pub(crate) async fn run_tagging_model(
                     total,
                 },
             );
-            // Word-list suggestions get double-checked; untagged phrases get a pick.
+            // Word-list suggestions get double-checked; untagged phrases get a
+            // pick. Every phrase is asked about, a batch at a time: a busy
+            // scene used to lose everything past the first batch.
             let (checks, fresh): (Vec<_>, Vec<_>) =
                 scene.phrases.iter().partition(|p| p.current.is_some());
-            let checks: Vec<ModelPhrase> = checks
-                .into_iter()
-                .take(prepro_model::MAX_PHRASES)
-                .cloned()
-                .collect();
-            let fresh: Vec<ModelPhrase> = fresh
-                .into_iter()
-                .take(prepro_model::MAX_PHRASES)
-                .cloned()
-                .collect();
-            let flagged: Vec<(String, String)> = checks
-                .iter()
-                .map(|p| (p.name.clone(), p.current.clone().unwrap_or_default()))
-                .collect();
-            let names: Vec<String> = fresh.iter().map(|p| p.name.clone()).collect();
-            // Then it reads the whole scene for anything neither pass asked about.
+            let checks: Vec<ModelPhrase> = checks.into_iter().cloned().collect();
+            let fresh: Vec<ModelPhrase> = fresh.into_iter().cloned().collect();
+            let e = |e: prepro_model::Error| e.to_string();
+            let mut checked = Vec::with_capacity(checks.len());
+            for batch in checks.chunks(prepro_model::MAX_PHRASES) {
+                let flagged: Vec<(String, String)> = batch
+                    .iter()
+                    .map(|p| (p.name.clone(), p.current.clone().unwrap_or_default()))
+                    .collect();
+                checked.extend(session.check(&scene.text, &flagged, &choices).map_err(e)?);
+            }
+            let mut picked = Vec::with_capacity(fresh.len());
+            for batch in fresh.chunks(prepro_model::MAX_PHRASES) {
+                let names: Vec<String> = batch.iter().map(|p| p.name.clone()).collect();
+                picked.extend(session.label(&scene.text, &names, &choices).map_err(e)?);
+            }
+            // Then it reads the scene for anything neither pass asked about,
+            // a few paragraphs at a time: a small model misses less that way.
             let mut known = scene.known.clone();
             known.extend(scene.phrases.iter().map(|p| p.name.clone()));
-            let e = |e: prepro_model::Error| e.to_string();
-            let checked = session.check(&scene.text, &flagged, &choices).map_err(e)?;
-            let picked = session.label(&scene.text, &names, &choices).map_err(e)?;
-            let finds = if scene.blocks.is_empty() {
-                Vec::new()
-            } else {
-                session.find(&scene.text, &known, &choices).map_err(e)?
-            };
+            let mut finds = Vec::new();
+            if !scene.blocks.is_empty() {
+                for piece in pieces(&scene.text, PIECE_WORDS) {
+                    finds.extend(session.find(&piece, &known, &choices).map_err(e)?);
+                    known.extend(finds.iter().map(|(q, _): &(String, String)| q.clone()));
+                }
+            }
             let found = with_ws(&state, |ws| ws.locate_finds(id, scene, &finds))?;
             for (phrase, category) in checks.into_iter().zip(checked) {
                 labels.push(ModelLabel { phrase, category });
@@ -340,4 +343,48 @@ pub(crate) async fn run_tagging_model(
         dropped: out.dropped,
         scenes,
     })
+}
+
+/// About how many words the model reads at once when it looks for things.
+const PIECE_WORDS: usize = 140;
+
+/// Splits a scene into pieces of whole paragraphs, each about `words` long
+/// (a longer paragraph is its own piece).
+fn pieces(text: &str, words: usize) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut count = 0;
+    for para in text.split('\n').filter(|p| !p.trim().is_empty()) {
+        let n = para.split_whitespace().count();
+        match out.last_mut() {
+            Some(last) if count + n <= words => {
+                last.push('\n');
+                last.push_str(para);
+                count += n;
+            }
+            _ => {
+                out.push(para.to_owned());
+                count = n;
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod piece_tests {
+    use super::pieces;
+
+    #[test]
+    fn pieces_keep_whole_paragraphs() {
+        let text = "INT. ROOM - DAY\nOne two three.\nFour five.\n\nSix seven eight nine.";
+        assert_eq!(
+            pieces(text, 6),
+            [
+                "INT. ROOM - DAY",
+                "One two three.\nFour five.",
+                "Six seven eight nine."
+            ]
+        );
+        assert_eq!(pieces(text, 100).len(), 1);
+    }
 }

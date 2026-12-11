@@ -103,14 +103,27 @@ pub struct Board {
     pub unscheduled: Vec<SceneStrip>,
 }
 
-fn strip_of(script: Uuid, episode: Option<String>, s: &Scene) -> SceneStrip {
+/// `cast` holds the [`script::match_key`] of everyone on the cast: accepted
+/// cast tags anywhere, and the cast list. Speakers who aren't on it stay
+/// off the strip, so an unaccepted suggestion never reaches the schedule.
+fn strip_of(
+    script: Uuid,
+    episode: Option<String>,
+    s: &Scene,
+    cast: &HashSet<String>,
+) -> SceneStrip {
     let mut seen = HashSet::new();
     let cast = s
         .tags
         .iter()
         .filter(|t| t.category == "cast" && t.status == TagStatus::Accepted)
         .map(|t| t.name.clone())
-        .chain(s.speaking.iter().cloned())
+        .chain(
+            s.speaking
+                .iter()
+                .filter(|n| cast.contains(&crate::script::match_key(n)))
+                .cloned(),
+        )
         .filter(|n| seen.insert(n.to_uppercase()))
         .collect();
     SceneStrip {
@@ -151,13 +164,21 @@ impl Workspace {
             .collect();
         let synopses = self.synopses();
         let estimates = self.estimates();
-        ids.into_iter()
+        let all: Vec<_> = ids
+            .into_iter()
             .filter_map(|(id, ep)| self.scripts.get(&id).map(|d| (id, ep, script::scenes(d))))
+            .collect();
+        let mut cast: HashSet<String> = all
+            .iter()
+            .flat_map(|(_, _, scenes)| script::cast_names(scenes).into_keys())
+            .collect();
+        cast.extend(numbers.keys().map(|n| script::match_key(n)));
+        all.into_iter()
             .flat_map(|(id, ep, scenes)| {
                 scenes
                     .iter()
                     .map(|s| {
-                        let mut strip = strip_of(id, ep.clone(), s);
+                        let mut strip = strip_of(id, ep.clone(), s, &cast);
                         let mut people: Vec<(Option<u32>, String)> = strip
                             .cast
                             .drain(..)
@@ -304,10 +325,25 @@ mod tests {
     const SCRIPT: &str = "INT. KITCHEN - NIGHT\n\nMARA cooks.\n\nHALE\nHi.\n\nEXT. STREET - DAY\n\nRain.\n\nINT. HALL - NIGHT\n\nDark.\n";
 
     #[test]
+    fn only_cast_reaches_the_strips() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("p"), "Test").unwrap();
+        ws.import_script(SCRIPT, "s").unwrap();
+        // HALE speaks, but nobody put him on the cast yet.
+        assert!(ws.board().unscheduled[0].cast.is_empty());
+        ws.add_element("cast", "Hale", "").unwrap();
+        assert_eq!(ws.board().unscheduled[0].cast, ["Hale"]);
+    }
+
+    #[test]
     fn schedule_scenes_on_days() {
         let dir = tempfile::tempdir().unwrap();
         let mut ws = Workspace::create(dir.path().join("p"), "Test").unwrap();
         ws.import_script(SCRIPT, "s").unwrap();
+        // On the cast list: only cast reaches the stripboard.
+        ws.add_element("cast", "Hale", "").unwrap();
+        // On the cast list: only cast reaches the stripboard.
+        ws.add_element("cast", "Mara", "").unwrap();
         let b = ws.board();
         assert!(b.days.is_empty());
         assert_eq!(b.unscheduled.len(), 3);
