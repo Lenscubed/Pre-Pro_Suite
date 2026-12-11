@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream data for the .deb and .rpm: GNOME Software and KDE Discover
+     read the license, description, and screenshots from here. The Flatpak
+     has its own copy under packaging/flatpak with the Flathub id. -->
+<component type="desktop-application">
+  <id>app.preprosuite.desktop</id>
+  <launchable type="desktop-id">Pre-Pro Suite.desktop</launchable>
+  <name>Pre-Pro Suite</name>
+  <summary>Film pre-production paperwork, linked together</summary>
+  <developer id="io.github.lenscubed">
+    <name>Pre-Pro Suite contributors</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <url type="homepage">https://github.com/Lenscubed/Pre-Pro_Suite</url>
+  <url type="bugtracker">https://github.com/Lenscubed/Pre-Pro_Suite/issues</url>
+  <description>
+    <p>
+      Pre-Pro Suite turns your screenplay into the paperwork a shoot needs:
+      breakdown sheets, department lists, a stripboard schedule, call sheets,
+      shot lists, storyboards, and more. Change something once and every page
+      that uses it follows.
+    </p>
+    <p>
+      It's made for student and indie crews first, works offline, and never
+      writes your story for you: it only labels, links, and formats what you
+      wrote, as suggestions you accept.
+    </p>
+    <ul>
+      <li>Import Fountain, Final Draft, PDF, or Word scripts</li>
+      <li>Tag props, cast, wardrobe, and more, then print breakdown sheets</li>
+      <li>Drag scenes into shoot days and print call sheets</li>
+      <li>Share with your crew through your own server or a shared folder</li>
+    </ul>
+  </description>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/Lenscubed/Pre-Pro_Suite/main/site/img/script.png</image>
+      <caption>Tag what each scene needs right in the script</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/Lenscubed/Pre-Pro_Suite/main/site/img/stripboard.png</image>
+      <caption>Drag scenes into shoot days</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/Lenscubed/Pre-Pro_Suite/main/site/img/callsheet.png</image>
+      <caption>Call sheets that fill themselves in</caption>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Video</category>
+  </categories>
+  <keywords>
+    <keyword>film</keyword>
+    <keyword>screenplay</keyword>
+    <keyword>call sheet</keyword>
+    <keyword>breakdown</keyword>
+    <keyword>schedule</keyword>
+  </keywords>
+  <branding>
+    <color type="primary" scheme_preference="light">#d9ccff</color>
+    <color type="primary" scheme_preference="dark">#3b2a80</color>
+  </branding>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.8.0" date="2026-12-11" />
+    <release version="0.7.0" date="2026-12-08" />
+    <release version="0.1.0" date="2026-12-06" />
+  </releases>
+</component>

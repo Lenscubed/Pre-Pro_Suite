@@ -1,6 +1,5 @@
 <script lang="ts">
   import SaveStatus from "./SaveStatus.svelte";
-  import FilmTerm from "./FilmTerm.svelte";
   import { pageName } from "$lib/words";
   import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
@@ -169,7 +168,7 @@
   <header class="bar">
     <BackButton {onback} />
     <SectionIcon page="overheads" />
-    <h2>{pageName("overheads")}<FilmTerm page="overheads" /></h2>
+    <h2>{pageName("overheads")}</h2>
     <PageInfo page="overheads" />
     <span class="small muted">{overheads.length} plan{overheads.length === 1 ? "" : "s"}</span>
     <button class="btn" onclick={onstoryboards}><Box size={16} aria-hidden="true" /> Storyboards</button>

@@ -27,6 +27,8 @@
   let error = $state("");
   let busy = $state(false);
   let picker = $state<HTMLInputElement>();
+  /** A picture picked before your name is saved: it's saved along with the name. */
+  let pending = $state<string | null>(null);
 
   async function load() {
     try {
@@ -55,6 +57,10 @@
       me = await api.setMe(patch);
       prefs.myName = me.name;
       prefs.apply();
+      if (pending) {
+        thread.avatars = await api.setAvatar(me.name, pending);
+        pending = null;
+      }
       error = "";
     } catch (e) {
       error = errorText(e);
@@ -66,8 +72,12 @@
   async function picture(e: Event) {
     const f = (e.currentTarget as HTMLInputElement).files?.[0];
     (e.currentTarget as HTMLInputElement).value = "";
-    if (!f || !me) return;
+    if (!f) return;
     try {
+      if (!me) {
+        pending = await avatarData(f);
+        return;
+      }
       thread.avatars = await api.setAvatar(me.name, await avatarData(f));
     } catch (err) {
       error = errorText(err);
@@ -96,8 +106,8 @@
 {#if open}
   <Modal title="Your Profile" icon={UserRound} onclose={() => (open = false)}>
     <div class="head">
-      <button class="pic" onclick={() => picker?.click()} disabled={!me} title="Change your picture" aria-label="Change your picture">
-        <Avatar name={me?.name || name || "?"} size={64} />
+      <button class="pic" onclick={() => picker?.click()} title="Change your picture" aria-label="Change your picture">
+        {#if pending}<img class="pending" src="data:image/jpeg;base64,{pending}" alt="" width="64" height="64" />{:else}<Avatar name={me?.name || name || "?"} size={64} />{/if}
         <span class="cam"><Camera size={14} aria-hidden="true" /></span>
       </button>
       <input type="file" accept="image/*" hidden bind:this={picker} onchange={picture} />
@@ -139,6 +149,7 @@
 {/if}
 
 <style>
+  .pending { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; display: block; }
   .me {
     display: inline-flex; align-items: center; gap: 0.6rem; background: none; border: 0; padding: 0.25rem 0.5rem 0.25rem 0.25rem;
     border-radius: 999px; cursor: var(--cur-pointer, pointer); color: inherit; font: inherit; text-align: left;

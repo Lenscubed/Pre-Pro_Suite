@@ -2,16 +2,16 @@
   <g transform="translate(256 304) scale(0.84) translate(-250 -230)">
   <!-- the dark outline behind everything -->
   <!-- confetti: the app's section colors -->
-  <circle cx="59" cy="-12" r="16" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
-  <circle cx="87" cy="106" r="16" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
-  <rect x="144" y="10" width="60" height="24" rx="12" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round" transform="rotate(-33 174 22)"/>
-  <rect x="268" y="-14" width="60" height="24" rx="12" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round" transform="rotate(48 298 -2)"/>
-  <circle cx="409" cy="-18" r="16" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
-  <rect x="399" y="82" width="60" height="24" rx="12" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round" transform="rotate(31 429 94)"/>
+  <circle cx="59" cy="-12" r="16" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="87" cy="106" r="16" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="144" y="10" width="60" height="24" rx="12" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round" transform="rotate(-33 174 22)"/>
+  <rect x="268" y="-14" width="60" height="24" rx="12" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round" transform="rotate(48 298 -2)"/>
+  <circle cx="409" cy="-18" r="16" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="399" y="82" width="60" height="24" rx="12" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round" transform="rotate(31 429 94)"/>
   <!-- middle: screenplay, straight, dog-eared top-left corner -->
   <g>
-    <path d="M224 116 H316 Q332 116 332 132 V384 Q332 400 316 400 H196 Q180 400 180 384 V160 Z" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
-    <path d="M224 116 V144 Q224 160 208 160 H180 Z" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M224 116 H316 Q332 116 332 132 V384 Q332 400 316 400 H196 Q180 400 180 384 V160 Z" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M224 116 V144 Q224 160 208 160 H180 Z" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
     <rect x="236" y="168" width="52" height="16" rx="8" fill="#fff"/>
     <rect x="222" y="200" width="88" height="16" rx="8" fill="#fff"/>
     <rect x="236" y="258" width="52" height="16" rx="8" fill="#fff"/>
@@ -21,24 +21,24 @@
   </g>
   <!-- left: storyboard, landscape, big picture boxes -->
   <g transform="rotate(-16 140 300)">
-    <rect x="52" y="226" width="184" height="136" rx="16" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
-    <g fill="#1f1b2e">
+    <rect x="52" y="226" width="184" height="136" rx="16" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
+    <g fill="#1e2733">
       <rect x="68" y="242" width="72" height="48" rx="7"/>
       <rect x="148" y="242" width="72" height="48" rx="7"/>
       <rect x="68" y="298" width="72" height="48" rx="7"/>
       <rect x="148" y="298" width="72" height="48" rx="7"/>
     </g>
-    <path d="M76 282 L94 262 L106 274 L114 266 L132 282 Z" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M76 282 L94 262 L106 274 L114 266 L132 282 Z" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
   </g>
   <!-- right: call sheet, megaphone and thick colored lines -->
   <g transform="rotate(18 362 310)">
-    <rect x="292" y="196" width="140" height="200" rx="16" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="292" y="196" width="140" height="200" rx="16" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
     <path d="M314 226 V256 H330 L360 272 V210 L330 226 Z" fill="#fff"/>
     <rect x="310" y="290" width="104" height="26" rx="8" fill="#fff"/>
-    <rect x="310" y="290" width="22" height="26" rx="8" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
-    <rect x="310" y="330" width="104" height="12" rx="6" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="310" y="290" width="22" height="26" rx="8" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="310" y="330" width="104" height="12" rx="6" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
     <rect x="310" y="356" width="104" height="26" rx="8" fill="#fff"/>
-    <rect x="310" y="356" width="22" height="26" rx="8" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="310" y="356" width="22" height="26" rx="8" fill="#1e2733" stroke="#1e2733" stroke-width="52" stroke-linejoin="round" stroke-linecap="round"/>
   </g>
 
   <!-- confetti: the app's section colors -->
@@ -50,7 +50,7 @@
   <rect x="399" y="82" width="60" height="24" rx="12" fill="#f76b15" transform="rotate(31 429 94)"/>
   <!-- middle: screenplay, straight, dog-eared top-left corner -->
   <g>
-    <path d="M224 116 H316 Q332 116 332 132 V384 Q332 400 316 400 H196 Q180 400 180 384 V160 Z" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M224 116 H316 Q332 116 332 132 V384 Q332 400 316 400 H196 Q180 400 180 384 V160 Z" fill="#1e2733" stroke="#1e2733" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
   </g>
   <!-- middle: screenplay, straight, dog-eared top-left corner -->
   <g>
@@ -65,7 +65,7 @@
   </g>
   <!-- left: storyboard, landscape, big picture boxes -->
   <g transform="rotate(-16 140 300)">
-    <rect x="52" y="226" width="184" height="136" rx="16" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="52" y="226" width="184" height="136" rx="16" fill="#1e2733" stroke="#1e2733" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
   </g>
   <!-- left: storyboard, landscape, big picture boxes -->
   <g transform="rotate(-16 140 300)">
@@ -80,7 +80,7 @@
   </g>
   <!-- right: call sheet, megaphone and thick colored lines -->
   <g transform="rotate(18 362 310)">
-    <rect x="292" y="196" width="140" height="200" rx="16" fill="#1f1b2e" stroke="#1f1b2e" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="292" y="196" width="140" height="200" rx="16" fill="#1e2733" stroke="#1e2733" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
   </g>
   <!-- right: call sheet, megaphone and thick colored lines -->
   <g transform="rotate(18 362 310)">

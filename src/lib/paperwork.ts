@@ -80,14 +80,14 @@ export function nextSteps(elementTotal: number, scripts: number, shootDays = 0, 
     {
       title: "Schedule your shoot",
       detail: shootDays
-        ? `${shootDays} shoot day${shootDays === 1 ? "" : "s"} planned. Keep dragging scenes onto days on the Shooting Schedule.`
-        : "Open the Shooting Schedule, add shoot days, and drag scenes onto them.",
+        ? `${shootDays} shoot day${shootDays === 1 ? "" : "s"} planned. Keep dragging scenes onto days on the Stripboard.`
+        : "Open the Stripboard, add shoot days, and drag scenes onto them.",
       done: shootDays > 0,
     },
     {
       title: "Send call sheets",
       detail: !shootDays
-        ? "Each shoot day gets a call sheet once it's on the Shooting Schedule."
+        ? "Each shoot day gets a call sheet once it's on the Stripboard."
         : sentDays >= shootDays
           ? "Every shoot day's call sheet is sent. Send again after changes."
           : `${sentDays} of ${shootDays} sent. Add call times on Call Sheets, then press Send out.`,

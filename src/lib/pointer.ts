@@ -30,7 +30,8 @@ interface Drawing {
   marks?: Mark[];
 }
 
-const ARROW = "M4.5 3.2 L4.5 17.6 L8.1 14.5 L10.6 19.9 L13 18.8 L10.6 13.6 L15.4 13.4 Z";
+// Soft and round, in the spirit of Bibata, with a short sturdy tail.
+const ARROW = "M5 4 L5 17 L8.6 14 L10.8 18.6 L13.1 17.5 L10.9 13 L15.6 12.8 Z";
 
 const PALM = "M6.4 11 h12.2 v5 a4.6 4.6 0 0 1 -4.6 4.6 h-3 a4.6 4.6 0 0 1 -4.6 -4.6 Z";
 /** Grooves between fingers, drawn in the rim color. */
@@ -48,10 +49,10 @@ const HAND: Part[] = [
 ];
 
 const ROUNDED: Record<CursorKind, Drawing> = {
-  default: { parts: [{ shape: ARROW }], x: 4.5, y: 3.2 },
+  default: { parts: [{ shape: ARROW }], x: 4, y: 3 },
   progress: {
     parts: [{ shape: ARROW }, { shape: "M11.2 14.2 L15.8 14.2 L15.8 18.6 L12.6 18.6 Z" }, { shape: "M18 12.6 a3.9 3.9 0 1 1 -0.01 0 Z" }],
-    x: 4.5, y: 3.2,
+    x: 4, y: 3,
     marks: [{ d: "M13.2 16.5 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0 Z", w: 1 }, { d: "M18 14.4 a2.1 2.1 0 1 1 -2.1 2.1", w: 1 }],
   },
   pointer: {
@@ -98,7 +99,7 @@ const ROUNDED: Record<CursorKind, Drawing> = {
   },
   help: {
     parts: [{ shape: ARROW }, { shape: "M11.2 14.2 L15.8 14.2 L15.8 18.6 L12.6 18.6 Z" }, { shape: "M18 12.6 a3.9 3.9 0 1 1 -0.01 0 Z" }],
-    x: 4.5, y: 3.2,
+    x: 4, y: 3,
     marks: [{ d: "M13.2 16.5 a4.8 4.8 0 1 0 9.6 0 a4.8 4.8 0 1 0 -9.6 0 Z", w: 1 }, { d: "M16.9 15.4 q0-1.2 1.1-1.2 q1.1 0 1.1 1 q0 .7-.8 1 q-.3.2-.3.6", w: 1 }, { d: "M17.45 18.5 a0.55 0.55 0 1 0 1.1 0 a0.55 0.55 0 1 0 -1.1 0 Z" }],
   },
   crosshair: {
@@ -122,7 +123,7 @@ const ROUNDED: Record<CursorKind, Drawing> = {
 };
 
 /** How round the corners are, in 24ths of the pointer. */
-const ROUND = 1.4;
+const ROUND = 2;
 /** The rim, inside the edge, in pointer units (1 unit = 1 screen point). */
 const RIM = 1;
 
@@ -133,9 +134,14 @@ function lightness(hex: string): number {
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
-/** The rim: dark on light pages, white on dark ones, unless the color itself
- *  is very light (the grey app color in dark mode), which gets a dark rim. */
-const rimFor = (dark: boolean, fill: string) => (dark && lightness(fill) < 0.55 ? "#ffffff" : "#1c2024");
+/** The rim: the outline color of the app's floating panels, so the pointer
+ *  matches them. If that's too close to the pointer's own color to see,
+ *  it falls back to near-black or white, whichever stands out. */
+function rimFor(dark: boolean, fill: string, outline?: string): string {
+  const edge = outline && /^#[0-9a-f]{3,8}$/i.test(outline) ? outline : dark ? "#313945" : "#e1e6ec";
+  if (Math.abs(lightness(edge) - lightness(fill)) >= 0.35) return edge;
+  return lightness(fill) > 0.5 ? "#1c2024" : "#ffffff";
+}
 const safe = (color: string) => (/^#[0-9a-f]{3,8}$/i.test(color) ? color : "#3a4656");
 
 /**
@@ -143,10 +149,10 @@ const safe = (color: string) => (/^#[0-9a-f]{3,8}$/i.test(color) ? color : "#3a4
  * whole shape in the rim color; the color goes on top with every edge
  * pulled in by the rim's width, so the shape never gets fatter.
  */
-export function paintPointer(ctx: CanvasRenderingContext2D, kind: CursorKind, color: string, dark: boolean, scale: number) {
+export function paintPointer(ctx: CanvasRenderingContext2D, kind: CursorKind, color: string, dark: boolean, scale: number, outline?: string) {
   const d = ROUNDED[kind];
   const fill = safe(color);
-  const rim = rimFor(dark, fill);
+  const rim = rimFor(dark, fill, outline);
   const paths = d.parts.map((p) => ({ p, path: new Path2D("shape" in p ? p.shape : p.line) }));
   const pass = (c: string, inset: number) => {
     ctx.fillStyle = ctx.strokeStyle = c;
@@ -192,11 +198,11 @@ const cache = new Map<string, string>();
 
 const pixelScale = () => Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)));
 
-function toCss(kind: CursorKind, color: string, dark: boolean): string {
+function toCss(kind: CursorKind, color: string, dark: boolean, outline: string): string {
   const scale = pixelScale();
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE * scale;
-  paintPointer(canvas.getContext("2d")!, kind, color, dark, scale);
+  paintPointer(canvas.getContext("2d")!, kind, color, dark, scale, outline);
   const png = canvas.toDataURL("image/png");
   const d = ROUNDED[kind];
   const x = Math.round(d.x);
@@ -209,13 +215,13 @@ function toCss(kind: CursorKind, color: string, dark: boolean): string {
  * CSS cursor values for every state, as PNGs because not every system's web
  * view takes SVG pointers.
  */
-export function pointerCss(color: string, dark: boolean): Record<CursorKind, string> {
+export function pointerCss(color: string, dark: boolean, outline = ""): Record<CursorKind, string> {
   const out = {} as Record<CursorKind, string>;
   for (const kind of CURSOR_KINDS) {
-    const key = `${color}|${kind}|${dark}|${pixelScale()}`;
+    const key = `${color}|${outline}|${kind}|${dark}|${pixelScale()}`;
     let css = cache.get(key);
     if (!css) {
-      css = toCss(kind, color, dark);
+      css = toCss(kind, color, dark, outline);
       cache.set(key, css);
     }
     out[kind] = css;

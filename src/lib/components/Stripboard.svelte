@@ -1,6 +1,5 @@
 <script lang="ts">
   import SaveStatus from "./SaveStatus.svelte";
-  import FilmTerm from "./FilmTerm.svelte";
   import { pageName, PAGES_HELP } from "$lib/words";
   import BackButton from "./BackButton.svelte";
   import Select from "./Select.svelte";
@@ -192,7 +191,7 @@
   <header class="bar">
     <BackButton {onback} />
     <SectionIcon page="stripboard" />
-    <h2>{pageName("stripboard")}<FilmTerm page="stripboard" /></h2>
+    <h2>{pageName("stripboard")}</h2>
     <PageInfo page="stripboard" />
     <span class="small muted" title={PAGES_HELP}>{formatPages(scheduledEighths)} of {formatPages(totalEighths)} pages scheduled</span>
     <Checks version={board} />

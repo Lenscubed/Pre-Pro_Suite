@@ -3,7 +3,7 @@
   // paperwork, advanced tools, and versions, then this computer's display.
   // Each row opens its own pop-up beside the list; closing that comes back here.
   import {
-    Accessibility, BookOpen, Building2, ChevronRight, Clapperboard, Compass, EyeOff, History, Moon, Palette, Printer, Settings as Gear, SlidersHorizontal, Sun,
+    Accessibility, Building2, ChevronRight, Clapperboard, Compass, EyeOff, History, Moon, Palette, Printer, Settings as Gear, SlidersHorizontal, Sun,
   } from "@lucide/svelte";
   import type { ProjectSummary } from "$lib/types";
   import { PRODUCTION_TYPES } from "$lib/productionTypes";
@@ -74,13 +74,6 @@
           <button role="radio" aria-checked={prefs.paper === "a4"} class:on={prefs.paper === "a4"} onclick={() => { prefs.paper = "a4"; prefs.apply(); }}>A4</button>
         </div>
       </div>
-    </li>
-    <li>
-      <label class="row static">
-        <BookOpen size={18} aria-hidden="true" />
-        <span class="title">Use film terms <span class="small muted">Stripboard, Breakdown Sheets, and so on, first</span></span>
-        <input type="checkbox" class="switch" bind:checked={prefs.filmTerms} onchange={() => prefs.apply()} />
-      </label>
     </li>
     <li>
       <div class="row static">

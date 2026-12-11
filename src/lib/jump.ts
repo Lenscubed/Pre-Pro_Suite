@@ -4,7 +4,6 @@
 
 import type { Nav } from "./components/Home.svelte";
 import { PAPERWORK, shown } from "./paperwork";
-import { FILM_TERMS } from "./words";
 import { proOn } from "./pro";
 import { tidyName } from "./tidyName";
 import type {
@@ -32,11 +31,11 @@ export function jumpTargets(s: ProjectSummary, scenes: Record<string, Scene[]> =
     if (card.key === "script" || card.key === "breakdown") {
       if (!scripts[0]) continue;
       const kind = card.key === "script" ? "script" : "breakdown";
-      items.push({ label: card.title, kind: "Page", detail: FILM_TERMS[card.key]?.term, section: card.key, to: { kind, doc: scripts[0] } });
+      items.push({ label: card.title, kind: "Page", section: card.key, to: { kind, doc: scripts[0] } });
     } else if (card.key === "departments") {
       items.push({ label: card.title, kind: "Page", section: "departments", to: { kind: "department" } });
     } else {
-      items.push({ label: card.title, kind: "Page", detail: FILM_TERMS[card.key]?.term, section: card.key, to: { kind: card.key } as Nav });
+      items.push({ label: card.title, kind: "Page", section: card.key, to: { kind: card.key } as Nav });
     }
   }
   for (const tab of ["cast", "crew", "locations"] as const) {

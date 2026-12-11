@@ -56,12 +56,19 @@
     },
     "linux": {
       "deb": {
-        "desktopTemplate": "../packaging/linux/main.desktop"
+        "desktopTemplate": "../packaging/linux/main.desktop",
+        "files": {
+          "/usr/share/metainfo/app.preprosuite.desktop.metainfo.xml": "../packaging/linux/app.preprosuite.desktop.metainfo.xml"
+        }
       },
       "rpm": {
-        "desktopTemplate": "../packaging/linux/main.desktop"
+        "desktopTemplate": "../packaging/linux/main.desktop",
+        "files": {
+          "/usr/share/metainfo/app.preprosuite.desktop.metainfo.xml": "../packaging/linux/app.preprosuite.desktop.metainfo.xml"
+        }
       }
-    }
+    },
+    "license": "Apache-2.0"
   },
   "mainBinaryName": "pre-pro-suite",
   "plugins": {

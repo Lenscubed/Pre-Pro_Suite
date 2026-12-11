@@ -3,7 +3,7 @@
   // only the top one.
   let stack: symbol[] = [];
   /** A list pop-up (Settings) whose rows open the next pop-up beside it, not on top. */
-  let anchor: { id: symbol; panel: HTMLElement } | null = null;
+  let anchor: { id: symbol; panel: HTMLElement; close: () => void } | null = null;
 </script>
 
 <script lang="ts">
@@ -66,7 +66,7 @@
     const below = stack.at(-1);
     stack = [...stack, me];
     depth = stack.length;
-    if (list && panel) anchor = { id: me, panel };
+    if (list && panel) anchor = { id: me, panel, close: () => onclose() };
     else if (anchor && below === anchor.id) {
       partner = anchor.panel;
       placeBeside();
@@ -96,11 +96,16 @@
     // What's under the click in the list, found before closing: the list
     // moves back to the middle once this pop-up is gone.
     let hit: HTMLElement | null | undefined = null;
+    let onList = false;
     if (beside && partner) {
       const under = document.elementsFromPoint(e.clientX, e.clientY).find((el) => partner!.contains(el));
+      onList = !!under;
       hit = under?.closest<HTMLElement>("button, label, input, a");
     }
+    // Outside both (or outside a pop-up opened from Settings): close them all.
+    const list = partner && !onList ? anchor?.close : undefined;
     onclose();
+    list?.();
     if (!hit) return;
     await tick();
     if (hit.isConnected) hit.click();

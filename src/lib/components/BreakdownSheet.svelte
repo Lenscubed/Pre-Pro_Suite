@@ -1,6 +1,5 @@
 <script lang="ts">
   import SaveStatus from "./SaveStatus.svelte";
-  import FilmTerm from "./FilmTerm.svelte";
   import { pageName } from "$lib/words";
   import { tidyName } from "$lib/tidyName";
   import LinkedButton from "./LinkedButton.svelte";
@@ -75,7 +74,7 @@
   <header class="bar no-print">
     <BackButton {onback} label={backTo} />
     <SectionIcon page="breakdown" />
-    <h2>{pageName("breakdown")} · {doc.title}<FilmTerm page="breakdown" /></h2>
+    <h2>{pageName("breakdown")} · {doc.title}</h2>
     <PageInfo page="breakdown" />
     <label class="small muted"><input type="checkbox" bind:checked={showSuggested} /> Include unreviewed suggestions</label>
     <button class="btn" disabled={index <= 0} onclick={() => index--}>← Prev</button>

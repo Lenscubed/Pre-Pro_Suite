@@ -14,6 +14,8 @@ use crate::{AppState, CmdResult, with_ws};
 struct Plan {
     days: Vec<(Uuid, String)>,
     scripts: Vec<(Uuid, String)>,
+    /// Scripts with shots on the shot list, which get a lined script too.
+    lined: std::collections::HashSet<Uuid>,
     departments: Vec<(String, String)>,
     frames: bool,
     overheads: bool,
@@ -164,6 +166,12 @@ pub fn export_package(
             .filter(|d| d.kind == prepro_core::project::DocumentKind::Script)
             .map(|d| (d.id, d.title.clone()))
             .collect();
+        let lined = ws
+            .shot_list()
+            .into_iter()
+            .filter(|s| !s.shots.is_empty())
+            .map(|s| s.scene.script)
+            .collect();
         let departments = ws
             .project()
             .manifest()
@@ -175,6 +183,7 @@ pub fn export_package(
         Ok(Plan {
             days,
             scripts,
+            lined,
             departments,
             frames: !ws.frames(None).is_empty(),
             overheads: !ws.overheads(None).is_empty(),
@@ -248,6 +257,19 @@ pub fn export_package(
             add(format!("Script - {title}"), &mut |p| {
                 crate::export_script_pdf(s(), id.to_string(), "plain".into(), None, None, p, paper)
             });
+            if plan.lined.contains(id) && plan.shows("shot_list") {
+                add(format!("Lined script - {title}"), &mut |p| {
+                    crate::export_script_pdf(
+                        s(),
+                        id.to_string(),
+                        "lined".into(),
+                        None,
+                        None,
+                        p,
+                        paper,
+                    )
+                });
+            }
         }
     }
     if plan.shows("stripboard") {

@@ -46,7 +46,6 @@ class Prefs {
   /** How big everything is drawn: 1 is 100%. */
   zoom = $state<number>(load("prepro.zoom", 1));
   /** Page names as film crews say them (Stripboard), with the plain name beside. */
-  filmTerms = $state<boolean>(load("prepro.filmTerms", false));
   /** The Production Home tour was seen (or skipped). */
   tourSeen = $state<boolean>(load("prepro.tourSeen", false));
   /** Rule-of-thirds lines over storyboard frames while drawing or framing. */
@@ -66,7 +65,6 @@ class Prefs {
     localStorage.setItem("prepro.zoom", JSON.stringify(this.zoom));
     localStorage.setItem("prepro.scriptSide", JSON.stringify(this.scriptSide));
     localStorage.removeItem("prepro.pointer");
-    localStorage.setItem("prepro.filmTerms", JSON.stringify(this.filmTerms));
     localStorage.setItem("prepro.tourSeen", JSON.stringify(this.tourSeen));
   }
 

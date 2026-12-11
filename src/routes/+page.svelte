@@ -48,6 +48,7 @@
   import { setProductionName } from "$lib/fileNames";
   import { rememberProduction } from "$lib/recent";
   import { enableAutoscroll, needsAutoscroll } from "$lib/autoscroll";
+  import { lockOverlayScroll } from "$lib/scrollLock";
 
   let summary = $state<ProjectSummary | null>(null);
   /** One side of the two-pane view. `trail`: pages reached through a link go back to the page that linked. */
@@ -174,10 +175,11 @@
       if (k && v) root.setProperty(k, v);
     }
     // The pointer takes the same color.
-    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    const css = getComputedStyle(document.documentElement);
+    const accent = css.getPropertyValue("--accent").trim();
     const dark = prefs.theme === "dark";
     try {
-      for (const [k, v] of Object.entries(pointerCss(accent, dark))) root.setProperty(`--cur-${k}`, v);
+      for (const [k, v] of Object.entries(pointerCss(accent, dark, css.getPropertyValue("--border").trim()))) root.setProperty(`--cur-${k}`, v);
     } catch {
       CURSOR_KINDS.forEach((k) => root.removeProperty(`--cur-${k}`));
     }
@@ -193,6 +195,7 @@
   /** The open production was just made with New production. */
   let justCreated = $state(false);
   onMount(() => (needsAutoscroll() ? enableAutoscroll() : undefined));
+  onMount(lockOverlayScroll);
 
   onMount(() => {
     listenForRemoteChanges();
@@ -263,11 +266,37 @@
   async function fromLinked(to: Nav, focus?: string) {
     const shown = panes.some((p) => JSON.stringify(p.nav) === JSON.stringify(to));
     if (!shown) {
+      keepLinked = true;
       follow(to);
       await tick();
     }
     if (focus) focusScene(focus);
   }
+
+  // Leaving a page closes the linked panel (unless the panel itself led
+  // there), and coming back Home keeps the card you just left in view.
+  let keepLinked = false;
+  let lastNavs: string[] = [];
+  $effect(() => {
+    const now = panes.map((p) => JSON.stringify(p.nav));
+    untrack(() => {
+      const changed = now.some((n, i) => n !== lastNavs[i]) || now.length !== lastNavs.length;
+      panes.forEach((p, i) => {
+        const before = lastNavs[i] ? (JSON.parse(lastNavs[i]) as Nav | null) : null;
+        if (before && !p.nav) {
+          const key = before.kind === "department" ? "departments" : before.kind;
+          tick().then(() =>
+            requestAnimationFrame(() =>
+              document.querySelector(`.pane:nth-child(${i + 1}) [data-card="${CSS.escape(key)}"], [data-card="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "center" }),
+            ),
+          );
+        }
+      });
+      if (changed && lastNavs.length && !keepLinked) linked.sid = null;
+      keepLinked = false;
+      lastNavs = now;
+    });
+  });
 
   async function refresh() {
     if (!summary) return;

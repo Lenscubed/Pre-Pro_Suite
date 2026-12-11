@@ -101,11 +101,20 @@
   function onkey(e: KeyboardEvent) {
     if (e.key === "Escape" && !document.querySelector("dialog[open]")) onclose();
   }
+  /** It floats over the page, so a click anywhere else puts it away. */
+  let panel = $state<HTMLElement>();
+  function outside(e: PointerEvent) {
+    const t = e.target as Element | null;
+    if (!panel || !t || panel.contains(t)) return;
+    // Its own buttons toggle it; pop-ups opened from it keep it.
+    if (t.closest("button.linked, .modal, dialog, [role=dialog], .menu, [role=menu], [role=listbox]")) return;
+    onclose();
+  }
 </script>
 
-<svelte:window onkeydown={onkey} onresize={placeUnderBar} />
+<svelte:window onkeydown={onkey} onresize={placeUnderBar} onpointerdowncapture={outside} />
 
-<aside class="linked card side-panel" style:top="{top}px" aria-label="Everything tied to this scene">
+<aside bind:this={panel} class="linked card side-panel" style:top="{top}px" aria-label="Everything tied to this scene">
   <header>
     <div>
       <p class="eyebrow">Linked to</p>

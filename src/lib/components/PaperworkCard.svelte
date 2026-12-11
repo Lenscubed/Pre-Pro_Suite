@@ -11,14 +11,13 @@
   let { card, onopen, children, place, tour }: { card: PaperworkCard; onopen?: () => void; children?: Snippet; place?: string; tour?: string } = $props();
   const Icon = $derived(ICONS[card.key] ?? FileText);
   const here = $derived(place ? presence.people.filter((p) => p.place === place && p.name !== presence.me) : []);
-  import FilmTerm from "./FilmTerm.svelte";
   import { pageName } from "$lib/words";
 </script>
 
-<article class="card paper" class:clickable={!children && card.ready && !!onopen} data-tour={tour} style:--accent={card.accent} style:--tint={withAlpha(card.accent, 0.12)}>
+<article class="card paper" data-card={card.key} class:clickable={!children && card.ready && !!onopen} data-tour={tour} style:--accent={card.accent} style:--tint={withAlpha(card.accent, 0.12)}>
   <div class="blob" aria-hidden="true"><Icon size={20} /></div>
   <div class="head">
-    <h3>{pageName(card.key)}<FilmTerm page={card.key} /></h3>
+    <h3>{pageName(card.key)}</h3>
   </div>
   {#if here.length}
     <p class="here small" title="Working in this now">
@@ -40,9 +39,10 @@
   .paper {
     padding: 1.1rem; display: grid; gap: 0.45rem; align-content: start;
     border-top: 4px solid var(--accent);
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    transition: box-shadow 0.15s ease;
   }
-  .paper:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+  /* No lift on hover: moving the card slid its buttons out from under the pointer. */
+  .paper:hover { box-shadow: var(--shadow-lift); }
   .blob {
     width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
     background: var(--tint); color: var(--accent); font-weight: 800; font-size: 1.1rem;
