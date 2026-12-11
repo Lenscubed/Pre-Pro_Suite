@@ -1,7 +1,5 @@
 - A new look, "Fog": light cool greys, the Manrope font, softly rounded buttons, and a calm grey for the app's own color, so it never gets mixed up with a paperwork color. Each page still has its own color.
 - New pointers, drawn cleanly on every system. The pointer choices are gone from Settings.
-- Chat is one panel: the round button opens it on any page. "This page" shows the conversations here, "Everything" shows them all with filters, and the small Comment buttons on scenes and shots open the same panel. Replies, Resolve, @mentions, pictures, and Go there all live in it.
-- Pins go anywhere: click the pin in the message box, then click any spot on a page or inside a pop-up (a storyboard drawing, 3D blocking, or an overhead). Pins stay on their spot and carry the same number as their message.
 - Script import from PDF, Fountain, and Word files works again on Linux (it filled the page with numbers).
 - Delete a script: hover its name on Production Home and click the bin. It goes away for everyone; your breakdown lists stay.
 - Someone with more than one job (a producer who also directs) shows once in crew lists, call sheets, and the contact sheet, with every job. On the crew page their other jobs sit right under their name.
