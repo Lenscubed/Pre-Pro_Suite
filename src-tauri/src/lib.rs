@@ -667,6 +667,11 @@ fn list_clashes(state: State<AppState>) -> CmdResult<Vec<prepro_core::clashes::C
 }
 
 #[tauri::command]
+fn undo_remove(state: State<AppState>) -> CmdResult<String> {
+    with_ws(&state, |ws| ws.undo_remove())
+}
+
+#[tauri::command]
 fn set_clash_ok(
     state: State<AppState>,
     key: String,
@@ -1683,6 +1688,7 @@ pub fn run() {
             schedule_warnings,
             list_clashes,
             set_clash_ok,
+            undo_remove,
             schedule_versions,
             save_schedule_version,
             switch_schedule_version,

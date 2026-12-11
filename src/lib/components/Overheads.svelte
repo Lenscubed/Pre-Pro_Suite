@@ -8,7 +8,7 @@
   // Overheads: a top-down plan of each setup, where camera, lighting, grip,
   // and sound mark their gear. A plan starts from a shot's 3D blocking or an
   // empty floor; the app never places anything by itself.
-  import { Box, Copy, Map as MapIcon, Pencil, Plus, Trash2, Wrench } from "@lucide/svelte";
+  import { Box, Copy, Map as MapIcon, Pencil, Plus, Trash2, Unlink, Wrench } from "@lucide/svelte";
   import { untrack } from "svelte";
   import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
@@ -146,6 +146,17 @@
     }
   }
 
+  /** Stops an overhead following its storyboard frame's 3D blocking. */
+  async function unlink(o: Overhead) {
+    try {
+      await api.updateOverhead(o.id, { frame: "" });
+      notice = "This overhead no longer follows the 3D blocking.";
+      await load();
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
   async function remove(o: Overhead) {
     confirmDelete = null;
     try {
@@ -202,6 +213,7 @@
         <span class="actions">
           <button class="btn icon-only" onclick={() => edit(o)} title={readOnly ? "Open" : "Edit"} aria-label="Edit overhead"><Pencil size={15} /></button>
           {#if !readOnly}
+            {#if o.frame}<button class="btn icon-only quiet" onclick={() => unlink(o)} title="Unlink from 3D: stop following the shot's 3D blocking" aria-label="Unlink from 3D"><Unlink size={15} /></button>{/if}
             <button class="btn icon-only quiet" onclick={() => duplicate(o)} title="Make a copy, for the next setup" aria-label="Copy overhead"><Copy size={15} /></button>
             <button class="btn icon-only quiet" onclick={() => (confirmDelete = o)} title="Delete" aria-label="Delete overhead"><Trash2 size={15} /></button>
           {/if}

@@ -123,6 +123,8 @@ export const api = {
   setRestRules: (rules: RestRules) => call<RestRules>("set_rest_rules", { rules }),
   scheduleWarnings: () => call<ScheduleWarning[]>("schedule_warnings"),
   clashes: () => call<Clash[]>("list_clashes"),
+  /** Puts back the last crew member, equipment row, or shot deleted; returns its name. */
+  undoRemove: () => call<string>("undo_remove"),
   setClashOk: (key: string, ok: boolean) => call<Clash[]>("set_clash_ok", { key, ok }),
   scheduleVersions: () => call<ScheduleVersions>("schedule_versions"),
   saveScheduleVersion: (name: string) => call<ScheduleVersions>("save_schedule_version", { name }),

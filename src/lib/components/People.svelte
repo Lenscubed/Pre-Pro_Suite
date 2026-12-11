@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { offerUndo } from "$lib/saveStatus.svelte";
   import { suggest } from "$lib/suggest";
   import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
@@ -237,7 +238,7 @@
                   <td><Cell value={personal(c, "phone")} check="phone" placeholder="Phone" label="Phone of {c.name}" onsave={(v) => updatePerson(c, { phone: v })} /></td>
                   <td><Cell value={personal(c, "email")} check="email" placeholder="Email" label="Email of {c.name}" onsave={(v) => updatePerson(c, { email: v })} /></td>
                 {/if}
-                <td><button class="btn ghost small quiet" aria-label={more ? `Remove ${c.name}'s ${c.role || "other"} job` : `Remove ${c.name}`} onclick={() => load(api.removeCrew(c.id), (x) => (crew = x))}><Trash2 size={15} /></button></td>
+                <td><button class="btn ghost small quiet" aria-label={more ? `Remove ${c.name}'s ${c.role || "other"} job` : `Remove ${c.name}`} onclick={async () => { await load(api.removeCrew(c.id), (x) => (crew = x)); if (!error) offerUndo(c.name, () => load(api.crew(), (x) => (crew = x))); }}><Trash2 size={15} /></button></td>
               </tr>
             {/each}
           </tbody>

@@ -159,6 +159,8 @@ interface MockProject {
 }
 
 let project: MockProject | null = null;
+/** The last record deleted from a list page, for "Undo" (like Workspace::last_removed). */
+let lastRemoved: { label: string; restore: () => void } | null = null;
 
 function cleanVersionName(name: string): string {
   const n = name.trim();
@@ -1359,7 +1361,10 @@ export const mock = {
     return locationList();
   },
   remove_crew({ id }: { id: string }): CrewMember[] {
-    delete need().crew[id];
+    const p = need();
+    const kept = p.crew[id];
+    if (kept) lastRemoved = { label: kept.name ?? "", restore: () => (p.crew[id] = kept) };
+    delete p.crew[id];
     return crewList();
   },
   call_sheet: ({ day: d }: { day: string }): CallSheet => callSheet(d),
@@ -1406,10 +1411,27 @@ export const mock = {
     writeShot(id, patch);
     return shotList();
   },
+  undo_remove(): string {
+    const r = lastRemoved;
+    if (!r) throw new Error("there's nothing to undo");
+    lastRemoved = null;
+    r.restore();
+    return r.label;
+  },
   remove_shot({ id }: { id: string }): SceneShots[] {
     const p = need();
     const s = p.shots[id];
     if (!s) throw new Error(`no shot with id ${id}`);
+    const at = (p.shotOrder[s.sid] ?? []).indexOf(id);
+    const number = shotList().flatMap((x) => x.shots).find((x) => x.id === id)?.number;
+    lastRemoved = {
+      label: number ? `Shot ${number}` : "",
+      restore: () => {
+        p.shots[id] = s;
+        const order = (p.shotOrder[s.sid] ??= []);
+        order.splice(at < 0 ? order.length : Math.min(at, order.length), 0, id);
+      },
+    };
     delete p.shots[id];
     p.shotOrder[s.sid] = (p.shotOrder[s.sid] ?? []).filter((x) => x !== id);
     return shotList();
@@ -1447,7 +1469,16 @@ export const mock = {
     return equipmentList();
   },
   remove_equipment({ id }: { id: string }): EquipmentItem[] {
-    const el = need().equipment[id]?.element;
+    const p = need();
+    const el = p.equipment[id]?.element;
+    const kept = p.equipment[id];
+    if (kept) lastRemoved = {
+      label: kept.name ?? "",
+      restore: () => {
+        p.equipment[id] = kept;
+        p.equipmentDismissed = (p.equipmentDismissed ?? []).filter((x) => x !== el);
+      },
+    };
     if (el) need().equipmentDismissed = [...(need().equipmentDismissed ?? []), el];
     delete need().equipment[id];
     return equipmentList();

@@ -17,3 +17,16 @@
 - Rule-of-thirds lines (two lines each way, a framing guide) for the sketch pad and 3D blocking. They're never saved into the picture.
 - 3D blocking figures are plain mannequins, without hair or noses.
 - Fixes: dark-mode tooltips are dark. ⋯ menus stay inside the window. Making an overhead from 3D blocking saves it even if you press Done without changes. A shoot day's "Save everything" has only that day's breakdown sheets. Storyboard PDF outlines fit each picture exactly.
+- A tag remembers both its script words and its tag name, and every page shows the tag name. Renaming a tag (on Department Lists or Equipment) renames it everywhere; the script words stay as written.
+- Only accepted cast reach the stripboard, call sheets, storyboards, and overheads. Accepting a character once counts in every scene where they speak.
+- Script: the tag bar floats above the words instead of pushing the script around. While writing, selecting words shows only a small Tag button. Review shows "Reviewing · Done", how many times a suggestion appears, a "Same as" pick, and an Accepted tab. Find suggestions says when it last ran, and reads long scenes in smaller pieces so it misses less.
+- Cleaner, rounder pointers with an outline that matches the pop-ups. The app icon outline matches Fog.
+- GNOME Software and other app stores now show the license and description.
+- Film terms setting removed: each page has one name. Pop-ups no longer scroll the page behind them, a click outside Settings closes all of it, See linked closes when you click away or leave, and Home comes back where you left it.
+- Save everything adds the lined script when you've lined scenes.
+- Crew roles and departments are dropdowns; location contacts pick from your people; address search and nearest hospital on Locations.
+- Storyboards ask once how you want to board (pictures, drawings, or 3D), offer "Start from shot N" or "Start empty", share the shot description with the Shot List, and add shots from the page. Overheads get a tile per shot and an Unlink from 3D button.
+- Equipment fills itself from the breakdown; deleted rows stay deleted. Pickup and return dates sit behind a toggle (always on with Equipment costs).
+- Stripboard: drag banners, the version panel opens below the bar, and Things to Check links to the right row and lets you mark items as OK.
+- Call sheets: click a time to set it, times are written one way (7 becomes 7:00 AM), prep, setup, and wrap times fill in crew call, scene starts, and wrap, banners sit in place with times, notes are shared with the stripboard, and Send out shows only when working together.
+- Deleting a crew member, equipment row, or shot shows Undo next to Saved for a few seconds.

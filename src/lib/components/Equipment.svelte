@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { offerUndo } from "$lib/saveStatus.svelte";
   import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
   import Select from "./Select.svelte";
@@ -162,7 +163,7 @@
                 {/if}
               {/if}
               <td><Cell value={i.notes} placeholder="Notes" label="Notes for {i.name}" onsave={(v) => save(i, { notes: v })} /></td>
-              <td><button class="btn ghost small quiet" aria-label="Remove {i.name}" onclick={() => run(api.removeEquipment(i.id))}><Trash2 size={15} /></button></td>
+              <td><button class="btn ghost small quiet" aria-label="Remove {i.name}" onclick={async () => { await run(api.removeEquipment(i.id)); if (!error) offerUndo(i.name, () => run(api.equipment())); }}><Trash2 size={15} /></button></td>
             </tr>
           {/each}
         </tbody>

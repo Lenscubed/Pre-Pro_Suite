@@ -1,6 +1,7 @@
 <script lang="ts">
   // Split view: the shots or storyboard frames of the scene the cursor is in,
   // beside the script. Follows the cursor from scene to scene.
+  import { offerUndo } from "$lib/saveStatus.svelte";
   import { ImagePlus, Trash2 } from "@lucide/svelte";
   import { api, errorText } from "$lib/api";
   import { pictureUrl, shrink } from "$lib/pictures.svelte";
@@ -95,7 +96,7 @@
             <div class="top">
               <label class="done" title="Filmed"><input type="checkbox" checked={x.done} aria-label="Shot {x.number} filmed" onchange={(e) => save(x, { done: (e.currentTarget as HTMLInputElement).checked })} /> <strong>{x.number}</strong></label>
               <Select class="size-pick" value={shortSize(x.size)} placeholder="Size" label="Size of shot {x.number}" options={sizeOptions(x.size)} onchange={(v) => save(x, { size: v })} />
-              <button class="btn ghost small icon-only quiet" aria-label="Remove shot {x.number}" title="Remove shot" onclick={() => run(api.removeShot(x.id))}><Trash2 size={15} /></button>
+              <button class="btn ghost small icon-only quiet" aria-label="Remove shot {x.number}" title="Remove shot" onclick={async () => { await run(api.removeShot(x.id)); if (!error) offerUndo(`shot ${x.number}`, () => run(api.shotList())); }}><Trash2 size={15} /></button>
             </div>
             <Cell value={x.description} placeholder="What we see" label="Description of shot {x.number}" onsave={(v) => save(x, { description: v })} />
             <div class="pair">

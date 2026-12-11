@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { offerUndo } from "$lib/saveStatus.svelte";
   import SaveStatus from "./SaveStatus.svelte";
   import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
@@ -34,6 +35,12 @@
 
   // Shots whose scene was cut from the script, kept for review.
   let orphans = $state<Shot[]>([]);
+
+  /** Deletes a shot, with Undo in the Saved note. */
+  async function removeShot(id: string, number = "") {
+    await run(api.removeShot(id));
+    if (!error) offerUndo(number ? `shot ${number}` : "the shot", () => run(api.shotList()));
+  }
 
   async function run(p: Promise<SceneShots[]>) {
     try {
@@ -97,7 +104,7 @@
           <li>
             <span class="strong">{[shortSize(x.size), x.angle, x.movement].filter(Boolean).join(", ") || "Shot"}</span>
             {#if x.description}<span class="muted">· {x.description}</span>{/if}
-            <button class="btn ghost small" aria-label="Remove this shot" onclick={() => run(api.removeShot(x.id))}><Trash2 size={15} /></button>
+            <button class="btn ghost small" aria-label="Remove this shot" onclick={() => removeShot(x.id)}><Trash2 size={15} /></button>
           </li>
         {/each}
       </ul>
@@ -133,7 +140,7 @@
                   <PictureButton target="shot:{x.id}" title="Shot {x.number}" />
                   <button class="btn ghost small quiet" disabled={i === 0} aria-label="Move shot {x.number} up" onclick={() => run(api.moveShot(x.id, i - 1))}>↑</button>
                   <button class="btn ghost small quiet" disabled={i === s.shots.length - 1} aria-label="Move shot {x.number} down" onclick={() => run(api.moveShot(x.id, i + 1))}>↓</button>
-                  <button class="btn ghost small quiet" aria-label="Remove shot {x.number}" onclick={() => run(api.removeShot(x.id))}><Trash2 size={15} /></button>
+                  <button class="btn ghost small quiet" aria-label="Remove shot {x.number}" onclick={() => removeShot(x.id, x.number)}><Trash2 size={15} /></button>
                 </td>
               </tr>
             {/each}
