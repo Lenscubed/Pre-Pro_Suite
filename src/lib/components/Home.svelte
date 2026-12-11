@@ -6,7 +6,7 @@
     | { kind: "breakdown"; doc: DocumentMeta; sid?: string | null; fromScript?: boolean }
     | { kind: "department"; category?: string }
     | { kind: "stripboard" }
-    | { kind: "people"; tab?: "cast" | "crew" | "locations" }
+    | { kind: "people"; tab?: "cast" | "crew" | "locations"; focus?: string }
     | { kind: "call_sheets" }
     | { kind: "shot_list" }
     | { kind: "storyboards" }

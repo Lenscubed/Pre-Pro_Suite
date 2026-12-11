@@ -25,7 +25,12 @@
   import { DEPARTMENTS, findRole } from "$lib/roles";
   import ProductionDetails from "./ProductionDetails.svelte";
 
-  let { tab = "cast", onback }: { tab?: "cast" | "crew" | "locations"; onback: () => void } = $props();
+  let { tab = "cast", focus = "", onback }: {
+    tab?: "cast" | "crew" | "locations";
+    /** A name or set to scroll to and flash, from "Fix in" on Things to Check. */
+    focus?: string;
+    onback: () => void;
+  } = $props();
   // Rest and hours warnings (pro tool) need to know who's a minor.
   const minors = $derived(proOn(proState.pro, "rest_warnings"));
   const packets = $derived(proOn(proState.pro, "location_packets"));
@@ -55,6 +60,19 @@
     void load(api.castList(), (v) => (cast = v));
     void load(api.crew(), (v) => (crew = v));
     void load(api.locations(), (v) => (locations = v));
+  });
+
+  // Scroll to the row "Fix in" asked for, once the rows are there.
+  let focused = $state("");
+  $effect(() => {
+    const want = focus.trim().toLowerCase();
+    if (!want || focused === want || !(cast.length || locations.length)) return;
+    const row = [...document.querySelectorAll<HTMLElement>("tr[data-name]")].find((r) => r.dataset.name === want);
+    if (!row) return;
+    focused = want;
+    row.scrollIntoView({ block: "center", behavior: "smooth" });
+    row.classList.add("flash");
+    setTimeout(() => row.classList.remove("flash"), 2000);
   });
 
   // Drag to reorder. Cast order is the cast ID numbers, so dragging renumbers.
@@ -173,7 +191,7 @@
           <thead><tr><th class="g"></th><th class="n">#</th><th>Character</th><th>Actor</th><th>Phone</th><th>Email</th>{#if minors}<th title="Under 18, for the rest and hours warnings">Minor</th>{/if}<th>Scenes</th></tr></thead>
           <tbody>
             {#each cast as c, i (c.element.id)}
-              <tr {...castDrag.row(i)}>
+              <tr {...castDrag.row(i)} data-name={c.element.name.toLowerCase()}>
                 <td class="g"><DragHandle drag={castDrag} index={i} label={c.element.name} /></td>
                 <td class="n">
                   <Cell numeric="whole" value={c.number_fixed ? String(c.number) : ""} placeholder={String(c.number)} label="Cast number for {c.element.name}" width="3rem"
@@ -233,7 +251,7 @@
           <thead><tr><th class="g"></th><th>Set</th><th>Address</th><th>Contact</th><th>Phone</th><th>Parking</th><th>Nearest hospital</th>{#if packets}<th title="Your filming permit: number, status, or who issued it">Permit</th><th>Getting there</th><th>Map link</th>{/if}<th>Scenes</th></tr></thead>
           <tbody>
             {#each locations as l, i (l.set)}
-              <tr {...locDrag.row(i)}>
+              <tr {...locDrag.row(i)} data-name={l.set.toLowerCase()}>
                 <td class="g"><DragHandle drag={locDrag} index={i} label={l.set} /></td>
                 <td class="strong">{l.set} <PictureButton target="location:{l.set}" title={l.set} /></td>
                 <td><div class="with-tool"><Cell value={l.address} placeholder="Where you'll film" label="Address of {l.set}" onsave={(v) => load(api.updateLocation(l.set, { address: v }), (x) => (locations = x))} /><LocationLookup kind="map" location={l} onchange={(x) => (locations = x)} /></div></td>
@@ -257,6 +275,7 @@
 </div>
 
 <style>
+  :global(tr.flash) td { background: color-mix(in srgb, var(--accent) 18%, transparent); transition: background 0.6s ease; }
   .view { min-height: var(--pane-h, 100vh); }
   .tabs { display: flex; gap: 0.35rem; max-width: var(--page); margin: 1rem auto 0; padding: 0 1.2rem; }
   .tabs button { border: 1.5px solid var(--border); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 0.3rem 0.9rem; font-weight: 600; cursor: var(--cur-pointer, pointer); }

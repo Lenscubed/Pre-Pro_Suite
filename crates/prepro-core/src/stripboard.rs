@@ -287,6 +287,28 @@ impl Stripboard {
         Ok(())
     }
 
+    /// Moves the banner at `from` on one day to `to` on another (or the same) day.
+    /// `to` counts positions before the move, like dropping between strips.
+    pub fn move_banner(&self, from_day: Uuid, from: u32, to_day: Uuid, to: u32) -> Result<()> {
+        let mut txn = self.doc.transact_mut();
+        let (_, a) = find_day(&txn, &self.days, from_day)?;
+        let (_, b) = find_day(&txn, &self.days, to_day)?;
+        let source = strips_of(&mut txn, &a);
+        let text = match source.get(&txn, from) {
+            Some(Out::Any(Any::String(s))) if s.starts_with(BANNER) => s.to_string(),
+            _ => return Err(Error::Invalid("there is no banner there".into())),
+        };
+        source.remove(&mut txn, from);
+        let target = strips_of(&mut txn, &b);
+        let mut to = to;
+        if from_day == to_day && from < to {
+            to -= 1;
+        }
+        let len = target.len(&txn);
+        target.insert(&mut txn, to.min(len), text);
+        Ok(())
+    }
+
     /// Removes the strip at `index` of a day if it is a banner.
     pub fn remove_banner(&self, day: Uuid, index: u32) -> Result<()> {
         let mut txn = self.doc.transact_mut();

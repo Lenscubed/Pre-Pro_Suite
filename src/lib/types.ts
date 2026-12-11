@@ -179,6 +179,12 @@ export interface Clash {
   message: string;
   fix_in: "stripboard" | "people" | "equipment";
   day: string | null;
+  /** The person or set it's about, so "Fix in" can open that row. */
+  subject: string;
+  /** Stays the same while the problem does, for "Mark as OK". */
+  key: string;
+  /** Marked as OK, so hidden unless asked for. */
+  ok: boolean;
 }
 
 /** A saved version of the whole production (a named snapshot). */

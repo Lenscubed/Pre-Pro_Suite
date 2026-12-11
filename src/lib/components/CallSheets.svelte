@@ -11,7 +11,7 @@
   import { remote } from "$lib/remote.svelte";
   import { api, errorText, inDesktopApp } from "$lib/api";
   import { STRIP_KINDS, dayLabel, formatPages, sceneNum, shortDate, stripKind } from "$lib/strips";
-  import type { BoardDay, CallSheet, CallTimes } from "$lib/types";
+  import type { BoardDay, CallSheet, CallTimes, Clash } from "$lib/types";
   import DatePicker from "./DatePicker.svelte";
   import Modal from "./Modal.svelte";
   import OnlineConsent from "./OnlineConsent.svelte";
@@ -24,10 +24,12 @@
   import RestWarnings from "./RestWarnings.svelte";
   import PublishBar from "./PublishBar.svelte";
 
-  let { onback, onpeople, onstripboard }: {
+  let { onback, onpeople, onstripboard, onfix }: {
     onback: () => void;
     onpeople: (tab: "cast" | "crew" | "locations") => void;
     onstripboard: () => void;
+    /** "Fix in" on Things to Check, for problems fixed on another page. */
+    onfix?: (c: Clash) => void;
   } = $props();
 
   let days = $state<BoardDay[]>([]);
@@ -137,7 +139,7 @@
       <Select class="day-pick" bind:value={dayId} label="Shoot day" options={days.map((d) => ({ value: d.id, label: `${dayLabel(d)}${shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}` }))} />
     {/if}
     {#if sheet}
-      <Checks day={sheet.day} version={sheet} />
+      <Checks day={sheet.day} version={sheet} onfix={(c) => (c.fix_in === "stripboard" ? onstripboard() : onfix?.(c))} />
       <CommentButton small={false} target="day:{sheet.day}" title="{dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })} call sheet" />
       <SaveStatus />
     <PdfButton date={sheet.date} name={`Call sheet - ${dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })}`} title="Save this day's call sheet as a PDF to send to cast and crew"

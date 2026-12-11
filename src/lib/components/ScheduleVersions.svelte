@@ -103,12 +103,11 @@
 <svelte:window onpointerdown={outside} onkeydown={onkey} />
 
 {#if on && data}
-  <button bind:this={toggle} class="btn ghost" aria-expanded={open} onclick={() => (open = !open)} title="Other versions of the schedule, like a rain plan">
+  <span class="anchor">
+  <button bind:this={toggle} class="btn ghost vbtn" aria-expanded={open} onclick={() => (open = !open)} title="Other versions of the schedule, like a rain plan">
     Version: <b>{data.current}</b> ▾
   </button>
-{/if}
-
-{#if on && data && open}
+  {#if open}
   <section bind:this={panel} class="versions card" aria-label="Schedule versions">
     <p class="small muted">
       Keep other schedules here, like a rain plan. Switching saves the one you leave, so nothing is lost.
@@ -168,10 +167,20 @@
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </section>
+  {/if}
+  </span>
 {/if}
 
 <style>
-  .versions { padding: 0.75rem 0.9rem; border-left: 4px solid var(--accent); display: grid; gap: 0.6rem; flex-basis: 100%; }
+  /* The panel floats below the bar, so opening it doesn't push the bar around. */
+  .anchor { position: relative; display: inline-flex; }
+  .vbtn[aria-expanded="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+  .versions {
+    position: absolute; top: calc(100% + 0.5rem); right: 0; z-index: 40;
+    width: min(44rem, calc(100vw - 2rem)); max-height: calc(var(--pane-h, 100vh) - 8rem); overflow: auto;
+    padding: 0.75rem 0.9rem; display: grid; gap: 0.6rem; box-shadow: var(--shadow-lg, var(--shadow));
+    text-align: left; font-weight: normal;
+  }
   .row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
   .live { justify-content: space-between; }
   .name { display: flex; align-items: center; gap: 0.5rem; }

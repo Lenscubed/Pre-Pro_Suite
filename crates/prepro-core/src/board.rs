@@ -313,6 +313,16 @@ impl Workspace {
         self.change_board(|b| b.add_banner(day, index, text))
     }
 
+    pub fn move_banner(
+        &mut self,
+        from_day: Uuid,
+        from: u32,
+        to_day: Uuid,
+        to: u32,
+    ) -> Result<Board> {
+        self.change_board(|b| b.move_banner(from_day, from, to_day, to))
+    }
+
     pub fn remove_banner(&mut self, day: Uuid, index: u32) -> Result<Board> {
         self.change_board(|b| b.remove_banner(day, index))
     }
@@ -369,6 +379,17 @@ mod tests {
         let b = ws.add_banner(day, 1, "Company move").unwrap();
         assert!(
             matches!(&b.days[0].strips[1], BoardStrip::Banner { text } if text == "Company move")
+        );
+        // Dragging the banner to the top of the day.
+        let b = ws.move_banner(day, 1, day, 0).unwrap();
+        assert!(
+            matches!(&b.days[0].strips[0], BoardStrip::Banner { text } if text == "Company move")
+        );
+        let b = ws.move_banner(day, 0, day, 2).unwrap();
+        assert!(matches!(&b.days[0].strips[1], BoardStrip::Banner { .. }));
+        assert!(
+            ws.move_banner(day, 0, day, 1).is_err(),
+            "only banners move this way"
         );
 
         // Survives closing and reopening.

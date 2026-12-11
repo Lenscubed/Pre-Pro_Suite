@@ -16,7 +16,7 @@
   import Stripboard from "$lib/components/Stripboard.svelte";
   import ScriptView from "$lib/components/ScriptView.svelte";
   import Welcome from "$lib/components/Welcome.svelte";
-  import type { Comment, ProjectSummary } from "$lib/types";
+  import type { Clash, Comment, ProjectSummary } from "$lib/types";
   import { api, inDesktopApp } from "$lib/api";
   import { proOn } from "$lib/pro";
   import { proState } from "$lib/proState.svelte";
@@ -96,6 +96,14 @@
     p.nav = to;
     p.ahead = [];
   }
+  /** "Fix in…" on Things to Check: opens the page, at the row when there is one. */
+  function fixCheck(c: Clash, i = active) {
+    if (c.fix_in === "equipment") return follow({ kind: "equipment" }, i);
+    if (c.fix_in === "stripboard") return follow({ kind: "stripboard" }, i);
+    const tab = ["no_address", "no_hospital", "set_two_units"].includes(c.kind) ? "locations" : "cast";
+    follow({ kind: "people", tab, focus: c.subject || undefined }, i);
+  }
+
   function goBack(i = active) {
     const p = panes[i];
     if (p.nav) p.ahead = [...(p.ahead ?? []), p.nav];
@@ -383,13 +391,13 @@
       onstoryboards={() => follow({ kind: "storyboards" }, i)} onequipment={() => follow({ kind: "equipment" }, i)} onshotlist={() => follow({ kind: "shot_list" }, i)} />
     {/key}
   {:else if nav?.kind === "equipment"}
-    <Equipment {palette} costs={proOn(summary.pro, "costs")} onback={() => goBack(i)} />
+    <Equipment {palette} costs={proOn(summary.pro, "costs")} readOnly={summary.read_only_areas.includes("equipment")} onback={() => goBack(i)} />
   {:else if nav?.kind === "people"}
-    <People tab={nav.tab ?? "cast"} onback={() => goBack(i)} />
+    <People tab={nav.tab ?? "cast"} focus={nav.focus} onback={() => goBack(i)} />
   {:else if nav?.kind === "call_sheets"}
-    <CallSheets onback={() => goBack(i)} onpeople={(tab) => follow({ kind: "people", tab }, i)} onstripboard={() => follow({ kind: "stripboard" }, i)} />
+    <CallSheets onback={() => goBack(i)} onpeople={(tab) => follow({ kind: "people", tab }, i)} onstripboard={() => follow({ kind: "stripboard" }, i)} onfix={(c) => fixCheck(c, i)} />
   {:else if nav?.kind === "stripboard"}
-    <Stripboard onback={() => goBack(i)} />
+    <Stripboard onback={() => goBack(i)} onfix={(c) => fixCheck(c, i)} />
   {:else if nav?.kind === "daily_report"}
     <DailyReports readOnly={summary.read_only.includes("stripboard")} onback={() => goBack(i)} onstripboard={() => follow({ kind: "stripboard" }, i)} />
   {:else if nav?.kind === "exhibit_g"}

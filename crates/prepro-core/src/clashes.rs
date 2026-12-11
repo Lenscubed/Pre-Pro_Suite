@@ -8,6 +8,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use yrs::{Map, Transact};
+
 use crate::board::{BoardDay, BoardStrip, SceneStrip};
 use crate::error::Result;
 use crate::script::cue_name;
@@ -35,7 +37,19 @@ pub struct Clash {
     pub fix_in: String,
     /// The shoot day it's about, if any.
     pub day: Option<Uuid>,
+    /// The person or set it's about, so "Fix in" can open that row.
+    #[serde(default)]
+    pub subject: String,
+    /// Stays the same while the problem does, for "Mark as OK".
+    #[serde(default)]
+    pub key: String,
+    /// Someone marked it as OK, so it's hidden unless asked for.
+    #[serde(default)]
+    pub ok: bool,
 }
+
+/// Checks people marked as OK, by key (catalog doc, so it syncs).
+const OK: &str = "clashes_ok";
 
 fn scenes(day: &BoardDay) -> impl Iterator<Item = &SceneStrip> {
     day.strips.iter().filter_map(|s| match s {
@@ -61,13 +75,21 @@ impl Workspace {
         let cast = self.cast_list()?;
         let locations = self.locations();
         let mut out = Vec::new();
-        let mut push = |severity, kind: &str, fix_in: &str, day: Option<Uuid>, message: String| {
+        let mut push = |severity,
+                        kind: &str,
+                        fix_in: &str,
+                        day: Option<Uuid>,
+                        subject: &str,
+                        message: String| {
             out.push(Clash {
                 severity,
                 kind: kind.into(),
+                key: format!("{kind}:{}", message.to_lowercase()),
                 message,
                 fix_in: fix_in.into(),
                 day,
+                subject: subject.into(),
+                ok: false,
             })
         };
 
@@ -96,6 +118,7 @@ impl Workspace {
                         "same_date",
                         "stripboard",
                         Some(same[1].id),
+                        "",
                         format!("{} are both on {}.", names.join(" and "), nice_date(date)),
                     );
                 }
@@ -122,6 +145,7 @@ impl Workspace {
                     "actor_two_units",
                     "stripboard",
                     Some(second[0].id),
+                    &a[k],
                     format!("{} is needed by both units on {}.", a[k], nice_date(date)),
                 );
             }
@@ -141,6 +165,7 @@ impl Workspace {
                     "set_two_units",
                     "stripboard",
                     Some(second[0].id),
+                    set,
                     format!("Both units are at {set} on {}.", nice_date(date)),
                 );
             }
@@ -165,6 +190,7 @@ impl Workspace {
                             "actor_two_parts",
                             "people",
                             Some(d.id),
+                            &a,
                             format!(
                                 "{a} plays {} in scene {}.",
                                 cs.join(" and "),
@@ -185,7 +211,9 @@ impl Workspace {
                 any = true;
                 for c in &s.cast {
                     if actor(c).is_none() {
-                        no_actor.entry(key(&cue_name(c))).or_insert(d.id);
+                        no_actor
+                            .entry(key(&cue_name(c)))
+                            .or_insert((cue_name(c), d.id));
                     }
                 }
                 if !s.set.trim().is_empty() {
@@ -198,16 +226,18 @@ impl Workspace {
                     "no_date",
                     "stripboard",
                     Some(d.id),
+                    "",
                     format!("{} has scenes but no date.", d.label()),
                 );
             }
         }
-        for (character, day) in no_actor {
+        for (character, day) in no_actor.into_values() {
             push(
                 Severity::Missing,
                 "no_actor",
                 "people",
                 Some(day),
+                &character,
                 format!("{character} is scheduled but has no actor yet."),
             );
         }
@@ -220,6 +250,7 @@ impl Workspace {
                     "no_address",
                     "people",
                     Some(*day),
+                    l.map_or(set.as_str(), |l| l.set.as_str()),
                     format!("{set} is scheduled but has no address."),
                 );
             }
@@ -229,6 +260,7 @@ impl Workspace {
                     "no_hospital",
                     "people",
                     Some(*day),
+                    l.map_or(set.as_str(), |l| l.set.as_str()),
                     format!("{set} has no nearest hospital for the call sheet."),
                 );
             }
@@ -270,6 +302,7 @@ impl Workspace {
                     "equipment_dates",
                     "equipment",
                     None,
+                    &item.name,
                     format!(
                         "{} is needed on {} but the rental is {} to {}.",
                         item.name,
@@ -281,8 +314,31 @@ impl Workspace {
             }
         }
 
+        let doc = self.catalog.doc();
+        let ok = doc.get_or_insert_map(OK);
+        let txn = doc.transact();
+        for c in &mut out {
+            c.ok = ok.get(&txn, &c.key).is_some();
+        }
+        drop(txn);
         out.sort_by_key(|c| c.severity);
         Ok(out)
+    }
+
+    /// Marks a check as OK (hidden) or brings it back.
+    pub fn set_clash_ok(&mut self, key: &str, ok: bool) -> Result<Vec<Clash>> {
+        {
+            let doc = self.catalog.doc();
+            let map = doc.get_or_insert_map(OK);
+            let mut txn = doc.transact_mut();
+            if ok {
+                map.insert(&mut txn, key.to_owned(), true);
+            } else {
+                map.remove(&mut txn, key);
+            }
+        }
+        self.persist_catalog()?;
+        self.clashes()
     }
 }
 
@@ -300,7 +356,6 @@ mod tests {
         ws.import_script(SCRIPT, "x").unwrap();
         // On the cast list: only cast reaches the stripboard.
         ws.add_element("cast", "Mara", "").unwrap();
-        // On the cast list: only cast reaches the stripboard.
         ws.add_element("cast", "Hale", "").unwrap();
         ws.add_shoot_day("2027-03-01").unwrap();
         let b = ws.add_shoot_day("2027-03-01").unwrap();
@@ -318,6 +373,16 @@ mod tests {
         };
         let k = kinds(&ws);
         assert!(k.contains(&"same_date".to_string()), "{k:?}");
+
+        // Marking one as OK hides it, and it stays marked.
+        let first = ws.clashes().unwrap().remove(0);
+        let after = ws.set_clash_ok(&first.key, true).unwrap();
+        assert!(after.iter().any(|c| c.key == first.key && c.ok));
+        let after = ws.set_clash_ok(&first.key, false).unwrap();
+        assert!(after.iter().all(|c| !c.ok));
+        let mara = ws.clashes().unwrap();
+        let mara = mara.iter().find(|c| c.kind == "no_actor").unwrap();
+        assert!(!mara.subject.is_empty() && mara.message.starts_with(&mara.subject));
         assert!(k.contains(&"no_actor".to_string()));
         assert!(k.contains(&"no_address".to_string()));
 

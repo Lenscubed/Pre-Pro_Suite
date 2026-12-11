@@ -582,6 +582,18 @@ fn add_banner(state: State<AppState>, day: String, index: u32, text: String) -> 
 }
 
 #[tauri::command]
+fn move_banner(
+    state: State<AppState>,
+    from_day: String,
+    from: u32,
+    to_day: String,
+    to: u32,
+) -> CmdResult<Board> {
+    let (from_day, to_day) = (parse_id(&from_day)?, parse_id(&to_day)?);
+    with_ws(&state, |ws| ws.move_banner(from_day, from, to_day, to))
+}
+
+#[tauri::command]
 fn remove_banner(state: State<AppState>, day: String, index: u32) -> CmdResult<Board> {
     let day = parse_id(&day)?;
     with_ws(&state, |ws| ws.remove_banner(day, index))
@@ -652,6 +664,15 @@ fn set_rest_rules(
 #[tauri::command]
 fn list_clashes(state: State<AppState>) -> CmdResult<Vec<prepro_core::clashes::Clash>> {
     with_ws(&state, |ws| ws.clashes())
+}
+
+#[tauri::command]
+fn set_clash_ok(
+    state: State<AppState>,
+    key: String,
+    ok: bool,
+) -> CmdResult<Vec<prepro_core::clashes::Clash>> {
+    with_ws(&state, |ws| ws.set_clash_ok(&key, ok))
 }
 
 #[tauri::command]
@@ -1661,6 +1682,7 @@ pub fn run() {
             set_rest_rules,
             schedule_warnings,
             list_clashes,
+            set_clash_ok,
             schedule_versions,
             save_schedule_version,
             switch_schedule_version,
@@ -1715,6 +1737,7 @@ pub fn run() {
             move_strip,
             add_banner,
             remove_banner,
+            move_banner,
             export_schedule_pdf,
             cast_list,
             update_cast,

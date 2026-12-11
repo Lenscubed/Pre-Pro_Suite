@@ -123,6 +123,7 @@ export const api = {
   setRestRules: (rules: RestRules) => call<RestRules>("set_rest_rules", { rules }),
   scheduleWarnings: () => call<ScheduleWarning[]>("schedule_warnings"),
   clashes: () => call<Clash[]>("list_clashes"),
+  setClashOk: (key: string, ok: boolean) => call<Clash[]>("set_clash_ok", { key, ok }),
   scheduleVersions: () => call<ScheduleVersions>("schedule_versions"),
   saveScheduleVersion: (name: string) => call<ScheduleVersions>("save_schedule_version", { name }),
   switchScheduleVersion: (id: string) => call<Board>("switch_schedule_version", { id }),
@@ -172,6 +173,8 @@ export const api = {
   moveStrip: (sid: string, day: string | null, index: number) => call<Board>("move_strip", { sid, day, index }),
   addBanner: (day: string, index: number, text: string) => call<Board>("add_banner", { day, index, text }),
   removeBanner: (day: string, index: number) => call<Board>("remove_banner", { day, index }),
+  moveBanner: (fromDay: string, from: number, toDay: string, to: number) =>
+    call<Board>("move_banner", { fromDay, from, toDay, to }),
   exportSchedulePdf: (path: string, paper: Paper) => call<void>("export_schedule_pdf", { path, paper }),
   castList: () => call<CastMember[]>("cast_list"),
   updateCast: (element: string, patch: CastPatch) => call<CastMember[]>("update_cast", { element, patch }),

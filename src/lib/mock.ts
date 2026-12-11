@@ -145,6 +145,8 @@ interface MockProject {
   equipment: Record<string, Record<string, string>>;
   /** Mirrors equipment_dismissed: breakdown elements whose rows were deleted. */
   equipmentDismissed?: string[];
+  /** Things to check marked as OK, by key. */
+  clashesOk?: string[];
   /** Comments by id, like the core's comments document. */
   comments: Record<string, Record<string, string>>;
   /** Reference pictures by id, and blobs as data URLs by hash. */
@@ -1103,6 +1105,16 @@ export const mock = {
     d.strips.splice(Math.min(index, d.strips.length), 0, `b:${text.trim()}`);
     return board();
   },
+  move_banner({ fromDay, from, toDay, to }: { fromDay: string; from: number; toDay: string; to: number }): Board {
+    const a = day(fromDay);
+    const b = day(toDay);
+    const key = a.strips[from];
+    if (!key?.startsWith("b:")) throw new Error("there is no banner there");
+    a.strips.splice(from, 1);
+    if (a === b && from < to) to--;
+    b.strips.splice(Math.min(to, b.strips.length), 0, key);
+    return board();
+  },
   remove_banner({ day: dayId, index }: { day: string; index: number }): Board {
     const d = day(dayId);
     if (!d.strips[index]?.startsWith("b:")) throw new Error("there is no banner there");
@@ -1177,9 +1189,15 @@ export const mock = {
         .map((s) => ({ sid: s.sid, number: sceneNum(s), heading: s.heading, current_day: here.get(s.sid) ?? null, other_day: there.get(s.sid) ?? null })),
     };
   },
+  set_clash_ok({ key, ok }: { key: string; ok: boolean }): Clash[] {
+    const rest = (need().clashesOk ?? []).filter((k) => k !== key);
+    need().clashesOk = ok ? [...rest, key] : rest;
+    return mock.list_clashes();
+  },
   list_clashes(): Clash[] {
     // Mirrors the core's checks, except rented equipment dates.
-    const out: Clash[] = [];
+    const found: Omit<Clash, "key" | "ok">[] = [];
+    const out = { push: (c: Omit<Clash, "key" | "ok" | "subject"> & { subject?: string }) => found.push({ subject: "", ...c }) };
     const key = (s: string) => s.trim().toUpperCase();
     const cue = (s: string) => key(s.split("(")[0]);
     const actorOf = new Map(castList().filter((c) => c.actor.trim()).map((c) => [cue(c.element.name), c.actor.trim()]));
@@ -1202,13 +1220,13 @@ export const mock = {
       const people = (ds: typeof days) => new Map(ds.flatMap(scenes).flatMap((s) => s.cast).flatMap((c) => { const a = actorOf.get(cue(c)); return a ? [[key(a), a] as const] : []; }));
       const a = people(main), bb = people(second);
       for (const k of [...a.keys()].filter((k) => bb.has(k)).sort())
-        out.push({ severity: "clash", kind: "actor_two_units", fix_in: "stripboard", day: second[0].id, message: `${a.get(k)} is needed by both units on ${nice(date)}.` });
+        out.push({ severity: "clash", kind: "actor_two_units", fix_in: "stripboard", day: second[0].id, subject: a.get(k), message: `${a.get(k)} is needed by both units on ${nice(date)}.` });
       const sets = (ds: typeof days) => new Set(ds.flatMap(scenes).map((s) => key(s.set)).filter(Boolean));
       const sb = sets(second);
       for (const set of [...sets(main)].filter((s) => sb.has(s)).sort())
-        out.push({ severity: "clash", kind: "set_two_units", fix_in: "stripboard", day: second[0].id, message: `Both units are at ${set} on ${nice(date)}.` });
+        out.push({ severity: "clash", kind: "set_two_units", fix_in: "stripboard", day: second[0].id, subject: set, message: `Both units are at ${set} on ${nice(date)}.` });
     }
-    const noActor = new Map<string, string>();
+    const noActor = new Map<string, [string, string]>();
     const usedSets = new Map<string, string>();
     for (const d of b.days) {
       const sc = scenes(d);
@@ -1217,22 +1235,26 @@ export const mock = {
         for (const c of s.cast) {
           const a = actorOf.get(cue(c));
           if (a) who.set(a, [...(who.get(a) ?? []), cue(c)]);
-          else if (!noActor.has(cue(c))) noActor.set(cue(c), d.id);
+          else if (!noActor.has(cue(c))) noActor.set(cue(c), [c.split("(")[0].trim(), d.id]);
         }
         for (const [a, cs] of [...who].sort()) if (cs.length > 1)
-          out.push({ severity: "clash", kind: "actor_two_parts", fix_in: "people", day: d.id, message: `${a} plays ${cs.join(" and ")} in scene ${s.number}.` });
+          out.push({ severity: "clash", kind: "actor_two_parts", fix_in: "people", day: d.id, subject: a, message: `${a} plays ${cs.join(" and ")} in scene ${s.number}.` });
         if (s.set.trim() && !usedSets.has(key(s.set))) usedSets.set(key(s.set), d.id);
       }
       if (sc.length && !d.date) out.push({ severity: "missing", kind: "no_date", fix_in: "stripboard", day: d.id, message: `${label(d)} has scenes but no date.` });
     }
-    for (const [c, day] of [...noActor].sort()) out.push({ severity: "missing", kind: "no_actor", fix_in: "people", day, message: `${c} is scheduled but has no actor yet.` });
+    for (const [, [c, day]] of [...noActor].sort()) out.push({ severity: "missing", kind: "no_actor", fix_in: "people", day, subject: c, message: `${c} is scheduled but has no actor yet.` });
     const place = new Map(locationList().map((l) => [key(l.set), l]));
     for (const [set, day] of [...usedSets].sort()) {
       const l = place.get(set);
-      if (!l?.address.trim()) out.push({ severity: "missing", kind: "no_address", fix_in: "people", day, message: `${set} is scheduled but has no address.` });
-      if (!l?.hospital.trim()) out.push({ severity: "missing", kind: "no_hospital", fix_in: "people", day, message: `${set} has no nearest hospital for the call sheet.` });
+      if (!l?.address.trim()) out.push({ severity: "missing", kind: "no_address", fix_in: "people", day, subject: l?.set ?? set, message: `${set} is scheduled but has no address.` });
+      if (!l?.hospital.trim()) out.push({ severity: "missing", kind: "no_hospital", fix_in: "people", day, subject: l?.set ?? set, message: `${set} has no nearest hospital for the call sheet.` });
     }
-    return out.sort((x, y) => (x.severity === y.severity ? 0 : x.severity === "clash" ? -1 : 1));
+    const ok = new Set(need().clashesOk ?? []);
+    return found
+      .map((c) => ({ ...c, key: `${c.kind}:${c.message.toLowerCase()}`, ok: false }))
+      .map((c) => ({ ...c, ok: ok.has(c.key) }))
+      .sort((x, y) => (x.severity === y.severity ? 0 : x.severity === "clash" ? -1 : 1));
   },
   schedule_warnings(): ScheduleWarning[] {
     const minors = new Set(castList().filter((c) => c.minor).map((c) => c.element.id));

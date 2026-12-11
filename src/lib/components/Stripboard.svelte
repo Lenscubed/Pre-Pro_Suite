@@ -20,14 +20,25 @@
   import { dayLabel, formatPages, sceneNum, shortDate, STRIP_KINDS, stripKind } from "$lib/strips";
   import { proOn } from "$lib/pro";
   import { proState } from "$lib/proState.svelte";
-  import type { Board, BoardDay, SceneStrip } from "$lib/types";
+  import type { Board, BoardDay, Clash, SceneStrip } from "$lib/types";
   import PdfButton from "./PdfButton.svelte";
 
-  let { onback }: { onback: () => void } = $props();
+  let { onback, onfix }: { onback: () => void; onfix?: (c: Clash) => void } = $props();
+
+  /** "Fix in": stripboard problems scroll to their day here; the rest open their page. */
+  function fixHere(c: Clash) {
+    if (c.fix_in !== "stripboard") return onfix?.(c);
+    const el = c.day ? document.querySelector<HTMLElement>(`[data-day="${c.day}"]`) : null;
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.classList.add("flash");
+    setTimeout(() => el?.classList.remove("flash"), 2000);
+  }
 
   let board = $state<Board>({ days: [], unscheduled: [] });
   let error = $state("");
   let dragging = $state<string | null>(null);
+  /** A banner being dragged: its day and position. */
+  let draggingBanner = $state<{ day: string; index: number } | null>(null);
   /** Where a dragged strip would land: day id ("" = not scheduled) and index. */
   let drop = $state<{ day: string; index: number } | null>(null);
   let bannerFor = $state<string | null>(null);
@@ -79,12 +90,19 @@
   // --- Drag and drop ---------------------------------------------------------
   function dragStart(e: DragEvent, sid: string) {
     dragging = sid;
-    e.dataTransfer?.setData("text/plain", sid);
+    // A private type, so a strip dropped on a text box doesn't type its id there.
+    e.dataTransfer?.setData("application/x-prepro-strip", sid);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+  }
+
+  function bannerStart(e: DragEvent, day: string, index: number) {
+    draggingBanner = { day, index };
+    e.dataTransfer?.setData("application/x-prepro-strip", "banner");
     if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
   }
 
   function dragOverRow(e: DragEvent, day: string, index: number) {
-    if (!dragging) return;
+    if (!dragging && !(draggingBanner && day)) return;
     e.preventDefault();
     e.stopPropagation();
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -92,20 +110,22 @@
   }
 
   function dragOverList(e: DragEvent, day: string, length: number) {
-    if (!dragging) return;
+    if (!dragging && !(draggingBanner && day)) return;
     e.preventDefault();
     if (!drop || drop.day !== day) drop = { day, index: length };
   }
 
   function dropHere(e: DragEvent) {
     e.preventDefault();
-    const sid = dragging ?? e.dataTransfer?.getData("text/plain");
-    if (sid && drop) void run(api.moveStrip(sid, drop.day || null, drop.index));
+    const b = draggingBanner;
+    if (b && drop?.day) void run(api.moveBanner(b.day, b.index, drop.day, drop.index));
+    else if (dragging && drop) void run(api.moveStrip(dragging, drop.day || null, drop.index));
     dragEnd();
   }
 
   function dragEnd() {
     dragging = null;
+    draggingBanner = null;
     drop = null;
   }
 
@@ -194,7 +214,7 @@
     <h2>{pageName("stripboard")}</h2>
     <PageInfo page="stripboard" />
     <span class="small muted" title={PAGES_HELP}>{formatPages(scheduledEighths)} of {formatPages(totalEighths)} pages scheduled</span>
-    <Checks version={board} />
+    <Checks version={board} onfix={fixHere} />
     <button class="btn" onclick={() => run(api.addShootDay())}>+ Shoot day</button>
     <ScheduleVersions version={board} onboard={(b) => (board = b)} />
     <SaveStatus />
@@ -228,7 +248,7 @@
 
     <section class="days" aria-label="Shoot days">
       {#each board.days as d, n (d.id)}
-        <article class="card day" class:unit2={d.second_unit}>
+        <article class="card day" class:unit2={d.second_unit} data-day={d.id}>
           <header>
             <h3>{dayLabel(d)}</h3>
             <DatePicker class="date" value={d.date} label="Date of {dayLabel(d)}" empty="No date set" onchange={(v) => setDate(d, v)} />
@@ -248,7 +268,8 @@
             <button class="btn ghost small" disabled={n === board.days.length - 1} onclick={() => run(api.moveShootDay(d.id, n + 1))} aria-label="Move {dayLabel(d)} later">↓</button>
             <button class="btn ghost small" onclick={() => removeDay(d)} aria-label="Remove {dayLabel(d)}"><Trash2 size={15} /></button>
           </header>
-          <input class="field notes" placeholder="Notes for this day (optional)" value={d.notes} aria-label="Notes for {dayLabel(d)}" onchange={(e) => setNotes(d, (e.currentTarget as HTMLInputElement).value)} />
+          <input class="field notes" placeholder="Notes for this day (optional)" value={d.notes} aria-label="Notes for {dayLabel(d)}"
+            ondrop={(e) => e.preventDefault()} onchange={(e) => setNotes(d, (e.currentTarget as HTMLInputElement).value)} />
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <ul class="strips" class:target={drop?.day === d.id} ondragover={(e) => dragOverList(e, d.id, d.strips.length)} ondrop={dropHere}>
             {#each d.strips as s, i (s.kind === "scene" ? s.scene.sid : `${s.kind}-${i}`)}
@@ -256,7 +277,11 @@
                 {@render strip(s.scene, d.id, i)}
               {:else}
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-                <li class="banner" class:missing={s.kind === "missing"} class:gap-before={drop?.day === d.id && drop.index === i} ondragover={(e) => dragOverRow(e, d.id, i)} ondrop={dropHere}>
+                <li class="banner" class:missing={s.kind === "missing"} class:dragging={draggingBanner?.day === d.id && draggingBanner.index === i}
+                  class:gap-before={drop?.day === d.id && drop.index === i && !(draggingBanner?.day === d.id && draggingBanner.index === i)}
+                  draggable={s.kind === "banner"} title={s.kind === "banner" ? "Drag to move" : undefined}
+                  ondragstart={(e) => bannerStart(e, d.id, i)} ondragend={dragEnd}
+                  ondragover={(e) => dragOverRow(e, d.id, i)} ondrop={dropHere}>
                   {#if s.kind === "banner"}
                     <span>{s.text}</span>
                     <button class="btn ghost small quiet" onclick={() => run(api.removeBanner(d.id, i))} aria-label="Remove banner {s.text}"><Trash2 size={15} /></button>
@@ -305,6 +330,7 @@
   .day { padding: 0.9rem; display: grid; gap: 0.5rem; }
   .day header { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
   .day header h3, .day header > .small { white-space: nowrap; }
+  :global(.day.flash) { box-shadow: 0 0 0 3px var(--accent); transition: box-shadow 0.6s ease; }
   .day.unit2 { border-left: 4px solid #0090ff; background: color-mix(in srgb, #0090ff 4%, var(--surface)); }
   :global(.select.unit) { width: auto; padding: 0.2rem 0.4rem; font-size: 0.85rem; }
   .day h3, .pool h3 { font-size: 1rem; }
@@ -345,6 +371,8 @@
   .move:hover, .move:focus-within { opacity: 1; background: rgb(0 0 0 / 0.08); }
   .move:focus-within { box-shadow: var(--focus); }
   .move :global(.move-menu) { position: absolute; inset: 0; width: 100%; border: 0; background: none; padding: 0; cursor: var(--cur-pointer, pointer); font: inherit; color: inherit; font-weight: 800; display: grid; place-items: center; }
+  .banner[draggable="true"] { cursor: var(--cur-grab, grab); }
+  .banner.dragging { opacity: 0.4; }
   .banner { display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: var(--surface-2); border: 1px dashed var(--border); border-radius: 5px; padding: 0.3rem; font-weight: 700; font-size: 0.8rem; }
   .banner.missing { color: var(--danger); border-color: var(--danger); font-weight: 600; }
   .drop-end { min-height: 0.6rem; display: grid; place-items: center; }
