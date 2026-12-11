@@ -20,6 +20,9 @@
   import Cell from "./Cell.svelte";
   import PictureButton from "./PictureButton.svelte";
   import PdfButton from "./PdfButton.svelte";
+  import RolePicker from "./RolePicker.svelte";
+  import Select from "./Select.svelte";
+  import { DEPARTMENTS, findRole } from "$lib/roles";
   import ProductionDetails from "./ProductionDetails.svelte";
 
   let { tab = "cast", onback }: { tab?: "cast" | "crew" | "locations"; onback: () => void } = $props();
@@ -94,6 +97,32 @@
     void load(api.locations(), (v) => (locations = v));
   }
 
+  /** Departments to pick from: the usual ones, plus any already in use. */
+  const departments = $derived([...new Set([...DEPARTMENTS, ...crew.map((c) => c.department).filter(Boolean)])]);
+  const deptOptions = $derived(departments.map((d) => ({ value: d, label: d })));
+  /** A role from the list brings its department along. */
+  function setDraftRole(role: string) {
+    draft.role = role;
+    const r = findRole(role);
+    if (r) draft.department = r.department;
+  }
+  function setRole(c: CrewMember, role: string) {
+    const r = findRole(role);
+    void load(api.updateCrew(c.id, r ? { role, department: r.department } : { role }), (x) => (crew = x));
+  }
+
+  /** Everyone with contact details, for contact fields: pick one and their phone comes along. */
+  const people = $derived([
+    ...crew.map((c) => ({ name: c.name, phone: c.phone, email: c.email })),
+    ...cast.filter((c) => c.actor.trim()).map((c) => ({ name: c.actor, phone: c.phone, email: c.email })),
+  ]);
+  const peopleNames = $derived([...new Set(people.map((p) => p.name.trim()).filter(Boolean))]);
+  function setContact(l: Location, v: string) {
+    const who = people.find((p) => p.name.trim().toLowerCase() === v.trim().toLowerCase() && p.phone.trim());
+    const patch = who && !l.phone.trim() ? { contact: v, phone: who.phone } : { contact: v };
+    void load(api.updateLocation(l.set, patch), (x) => (locations = x));
+  }
+
   async function addCrew(e: SubmitEvent) {
     e.preventDefault();
     await load(api.addCrew(draft), (v) => (crew = v));
@@ -120,7 +149,7 @@
     {/if}
     {#if current !== "locations"}
       <SaveStatus />
-    <PdfButton sheet={{ table: current, name: tabs.find((t) => t.id === current)?.label ?? "List" }} name="Contact sheet" what="contact sheet" title="Everyone's phone and email on one sheet, crew by department, then cast"
+    <PdfButton sheet={{ table: current, name: tabs.find((t) => t.id === current)?.label ?? "List" }} name="Contact sheet" title="Save the contact sheet: everyone's phone and email on one sheet, crew by department, then cast"
         write={(path, paper) => api.exportContactsPdf(path, paper)} />
     {/if}
     {#if packets && current === "locations"}
@@ -164,8 +193,8 @@
     {:else if current === "crew"}
       <form class="add" onsubmit={addCrew}>
         <input class="field" bind:value={draft.name} placeholder="Name" aria-label="New crew member's name" />
-        <input class="field" bind:value={draft.role} placeholder="Role, e.g. Sound mixer" aria-label="New crew member's role" />
-        <input class="field" bind:value={draft.department} placeholder="Department, e.g. Sound" aria-label="New crew member's department" use:suggest={["Production", "Direction", "Camera", "Grip and electric", "Sound", "Art", "Wardrobe", "Makeup and hair", "Locations", "Catering"]} />
+        <RolePicker label="New crew member's role" value={draft.role ?? ""} onchange={setDraftRole} />
+        <Select label="New crew member's department" placeholder="Department" value={draft.department ?? ""} options={deptOptions} onchange={(v) => (draft.department = v)} />
         <button class="btn primary" type="submit" disabled={!draft.name?.trim()}>Add</button>
       </form>
       {#if crew.length === 0}
@@ -182,8 +211,8 @@
                 {:else}
                   <td class="strong"><Cell value={c.name} label="Name" onsave={(v) => updatePerson(c, { name: v })} /></td>
                 {/if}
-                <td><Cell value={c.role} placeholder="Role" label="Role of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { role: v }), (x) => (crew = x))} /></td>
-                <td><Cell value={c.department} placeholder="Department" label="Department of {c.name}" onsave={(v) => load(api.updateCrew(c.id, { department: v }), (x) => (crew = x))} /></td>
+                <td><RolePicker compact label="Role of {c.name}" value={c.role} onchange={(r) => setRole(c, r)} /></td>
+                <td><Select label="Department of {c.name}" placeholder="Department" value={c.department} options={deptOptions} onchange={(v) => load(api.updateCrew(c.id, { department: v }), (x) => (crew = x))} /></td>
                 {#if more}
                   <td></td><td></td>
                 {:else}
@@ -208,7 +237,7 @@
                 <td class="g"><DragHandle drag={locDrag} index={i} label={l.set} /></td>
                 <td class="strong">{l.set} <PictureButton target="location:{l.set}" title={l.set} /></td>
                 <td><div class="with-tool"><Cell value={l.address} placeholder="Where you'll film" label="Address of {l.set}" onsave={(v) => load(api.updateLocation(l.set, { address: v }), (x) => (locations = x))} /><LocationLookup kind="map" location={l} onchange={(x) => (locations = x)} /></div></td>
-                <td><Cell value={l.contact} placeholder="Who to ask" label="Contact for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { contact: v }), (x) => (locations = x))} /></td>
+                <td><Cell value={l.contact} placeholder="Who to ask" label="Contact for {l.set}" options={peopleNames} onsave={(v) => setContact(l, v)} /></td>
                 <td><Cell value={l.phone} check="phone" placeholder="Phone" label="Phone for {l.set}" onsave={(v) => load(api.updateLocation(l.set, { phone: v }), (x) => (locations = x))} /></td>
                 <td><Cell value={l.parking} placeholder="Parking" label="Parking at {l.set}" onsave={(v) => load(api.updateLocation(l.set, { parking: v }), (x) => (locations = x))} /></td>
                 <td><div class="with-tool"><Cell value={l.hospital} placeholder="Name and address" label="Nearest hospital to {l.set}" onsave={(v) => load(api.updateLocation(l.set, { hospital: v }), (x) => (locations = x))} /><LocationLookup kind="hospital" location={l} onchange={(x) => (locations = x)} /></div></td>

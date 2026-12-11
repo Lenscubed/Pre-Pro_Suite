@@ -276,7 +276,42 @@ impl Workspace {
         }
         let element = self.catalog.update(id, patch)?;
         self.persist_catalog()?;
+        if patch.name.is_some() {
+            self.rename_tags(id, &element.name)?;
+        }
         Ok(element)
+    }
+
+    /// Gives every tag of an element its new tag name, in every script. The
+    /// script's words stay as written.
+    fn rename_tags(&mut self, element: Uuid, name: &str) -> Result<()> {
+        let id = element.to_string();
+        let scripts: Vec<Uuid> = self.scripts.keys().copied().collect();
+        for s in scripts {
+            let doc = self.script(s)?;
+            let mut placements = Vec::new();
+            for (i, b) in script::blocks(doc).iter().enumerate() {
+                for sp in &b.spans {
+                    let Some(tag) = &sp.tag else { continue };
+                    if tag.element.as_deref() == Some(id.as_str()) && tag.name != name {
+                        placements.push(script::Placement {
+                            block: i,
+                            start: sp.start,
+                            len: sp.text.encode_utf16().count() as u32,
+                            tag: script::Tag {
+                                name: name.to_owned(),
+                                ..tag.clone()
+                            },
+                        });
+                    }
+                }
+            }
+            if !placements.is_empty() {
+                script::place_tags(doc, &placements);
+                self.save_script(s)?;
+            }
+        }
+        Ok(())
     }
 
     pub fn remove_element(&mut self, id: Uuid) -> Result<()> {
@@ -736,6 +771,53 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn renaming_an_element_renames_its_tags_not_the_words() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("R"), "R").unwrap();
+        let id = ws
+            .import_script("INT. KITCHEN - NIGHT\n\nMara holds a REVOLVER.\n", "s")
+            .unwrap()
+            .document
+            .id;
+        let gun = ws.resolve_element("props", "REVOLVER").unwrap();
+        let doc = ws.script(id).unwrap();
+        let blocks = script::blocks(doc);
+        let (i, b) = blocks
+            .iter()
+            .enumerate()
+            .find(|(_, b)| b.text.contains("REVOLVER"))
+            .unwrap();
+        let at = b.text.find("REVOLVER").unwrap() as u32;
+        script::place_tags(
+            doc,
+            &[script::Placement {
+                block: i,
+                start: at,
+                len: 8,
+                tag: script::Tag {
+                    category: "props".into(),
+                    name: "REVOLVER".into(),
+                    element: Some(gun.id.to_string()),
+                    status: script::TagStatus::Accepted,
+                    check: None,
+                },
+            }],
+        );
+        ws.save_script(id).unwrap();
+        ws.update_element(
+            gun.id,
+            &ElementPatch {
+                name: Some("Old revolver".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let tag = &ws.scenes(id).unwrap()[0].tags[0];
+        assert_eq!(tag.name, "Old revolver");
+        assert_eq!(tag.words, ["REVOLVER"]);
+    }
 
     #[test]
     fn changes_survive_reopening_and_index_follows() {

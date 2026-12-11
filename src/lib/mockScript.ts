@@ -193,6 +193,22 @@ function blocks(doc: Y.Doc) {
     });
 }
 
+/** Mirrors Workspace::rename_tags: an element's tags take its new tag name; the words stay. */
+export function renameTags(doc: Y.Doc, element: string, name: string) {
+  doc.transact(() => {
+    for (const b of blocks(doc)) {
+      if (!b.text) continue;
+      let at = 0;
+      for (const d of b.text.toDelta() as Array<{ insert?: unknown; attributes?: { tag?: SceneTag } }>) {
+        const len = typeof d.insert === "string" ? d.insert.length : 1;
+        const t = d.attributes?.tag;
+        if (t && t.element === element && t.name !== name) b.text.format(at, len, { tag: { ...t, name } });
+        at += len;
+      }
+    }
+  });
+}
+
 export function suggest(doc: Y.Doc, catalog: Element[]): number {
   let count = 0;
   const rejected = doc.getMap("rejected");

@@ -13,6 +13,7 @@
   import { shortSize } from "$lib/shotSizes";
   import Mark from "./Mark.svelte";
   import PdfButton from "./PdfButton.svelte";
+  import Cell from "./Cell.svelte";
 
   let { palette, category = "props", onback }: { palette: CategoryStyle[]; category?: string; onback: () => void } = $props();
 
@@ -45,6 +46,17 @@
     void remote.settled; // reload after changes from another computer
     reload();
   });
+
+  /** Changes the tag name (everywhere it's used) or the notes. */
+  async function edit(id: string, patch: { name?: string; notes?: string }) {
+    if (patch.name !== undefined && !patch.name.trim()) return;
+    try {
+      await api.updateElement(id, patch);
+      reload();
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
 
   async function setPost(id: string, inPost: boolean) {
     try {
@@ -88,13 +100,17 @@
       <p class="muted">Nothing here yet. Accept {cat?.label.toLowerCase() ?? "tags"} in the script, or add them by hand in the catalog on Home.</p>
     {:else}
       <table>
-        <thead><tr><th>Item</th><th>Notes</th><th>Scenes</th><th title="One total for all its scenes, in eighths of a page: 1 3/8 is one and three-eighths pages">Total pages</th><th class="no-print"></th></tr></thead>
+        <thead><tr><th title="Its tag name. Changing it changes it everywhere; the script's words stay as written.">Tag name</th><th>Notes</th><th>Scenes</th><th title="One total for all its scenes, in eighths of a page: 1 3/8 is one and three-eighths pages">Total pages</th><th class="no-print"></th></tr></thead>
         <tbody>
           {#each items as it (it.element.id)}
             {@const own = styleOf(it.element.category)}
             <tr>
-              <td>{#if own}<Mark category={own} position={positionOf(it.element.category)} text={it.element.name} />{/if}{#if isVfx && it.element.category !== "visual_effects"}<span class="from small">{own?.label}, done in post</span>{/if}</td>
-              <td class="muted">{it.element.notes}</td>
+              <td class="name">
+                <span class="print-only">{#if own}<Mark category={own} position={positionOf(it.element.category)} text={it.element.name} />{/if}</span>
+                <span class="no-print edit-name"><i class="dot" style:background={own?.color} aria-hidden="true"></i><Cell value={it.element.name} label="Tag name" onsave={(v) => edit(it.element.id, { name: v })} /></span>
+                {#if isVfx && it.element.category !== "visual_effects"}<span class="from small">{own?.label}, done in post</span>{/if}
+              </td>
+              <td class="muted"><Cell value={it.element.notes} label="Notes for {it.element.name}" placeholder="Add a note" onsave={(v) => edit(it.element.id, { notes: v })} /></td>
               <td>{it.scenes.length ? it.scenes.join(", ") : "—"}</td>
               <td class="num">{it.eighths ? `${Math.floor(it.eighths / 8) || ""} ${it.eighths % 8 ? `${it.eighths % 8}/8` : ""}`.trim() : "—"}</td>
               <td class="no-print act">
@@ -128,6 +144,10 @@
 </div>
 
 <style>
+  .edit-name { display: flex; align-items: center; gap: 0.4rem; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .print-only { display: none; }
+  @media print { .print-only { display: inline; } }
   .tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 1rem 1.2rem 0; max-width: var(--page); margin: 0 auto; }
   .tabs button {
     border: 1.5px solid var(--c); background: transparent; color: var(--ink); border-radius: 999px;

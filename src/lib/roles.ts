@@ -55,3 +55,6 @@ export const ROLE_GROUPS: Array<{ department: string; roles: CrewRole[] }> = CRE
   },
   [] as Array<{ department: string; roles: CrewRole[] }>,
 );
+
+/** Crew departments, in the order of the role list (cast aside), for pickers. */
+export const DEPARTMENTS: string[] = [...new Set(CREW_ROLES.map((r) => r.department).filter((d) => d !== "Cast"))];

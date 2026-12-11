@@ -838,6 +838,7 @@ export const mock = {
     if (patch.notes !== undefined) e.notes = patch.notes.trim();
     if (patch.from_script !== undefined) e.from_script = patch.from_script;
     if (patch.in_post !== undefined) e.in_post = patch.in_post;
+    if (patch.name !== undefined) for (const d of scriptDocs()) script.renameTags(d, e.id, e.name);
     return { ...e };
   },
   remove_element({ id }: { id: string }) {
