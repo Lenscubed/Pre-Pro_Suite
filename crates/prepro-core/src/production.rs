@@ -54,6 +54,10 @@ pub struct ProductionInfo {
     /// for sunrise and sunset. Filled from the computer when empty.
     #[serde(default)]
     pub time_zone: String,
+    /// How this production boards its shots: "pictures", "drawings", or
+    /// "blocking" (3D), or empty until someone picks. New shots lead with it.
+    #[serde(default)]
+    pub board_style: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -78,6 +82,8 @@ pub struct ProductionInfoPatch {
     pub wallpaper: Option<String>,
     #[serde(default)]
     pub time_zone: Option<String>,
+    #[serde(default)]
+    pub board_style: Option<String>,
 }
 
 /// Someone everyone may need to reach on a shoot day.
@@ -138,6 +144,7 @@ fn info(doc: &Doc) -> ProductionInfo {
         photo: get(&f, "photo"),
         wallpaper: get(&f, "wallpaper"),
         time_zone: get(&f, "time_zone"),
+        board_style: get(&f, "board_style"),
     }
 }
 
@@ -197,6 +204,14 @@ impl Workspace {
                 ("icon", &patch.icon),
                 ("color", &patch.color),
                 ("time_zone", &patch.time_zone),
+                (
+                    "board_style",
+                    &patch
+                        .board_style
+                        .as_ref()
+                        .filter(|s| ["", "pictures", "drawings", "blocking"].contains(&s.as_str()))
+                        .cloned(),
+                ),
                 (
                     "banner",
                     &patch.banner.as_ref().filter(|b| b.is_empty()).cloned(),

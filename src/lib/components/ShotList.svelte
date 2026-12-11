@@ -3,7 +3,7 @@
   import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
   import SectionIcon from "./SectionIcon.svelte";
-  import { FileX2, Trash2, WandSparkles } from "@lucide/svelte";
+  import { Box, FileX2, Trash2, WandSparkles, X } from "@lucide/svelte";
   import { proOn } from "$lib/pro";
   import { proState } from "$lib/proState.svelte";
   import PageInfo from "./PageInfo.svelte";
@@ -20,7 +20,13 @@
   import CommentButton from "./CommentButton.svelte";
   import PictureButton from "./PictureButton.svelte";
 
-  let { onback }: { onback: () => void } = $props();
+  let { onback, onstoryboards }: { onback: () => void; onstoryboards?: () => void } = $props();
+  // A one-time tip that blocking a shot in 3D can fill in its details.
+  let tipSeen = $state(localStorage.getItem("prepro.tip3d") === "1");
+  function hideTip() {
+    tipSeen = true;
+    localStorage.setItem("prepro.tip3d", "1");
+  }
 
   let list = $state<SceneShots[]>([]);
   let error = $state("");
@@ -67,10 +73,15 @@
     <PageInfo page="shot_list" />
     <span class="small muted">{total} shot{total === 1 ? "" : "s"} planned{total ? ` · ${done} filmed` : ""}</span>
     <label class="small"><input type="checkbox" bind:checked={onlyPlanned} /> Only scenes with shots</label>
+    {#if onstoryboards}<button class="btn" onclick={onstoryboards} title="Place people and props in 3D on the Storyboards page and frame each shot. It can fill in the lens, size, and angle here."><Box size={16} aria-hidden="true" /> Block shots in 3D</button>{/if}
     <SaveStatus />
     <PdfButton sheet={{ table: "shots", name: "Shot list" }} name="Shot list" title="Save the shot list as a PDF for the camera team" write={(path, paper) => api.exportShotListPdf(path, paper)} />
   </header>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if onstoryboards && !tipSeen && total > 0}
+    <p class="tip small" role="note"><Box size={15} aria-hidden="true" /> Tip: you can also plan a shot by blocking it in 3D on Storyboards. The lens, size, and angle come back here.
+      <button class="btn ghost small icon-only" onclick={hideTip} aria-label="Hide this tip"><X size={14} /></button></p>
+  {/if}
 
 
   {#if list.length === 0}
@@ -136,6 +147,9 @@
 </div>
 
 <style>
+  .bar .btn { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .tip { max-width: var(--page); margin: 0.8rem auto 0; padding: 0.5rem 0.8rem; display: flex; align-items: center; gap: 0.5rem; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
+  .tip :global(.btn) { margin-left: auto; }
   .view { min-height: var(--pane-h, 100vh); padding-bottom: 3rem; }
   .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.2rem; }
@@ -147,7 +161,9 @@
   .num { font-weight: 800; }
   /* Fixed layout keeps the table inside its card on wide windows; narrow
      ones scroll it sideways instead of squashing the columns together. */
-  .table-scroll { overflow-x: auto; }
+  /* Only scrolls when the table really is wider; overflow-y hidden stops a one-pixel
+     spill (a focus ring) from showing scrollbars on every row in some web views. */
+  .table-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
   table { width: 100%; min-width: 54rem; border-collapse: collapse; font-size: 0.88rem; table-layout: fixed; }
   .num-col { width: 3.4rem; }
   .lens { width: 6rem; }

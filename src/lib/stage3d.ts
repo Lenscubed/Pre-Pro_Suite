@@ -166,7 +166,7 @@ function person(t: Thing, names: boolean): THREE.Group {
 
   if (names && t.label) {
     const sprite = label(t.label, t.color);
-    sprite.position.y = personHeight({ ...t, scale: 1 }).top + 0.28;
+    sprite.position.y = personHeight({ ...t, scale: 1 }).top + 0.2;
     g.add(sprite);
   }
   return g;
@@ -191,7 +191,8 @@ function label(text: string, color: string): THREE.Sprite {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
-  s.scale.set((0.32 * w) / 64, 0.32, 1);
+  // Small enough to read without covering the people they name.
+  s.scale.set((0.2 * w) / 64, 0.2, 1);
   s.renderOrder = 10;
   return s;
 }

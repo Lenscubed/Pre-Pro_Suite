@@ -283,6 +283,13 @@
       const changed = now.some((n, i) => n !== lastNavs[i]) || now.length !== lastNavs.length;
       panes.forEach((p, i) => {
         const before = lastNavs[i] ? (JSON.parse(lastNavs[i]) as Nav | null) : null;
+        if (p.nav && lastNavs[i] !== now[i] && lastNavs.length) {
+          // A new page starts at its top, wherever Home was scrolled to.
+          tick().then(() => {
+            if (panes.length === 1) window.scrollTo({ top: 0 });
+            else document.querySelectorAll<HTMLElement>(".panes .col")[i]?.querySelector<HTMLElement>(".pane")?.scrollTo({ top: 0 });
+          });
+        }
         if (before && !p.nav) {
           const key = before.kind === "department" ? "departments" : before.kind;
           tick().then(() =>
@@ -366,14 +373,14 @@
     {@const doc = nav.doc}
     <BreakdownSheet {doc} {palette} sid={nav.sid ?? null} backTo={nav.fromScript ? "Script" : backLabel(i)} onback={() => goBack(i)} />
   {:else if nav?.kind === "shot_list"}
-    <ShotList onback={() => goBack(i)} />
+    <ShotList onback={() => goBack(i)} onstoryboards={() => follow({ kind: "storyboards" }, i)} />
   {:else if nav?.kind === "storyboards"}
     <Storyboards onback={() => goBack(i)} onshotlist={() => follow({ kind: "shot_list" }, i)}
       onoverhead={shown(sectionCard("overheads")!, summary.pro) ? (f) => follow({ kind: "overheads", frame: f.id }, i) : undefined} />
   {:else if nav?.kind === "overheads"}
     {#key nav}
     <Overheads frame={nav.frame ?? null} readOnly={summary.read_only_areas.includes("equipment")} onback={() => goBack(i)}
-      onstoryboards={() => follow({ kind: "storyboards" }, i)} onequipment={() => follow({ kind: "equipment" }, i)} />
+      onstoryboards={() => follow({ kind: "storyboards" }, i)} onequipment={() => follow({ kind: "equipment" }, i)} onshotlist={() => follow({ kind: "shot_list" }, i)} />
     {/key}
   {:else if nav?.kind === "equipment"}
     <Equipment {palette} costs={proOn(summary.pro, "costs")} onback={() => goBack(i)} />

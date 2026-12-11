@@ -21,13 +21,14 @@
   import Select from "./Select.svelte";
   import OverheadEditor from "./OverheadEditor.svelte";
 
-  let { readOnly = false, frame: startFrame = null, onback, onstoryboards, onequipment }: {
+  let { readOnly = false, frame: startFrame = null, onback, onstoryboards, onequipment, onshotlist }: {
     readOnly?: boolean;
     /** A storyboard frame to start a new overhead from (from Storyboards). */
     frame?: string | null;
     onback: () => void;
     onstoryboards: () => void;
     onequipment: () => void;
+    onshotlist: () => void;
   } = $props();
 
   let list = $state<SceneShots[]>([]);
@@ -73,7 +74,8 @@
     });
   });
 
-  const scenes = $derived(list);
+  // Like Storyboards: scenes with shots, each shot with its own tiles.
+  const scenes = $derived(list.filter((s) => s.shots.length));
   const shotOf = (id: string | null) => (id ? list.flatMap((s) => s.shots).find((s) => s.id === id) : undefined);
   const stagedIn = (sid: string) => {
     const shots = list.find((s) => s.scene.sid === sid)?.shots ?? [];
@@ -82,16 +84,16 @@
   const framesById = $derived(new Map(frames.map((f) => [f.id, f])));
 
   function begin(sid: string, from = "") {
-    const staged = stagedIn(sid);
-    if (from) return open(sid, from);
-    if (!staged.length) return open(sid, "");
-    starting = { sid, from: staged[0].id };
+    open(sid, from);
   }
 
-  function open(sid: string, from: string) {
+  /** The shot's latest 3D blocking, to start its overhead from. */
+  const blockingOf = (shot: string) => frames.filter((f) => f.shot === shot && f.stage).at(-1);
+
+  function open(sid: string, from: string, shotId: string | null = null) {
     starting = null;
     const f = from ? framesById.get(from) : undefined;
-    const shot = f ? shotOf(f.shot) : undefined;
+    const shot = f ? shotOf(f.shot) : shotId ? shotOf(shotId) : undefined;
     editing = {
       sid,
       plan: f ? JSON.stringify(fromStage(f.stage)) : "",
@@ -181,72 +183,69 @@
 
   {#if loaded && scenes.length === 0}
     <article class="card empty">
-      <p>No scenes yet. Import a script first: each scene can have overheads for its setups.</p>
+      <p>No shots yet. Overheads show each shot's setup from above, so plan your shots first.</p>
+      <button class="btn primary" onclick={onshotlist}>Plan shots</button>
     </article>
   {/if}
 
+  {#snippet tile(o: Overhead)}
+    {@const shot = shotOf(o.shot)}
+    <figure class="plan" data-pin="overhead:{o.id}" data-pin-label="Overhead {o.title || (shot ? `shot ${shot.number}` : '')}">
+      <button class="pic" onclick={() => edit(o)} aria-label="Open {o.title || 'overhead'}">
+        {#if o.plan}{@html planSvg(readPlan(o.plan))}{:else}<span class="small muted">Empty</span>{/if}
+      </button>
+      <figcaption>
+        <span class="what">
+          <strong>{o.title || (shot ? `Shot ${shot.number}` : "Whole scene")}</strong>
+          <span class="small muted">{gearCount(o)} piece{gearCount(o) === 1 ? "" : "s"} of gear{o.frame ? " · follows its 3D blocking" : ""}</span>
+        </span>
+        <span class="actions">
+          <button class="btn icon-only" onclick={() => edit(o)} title={readOnly ? "Open" : "Edit"} aria-label="Edit overhead"><Pencil size={15} /></button>
+          {#if !readOnly}
+            <button class="btn icon-only quiet" onclick={() => duplicate(o)} title="Make a copy, for the next setup" aria-label="Copy overhead"><Copy size={15} /></button>
+            <button class="btn icon-only quiet" onclick={() => (confirmDelete = o)} title="Delete" aria-label="Delete overhead"><Trash2 size={15} /></button>
+          {/if}
+        </span>
+      </figcaption>
+    </figure>
+  {/snippet}
+
   {#each scenes as s (s.scene.sid)}
     {@const k = STRIP_KINDS[stripKind(s.scene.int_ext, s.scene.time)]}
-    {@const mine = overheads.filter((o) => o.sid === s.scene.sid)}
+    {@const whole = overheads.filter((o) => o.sid === s.scene.sid && !s.shots.some((x) => x.id === o.shot))}
     <section class="scene" data-scene={s.scene.sid}>
       <h3 style:--strip={k.color}><span>Scene {sceneNum(s.scene)}</span> {s.scene.heading} <LinkedButton sid={s.scene.sid} /></h3>
-      <div class="plans">
-        {#each mine as o (o.id)}
-          {@const shot = shotOf(o.shot)}
-          <figure class="plan" data-pin="overhead:{o.id}" data-pin-label="Overhead {o.title || (shot ? `shot ${shot.number}` : '')}">
-            <button class="pic" onclick={() => edit(o)} aria-label="Open {o.title || 'overhead'}">
-              {#if o.plan}{@html planSvg(readPlan(o.plan))}{:else}<span class="small muted">Empty</span>{/if}
-            </button>
-            <figcaption>
-              <span class="what">
-                <strong>{o.title || (shot ? `Shot ${shot.number}` : "Whole scene")}</strong>
-                <span class="small muted">{o.title ? (shot ? `Shot ${shot.number} · ` : "Whole scene · ") : ""}{gearCount(o)} piece{gearCount(o) === 1 ? "" : "s"} of gear{o.frame ? " · linked to a storyboard frame" : ""}</span>
-              </span>
-              <span class="actions">
-                <button class="btn icon-only" onclick={() => edit(o)} title={readOnly ? "Open" : "Edit"} aria-label="Edit overhead"><Pencil size={15} /></button>
-                {#if !readOnly}
-                  <button class="btn icon-only quiet" onclick={() => duplicate(o)} title="Make a copy, for the next setup" aria-label="Copy overhead"><Copy size={15} /></button>
-                  <button class="btn icon-only quiet" onclick={() => (confirmDelete = o)} title="Delete" aria-label="Delete overhead"><Trash2 size={15} /></button>
+      {#each s.shots as shot (shot.id)}
+        {@const mine = overheads.filter((o) => o.shot === shot.id)}
+        {@const staged = blockingOf(shot.id)}
+        <div class="shot">
+          <p class="label"><strong>{shot.number}</strong> {[shot.size, shot.angle].filter(Boolean).join(" · ")}{#if shot.description}<span class="muted">&nbsp;— {shot.description}</span>{/if}</p>
+          <div class="plans">
+            {#each mine as o (o.id)}{@render tile(o)}{/each}
+            {#if !readOnly}
+              <div class="add">
+                {#if staged}
+                  <button class="btn small primary" onclick={() => open(s.scene.sid, staged.id)} title="Pulls in the people, props, and camera from this shot's 3D blocking. They stay linked both ways.">
+                    <Box size={15} aria-hidden="true" /> Start from the 3D blocking</button>
                 {/if}
-              </span>
-            </figcaption>
-          </figure>
-        {/each}
-        {#if !readOnly}
-          <div class="add" class:alone={mine.length === 0}>
-            <button class="btn" onclick={() => begin(s.scene.sid)}><Plus size={16} aria-hidden="true" /> New overhead</button>
+                <button class="btn small" onclick={() => open(s.scene.sid, "", shot.id)}><Plus size={15} aria-hidden="true" /> Start empty</button>
+              </div>
+            {/if}
           </div>
-        {/if}
-      </div>
+        </div>
+      {/each}
+      {#if whole.length}
+        <div class="shot">
+          <p class="label"><strong>Whole scene</strong></p>
+          <div class="plans">{#each whole as o (o.id)}{@render tile(o)}{/each}</div>
+        </div>
+      {/if}
     </section>
   {/each}
+  {#if scenes.length}
+    <p class="small muted more-scenes">Scenes without shots aren't shown. <button class="link" onclick={onshotlist}>Plan shots in the Shot List</button></p>
+  {/if}
 </div>
-
-{#if starting}
-  {@const st = starting}
-  {@const staged = stagedIn(st.sid)}
-  <Modal title="New Overhead" icon={MapIcon} onclose={() => (starting = null)}>
-    <div class="choose">
-      <label class="pick">
-        <input type="radio" name="oh-from" checked={st.from !== ""} onchange={() => (st.from = staged[0]?.id ?? "")} />
-        <span>
-          <strong>From a storyboard frame’s 3D blocking</strong>
-          <Select label="Which blocking" value={st.from || staged[0]?.id} options={staged.map((f) => ({ value: f.id, label: `Shot ${shotOf(f.shot)?.number ?? ""}${f.caption ? `: ${f.caption}` : ""}` }))}
-            onchange={(v) => (st.from = v)} />
-          <span class="small muted">Pulls in the people, props, and camera from Storyboards → Block in 3D. Moving them here updates that frame.</span>
-        </span>
-      </label>
-      <label class="pick">
-        <input type="radio" name="oh-from" checked={st.from === ""} onchange={() => (st.from = "")} />
-        <span><strong>Start from an empty floor</strong> <span class="small muted">Place the set and gear yourself.</span></span>
-      </label>
-    </div>
-    <div class="modal-actions">
-      <button class="btn primary" onclick={() => open(st.sid, st.from)}>Start</button>
-      <button class="btn ghost" onclick={() => (starting = null)}>Cancel</button>
-    </div>
-  </Modal>
-{/if}
 
 {#if editing && editScene}
   <OverheadEditor
@@ -302,12 +301,15 @@
   figcaption { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.45rem 0.5rem; }
   .what { display: grid; gap: 0.1rem; flex: 1; min-width: 0; }
   .actions { display: flex; gap: 0.2rem; }
-  .add { aspect-ratio: 16 / 10; border: 2px dashed var(--border); border-radius: var(--radius-sm); display: grid; place-items: center; }
-  .add.alone { aspect-ratio: auto; padding: 0; border: 0; justify-items: start; }
+  .add {
+    aspect-ratio: 16 / 10; border: 2px dashed var(--border); border-radius: var(--radius-sm);
+    display: flex; flex-direction: column; gap: 0.4rem; align-items: center; justify-content: center; padding: 0.6rem; min-height: fit-content;
+  }
+  .add .btn { width: min(100%, 15rem); justify-content: center; }
+  .shot { margin: 0.8rem 0 1.2rem; }
+  .label { margin: 0 0 0.4rem; font-size: 0.9rem; }
+  .more-scenes { max-width: var(--page); margin: 1rem auto 2rem; padding: 0 1.2rem; }
+  .link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: var(--cur-pointer, pointer); }
   .add .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
-  .choose { display: grid; gap: 0.6rem; margin-bottom: 0.9rem; }
-  .pick { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: var(--cur-pointer, pointer); }
-  .pick > span { display: grid; gap: 0.35rem; }
-  .pick input { margin-top: 0.25rem; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 </style>

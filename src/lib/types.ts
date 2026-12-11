@@ -464,6 +464,8 @@ export interface ProductionInfo {
   wallpaper: string;
   /** The shoot's time zone ("America/Los_Angeles"), for sunrise and sunset. */
   time_zone: string;
+  /** How shots are boarded: pictures, drawings, or 3D blocking; empty until picked. */
+  board_style: "" | "pictures" | "drawings" | "blocking";
 }
 
 export type ProductionInfoPatch = Partial<ProductionInfo>;

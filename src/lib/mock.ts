@@ -274,6 +274,7 @@ function productionInfo(): ProductionInfo {
   return {
     company: r.company ?? "", address: r.address ?? "", phone: r.phone ?? "", email: r.email ?? "",
     icon: r.icon ?? "", color: r.color ?? "", banner: r.banner ?? "", photo: r.photo ?? "", wallpaper: r.wallpaper ?? "", time_zone: r.time_zone ?? "",
+    board_style: (["pictures", "drawings", "blocking"].includes(r.board_style ?? "") ? r.board_style : "") as ProductionInfo["board_style"],
   };
 }
 
@@ -940,6 +941,7 @@ export const mock = {
       if (v === undefined || v === null) continue;
       // Banners are only cleared this way; pictures go through set_production_banner.
       if ((k === "banner" || k === "photo" || k === "wallpaper") && v !== "") continue;
+      if (k === "board_style" && !["", "pictures", "drawings", "blocking"].includes(String(v))) continue;
       r[k] = String(v).trim();
     }
     return productionInfo();
