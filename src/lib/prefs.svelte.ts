@@ -45,11 +45,12 @@ class Prefs {
   scriptSide = $state<"suggestions" | "shots" | "storyboards">(load("prepro.scriptSide", "suggestions"));
   /** How big everything is drawn: 1 is 100%. */
   zoom = $state<number>(load("prepro.zoom", 1));
-  /** Page names as film crews say them (Stripboard), with the plain name beside. */
   /** The Production Home tour was seen (or skipped). */
   tourSeen = $state<boolean>(load("prepro.tourSeen", false));
   /** Rule-of-thirds lines over storyboard frames while drawing or framing. */
   thirds = $state<boolean>(load("prepro.thirds", false));
+  /** Equipment: show pickup and return dates (always on with Equipment costs). */
+  rentalDates = $state<boolean>(load("prepro.rentalDates", false));
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
@@ -66,6 +67,7 @@ class Prefs {
     localStorage.setItem("prepro.scriptSide", JSON.stringify(this.scriptSide));
     localStorage.removeItem("prepro.pointer");
     localStorage.setItem("prepro.tourSeen", JSON.stringify(this.tourSeen));
+    localStorage.setItem("prepro.rentalDates", JSON.stringify(this.rentalDates));
   }
 
   /** Steps the size up (1) or down (-1), or back to 100% (0). */

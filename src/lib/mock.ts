@@ -143,6 +143,8 @@ interface MockProject {
   shots: Record<string, Record<string, string>>;
   shotOrder: Record<string, string[]>;
   equipment: Record<string, Record<string, string>>;
+  /** Mirrors equipment_dismissed: breakdown elements whose rows were deleted. */
+  equipmentDismissed?: string[];
   /** Comments by id, like the core's comments document. */
   comments: Record<string, Record<string, string>>;
   /** Reference pictures by id, and blobs as data URLs by hash. */
@@ -1396,15 +1398,20 @@ export const mock = {
     checkDate(patch.return_date ?? "");
     if (patch.rate_per !== undefined && !["day", "week", "flat"].includes(patch.rate_per)) throw new Error(`a rate is per day, week, or flat, not "${patch.rate_per}"`);
     writeRecord(need().equipment, id, patch);
+    // Like Workspace::update_equipment: a breakdown row's name is its tag name.
+    const el = need().elements.find((e) => e.id === need().equipment[id].element);
+    if (el && patch.name !== undefined && el.name !== patch.name.trim()) mock.update_element({ id: el.id, patch: { name: patch.name } });
     return equipmentList();
   },
   remove_equipment({ id }: { id: string }): EquipmentItem[] {
+    const el = need().equipment[id]?.element;
+    if (el) need().equipmentDismissed = [...(need().equipmentDismissed ?? []), el];
     delete need().equipment[id];
     return equipmentList();
   },
   equipment_from_breakdown({ category, department }: { category: string; department: string }): { items: EquipmentItem[]; added: number } {
     checkCategory(category);
-    const linked = new Set(equipmentList().map((e) => e.element));
+    const linked = new Set([...equipmentList().map((e) => e.element), ...(need().equipmentDismissed ?? [])]);
     const add = need().elements.filter((e) => e.category === category && !linked.has(e.id) && !e.in_post);
     for (const e of add) writeRecord(need().equipment, uuid(), { department, name: e.name, quantity: "1", notes: e.notes || undefined, element: e.id });
     return { items: equipmentList(), added: add.length };

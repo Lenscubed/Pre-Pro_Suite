@@ -26,7 +26,7 @@
   import "@fontsource/courier-prime/700.css";
 
   import { api, errorText, inDesktopApp, saveFinalDraft } from "$lib/api";
-  import { BarChart3, Check, ChevronDown, FileDown, Maximize2, Minimize2, MoreHorizontal, Pencil, Sparkles, Undo2 } from "@lucide/svelte";
+  import { BarChart3, Check, ChevronDown, Tag, FileDown, Maximize2, Minimize2, MoreHorizontal, Pencil, Sparkles, Undo2 } from "@lucide/svelte";
   import { Node as PMNode } from "prosemirror-model";
   import Modal from "./Modal.svelte";
   import SplitMenu from "./SplitMenu.svelte";
@@ -147,6 +147,12 @@
   // The tag the cursor sits in (no selection), so it can be changed or removed.
   // Only after a click (or a jump from the list), so typing past a tag doesn't pop the bar up.
   let picked = $state(false);
+  /** While writing, the tag bar for selected words starts as one small button. */
+  let tagOpen = $state(false);
+  $effect(() => {
+    void selectionText;
+    tagOpen = false;
+  });
   const tagHere = $derived(
     selectionText || readOnly || !picked ? null : (tags.find((t) => t.from <= cursorPos && cursorPos <= t.to && t.from < t.to && !(reviewMode && t.status === "suggested")) ?? null),
   );
@@ -1111,8 +1117,13 @@
           <button class="btn ghost small" onmousedown={(e) => e.preventDefault()} onclick={untagAtCursor}>Remove tag</button>
         </div>
       {:else if selectionText && !readOnly}
-        <div class="tagbar card" class:below={barAt?.below} role="toolbar" aria-label="Tag the selected words" bind:clientHeight={barH}
+        <div class="tagbar card" class:below={barAt?.below} class:small-bar={!reviewMode && !tagOpen} role="toolbar" aria-label="Tag the selected words" bind:clientHeight={barH}
           style:left="{barAt?.x ?? 0}px" style:top="{barAt?.y ?? 0}px" style:visibility={barAt ? "visible" : "hidden"}>
+          {#if !reviewMode && !tagOpen}
+            <!-- While writing, just a small button: selecting words to cut or move them isn't interrupted. -->
+            <button class="btn ghost small" onmousedown={(e) => e.preventDefault()} onclick={() => (tagOpen = true)} title="Tag these words for the breakdown (Alt+1 to Alt+0 picks a category straight away)">
+              <Tag size={14} aria-hidden="true" /> Tag</button>
+          {:else}
           {#if selectionTouchesCurrent && current}
             <button class="btn small primary" onmousedown={(e) => e.preventDefault()} onclick={moveCurrentToSelection}
               title="Make the suggestion cover exactly these words">Use for this suggestion</button>
@@ -1127,6 +1138,7 @@
               options={knownOptions}
               title="Add these words to something already tagged, like “car” to “beat-up car”"
               onchange={tagAsExisting} />
+          {/if}
           {/if}
         </div>
       {/if}
@@ -1361,6 +1373,7 @@
   }
   .tagbar.below::after { bottom: auto; top: -6px; rotate: 225deg; }
   .tagbar .words { color: var(--ink); }
+  .tagbar.small-bar { padding: 0.15rem; }
   .appears { margin: 0.2rem 0 0; }
   .find .btn.done { color: var(--ink-2); }
   .reviewing { box-shadow: inset 0 0 0 2px var(--accent-ink), 0 0 0 2px var(--accent); }

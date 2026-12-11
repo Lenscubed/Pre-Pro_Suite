@@ -15,6 +15,9 @@ use crate::people::{get, read, write};
 use crate::workspace::Workspace;
 
 const EQUIPMENT: &str = "equipment";
+/// Breakdown elements whose rows someone deleted, so filling from the
+/// breakdown doesn't bring them back.
+const DISMISSED: &str = "equipment_dismissed";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EquipmentItem {
@@ -212,15 +215,47 @@ impl Workspace {
         if p.name.as_deref().is_some_and(|n| n.trim().is_empty()) {
             return Err(Error::Invalid("an equipment row needs a name".into()));
         }
-        self.save_equipment(id, p, None)?;
+        let element = self
+            .equipment()
+            .into_iter()
+            .find(|e| e.id == id)
+            .and_then(|e| e.element);
+        self.save_equipment(id, p, element)?;
         self.persist_catalog()?;
+        // A row from the breakdown is that tag: renaming it renames the tag.
+        if let (Some(el), Some(name)) = (element, p.name.as_deref())
+            && self
+                .catalog
+                .elements()
+                .iter()
+                .any(|e| e.id == el && e.name != name.trim())
+        {
+            self.update_element(
+                el,
+                &crate::catalog::ElementPatch {
+                    name: Some(name.trim().to_owned()),
+                    ..Default::default()
+                },
+            )?;
+        }
         Ok(self.equipment())
     }
 
     pub fn remove_equipment(&mut self, id: Uuid) -> Result<Vec<EquipmentItem>> {
+        let element = self
+            .equipment()
+            .into_iter()
+            .find(|e| e.id == id)
+            .and_then(|e| e.element);
         let doc = self.catalog.doc();
         let map = doc.get_or_insert_map(EQUIPMENT);
-        map.remove(&mut doc.transact_mut(), &id.to_string());
+        let dismissed = doc.get_or_insert_map(DISMISSED);
+        let mut txn = doc.transact_mut();
+        map.remove(&mut txn, &id.to_string());
+        if let Some(el) = element {
+            dismissed.insert(&mut txn, el.to_string(), true);
+        }
+        drop(txn);
         self.persist_catalog()?;
         Ok(self.equipment())
     }
@@ -233,7 +268,13 @@ impl Workspace {
         department: &str,
     ) -> Result<(Vec<EquipmentItem>, usize)> {
         self.check_category_pub(category)?;
-        let linked: HashSet<Uuid> = self.equipment().iter().filter_map(|e| e.element).collect();
+        let mut linked: HashSet<Uuid> = self.equipment().iter().filter_map(|e| e.element).collect();
+        {
+            let doc = self.catalog.doc();
+            let dismissed = doc.get_or_insert_map(DISMISSED);
+            let txn = doc.transact();
+            linked.extend(dismissed.keys(&txn).filter_map(|k| Uuid::parse_str(k).ok()));
+        }
         let elements: Vec<_> = self
             .catalog
             .elements()
@@ -270,6 +311,33 @@ mod tests {
         assert_eq!(row_total("100", "flat", "3", "", None), Some(30000));
         assert_eq!(row_total("100", "day", "1", "", None), None);
         assert_eq!(row_total("", "day", "1", "$80", None), Some(8000));
+    }
+
+    #[test]
+    fn breakdown_rows_stay_deleted_and_rename_their_tag() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("p"), "T").unwrap();
+        let lamp = ws.add_element("props", "Lamp", "").unwrap();
+        ws.add_element("props", "Rope", "").unwrap();
+        let (list, added) = ws.equipment_from_breakdown("props", "Art").unwrap();
+        assert_eq!(added, 2);
+        let row = list.iter().find(|e| e.element == Some(lamp.id)).unwrap().id;
+        ws.update_equipment(
+            row,
+            &EquipmentPatch {
+                name: Some("Desk lamp".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            ws.catalog
+                .elements()
+                .iter()
+                .any(|e| e.id == lamp.id && e.name == "Desk lamp")
+        );
+        ws.remove_equipment(row).unwrap();
+        assert_eq!(ws.equipment_from_breakdown("props", "Art").unwrap().1, 0);
     }
 
     #[test]

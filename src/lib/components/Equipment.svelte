@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { suggest } from "$lib/suggest";
   import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
   import Select from "./Select.svelte";
@@ -11,6 +10,7 @@
   // Equipment lists: the gear each department needs, with quantities, vendors
   // and rental dates. Start from the breakdown or type rows by hand.
   import { remote } from "$lib/remote.svelte";
+  import { prefs } from "$lib/prefs.svelte";
   import { api, errorText } from "$lib/api";
   import type { CategoryStyle, EquipmentItem, EquipmentPatch } from "$lib/types";
   import Cell from "./Cell.svelte";
@@ -18,20 +18,24 @@
   import { readPlan } from "$lib/overhead";
   import PdfButton from "./PdfButton.svelte";
 
-  let { palette, onback, costs = false }: {
+  let { palette, onback, costs = false, readOnly = false }: {
     palette: CategoryStyle[];
     onback: () => void;
+    readOnly?: boolean;
     /** The "Equipment costs" pro tool is on: rates, days, and totals. */
     costs?: boolean;
   } = $props();
 
   let items = $state<EquipmentItem[]>([]);
+  /** Pickup and return: for gear that's rented or checked out (a film school's gear room). */
+  const dates = $derived(costs || prefs.rentalDates);
   let error = $state("");
   let notice = $state("");
   let draft = $state<EquipmentPatch>({ department: "", name: "", quantity: "1" });
-  let fromCategory = $state("*");
 
   const DEPARTMENTS = ["Camera", "Grip and electric", "Sound", "Art", "Wardrobe", "Makeup and hair", "Special effects", "Transport", "Production"];
+  // Departments from the list, plus any already in use (from imports or older lists).
+  const deptOptions = $derived([...new Set([...DEPARTMENTS, ...items.map((i) => i.department.trim()).filter(Boolean)])].map((d) => ({ value: d, label: d })));
   /** Which department usually supplies each breakdown category. */
   const SUPPLIER: Record<string, string> = {
     props: "Art", wardrobe: "Wardrobe", makeup_hair: "Makeup and hair", special_effects: "Special effects",
@@ -47,9 +51,21 @@
     }
   }
 
+  // Everything tagged in the breakdown comes onto the list by itself, each
+  // under the department that usually supplies it (rows you delete stay gone).
+  async function autoFill() {
+    let added = 0;
+    for (const c of categories.filter((c) => SUPPLIER[c.id] && c.id !== "stunts")) {
+      const r = await api.equipmentFromBreakdown(c.id, SUPPLIER[c.id] ?? "Production");
+      items = r.items;
+      added += r.added;
+    }
+    if (added) notice = `Added ${added} ${added === 1 ? "item" : "items"} from the breakdown, each under its usual department.`;
+  }
+
   $effect(() => {
     void remote.settled; // reload after changes from another computer
-    void run(api.equipment());
+    void run(api.equipment()).then(() => (readOnly ? undefined : autoFill().catch(() => {})));
     api.unusedElements().then((u) => (unused = new Set(u)), () => {});
     api.overheads().then((list) => {
       const m = new Map<string, number>();
@@ -81,32 +97,6 @@
     if (!error) draft = { department: draft.department, name: "", quantity: "1" };
   }
 
-  async function fill() {
-    try {
-      if (fromCategory === "*") {
-        // Everything: each category under the department that usually supplies it.
-        let added = 0;
-        // People (extras, stunts) aren't equipment, so they're left out here.
-        for (const c of categories.filter((c) => SUPPLIER[c.id] && c.id !== "stunts")) {
-          const r = await api.equipmentFromBreakdown(c.id, SUPPLIER[c.id] ?? "Production");
-          items = r.items;
-          added += r.added;
-        }
-        notice = added ? `Added ${added} ${added === 1 ? "item" : "items"} from the breakdown, each under its usual department.` : "Everything accepted in the breakdown is already on the list.";
-        error = "";
-        return;
-      }
-      const dept = SUPPLIER[fromCategory] ?? "Production";
-      const r = await api.equipmentFromBreakdown(fromCategory, dept);
-      items = r.items;
-      const label = palette.find((c) => c.id === fromCategory)?.label.toLowerCase() ?? fromCategory;
-      notice = r.added ? `Added ${r.added} ${label} under ${dept}.` : `Every accepted ${label} item is already on the list.`;
-      error = "";
-    } catch (e) {
-      error = errorText(e);
-    }
-  }
-
   function save(i: EquipmentItem, patch: EquipmentPatch) {
     void run(api.updateEquipment(i.id, patch));
   }
@@ -117,7 +107,7 @@
     <BackButton {onback} />
     <SectionIcon page="equipment" />
     <h2>Equipment</h2>
-    <PageInfo title="About the Equipment List"><p>Everything each department brings or rents. Pickup and return are rental dates.</p>{#if costs}<p>Totals are rate × quantity × days needed: pickup to return, or every shoot day if those are empty.</p>{/if}</PageInfo>
+    <PageInfo title="About the Equipment List"><p>Everything each department brings, borrows, or rents. Turn on pickup and return dates for gear you check out or rent.</p>{#if costs}<p>Totals are rate × quantity × days needed: pickup to return, or every shoot day if those are empty.</p>{/if}</PageInfo>
     <ImportButton kind="equipment" name="Equipment" ondone={() => run(api.equipment())} />
     <SaveStatus />
     <PdfButton sheet={{ table: "equipment", name: "Equipment" }} name="Equipment list" title="Save the equipment list as a PDF" write={(path, paper) => api.exportEquipmentPdf(path, paper)} />
@@ -127,17 +117,16 @@
 
   <div class="card tools">
     <form class="add" onsubmit={add}>
-      <input class="field" bind:value={draft.department} placeholder="Department" aria-label="New item's department" use:suggest={DEPARTMENTS} />
+      <Select label="New item's department" placeholder="Department" value={draft.department ?? ""} options={deptOptions} onchange={(v) => (draft.department = v)} />
       <input class="field" bind:value={draft.name} placeholder="Item, e.g. Boom pole" aria-label="New item's name" />
       <input class="field qty" inputmode="numeric" bind:value={draft.quantity} oninput={(e) => (draft.quantity = clean("whole", e.currentTarget.value))} placeholder="Qty" aria-label="New item's quantity" />
       <button class="btn primary" type="submit" disabled={!draft.name?.trim()}>Add</button>
     </form>
-    <div class="fill">
-      <span class="small muted">Or start from your breakdown:</span>
-      <Select bind:value={fromCategory} label="Breakdown category to add" options={[{ value: "*", label: "Everything" }, ...categories.map((c) => ({ value: c.id, label: c.label }))]} />
-      <button class="btn" onclick={fill} title="Adds a row for every accepted element of this category that isn't on the list yet">Add from breakdown</button>
-      {#if notice}<span class="small ok" role="status">{notice}</span>{/if}
-    </div>
+    {#if !costs}
+      <label class="small dates-toggle"><input type="checkbox" bind:checked={prefs.rentalDates} onchange={() => prefs.apply()} /> Pickup and return dates</label>
+    {/if}
+    <p class="small muted fill">Props, wardrobe, and other things tagged in the breakdown show up here by themselves. Renaming one here renames its tag everywhere.
+      {#if notice}<span class="ok" role="status">{notice}</span>{/if}</p>
   </div>
 
   {#if items.length === 0}
@@ -148,15 +137,17 @@
     <section class="card group">
       <h3>{g.department} <span class="muted small">{g.items.length}</span>{#if costs}<span class="dept-total">{formatMoney(sum(g.items))}</span>{/if}</h3>
       <table>
-        <thead><tr><th>Item</th><th>Qty</th><th>Vendor</th><th>Pickup</th><th>Return</th>{#if costs}<th>Rate</th><th>Days</th><th class="num">Total</th>{/if}<th>Notes</th><th></th></tr></thead>
+        <thead><tr><th>Item</th><th>Qty</th><th>Vendor</th>{#if dates}<th>Pickup</th><th>Return</th>{/if}{#if costs}<th>Rate</th><th>Days</th><th class="num">Total</th>{/if}<th>Notes</th><th></th></tr></thead>
         <tbody>
           {#each g.items as i (i.id)}
             <tr data-pin="equipment:{i.id}" data-pin-label="{i.name || 'Equipment item'}">
               <td class="strong"><Cell value={i.name} label="Item name" onsave={(v) => save(i, { name: v })} />{#if i.element && unused.has(i.element)}<span class="from gone" title="This is no longer in the script: the words were changed or the scene was cut. Check you still need it.">not in script</span>{:else if i.element}<span class="from" title="Added from the script breakdown">from script</span>{/if}{#if onOverheads.get(i.id)}<span class="from" title="Placed on {onOverheads.get(i.id)} overhead{onOverheads.get(i.id) === 1 ? '' : 's'}">on overhead</span>{/if}</td>
               <td><Cell value={i.quantity} numeric="whole" label="Quantity of {i.name}" width="3.5rem" onsave={(v) => save(i, { quantity: v })} /></td>
               <td><Cell value={i.vendor} placeholder="Where from" label="Vendor of {i.name}" onsave={(v) => save(i, { vendor: v })} /></td>
+              {#if dates}
               <td><Cell type="date" value={i.pickup} label="Pickup date of {i.name}" onsave={(v) => save(i, { pickup: v })} /></td>
               <td><Cell type="date" value={i.return_date} label="Return date of {i.name}" onsave={(v) => save(i, { return_date: v })} /></td>
+              {/if}
               {#if costs}
                 <td class="rate">
                   <Cell value={i.rate} numeric="money" placeholder="Rate" label="Rate for {i.name}" width="4.5rem" onsave={(v) => save(i, { rate: v })} />
