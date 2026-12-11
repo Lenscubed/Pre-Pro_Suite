@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatTime, parseDuration, parseTime, planDay } from "./dayPlan";
+import { autoCalls, formatDuration, formatTime, normalizeTime, parseDuration, parseTime, planDay } from "./dayPlan";
 import type { CallTimes, SceneStrip } from "./types";
 
 const strip = (minutes: number | null) => ({ sid: "s", number: "1", minutes }) as unknown as SceneStrip;
@@ -16,13 +16,36 @@ describe("day plan", () => {
     expect(formatTime(1145, false)).toBe("19:05");
   });
   it("plans like the core's test", () => {
-    const p = planDay(times({ crew_call: "7:00 AM", shoot_call: "8:00 AM" }), [strip(120), strip(180), strip(90)])!;
-    expect(p.starts).toEqual(["8:00 AM", "10:00 AM", "1:30 PM"]);
-    expect(p.lunch).toBe("1:00 PM");
+    const t = times({ crew_call: "7:00 AM", shoot_call: "8:00 AM" });
+    let p = planDay(t, [strip(120), strip(180), strip(90)])!;
+    expect(p.starts).toEqual(["8:00 AM", "10:20 AM", "2:10 PM"]);
+    expect(p.lunch).toBe("1:20 PM");
     expect(p.lunch_before).toBe(2);
-    expect(p.wrap).toBe("3:00 PM");
+    expect(p.end).toBe("3:40 PM");
+    expect(p.wrap).toBe("4:10 PM");
+    p = planDay(t, [strip(60), strip(60), strip(60)], 1)!;
+    expect([p.lunch_before, p.lunch]).toEqual([1, "9:00 AM"]);
+    const onlyCrew = times({ crew_call: "7:00 AM", setup: "0" });
+    expect(planDay(onlyCrew, [strip(60), strip(60)])!.starts).toEqual(["8:00 AM", "9:00 AM"]);
+    expect(autoCalls(onlyCrew).shoot_call).toBe("8:00 AM");
+    expect(autoCalls(times({ shoot_call: "8:30 AM", prep: "45" })).crew_call).toBe("7:45 AM");
+    expect(autoCalls(t)).toEqual({ crew_call: "", shoot_call: "" });
     expect(planDay(times({}), [strip(60)])).toBeNull();
     expect(planDay(times({ crew_call: "7:00" }), [strip(60), strip(null)])).toBeNull();
+  });
+  it("writes typed times one way", () => {
+    expect(normalizeTime("7")).toBe("7:00 AM");
+    expect(normalizeTime("7a")).toBe("7:00 AM");
+    expect(normalizeTime("7p")).toBe("7:00 PM");
+    expect(normalizeTime("0700")).toBe("7:00 AM");
+    expect(normalizeTime("730")).toBe("7:30 AM");
+    expect(normalizeTime("19:30")).toBe("7:30 PM");
+    expect(normalizeTime("7:30 pm")).toBe("7:30 PM");
+    expect(normalizeTime("1")).toBe("1:00 PM");
+    expect(normalizeTime("12")).toBe("12:00 PM");
+    expect(normalizeTime("")).toBe("");
+    expect(normalizeTime("soon")).toBeNull();
+    expect(normalizeTime("25:00")).toBeNull();
   });
   it("reads durations people type", () => {
     expect(parseDuration("45")).toBe(45);

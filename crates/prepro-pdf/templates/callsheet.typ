@@ -99,9 +99,15 @@
     table.header(..if timed { head("Start", "Scene", "I/E", "Set", "Cast", "Pages") } else { head("Scene", "I/E", "Set", "Cast", "Pages") }),
     ..data.scenes.map(s => {
       let c = rgb(s.color)
+      let banner(b) = if timed {
+        (table.cell(fill: luma(240), text(8pt, b.time)), table.cell(colspan: 5, fill: luma(240), text(weight: "bold", b.text)))
+      } else {
+        (table.cell(colspan: 5, fill: luma(240), text(weight: "bold", b.text)),)
+      }
       let lunch = if s.lunch != none {
         (table.cell(fill: luma(240), text(8pt, s.lunch)), table.cell(colspan: 5, fill: luma(240), text(weight: "bold")[Lunch]))
       } else { () }
+      let before = s.banners.map(banner).flatten()
       let row = (
         table.cell(fill: c, text(weight: "bold", s.number)),
         table.cell(fill: c, s.int_ext),
@@ -109,11 +115,16 @@
         table.cell(fill: c, s.cast),
         table.cell(fill: c, align(right, s.pages)),
       )
-      if timed { lunch + (table.cell(fill: c, text(8pt, s.start)),) + row } else { row }
+      let start = [#s.start #if s.minutes != "" [\ #text(7pt, fill: luma(90), s.minutes)]]
+      if timed { lunch + before + (table.cell(fill: c, text(8pt, start)),) + row } else { before + row }
+    }).flatten(),
+    ..data.banners_after.map(b => if timed {
+      (table.cell(fill: luma(240), text(8pt, b.time)), table.cell(colspan: 5, fill: luma(240), text(weight: "bold", b.text)))
+    } else {
+      (table.cell(colspan: 5, fill: luma(240), text(weight: "bold", b.text)),)
     }).flatten(),
   )
 }
-#if data.banners.len() > 0 [#text(8.5pt, style: "italic")[Also: #data.banners.join(" · ")]]
 
 #section("Cast")
 #if data.cast.len() == 0 [#text(fill: luma(140))[No cast in today's scenes.]] else {

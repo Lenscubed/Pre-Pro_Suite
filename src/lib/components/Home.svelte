@@ -240,7 +240,7 @@
   // What the start screen's card shows for this production.
   $effect(() => {
     if (!info || !inDesktopApp) return;
-    const st = nextSteps(s.element_total, scripts.length, shootDays, sentDays);
+    const st = nextSteps(s.element_total, scripts.length, shootDays, sentDays, thread.shared);
     rememberProduction(s.path, s.title, {
       icon: look.icon, color: look.color, photo: photoUrl, banner: bannerThumb, next: nextShoot,
       steps: [st.filter((x) => x.done).length, st.length],
@@ -490,7 +490,7 @@
       <ChoosePaperwork summary={s} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (choosing = false)} />
     {/if}
     <aside>
-      <div data-tour="next"><NextSteps steps={nextSteps(s.element_total, scripts.length, shootDays, sentDays)} /></div>
+      <div data-tour="next"><NextSteps steps={nextSteps(s.element_total, scripts.length, shootDays, sentDays, thread.shared)} /></div>
       <Palette categories={s.categories} />
     </aside>
   </div>

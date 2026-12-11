@@ -290,7 +290,19 @@ impl Workspace {
     }
 
     pub fn update_shoot_day(&mut self, id: Uuid, patch: &DayPatch) -> Result<Board> {
-        self.change_board(|b| b.update_day(id, patch))
+        self.change_board(|b| {
+            b.update_day(id, patch)?;
+            if patch.notes.is_some() {
+                // The call sheet shows these notes; drop any it kept on its own.
+                crate::callsheet::set_day_fields(
+                    b.doc(),
+                    "calls",
+                    id,
+                    &[("notes".into(), &Some(String::new()))],
+                );
+            }
+            Ok(())
+        })
     }
 
     pub fn remove_shoot_day(&mut self, id: Uuid) -> Result<Board> {

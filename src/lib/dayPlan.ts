@@ -1,10 +1,57 @@
 // Scene times, lunch, and wrap from the stripboard's time estimates, like
 // prepro_core::callsheet::plan_day. The mock uses it; tests keep both alike.
-import type { CallTimes, DayPlan, SceneStrip } from "./types";
+import type { AutoCalls, CallTimes, DayPlan, SceneStrip } from "./types";
 
 /** Lunch within six hours of crew call, half an hour long. */
 const MEAL_DUE = 6 * 60;
 const LUNCH = 30;
+/** Setup between scenes, crew prep before shooting, and wrapping out, when not typed. */
+export const SETUP = 20;
+export const PREP = 60;
+export const WRAP_OUT = 30;
+
+const minutesOr = (v: string | undefined, d: number) => (/^\s*\d+\s*$/.test(v ?? "") ? Number(v) : d);
+
+/** Crew and shooting call worked out from each other, like prepro_core::auto_calls. */
+export function autoCalls(times: CallTimes): AutoCalls {
+  const prep = minutesOr(times.prep, PREP);
+  const crew = parseTime(times.crew_call);
+  const shoot = parseTime(times.shoot_call);
+  return {
+    crew_call: !crew && shoot ? formatTime((shoot[0] + 24 * 60 - prep) % (24 * 60), shoot[1]) : "",
+    shoot_call: crew && !shoot ? formatTime(crew[0] + prep, crew[1]) : "",
+  };
+}
+
+/**
+ * A time as people type it ("7", "7a", "730p", "0700", "19:30", "7:30 pm")
+ * written the same way every time: "7:00 AM". "" stays empty; null means
+ * it isn't a time. A bare hour from 1 to 6 is read as PM (nobody calls 3 AM).
+ */
+export function normalizeTime(s: string): string | null {
+  let t = s.trim().toLowerCase().replaceAll(".", "").replaceAll(" ", "");
+  if (!t) return "";
+  let pm: boolean | null = null;
+  const suffix = /(am|pm|a|p)$/.exec(t);
+  if (suffix) {
+    pm = suffix[1].startsWith("p");
+    t = t.slice(0, -suffix[1].length);
+  }
+  let h: number;
+  let m = 0;
+  let x: RegExpExecArray | null;
+  if ((x = /^(\d{1,2}):(\d{2})$/.exec(t))) [h, m] = [Number(x[1]), Number(x[2])];
+  else if ((x = /^(\d{1,2})$/.exec(t))) h = Number(x[1]);
+  else if ((x = /^(\d{1,2})(\d{2})$/.exec(t))) [h, m] = [Number(x[1]), Number(x[2])];
+  else return null;
+  if (m > 59) return null;
+  if (pm !== null) {
+    if (h < 1 || h > 12) return null;
+    h = (h % 12) + (pm ? 12 : 0);
+  } else if (h > 23) return null;
+  else if (h >= 1 && h <= 6 && !/^0/.test(t) && !t.includes(":") && t.length <= 2) h += 12;
+  return formatTime(h * 60 + m, true);
+}
 
 /** Minutes after midnight, and whether it was written with AM/PM. */
 export function parseTime(s: string): [number, boolean] | null {
@@ -31,12 +78,16 @@ export function formatTime(min: number, twelve: boolean): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${m} ${h < 12 ? "AM" : "PM"}`;
 }
 
-export function planDay(times: CallTimes, scenes: SceneStrip[]): DayPlan | null {
+export function planDay(times: CallTimes, scenes: SceneStrip[], lunchBanner: number | null = null): DayPlan | null {
   if (!scenes.length || scenes.some((s) => s.minutes == null)) return null;
-  const first = parseTime(times.shoot_call) ?? parseTime(times.crew_call);
+  const setup = minutesOr(times.setup, SETUP);
+  const prep = minutesOr(times.prep, PREP);
+  const wrapOut = minutesOr(times.wrap_out, WRAP_OUT);
+  const crewTyped = parseTime(times.crew_call);
+  const first = parseTime(times.shoot_call) ?? (crewTyped ? ([crewTyped[0] + prep, crewTyped[1]] as [number, boolean]) : null);
   if (!first) return null;
   const [start, twelve] = first;
-  const crew = parseTime(times.crew_call)?.[0] ?? start;
+  const crew = crewTyped?.[0] ?? Math.max(0, start - prep);
   const typed = parseTime(times.lunch)?.[0] ?? null;
   let t = start;
   let lunch: number | null = null;
@@ -44,16 +95,24 @@ export function planDay(times: CallTimes, scenes: SceneStrip[]): DayPlan | null 
   const starts: string[] = [];
   for (const [i, s] of scenes.entries()) {
     const m = s.minutes ?? 0;
-    const due = typed !== null ? t >= typed : t + m > crew + MEAL_DUE;
+    const gap = i > 0 ? setup : 0;
+    const due = typed !== null ? t >= typed : lunchBanner !== null ? i === lunchBanner : t + gap + Math.floor(m / 2) > crew + MEAL_DUE;
     if (lunch === null && due && t > start) {
       lunch = t;
       lunchBefore = i;
       t += LUNCH;
     }
+    t += gap;
     starts.push(formatTime(t, twelve));
     t += m;
   }
-  return { starts, lunch: lunch === null ? null : formatTime(lunch, twelve), lunch_before: lunchBefore, wrap: formatTime(t, twelve) };
+  return {
+    starts,
+    lunch: lunch === null ? null : formatTime(lunch, twelve),
+    lunch_before: lunchBefore,
+    end: formatTime(t, twelve),
+    wrap: formatTime(t + wrapOut, twelve),
+  };
 }
 
 /** "45m", "1h", "1h30", "1:30", "90" (minutes) → minutes; "" → null. */

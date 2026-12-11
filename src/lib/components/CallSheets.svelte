@@ -18,6 +18,7 @@
   import { CloudSun } from "@lucide/svelte";
   import { prefs } from "$lib/prefs.svelte";
   import { deviceTimeZone, locationPosition } from "$lib/geo";
+  import { formatDuration, normalizeTime, parseDuration, PREP, SETUP, WRAP_OUT } from "$lib/dayPlan";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
   import CommentButton from "./CommentButton.svelte";
@@ -62,7 +63,8 @@
     if (dayId) void run(api.callSheet(dayId));
   });
 
-  const timeFields: Array<{ key: keyof CallTimes; label: string; hint: string; placeholder: string }> = [
+  type TimeKey = "crew_call" | "shoot_call" | "lunch" | "wrap" | "weather" | "sunrise" | "sunset";
+  const timeFields: Array<{ key: TimeKey; label: string; hint: string; placeholder: string }> = [
     { key: "crew_call", label: "Crew call", hint: "When the crew starts work (the general call).", placeholder: "e.g. 7:00 AM" },
     { key: "shoot_call", label: "Shooting call", hint: "When the camera should be ready to roll.", placeholder: "e.g. 8:30 AM" },
     { key: "lunch", label: "Lunch", hint: "When the meal break starts.", placeholder: "e.g. 1:00 PM" },
@@ -72,12 +74,67 @@
     { key: "sunset", label: "Sunset", hint: "Matters for exterior scenes.", placeholder: "e.g. 4:52 PM" },
   ];
 
+  /** Fields that hold a clock time, written one way ("7:00 AM") whatever is typed. */
+  const CLOCK = new Set<keyof CallTimes>(["crew_call", "shoot_call", "lunch", "wrap", "sunrise", "sunset"]);
+
+  /** "7a", "0700", "19:30" → "7:00 AM"; anything that isn't a time is refused with a hint. */
+  function clock(v: string, what: string): string | null {
+    const t = normalizeTime(v);
+    if (t === null) error = `Type a time for ${what}, like 7, 7:30a, or 19:30.`;
+    return t;
+  }
+
   function setTime(key: keyof CallTimes, v: string) {
-    if (sheet) void run(api.updateCallTimes(sheet.day, { [key]: v }));
+    if (!sheet) return;
+    if (CLOCK.has(key)) {
+      const t = clock(v, timeFields.find((f) => f.key === key)?.label.toLowerCase() ?? "this");
+      if (t === null) return;
+      v = t;
+    }
+    void run(api.updateCallTimes(sheet.day, { [key]: v }));
+  }
+
+  /** Setup, prep, and wrap times: typed like 20m or 1h, saved as minutes. */
+  const gapFields: Array<{ key: "setup" | "prep" | "wrap_out"; label: string; hint: string; fallback: number }> = [
+    { key: "prep", label: "Prep", hint: "From crew call to shooting call, for setting up the first shot.", fallback: PREP },
+    { key: "setup", label: "Setup", hint: "Between scenes, for moving lights and camera.", fallback: SETUP },
+    { key: "wrap_out", label: "Wrap", hint: "After the last scene, for packing up.", fallback: WRAP_OUT },
+  ];
+
+  function setGap(key: "setup" | "prep" | "wrap_out", v: string) {
+    if (!sheet) return;
+    const m = parseDuration(v);
+    if (m === undefined) {
+      error = "Type a length like 20m, 1h, or 1h30.";
+      return;
+    }
+    void run(api.updateCallTimes(sheet.day, { [key]: m === null ? "" : String(m) }));
+  }
+
+  /** Opens This Day's field for a time on the sheet, ready to type. */
+  function editTime(key: TimeKey) {
+    const row = document.querySelector<HTMLElement>(`[data-time-field="${key}"]`);
+    row?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const input = row?.querySelector<HTMLElement>("input, button");
+    input?.focus();
+    input?.click();
+  }
+
+  /** Where the day's banners sit, with the time of the scene after them. */
+  function bannersAt(s: CallSheet, i: number): Array<{ text: string; time: string }> {
+    return s.banners.flatMap((text, k) => {
+      if ((s.banner_before?.[k] ?? s.scenes.length) !== i) return [];
+      // A Lunch banner becomes the lunch row.
+      if (text.trim().toLowerCase() === "lunch" && s.plan?.lunch_before === i) return [];
+      const time = s.plan ? (s.plan.starts[i] ?? s.plan.end ?? "") : "";
+      return [{ text, time }];
+    });
   }
 
   /** What a time shows when nobody typed it: worked out from estimates or the location. */
   function auto(s: CallSheet, key: keyof CallTimes): string {
+    if (key === "crew_call" && s.auto?.crew_call) return s.auto.crew_call;
+    if (key === "shoot_call" && s.auto?.shoot_call) return s.auto.shoot_call;
     if (key === "lunch" && s.plan?.lunch) return `About ${s.plan.lunch}`;
     if (key === "wrap" && s.plan) return `About ${s.plan.wrap}`;
     if (key === "sunrise" && s.sun) return s.sun.sunrise;
@@ -164,7 +221,7 @@
         <DatePicker value={sheet.date} label="Date of this shoot day" empty="No date set" onchange={setDate} />
       </label>
       {#each timeFields as f}
-        <label class="field-row" title={f.hint} data-pin="callsheet:{sheet.day}:{f.key}" data-pin-label="{f.label}, call sheet">
+        <label class="field-row" title={f.hint} data-time-field={f.key} data-pin="callsheet:{sheet.day}:{f.key}" data-pin-label="{f.label}, call sheet">
           <span>{f.label}</span>
           <Cell value={sheet.times[f.key]} placeholder={auto(sheet, f.key) || f.placeholder} label={f.label} onsave={(v) => setTime(f.key, v)} />
         </label>
@@ -180,7 +237,16 @@
           {/if}
         {/if}
       {/each}
-      <label class="field-row">
+      <div class="gaps" title="Used to work out scene times, crew call, and wrap. Your typed times always win.">
+        {#each gapFields as g}
+          <label class="gap">
+            <span>{g.label}</span>
+            <Cell value={sheet.times[g.key] ? formatDuration(Number(sheet.times[g.key])) : ""} placeholder={formatDuration(g.fallback)} label="{g.label} time" width="4.5rem" onsave={(v) => setGap(g.key, v)} />
+          </label>
+        {/each}
+      </div>
+      <p class="hint">Prep, setup between scenes, and wrap fill in the times you leave empty.</p>
+      <label class="field-row" title="The same notes as this day on the Stripboard">
         <span>Notes</span>
         <Cell value={sheet.times.notes} placeholder="Closed set, bring rain gear…" label="Notes" onsave={(v) => setTime("notes", v)} />
       </label>
@@ -208,10 +274,10 @@
       <div class="times">
         {#each timeFields as f}
           {@const fill = auto(sheet, f.key)}
-          <div class="time" class:main={f.key === "crew_call"} title={f.hint}>
+          <button class="time" class:main={f.key === "crew_call"} title="{f.hint} Set it in This Day." onclick={() => editTime(f.key)}>
             <span>{f.label}</span>
-            {#if sheet.times[f.key]}<b>{sheet.times[f.key]}</b>{:else if fill}<b class="auto">{fill}</b>{:else}<b class="none">—</b>{/if}
-          </div>
+            {#if sheet.times[f.key]}<b>{sheet.times[f.key]}</b>{:else if fill}<b class="auto">{fill}</b>{:else}<b class="none">Add</b>{/if}
+          </button>
         {/each}
       </div>
       {#if sheet.key_contacts.length}
@@ -245,19 +311,25 @@
       </section>
 
       <section data-pin="callsheet:{sheet.day}:scenes" data-pin-label="Scenes, call sheet">
-        <h3>Scenes</h3>
+        <h3>Scenes <button class="link" onclick={onstripboard}>Edit scenes in the Stripboard</button></h3>
         <ul class="scenes" class:timed={!!sheet.plan}>
           {#each sheet.scenes as s, i (s.sid)}
             {#if sheet.plan?.lunch && sheet.plan.lunch_before === i}
               <li class="lunch"><b>{sheet.plan.lunch}</b><span class="strong">Lunch</span></li>
             {/if}
+            {#each bannersAt(sheet, i) as b}
+              <li class="lunch"><b>{b.time}</b><span class="strong">{b.text}</span></li>
+            {/each}
             <li style:--strip={STRIP_KINDS[stripKind(s.int_ext, s.time)].color}>
-              {#if sheet.plan}<span class="start small" title="Estimated start, from the stripboard's time estimates">{sheet.plan.starts[i]}</span>{/if}
-              <b>{sceneNum(s)}</b><span>{s.int_ext}</span><span class="strong">{s.set}{s.time ? ` · ${s.time}` : ""}</span><span class="small">{s.cast.join(", ")}</span><span>{formatPages(s.eighths)}</span>
+              {#if sheet.plan}<span class="start small" title="Estimated start, from the scene times on the Stripboard">{sheet.plan.starts[i]}</span>{/if}
+              <b>{sceneNum(s)}</b><span>{s.int_ext}</span><span class="strong">{s.set}{s.time ? ` · ${s.time}` : ""}</span><span class="small">{s.cast.join(", ")}</span><span class="est small" title="About how long it takes to shoot, from the Stripboard">{s.minutes ? formatDuration(s.minutes) : ""}</span><span>{formatPages(s.eighths)}</span>
             </li>
           {/each}
+          {#each bannersAt(sheet, sheet.scenes.length) as b}
+            <li class="lunch"><b>{b.time}</b><span class="strong">{b.text}</span></li>
+          {/each}
         </ul>
-        {#if sheet.banners.length}<p class="small muted">Also: {sheet.banners.join(" · ")}</p>{/if}
+        {#if sheet.scenes.length && !sheet.plan}<p class="small muted">Add a time to each scene on the Stripboard and a call time here, and each scene gets a start time.</p>{/if}
       </section>
 
       <section data-pin="callsheet:{sheet.day}:cast" data-pin-label="Cast, call sheet">
@@ -275,8 +347,8 @@
                   <td>{c.actor || "—"}</td>
                   <td>{c.scenes.join(", ")}</td>
                   {#each ["pickup", "makeup", "on_set"] as const as k}
-                    <td><Cell value={c[k]} placeholder="—" label="{k.replace('_', ' ')} for {c.character}" width="6rem"
-                      onsave={(v) => run(api.updateCastCall(sheet!.day, c.element, c.character, { [k]: v }))} /></td>
+                    <td><Cell value={c[k]} placeholder="Add" label="{k.replace('_', ' ')} for {c.character}" width="6rem"
+                      onsave={(v) => { const t = clock(v, k.replace("_", " ")); if (t !== null) void run(api.updateCastCall(sheet!.day, c.element, c.character, { [k]: t })); }} /></td>
                   {/each}
                 </tr>
               {/each}
@@ -307,8 +379,8 @@
               {#each sheet.crew as c (c.member.id)}
                 <tr>
                   <td>{c.member.department}</td><td>{c.member.role}</td><td class="strong">{c.member.name}</td><td>{c.member.phone || "—"}</td>
-                  <td><Cell value={c.call} placeholder={sheet.times.crew_call ? `Crew call (${sheet.times.crew_call})` : "Crew call"} label="Call time for {c.member.name}" width="6rem"
-                    onsave={(v) => run(api.updateCrewCall(sheet!.day, c.member.id, v))} /></td>
+                  <td class:auto-call={!c.call}><Cell value={c.call} placeholder={sheet.times.crew_call || sheet.auto?.crew_call || "Add"} label="Call time for {c.member.name}" width="6rem"
+                    onsave={(v) => { const t = clock(v, "the call"); if (t !== null) void run(api.updateCrewCall(sheet!.day, c.member.id, t)); }} /></td>
                 </tr>
               {/each}
             </tbody>
@@ -355,10 +427,11 @@
   .times { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr)); gap: 0.4rem; }
   .time, .notes { display: grid; gap: 0.1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.4rem 0.4rem 0.2rem; }
   .time span, .notes span { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding-left: 0.4rem; }
-  .time { padding: 0.4rem 0.8rem 0.45rem; }
+  .time { padding: 0.4rem 0.8rem 0.45rem; background: none; font: inherit; color: inherit; text-align: left; cursor: var(--cur-pointer, pointer); }
+  .time:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
   .time b { font-size: 0.98rem; }
   .time b.auto { font-weight: 600; color: var(--ink-2); font-style: italic; }
-  .time b.none { color: var(--ink-3); font-weight: 400; }
+  .time b.none { color: var(--accent); font-weight: 600; font-size: 0.85rem; }
   .time.main { border-color: var(--accent); }
   .time.main b { font-size: 1.3rem; font-weight: 800; }
   .time span, .notes span { padding-left: 0 !important; }
@@ -373,8 +446,12 @@
   .small { font-size: 0.78rem; }
   .missing { color: var(--danger); font-size: 0.82rem; }
   .scenes { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
-  .scenes li { display: grid; grid-template-columns: 2.5rem 3rem 1fr 1fr 3rem; gap: 0.4rem; align-items: center; background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 5px; padding: 0.35rem 0.5rem; font-size: 0.85rem; }
-  .scenes.timed li { grid-template-columns: 4.2rem 2.5rem 3rem 1fr 1fr 3rem; }
+  .scenes li { display: grid; grid-template-columns: 2.5rem 3rem 1fr 1fr 3rem 3rem; gap: 0.4rem; align-items: center; background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 5px; padding: 0.35rem 0.5rem; font-size: 0.85rem; }
+  .scenes.timed li { grid-template-columns: 4.2rem 2.5rem 3rem 1fr 1fr 3rem 3rem; }
+  .scenes .est { text-align: right; font-variant-numeric: tabular-nums; }
+  .gaps { display: flex; gap: 0.4rem; }
+  .gap { display: grid; gap: 0.1rem; }
+  .gap > span { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
   .scenes li.lunch { display: flex; gap: 0.4rem; background: var(--surface-2, #eef0f2); color: inherit; border-style: dashed; }
   .scenes li.lunch b { width: 4.2rem; font-weight: 600; font-size: 0.78rem; }
   .start { font-variant-numeric: tabular-nums; }

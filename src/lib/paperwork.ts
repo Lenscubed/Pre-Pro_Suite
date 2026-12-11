@@ -56,7 +56,7 @@ export interface NextStep {
   done: boolean;
 }
 
-export function nextSteps(elementTotal: number, scripts: number, shootDays = 0, sentDays = 0): NextStep[] {
+export function nextSteps(elementTotal: number, scripts: number, shootDays = 0, sentDays = 0, shared = false): NextStep[] {
   return [
     { title: "Create your project", detail: "Done. Everything lives in one folder you can back up or copy.", done: true },
     {
@@ -84,7 +84,14 @@ export function nextSteps(elementTotal: number, scripts: number, shootDays = 0, 
         : "Open the Stripboard, add shoot days, and drag scenes onto them.",
       done: shootDays > 0,
     },
-    {
+    !shared ? {
+      // Working alone: call sheets are saved as PDFs to share, not sent through the app.
+      title: "Make call sheets",
+      detail: shootDays
+        ? "Each shoot day has a call sheet. Add call times, then save it as a PDF to share."
+        : "Each shoot day gets a call sheet once it's on the Stripboard.",
+      done: shootDays > 0,
+    } : {
       title: "Send call sheets",
       detail: !shootDays
         ? "Each shoot day gets a call sheet once it's on the Stripboard."

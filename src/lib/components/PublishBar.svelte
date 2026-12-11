@@ -5,12 +5,15 @@
   import { remote, presence } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
   import { prefs } from "$lib/prefs.svelte";
+  import { thread } from "$lib/comments.svelte";
   import type { CallSheet, Publishing } from "$lib/types";
   import PdfButton from "./PdfButton.svelte";
 
   let { sheet, readOnly = false }: { sheet: CallSheet; readOnly?: boolean } = $props();
 
-  const on = true;
+  // Sending reaches the crew through sync, so it only shows when working together.
+  // Working alone, call sheets go out as PDFs (Save PDF in the top bar).
+  const on = $derived(thread.shared);
   let info = $state<Publishing | null>(null);
   let error = $state("");
   let busy = $state(false);

@@ -309,7 +309,18 @@ export interface CallTimes {
   weather: string;
   sunrise: string;
   sunset: string;
+  /** The day's notes: the same field as the stripboard's notes for the day. */
   notes: string;
+  /** Minutes between scenes (empty = 20), crew call to shooting call (60), last scene to wrap (30). */
+  setup?: string;
+  prep?: string;
+  wrap_out?: string;
+}
+
+/** Crew or shooting call worked out from the other one and the prep time. */
+export interface AutoCalls {
+  crew_call: string;
+  shoot_call: string;
 }
 
 export interface CastCall {
@@ -350,6 +361,8 @@ export interface CallSheet {
   times: CallTimes;
   scenes: SceneStrip[];
   banners: string[];
+  /** Where each banner sits: how many of the day's scenes come before it. */
+  banner_before?: number[];
   eighths: number;
   locations: Location[];
   cast: CastCall[];
@@ -361,6 +374,7 @@ export interface CallSheet {
   plan?: DayPlan | null;
   /** Sunrise and sunset worked out from the first location with a map position and the date. */
   sun?: SunTimes | null;
+  auto?: AutoCalls;
 }
 
 /** Mirrors prepro_core::paging::PagesInfo: the script as printed pages. */
@@ -887,6 +901,8 @@ export interface DayPlan {
   lunch: string | null;
   /** Index of the scene lunch comes right before. */
   lunch_before: number | null;
+  /** When the last scene ends; wrap adds the wrap time. */
+  end?: string;
   wrap: string;
 }
 

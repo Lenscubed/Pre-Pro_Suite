@@ -4,7 +4,7 @@
 import palette from "../../crates/prepro-core/src/default_palette.json";
 import sampleScript from "../../crates/prepro-core/src/sample.fountain?raw";
 import * as Y from "yjs";
-import { planDay } from "./dayPlan";
+import { autoCalls, planDay } from "./dayPlan";
 import { sunTimes } from "./geo";
 import { fromBase64, toBase64 } from "./base64";
 import * as script from "./mockScript";
@@ -676,6 +676,18 @@ function callSheet(dayId: string): CallSheet {
   const f = need().calls[dayId] ?? {};
   const get = (k: string) => f[k] ?? "";
   const scenes = d.strips.flatMap((s) => (s.kind === "scene" ? [s.scene] : []));
+  const banners: string[] = [];
+  const bannerBefore: number[] = [];
+  let seen = 0;
+  for (const s of d.strips) {
+    if (s.kind === "scene") seen++;
+    else if (s.kind === "banner") { banners.push(s.text); bannerBefore.push(seen); }
+  }
+  const lunchAt = bannerBefore.find((at, i) => banners[i].trim().toLowerCase() === "lunch" && at > 0 && at < scenes.length) ?? null;
+  const times: CallTimes = {
+    crew_call: get("crew_call"), shoot_call: get("shoot_call"), lunch: get("lunch"), wrap: get("wrap"), weather: get("weather"),
+    sunrise: get("sunrise"), sunset: get("sunset"), notes: d.notes || get("notes"), setup: get("setup"), prep: get("prep"), wrap_out: get("wrap_out"),
+  };
   const sets = [...new Set(scenes.map((s) => s.set.trim().toUpperCase()))];
   const allLocations = locationList();
   const members = castList();
@@ -713,12 +725,13 @@ function callSheet(dayId: string): CallSheet {
     .filter((n) => n.items.length);
   return {
     day: d.id, day_number: d.number, day_count: b.days.filter((x) => x.second_unit === d.second_unit).length, second_unit: d.second_unit, date: d.date, production: need().title,
-    times: { crew_call: get("crew_call"), shoot_call: get("shoot_call"), lunch: get("lunch"), wrap: get("wrap"), weather: get("weather"), sunrise: get("sunrise"), sunset: get("sunset"), notes: get("notes") },
-    scenes, banners: d.strips.flatMap((s) => (s.kind === "banner" ? [s.text] : [])), eighths: d.eighths,
+    times,
+    scenes, banners, banner_before: bannerBefore, eighths: d.eighths,
     locations: sets.flatMap((k) => allLocations.filter((l) => l.set === k)),
     cast, crew: onePerPerson(crewList()).map((member) => ({ member, call: get(`crew:${member.id}`) })), needs,
     info: productionInfo(), key_contacts: keyContacts(),
-    plan: planDay({ crew_call: get("crew_call"), shoot_call: get("shoot_call"), lunch: get("lunch"), wrap: get("wrap"), weather: "", sunrise: "", sunset: "", notes: "" }, scenes),
+    plan: planDay(times, scenes, lunchAt),
+    auto: autoCalls(times),
     sun: sunTimes(d.date, productionInfo().time_zone, sets.flatMap((k) => allLocations.filter((l) => l.set === k)), get("crew_call"), get("shoot_call")),
   };
 }
@@ -1068,7 +1081,10 @@ export const mock = {
   update_shoot_day({ id, patch }: { id: string; patch: DayPatch }): Board {
     const d = day(id);
     if (patch.date != null) d.date = checkDate(patch.date);
-    if (patch.notes != null) d.notes = patch.notes.trim();
+    if (patch.notes != null) {
+      d.notes = patch.notes.trim();
+      writeRecord(need().calls, id, { notes: "" });
+    }
     if (patch.second_unit != null) d.second_unit = patch.second_unit;
     return board();
   },
@@ -1356,7 +1372,12 @@ export const mock = {
   ],
   fetch_forecast: ({ date }: { date: string }): string | null => (date ? "Chance Rain, high 48°F, low 39°F" : null),
   update_call_times({ day: d, patch }: { day: string; patch: Partial<CallTimes> }): CallSheet {
-    day(d);
+    const shootDay = day(d);
+    if (patch.notes != null) {
+      // One field with the stripboard's notes for the day.
+      shootDay.notes = patch.notes.trim();
+      patch = { ...patch, notes: "" };
+    }
     writeRecord(need().calls, d, patch);
     return callSheet(d);
   },

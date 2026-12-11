@@ -398,6 +398,13 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
             times.wrap = format!("About {}", p.wrap);
         }
     }
+    // Crew and shooting call fall back to the ones worked out from each other.
+    if times.crew_call.trim().is_empty() {
+        times.crew_call = sheet.auto.crew_call.clone();
+    }
+    if times.shoot_call.trim().is_empty() {
+        times.shoot_call = sheet.auto.shoot_call.clone();
+    }
     // Sunrise and sunset fall back to the ones worked out from the location.
     if let Some(sun) = &sheet.sun {
         if times.sunrise.trim().is_empty() {
@@ -407,12 +414,40 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
             times.sunset = sun.sunset.clone();
         }
     }
+    // Banners sit where they are on the stripboard, timed like the scene after them.
+    let banners_at = |i: usize| -> Vec<serde_json::Value> {
+        sheet
+            .banners
+            .iter()
+            .zip(&sheet.banner_before)
+            .filter(|(_, at)| **at == i)
+            .filter(|(t, _)| {
+                // A Lunch banner shows as the lunch row instead.
+                !(t.trim().eq_ignore_ascii_case("lunch")
+                    && plan.is_some_and(|p| p.lunch_before == Some(i)))
+            })
+            .map(|(t, _)| {
+                let time = plan
+                    .map(|p| p.starts.get(i).cloned().unwrap_or_else(|| p.end.clone()))
+                    .unwrap_or_default();
+                serde_json::json!({ "text": t, "time": time })
+            })
+            .collect()
+    };
+    let minutes = |m: Option<u32>| match m {
+        Some(m) if m >= 60 && m % 60 == 0 => format!("{}h", m / 60),
+        Some(m) if m >= 60 => format!("{}h {}m", m / 60, m % 60),
+        Some(m) => format!("{m}m"),
+        None => String::new(),
+    };
     let scenes: Vec<_> = sheet
         .scenes
         .iter()
         .enumerate()
         .map(|(i, s)| {
             serde_json::json!({
+                "banners": banners_at(i),
+                "minutes": minutes(s.minutes),
                 "start": plan.and_then(|p| p.starts.get(i)).cloned().unwrap_or_default(),
                 "lunch": plan.filter(|p| p.lunch_before == Some(i)).and_then(|p| p.lunch.clone()),
                 "number": s.shown_number(),
@@ -442,7 +477,7 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
         "pages": pages(sheet.eighths),
         "timed": plan.is_some(),
         "scenes": scenes,
-        "banners": sheet.banners,
+        "banners_after": banners_at(sheet.scenes.len()),
         "locations": sheet.locations,
         "cast": sheet.cast.iter().map(|c| serde_json::json!({
             "number": c.number.map(|n| n.to_string()).unwrap_or_default(),
@@ -459,7 +494,7 @@ pub fn call_sheet(sheet: &CallSheet, paper: Paper) -> Result<Vec<u8>> {
             "role": c.member.role,
             "department": c.member.department,
             "phone": c.member.phone,
-            "call": if c.call.is_empty() { sheet.times.crew_call.clone() } else { c.call.clone() },
+            "call": if c.call.is_empty() { times.crew_call.clone() } else { c.call.clone() },
         })).collect::<Vec<_>>(),
         "needs": sheet.needs,
         "info": sheet.info,
@@ -1292,6 +1327,7 @@ mod tests {
                 sunrise: "7:18 AM".into(),
                 sunset: "4:52 PM".into(),
                 notes: "Closed set for scene 1.".into(),
+                ..Default::default()
             },
             scenes: vec![strip.clone(), strip],
             sun: None,
@@ -1299,9 +1335,12 @@ mod tests {
                 starts: vec!["8:00 AM".into(), "1:30 PM".into()],
                 lunch: Some("1:00 PM".into()),
                 lunch_before: Some(1),
+                end: "2:30 PM".into(),
                 wrap: "3:00 PM".into(),
             }),
+            auto: Default::default(),
             banners: vec!["Company move".into()],
+            banner_before: vec![1],
             eighths: 11,
             locations: vec![Location {
                 set: "KITCHEN".into(),
