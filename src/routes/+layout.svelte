@@ -31,4 +31,16 @@
 
 <svelte:window onkeydown={onkey} />
 
+<!-- The Paper look's hand-drawn wobble for icons (looks-paper.css). -->
+<svg class="filters" aria-hidden="true" width="0" height="0">
+  <filter id="pp-rough" x="-15%" y="-15%" width="130%" height="130%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="7" result="n" />
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G" />
+  </filter>
+</svg>
+
 {@render children()}
+
+<style>
+  .filters { position: absolute; width: 0; height: 0; overflow: hidden; }
+</style>

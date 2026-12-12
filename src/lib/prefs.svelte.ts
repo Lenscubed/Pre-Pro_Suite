@@ -3,12 +3,9 @@
 import type { Paper } from "./types";
 
 type Theme = "light" | "dark";
-/** Fog, or one of the draft paper looks (looks-paper.css). */
-export type Look = "fog" | "paper-pencil" | "paper-notebook" | "paper-index" | "paper-marker" | "paper-stack";
-export const LOOKS: { value: Look; label: string }[] = [
-  { value: "fog", label: "Fog" }, { value: "paper-pencil", label: "Pencil" }, { value: "paper-notebook", label: "Notebook" },
-  { value: "paper-index", label: "Index Card" }, { value: "paper-marker", label: "Marker" }, { value: "paper-stack", label: "Paper Stack" },
-];
+/** Fog, or the draft Paper look (looks-paper.css). */
+export type Look = "fog" | "paper";
+export const LOOKS: { value: Look; label: string }[] = [{ value: "fog", label: "Fog" }, { value: "paper", label: "Paper" }];
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -33,8 +30,8 @@ export const ZOOM_STEPS = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2, 2.25, 
 
 class Prefs {
   theme = $state<Theme>(load("prepro.theme", systemTheme()));
-  /** Draft looks to try: Fog is the default. */
-  look = $state<Look>(load("prepro.look", "fog"));
+  /** The draft Paper look, to try: Fog is the default. */
+  look = $state<Look>(((l) => (l === "paper" ? "paper" : "fog"))(load<string>("prepro.look", "fog")));
   /** Pattern overlays on category colors, for colorblind users. */
   patterns = $state<boolean>(load("prepro.patterns", false));
   /** Paper size for PDFs: US letter in North America, A4 almost everywhere else. */

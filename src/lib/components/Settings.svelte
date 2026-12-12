@@ -89,7 +89,7 @@
       <div class="row static">
         <Sparkles size={18} aria-hidden="true" />
         <span class="title">Look</span>
-        <div class="seg wrap" role="radiogroup" aria-label="Look">
+        <div class="seg" role="radiogroup" aria-label="Look">
           {#each LOOKS as l (l.value)}
             <button role="radio" aria-checked={prefs.look === l.value} class:on={prefs.look === l.value} onclick={() => { prefs.look = l.value; prefs.apply(); }}>{l.label}</button>
           {/each}
@@ -115,6 +115,5 @@
   .value { white-space: nowrap; }
   .seg { display: flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; }
   .seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.85rem; padding: 0.2rem 0.75rem; border-radius: 999px; cursor: var(--cur-pointer, pointer); }
-  .seg.wrap { flex-wrap: wrap; justify-content: flex-end; border-radius: 14px; max-width: 19rem; }
   .seg button.on { background: var(--accent); color: var(--accent-ink, #fff); }
 </style>
