@@ -38,6 +38,10 @@ pub struct Member {
     /// Wants an email when the schedule or call sheets change.
     #[serde(default = "yes")]
     pub alerts: bool,
+    /// When they first signed in with their link, RFC 3339; `None` while
+    /// they're invited but haven't joined yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joined: Option<String>,
 }
 
 fn yes() -> bool {

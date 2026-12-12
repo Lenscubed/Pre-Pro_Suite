@@ -68,6 +68,9 @@ pub(crate) struct StoredMember {
     token: String,
     #[serde(default = "yes")]
     alerts: bool,
+    /// When they first signed in with their link (app or phone), RFC 3339.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    joined: Option<String>,
 }
 
 fn yes() -> bool {
@@ -364,6 +367,7 @@ impl Server {
             access: Access::FULL,
             token: token.clone(),
             alerts: true,
+            joined: None,
         };
         let (tx, _) = broadcast::channel(256);
         let room = Room {
@@ -654,6 +658,7 @@ async fn handle(server: Arc<Server>, mut socket: WebSocket) {
     if !send(&mut socket, &welcome).await {
         return;
     }
+    mark_joined(&server, &room, member_id);
     if let Some(m) = room.member(member_id)
         && let Ok(mut p) = room.present.lock()
     {
@@ -1023,6 +1028,7 @@ fn on_message(
                             role,
                             token: token.clone(),
                             alerts: true,
+                            joined: None,
                         });
                         Ok(())
                     });
@@ -1063,6 +1069,7 @@ fn on_message(
                     access: given,
                     token: new_token(),
                     alerts: true,
+                    joined: None,
                 });
                 Ok(())
             })
@@ -1172,6 +1179,7 @@ fn members_msg(server: &Server, room: &Room) -> ServerMsg {
                     access: m.access,
                     link: server.link(&m.token),
                     alerts: m.alerts,
+                    joined: m.joined.clone(),
                 })
                 .collect()
         })
@@ -1211,6 +1219,38 @@ fn change_members(
 /// The Pre-Pro Suite project of a member token, for the phone view.
 pub(crate) fn room_for(server: &Server, token: &str) -> Option<(Arc<Room>, String)> {
     server.find_token(token).map(|(r, m)| (r, m.name))
+}
+
+/// `mark_joined`, for the phone view, which knows only the token.
+pub(crate) fn mark_joined_by_token(server: &Server, room: &Room, token: &str) {
+    if let Some((_, m)) = server.find_token(token) {
+        mark_joined(server, room, m.id);
+    }
+}
+
+/// Notes the first time someone signs in with their link (in the app or on
+/// their phone), so the producer's Team chart can tell "invited" from
+/// "joined". Producers connected now get the new list.
+pub(crate) fn mark_joined(server: &Server, room: &Room, id: Uuid) {
+    if !room.member(id).is_some_and(|m| m.joined.is_none()) {
+        return;
+    }
+    let msgs = change_members(server, room, |ms| {
+        if let Some(m) = ms.members.iter_mut().find(|m| m.id == id) {
+            m.joined = Some(chrono::Utc::now().to_rfc3339());
+        }
+        Ok(())
+    });
+    let producers: Vec<Uuid> = room
+        .members
+        .lock()
+        .map(|ms| ms.members.iter().filter(|m| m.access.producer).map(|m| m.id).collect())
+        .unwrap_or_default();
+    for msg in msgs {
+        for p in &producers {
+            room.send(0, Some(*p), msg.clone());
+        }
+    }
 }
 
 pub(crate) type ServerState = State<Arc<Server>>;

@@ -605,6 +605,8 @@ export interface Member {
   /** Their personal invite link: whoever has it can sign in as them. */
   link: string;
   alerts: boolean;
+  /** When they first signed in with their link (RFC 3339); missing while invited but not joined yet. */
+  joined?: string | null;
 }
 
 /** Mirrors prepro_sync::Present: someone connected right now. */

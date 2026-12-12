@@ -74,6 +74,12 @@ pub(crate) struct AppUndo {
     paused: Arc<AtomicBool>,
 }
 
+// SAFETY: the undo history is reached only through `&mut Workspace`, which
+// the app and the sync server keep behind a mutex, and the documents it
+// watches are changed only through that same workspace. So it is never used
+// from two threads at once; it only has to be able to move between them.
+unsafe impl Send for AppUndo {}
+
 impl AppUndo {
     fn new(paused: Arc<AtomicBool>) -> Self {
         let flag = paused.clone();
