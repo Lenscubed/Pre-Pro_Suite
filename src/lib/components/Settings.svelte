@@ -3,11 +3,11 @@
   // paperwork, advanced tools, and versions, then this computer's display.
   // Each row opens its own pop-up beside the list; closing that comes back here.
   import {
-    Accessibility, Building2, ChevronRight, Clapperboard, Compass, EyeOff, History, Moon, Palette, Printer, Settings as Gear, SlidersHorizontal, Sun,
+    Accessibility, Building2, ChevronRight, Clapperboard, Compass, EyeOff, History, Moon, Palette, Printer, Settings as Gear, SlidersHorizontal, Sparkles, Sun,
   } from "@lucide/svelte";
   import type { ProjectSummary } from "$lib/types";
   import { PRODUCTION_TYPES } from "$lib/productionTypes";
-  import { prefs } from "$lib/prefs.svelte";
+  import { prefs, LOOKS } from "$lib/prefs.svelte";
   import Modal from "./Modal.svelte";
 
   export type SettingsRow = "type" | "look" | "details" | "paperwork" | "advanced" | "versions" | "accessibility" | "tour";
@@ -85,6 +85,17 @@
         </div>
       </div>
     </li>
+    <li>
+      <div class="row static">
+        <Sparkles size={18} aria-hidden="true" />
+        <span class="title">Look</span>
+        <div class="seg wrap" role="radiogroup" aria-label="Look">
+          {#each LOOKS as l (l.value)}
+            <button role="radio" aria-checked={prefs.look === l.value} class:on={prefs.look === l.value} onclick={() => { prefs.look = l.value; prefs.apply(); }}>{l.label}</button>
+          {/each}
+        </div>
+      </div>
+    </li>
   </ul>
 </Modal>
 
@@ -104,5 +115,6 @@
   .value { white-space: nowrap; }
   .seg { display: flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; }
   .seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.85rem; padding: 0.2rem 0.75rem; border-radius: 999px; cursor: var(--cur-pointer, pointer); }
+  .seg.wrap { flex-wrap: wrap; justify-content: flex-end; border-radius: 14px; max-width: 19rem; }
   .seg button.on { background: var(--accent); color: var(--accent-ink, #fff); }
 </style>
