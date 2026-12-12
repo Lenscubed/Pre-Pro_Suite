@@ -166,31 +166,32 @@ ${P} svg.lucide-icon { filter: url(#pp-rough); overflow: visible; }
 
 /* ---------- Loading bars: a shaky green line that draws itself ---------- */
 
-/* Track and fill become an uneven hand-drawn line, in the tick-box green.
+/* Track and fill become an uneven hand-drawn line with round ends, in the
+   tick-box green.
    The fill draws itself in from the left when it appears, and a bar that
    is still loading keeps its line moving. */
 ${P} ${BARS} {
   height: 14px; border-radius: 0; overflow: visible; position: relative; background: transparent;
 }
 ${P} ${BARS}::before {
-  content: ""; position: absolute; inset: 0; background: var(--border);
+  content: ""; position: absolute; inset: 0; background: var(--border); border-radius: 999px;
   -webkit-mask: var(--pp-shaky) 0 0 / 160px 100% repeat-x; mask: var(--pp-shaky) 0 0 / 160px 100% repeat-x;
 }
 ${P} ${BARS} > span {
-  position: relative; display: block; height: 100%; border-radius: 0; background: var(--good);
+  position: relative; display: block; height: 100%; border-radius: 999px; background: var(--good);
   -webkit-mask: var(--pp-shaky) 0 0 / 160px 100% repeat-x; mask: var(--pp-shaky) 0 0 / 160px 100% repeat-x;
   animation: pp-draw 1.2s cubic-bezier(0.3, 0.6, 0.3, 1) both;
 }
 ${P} .meter[role="progressbar"] > span { animation: pp-draw 1.2s cubic-bezier(0.3, 0.6, 0.3, 1) both, pp-flow 2.4s linear infinite; }
 ${P} progress {
-  height: 14px; border-radius: 0; background: transparent;
+  height: 14px; border-radius: 999px; background: transparent;
   -webkit-mask: var(--pp-shaky) 0 0 / 160px 100% repeat-x; mask: var(--pp-shaky) 0 0 / 160px 100% repeat-x;
   animation: pp-draw 1.2s cubic-bezier(0.3, 0.6, 0.3, 1) both, pp-flow 2.4s linear infinite;
 }
-${P} progress::-webkit-progress-bar { border-radius: 0; }
-${P} progress::-webkit-progress-value { border-radius: 0; background: var(--good); }
+${P} progress::-webkit-progress-bar { border-radius: 999px; }
+${P} progress::-webkit-progress-value { border-radius: 999px; background: var(--good); }
 ${P} progress::-moz-progress-bar { background: var(--good); }
-@keyframes pp-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes pp-draw { from { clip-path: inset(0 100% 0 0 round 7px); } to { clip-path: inset(0 0 0 0 round 7px); } }
 @keyframes pp-flow { from { -webkit-mask-position: 0 0; mask-position: 0 0; } to { -webkit-mask-position: 160px 0; mask-position: 160px 0; } }
 `;
 

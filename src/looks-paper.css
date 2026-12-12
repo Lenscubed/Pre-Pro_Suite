@@ -110,29 +110,30 @@
 
 /* ---------- Loading bars: a shaky green line that draws itself ---------- */
 
-/* Track and fill become an uneven hand-drawn line, in the tick-box green.
+/* Track and fill become an uneven hand-drawn line with round ends, in the
+   tick-box green.
    The fill draws itself in from the left when it appears, and a bar that
    is still loading keeps its line moving. */
 :root[data-look="paper"] :is(.meter:not([role="img"]), .progress) {
   height: 14px; border-radius: 0; overflow: visible; position: relative; background: transparent;
 }
 :root[data-look="paper"] :is(.meter:not([role="img"]), .progress)::before {
-  content: ""; position: absolute; inset: 0; background: var(--border);
+  content: ""; position: absolute; inset: 0; background: var(--border); border-radius: 999px;
   -webkit-mask: var(--pp-shaky) 0 0 / 160px 100% repeat-x; mask: var(--pp-shaky) 0 0 / 160px 100% repeat-x;
 }
 :root[data-look="paper"] :is(.meter:not([role="img"]), .progress) > span {
-  position: relative; display: block; height: 100%; border-radius: 0; background: var(--good);
+  position: relative; display: block; height: 100%; border-radius: 999px; background: var(--good);
   -webkit-mask: var(--pp-shaky) 0 0 / 160px 100% repeat-x; mask: var(--pp-shaky) 0 0 / 160px 100% repeat-x;
   animation: pp-draw 1.2s cubic-bezier(0.3, 0.6, 0.3, 1) both;
 }
 :root[data-look="paper"] .meter[role="progressbar"] > span { animation: pp-draw 1.2s cubic-bezier(0.3, 0.6, 0.3, 1) both, pp-flow 2.4s linear infinite; }
 :root[data-look="paper"] progress {
-  height: 14px; border-radius: 0; background: transparent;
+  height: 14px; border-radius: 999px; background: transparent;
   -webkit-mask: var(--pp-shaky) 0 0 / 160px 100% repeat-x; mask: var(--pp-shaky) 0 0 / 160px 100% repeat-x;
   animation: pp-draw 1.2s cubic-bezier(0.3, 0.6, 0.3, 1) both, pp-flow 2.4s linear infinite;
 }
-:root[data-look="paper"] progress::-webkit-progress-bar { border-radius: 0; }
-:root[data-look="paper"] progress::-webkit-progress-value { border-radius: 0; background: var(--good); }
+:root[data-look="paper"] progress::-webkit-progress-bar { border-radius: 999px; }
+:root[data-look="paper"] progress::-webkit-progress-value { border-radius: 999px; background: var(--good); }
 :root[data-look="paper"] progress::-moz-progress-bar { background: var(--good); }
-@keyframes pp-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes pp-draw { from { clip-path: inset(0 100% 0 0 round 7px); } to { clip-path: inset(0 0 0 0 round 7px); } }
 @keyframes pp-flow { from { -webkit-mask-position: 0 0; mask-position: 0 0; } to { -webkit-mask-position: 160px 0; mask-position: 160px 0; } }
