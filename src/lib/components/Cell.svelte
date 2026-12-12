@@ -49,6 +49,7 @@
 {#snippet field()}
 <input
   class="cell"
+  size="1"
   {value}
   {placeholder}
   {type}

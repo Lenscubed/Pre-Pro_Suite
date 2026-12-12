@@ -1010,15 +1010,11 @@
         const sel = `.page .tag[data-category="${c.id}"]`;
         const base = `${sel}{--c:${c.color};--soft:${withAlpha(c.color, 0.28)}}`;
         const look: Record<string, string> = {
-          // The Paper look draws the line by hand: nearly straight, with a slight wobble.
-          highlight: prefs.look === "paper"
-            ? `${sel}.tag-accepted{background:${handLine(c.color)} left bottom / 40px 3px repeat-x,var(--soft)}`
-            : `${sel}.tag-accepted{background:var(--soft);box-shadow:inset 0 -2px 0 var(--c)}`,
+          // Lines are drawn by hand (the Paper look): nearly straight, with a slight wobble.
+          highlight: `${sel}.tag-accepted{background:${handLine(c.color)} left bottom / 40px 3px repeat-x,var(--soft)}`,
           circle: `${sel}.tag-accepted{outline:2px solid var(--c);border-radius:999px;outline-offset:1px}`,
           box: `${sel}.tag-accepted{outline:2px solid var(--c);outline-offset:1px}`,
-          underline: prefs.look === "paper"
-            ? `${sel}.tag-accepted{background:${handLine(c.color)} left bottom / 40px 3px repeat-x;padding-bottom:2px}`
-            : `${sel}.tag-accepted{text-decoration:underline 2.5px var(--c);text-underline-offset:3px}`,
+          underline: `${sel}.tag-accepted{background:${handLine(c.color)} left bottom / 40px 3px repeat-x;padding-bottom:2px}`,
           asterisk: `${sel}.tag-accepted::after{content:"*";color:var(--c);font-weight:700}`,
         };
         return base + look[c.marking];

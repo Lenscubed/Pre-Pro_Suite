@@ -177,3 +177,6 @@ body:has(.comment-dock) .side-panel { bottom: 5rem; }
 /* While the window is being resized, nothing animates, so cards move in step
    with the window instead of easing behind it (set in +page). */
 html.resizing *, html.resizing *::before, html.resizing *::after { transition: none !important; }
+
+/* Scrolling to the end of a pop-up never carries on into the page behind it. */
+.modal, .modal *, .side-panel, .chat-panel, .comment-dock, .ctx, .linked, .select-menu, [role="listbox"], [role="menu"], [role="dialog"] { overscroll-behavior: contain; }

@@ -129,10 +129,10 @@ const ROUND = 2;
 const RIM = 1;
 
 /** The rim: one color on every page, whatever the pointer's color. The
- *  app's off-white text color in dark mode, its dark grey in light mode
- *  (Fog's --ink), passed in as `outline`. */
+ *  app's background color (Fog's --bg: dark grey in dark mode, off-white in
+ *  light mode), passed in as `outline`. */
 function rimFor(dark: boolean, _fill: string, outline?: string): string {
-  return outline && /^#[0-9a-f]{3,8}$/i.test(outline) ? outline : dark ? "#e6eaf0" : "#1e2733";
+  return outline && /^#[0-9a-f]{3,8}$/i.test(outline) ? outline : dark ? "#171b21" : "#f4f6f8";
 }
 const safe = (color: string) => (/^#[0-9a-f]{3,8}$/i.test(color) ? color : "#3a4656");
 

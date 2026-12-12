@@ -51,6 +51,8 @@
   import { rememberProduction } from "$lib/recent";
   import { enableAutoscroll, needsAutoscroll } from "$lib/autoscroll";
   import { lockOverlayScroll } from "$lib/scrollLock";
+  import { revealCard } from "$lib/revealCard";
+  import { quietWhileScrolling } from "$lib/scrollQuiet";
 
   let summary = $state<ProjectSummary | null>(null);
   /** One side of the two-pane view. `trail`: pages reached through a link go back to the page that linked. */
@@ -198,12 +200,12 @@
       const [k, v] = decl.split(/:(.*)/s).map((x) => x?.trim());
       if (k && v) root.setProperty(k, v);
     }
-    // The pointer takes the same color.
+    // The pointer takes the same color, rimmed in the page background color.
     const css = getComputedStyle(document.documentElement);
     const accent = css.getPropertyValue("--accent").trim();
     const dark = prefs.theme === "dark";
     try {
-      for (const [k, v] of Object.entries(pointerCss(accent, dark, css.getPropertyValue("--ink").trim()))) root.setProperty(`--cur-${k}`, v);
+      for (const [k, v] of Object.entries(pointerCss(accent, dark, css.getPropertyValue("--bg").trim()))) root.setProperty(`--cur-${k}`, v);
     } catch {
       CURSOR_KINDS.forEach((k) => root.removeProperty(`--cur-${k}`));
     }
@@ -220,6 +222,7 @@
   let justCreated = $state(false);
   onMount(() => (needsAutoscroll() ? enableAutoscroll() : undefined));
   onMount(lockOverlayScroll);
+  onMount(quietWhileScrolling);
 
   onMount(() => {
     listenForRemoteChanges();
@@ -318,9 +321,7 @@
         if (before && !p.nav) {
           const key = before.kind === "department" ? "departments" : before.kind;
           tick().then(() =>
-            requestAnimationFrame(() =>
-              document.querySelector(`.pane:nth-child(${i + 1}) [data-card="${CSS.escape(key)}"], [data-card="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "center" }),
-            ),
+            revealCard(() => document.querySelector<HTMLElement>(`.pane:nth-child(${i + 1}) [data-card="${CSS.escape(key)}"], [data-card="${CSS.escape(key)}"]`)),
           );
         }
       });

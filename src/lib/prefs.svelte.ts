@@ -3,9 +3,6 @@
 import type { Paper } from "./types";
 
 type Theme = "light" | "dark";
-/** Fog, or the draft Paper look (looks-paper.css). */
-export type Look = "fog" | "paper";
-export const LOOKS: { value: Look; label: string }[] = [{ value: "fog", label: "Fog" }, { value: "paper", label: "Paper" }];
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -31,7 +28,6 @@ export const ZOOM_STEPS = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2, 2.25, 
 class Prefs {
   theme = $state<Theme>(load("prepro.theme", systemTheme()));
   /** The draft Paper look, to try: Fog is the default. */
-  look = $state<Look>(((l) => (l === "paper" ? "paper" : "fog"))(load<string>("prepro.look", "fog")));
   /** Pattern overlays on category colors, for colorblind users. */
   patterns = $state<boolean>(load("prepro.patterns", false));
   /** Paper size for PDFs: US letter in North America, A4 almost everywhere else. */
@@ -61,9 +57,8 @@ class Prefs {
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
-    if (this.look === "fog") delete document.documentElement.dataset.look;
-    else document.documentElement.dataset.look = this.look;
-    localStorage.setItem("prepro.look", JSON.stringify(this.look));
+    // Paper is the app's one look (looks-paper.css, layered on looks.css).
+    document.documentElement.dataset.look = "paper";
     localStorage.setItem("prepro.theme", JSON.stringify(this.theme));
     localStorage.setItem("prepro.thirds", JSON.stringify(this.thirds));
     localStorage.setItem("prepro.patterns", JSON.stringify(this.patterns));

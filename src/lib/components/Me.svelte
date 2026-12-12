@@ -177,10 +177,13 @@
 <style>
   .pending { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; display: block; }
   .me {
-    display: inline-flex; align-items: center; gap: 0.6rem; background: none; border: 0; padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+    display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.3rem 0.9rem 0.3rem 0.3rem;
+    /* A button like the others: its own background and a floating shadow. */
+    background: var(--surface); border: 1px solid var(--btn-edge); box-shadow: var(--shadow);
     border-radius: 999px; cursor: var(--cur-pointer, pointer); color: inherit; font: inherit; text-align: left;
+    transition: box-shadow 0.15s ease;
   }
-  .me:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .me:hover { box-shadow: var(--shadow-lift); }
   .me:focus-visible { outline: none; box-shadow: var(--focus); }
   .who { display: grid; line-height: 1.2; }
   .role { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
