@@ -191,6 +191,9 @@ ${P} .bar::after {
 /* The filter (#pp-rough, in +layout.svelte) nudges each line of an icon a
    fraction of a pixel, so straight strokes wobble like ink. */
 ${P} svg.lucide-icon { filter: url(#pp-rough); overflow: visible; }
+/* A lone flat line (the minus sign) has no height for the filter to work in,
+   so it came out faint: it stays straight. */
+${P} svg.lucide-minus { filter: none; }
 
 /* ---------- Loading bars: a shaky green line that draws itself ---------- */
 

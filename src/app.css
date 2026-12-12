@@ -180,3 +180,9 @@ html.resizing *, html.resizing *::before, html.resizing *::after { transition: n
 
 /* Scrolling to the end of a pop-up never carries on into the page behind it. */
 .modal, .modal *, .side-panel, .chat-panel, .comment-dock, .ctx, .linked, .select-menu, [role="listbox"], [role="menu"], [role="dialog"] { overscroll-behavior: contain; }
+
+/* Tab buttons (department tabs, Cast / Crew / Locations, and the like) rise
+   on hover, like every other button. */
+:is(.tabs, .list-tabs) button { transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease; }
+:is(.tabs, .list-tabs) button:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+:is(.tabs, .list-tabs) button:active { transform: translateY(0); }

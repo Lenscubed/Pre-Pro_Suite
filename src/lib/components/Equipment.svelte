@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recall, remember } from "$lib/lastSeen";
   import { keep } from "$lib/keep";
   import { offerUndo } from "$lib/saveStatus.svelte";
   import SaveStatus from "./SaveStatus.svelte";
@@ -28,7 +29,8 @@
     costs?: boolean;
   } = $props();
 
-  let items = $state<EquipmentItem[]>([]);
+  let items = $state<EquipmentItem[]>(recall("equipment", []));
+  $effect(() => remember("equipment", $state.snapshot(items)));
   /** Pickup and return: for gear that's rented or checked out (a film school's gear room). */
   const dates = $derived(costs || prefs.rentalDates);
   let error = $state("");

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recall, remember } from "$lib/lastSeen";
   import { keep } from "$lib/keep";
   import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
@@ -34,9 +35,16 @@
     onfix?: (c: Clash) => void;
   } = $props();
 
-  let days = $state<BoardDay[]>([]);
-  let dayId = $state("");
-  let sheet = $state<CallSheet | null>(null);
+  let days = $state<BoardDay[]>(recall("callsheets.days", []));
+  let dayId = $state(recall("callsheets.day", ""));
+  let sheet = $state<CallSheet | null>(recall("callsheets.sheet", null));
+  /** "No shoot days yet" waits for the stripboard to answer, so it never flashes. */
+  let boardLoaded = $state(false);
+  $effect(() => {
+    remember("callsheets.days", $state.snapshot(days));
+    remember("callsheets.day", dayId);
+    remember("callsheets.sheet", $state.snapshot(sheet));
+  });
   let error = $state("");
 
   async function run(p: Promise<CallSheet>) {
@@ -53,6 +61,7 @@
     api
       .board()
       .then((b) => {
+        boardLoaded = true;
         days = b.days;
         if ((!dayId || !b.days.some((d) => d.id === dayId)) && b.days.length) dayId = b.days[0].id;
       })
@@ -206,7 +215,7 @@
   </header>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-  {#if !days.length}
+  {#if !days.length && boardLoaded}
     <div class="card empty">
       <p><b>No shoot days yet.</b> Plan your days on the stripboard first; each day gets its own call sheet.</p>
       <button class="btn primary" onclick={onstripboard}>Open the stripboard</button>
@@ -408,9 +417,10 @@
   :global(.select.day-pick) { width: auto; }
   .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }
-  .layout { max-width: var(--page); margin: 1rem auto 3rem; padding: 0 1rem; display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1rem; align-items: start; }
-  .sheet { padding: 1.5rem; display: grid; gap: 1.2rem; order: 1; min-width: 0; }
-  .panel { order: 2; position: sticky; top: 4.5rem; padding: 1rem; display: grid; gap: 0.5rem; }
+  .layout { max-width: var(--page); margin: 1rem auto 3rem; padding: 0 1rem; display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+  .sheet { padding: 1.5rem; display: grid; gap: 1.2rem; order: 2; min-width: 0; }
+  /* This Day sits on the left: you start there, the sheet fills in beside it. */
+  .panel { order: 1; position: sticky; top: 4.5rem; padding: 1rem; display: grid; gap: 0.5rem; }
   .panel h3 { margin: 0 0 0.2rem; }
   .field-row { display: grid; gap: 0.1rem; }
   .field-row > span { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }

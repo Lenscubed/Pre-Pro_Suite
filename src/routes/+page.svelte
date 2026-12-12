@@ -53,6 +53,7 @@
   import { lockOverlayScroll } from "$lib/scrollLock";
   import { revealCard } from "$lib/revealCard";
   import { quietWhileScrolling } from "$lib/scrollQuiet";
+  import { forProduction } from "$lib/lastSeen";
 
   let summary = $state<ProjectSummary | null>(null);
   /** One side of the two-pane view. `trail`: pages reached through a link go back to the page that linked. */
@@ -190,6 +191,8 @@
   $effect(() => {
     if (summary && inDesktopApp) rememberProduction(summary.path, summary.title);
   });
+  // Pages redraw from what they showed last time, for this production only.
+  $effect(() => forProduction(summary?.path));
 
   // Each page takes its Home card's color, pop-ups included.
   $effect(() => {

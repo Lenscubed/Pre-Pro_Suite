@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recall, remember } from "$lib/lastSeen";
   import { keep } from "$lib/keep";
   import { offerUndo } from "$lib/saveStatus.svelte";
   import { suggest } from "$lib/suggest";
@@ -38,9 +39,14 @@
   const packets = $derived(proOn(proState.pro, "location_packets"));
 
   let current = $state<"cast" | "crew" | "locations">("cast");
-  let cast = $state<CastMember[]>([]);
-  let crew = $state<CrewMember[]>([]);
-  let locations = $state<Location[]>([]);
+  let cast = $state<CastMember[]>(recall("people.cast", []));
+  let crew = $state<CrewMember[]>(recall("people.crew", []));
+  let locations = $state<Location[]>(recall("people.locations", []));
+  $effect(() => {
+    remember("people.cast", $state.snapshot(cast));
+    remember("people.crew", $state.snapshot(crew));
+    remember("people.locations", $state.snapshot(locations));
+  });
   let error = $state("");
   let draft = $state<CrewPatch>({ name: "", role: "", department: "" });
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recall, remember } from "$lib/lastSeen";
   import SaveStatus from "./SaveStatus.svelte";
   import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
@@ -27,8 +28,12 @@
     onoverhead?: (frame: Frame) => void;
   } = $props();
 
-  let list = $state<SceneShots[]>([]);
-  let frames = $state<Frame[]>([]);
+  let list = $state<SceneShots[]>(recall("storyboards.list", []));
+  let frames = $state<Frame[]>(recall("storyboards.frames", []));
+  $effect(() => {
+    remember("storyboards.list", $state.snapshot(list));
+    remember("storyboards.frames", $state.snapshot(frames));
+  });
   let urls = $state<Record<string, string>>({});
   let error = $state("");
   let input = $state<HTMLInputElement>();
@@ -339,7 +344,7 @@
   .frame { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
   .pic { aspect-ratio: 16 / 9; background: #fff; display: grid; place-items: center; border-bottom: 1px solid var(--border); }
   .pic img { width: 100%; height: 100%; object-fit: contain; }
-  figcaption { padding: 0.3rem; display: grid; gap: 0.2rem; }
+  figcaption { padding: 0.45rem 0.5rem; display: grid; gap: 0.2rem; }
   .actions { display: flex; gap: 0.2rem; justify-content: flex-end; }
   .add { aspect-ratio: 16 / 9; border: 2px dashed var(--border); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 0.4rem; align-items: center; justify-content: center; }
   .add { padding: 0.6rem; min-height: fit-content; }

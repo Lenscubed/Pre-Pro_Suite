@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recall, remember } from "$lib/lastSeen";
   import { keep } from "$lib/keep";
   import { offerUndo } from "$lib/saveStatus.svelte";
   import SaveStatus from "./SaveStatus.svelte";
@@ -30,7 +31,8 @@
     localStorage.setItem("prepro.tip3d", "1");
   }
 
-  let list = $state<SceneShots[]>([]);
+  let list = $state<SceneShots[]>(recall("shots.list", []));
+  $effect(() => remember("shots.list", $state.snapshot(list)));
   let error = $state("");
   let onlyPlanned = $state(false);
 

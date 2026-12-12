@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recall, remember } from "$lib/lastSeen";
   import { keep } from "$lib/keep";
   import SaveStatus from "./SaveStatus.svelte";
   import { pageName, PAGES_HELP } from "$lib/words";
@@ -35,7 +36,8 @@
     setTimeout(() => el?.classList.remove("flash"), 2000);
   }
 
-  let board = $state<Board>({ days: [], unscheduled: [] });
+  let board = $state<Board>(recall("stripboard", { days: [], unscheduled: [] }));
+  $effect(() => remember("stripboard", $state.snapshot(board)));
   let error = $state("");
   let dragging = $state<string | null>(null);
   /** A banner being dragged: its day and position. */
