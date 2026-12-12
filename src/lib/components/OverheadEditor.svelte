@@ -28,12 +28,15 @@
     readOnly = false,
     fresh = false,
     mine = null,
+    pin = null,
     onaddequipment,
     onsave,
     onclose,
   }: {
     /** "Scene 3: INT. KITCHEN - NIGHT" */
     heading: string;
+    /** Lets chat pins sit on the picture: the pin surface's key and name. */
+    pin?: { key: string; label: string } | null;
     title?: string;
     shot?: string | null;
     /** The storyboard frame it came from, if its blocking can be read again. */
@@ -300,7 +303,7 @@
 <Modal title="Overhead · {heading}" icon={MapIcon} onclose={tryClose} huge>
   <div class="overhead">
     <div class="main">
-      <div class="floor-wrap">
+      <div class="floor-wrap" data-pin-surface={pin?.key} data-pin-label={pin?.label}>
         <svg
           bind:this={svg}
           class="floor"

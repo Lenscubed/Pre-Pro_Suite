@@ -213,6 +213,7 @@ async fn data(State(server): ServerState, token: TokenPath, Query(q): Query<DayQ
     let Some((room, name)) = room_for(&server, &token.0) else {
         return no_store(StatusCode::NOT_FOUND.into_response());
     };
+    crate::server::mark_joined_by_token(&server, &room, &token.0);
     let Ok(mut ws) = room.ws.lock() else {
         return no_store(StatusCode::SERVICE_UNAVAILABLE.into_response());
     };

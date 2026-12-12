@@ -5,7 +5,7 @@
   // departments they work in say "Also here". Each card shows what that
   // person can change. The producer clicks a card to change someone's jobs
   // or access, or to invite them.
-  import { Check, Network, Plus, Send, Trash2, UserPlus } from "@lucide/svelte";
+  import { Check, Copy, Network, Plus, Send, Trash2, UserPlus } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { api, errorText } from "$lib/api";
   import { AREAS, canEdit, withArea } from "$lib/access";
@@ -137,6 +137,18 @@
     const each = p.jobs.map((j) => accessForRole(j.role));
     return AREAS.reduce((a, x) => withArea(a, x.area, each.some((e) => canEdit(e, x.area))), { ...each[0] });
   };
+  /** Where someone is with working together: not invited, invited but not joined yet, or joined. */
+  const stage = (p: Person): "none" | "invited" | "joined" => (!shared ? "joined" : !p.member ? "none" : p.member.joined || online(p) ? "joined" : "invited");
+  let copied = $state("");
+  async function copyLink(m: Member) {
+    try {
+      await navigator.clipboard.writeText(m.link);
+      copied = m.id;
+      setTimeout(() => copied === m.id && (copied = ""), 2500);
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
   const roles = (p: Person) => p.jobs.map((j) => j.role || "No job yet").join(" · ");
 
   async function run(task: () => Promise<unknown>) {
@@ -202,7 +214,8 @@
 
 {#snippet card(p: Person, label: string)}
   {@const a = accessOf(p)}
-  <button class="person" class:faded={shared && !p.member} onclick={() => (openKey = p.key)} title={iProduce ? "Change jobs or access" : "See what they can change"}>
+  {@const st = stage(p)}
+  <button class="person" class:faded={st === "none"} class:invited={st === "invited"} onclick={() => (openKey = p.key)} title={iProduce ? "Change jobs or access" : "See what they can change"}>
     <span class="pic"><Avatar name={p.name} size={40} />{#if online(p)}<span class="dot" title="Online now"></span>{/if}</span>
     <strong>{p.name}</strong>
     <span class="role">{label}</span>
@@ -214,7 +227,7 @@
         {#each mine as x (x.area)}<span class="chip on">{x.label}</span>{:else}<span class="chip">View only</span>{/each}
       {/if}
     </span>
-    {#if shared && !p.member}<span class="small muted">Not invited</span>{/if}
+    {#if st === "none"}<span class="small muted">Not invited yet</span>{:else if st === "invited"}<span class="state small">Invited · not joined yet</span>{/if}
   </button>
 {/snippet}
 
@@ -319,6 +332,10 @@
       </ul>
       <p class="small muted">Anyone can view everything and comment.</p>
     {/if}
+    {#if iProduce && p.member && stage(p) === "invited"}
+      <p class="small">Invited, but hasn't opened their link yet. Send it to them again if it got lost.</p>
+      <button class="btn small" onclick={() => copyLink(p.member!)}><Copy size={15} aria-hidden="true" /> {copied === p.member.id ? "Link copied" : "Copy their invite link"}</button>
+    {/if}
     {#if iProduce && !p.member}
       {#if shared}
         <button class="btn primary small" disabled={busy} onclick={() => invite(p)}><Send size={15} aria-hidden="true" /> Invite {p.name.split(" ")[0]}</button>
@@ -370,6 +387,8 @@
   .pick .btn { width: 100%; justify-content: start; display: flex; align-items: center; gap: 0.5rem; }
   .pick .role { margin-left: auto; }
   .person.faded { opacity: 0.6; border-style: dashed; }
+  .person.invited { border-style: dashed; border-color: var(--accent); }
+  .person .state { color: var(--accent-ink); font-weight: 600; }
   .pic { position: relative; display: inline-flex; }
   .dot { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--ok, #2f9e5b); border: 2px solid var(--surface); }
   .role { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }

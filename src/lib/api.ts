@@ -82,6 +82,7 @@ import type {
   NewComment,
   Profile,
   ProfilePatch,
+  UndoState,
 } from "./types";
 
 export const inDesktopApp = isTauri();
@@ -123,8 +124,12 @@ export const api = {
   setRestRules: (rules: RestRules) => call<RestRules>("set_rest_rules", { rules }),
   scheduleWarnings: () => call<ScheduleWarning[]>("schedule_warnings"),
   clashes: () => call<Clash[]>("list_clashes"),
-  /** Puts back the last crew member, equipment row, or shot deleted; returns its name. */
-  undoRemove: () => call<string>("undo_remove"),
+  /** Steps back the last change to lists, tables, or the stripboard. */
+  undo: () => call<UndoState>("undo"),
+  /** Puts back the last change undone. */
+  redo: () => call<UndoState>("redo"),
+  /** While the script editor is open, its changes stay out of Ctrl+Z on other pages. */
+  setUndoPaused: (paused: boolean) => call<UndoState>("set_undo_paused", { paused }),
   setClashOk: (key: string, ok: boolean) => call<Clash[]>("set_clash_ok", { key, ok }),
   scheduleVersions: () => call<ScheduleVersions>("schedule_versions"),
   saveScheduleVersion: (name: string) => call<ScheduleVersions>("save_schedule_version", { name }),
