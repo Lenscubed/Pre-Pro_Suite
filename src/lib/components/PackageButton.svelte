@@ -9,6 +9,7 @@
   import { presence } from "$lib/remote.svelte";
   import { api, errorText, inDesktopApp, savePackage } from "$lib/api";
   import { prefs } from "$lib/prefs.svelte";
+  import { saveStatus } from "$lib/saveStatus.svelte";
   import { dayLabel, shortDate } from "$lib/strips";
   import type { BoardDay } from "$lib/types";
   import Modal from "./Modal.svelte";
@@ -101,6 +102,11 @@
       }
       const already = same ? ` ${same === 1 ? "One was" : `${same} were`} already up to date.` : "";
       status = sent.length === 1 ? `Sent ${sent[0]}.${already}` : sent.length ? `Sent ${sent.length} call sheets.${already}` : targets.length ? "Already sent: nothing changed since." : "No shoot days yet.";
+      // Sent: close, and say so beside Saved in the top bar.
+      if (sent.length) {
+        saveStatus.stepped = { text: sent.length === 1 ? `Sent ${sent[0]}.` : `Sent ${sent.length} call sheets.`, redo: false, at: Date.now() };
+        close();
+      }
     } catch (e) {
       status = "";
       error = errorText(e);

@@ -4,19 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#6c4fd6">
+<meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171b21" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Call sheet</title>
 <style>
-  :root { --ink:#1c1b22; --muted:#6b6878; --bg:#f6f5f1; --card:#fff; --line:#e6e3dc; --accent:#6c4fd6; }
-  @media (prefers-color-scheme: dark) { :root { --ink:#f1eff7; --muted:#a6a2b4; --bg:#16151b; --card:#211f29; --line:#34313f; } }
+  /* The app's look (Fog colors, Paper's dot grid), so the phone matches it. */
+  :root { --ink:#1e2733; --muted:#566273; --bg:#f4f6f8; --card:#fff; --line:#e1e6ec; --accent:#3a4656; --accent-ink:#fff; --dot:rgba(30,39,51,.09);
+          --shadow:0 1px 2px rgba(30,39,51,.05), 0 2px 10px rgba(30,39,51,.04); }
+  @media (prefers-color-scheme: dark) { :root { --ink:#e6eaf0; --muted:#aab3c0; --bg:#171b21; --card:#1f242c; --line:#313945; --accent:#c9d2de; --accent-ink:#171b21; --dot:rgba(230,234,240,.07); } }
   * { box-sizing: border-box; }
-  body { margin:0; font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg);
+  body { margin:0; font:16px/1.45 "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink);
+         background: radial-gradient(circle, var(--dot) 1.1px, transparent 1.5px) 0 0 / 22px 22px, var(--bg); min-height:100vh;
          padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   main { max-width: 40rem; margin: 0 auto; padding: 1rem; display: grid; gap: .9rem; }
-  header h1 { margin:0; font-size:1.5rem; }
+  header h1 { margin:0; font-size:1.5rem; font-weight:800; letter-spacing:-.03em; }
   .eyebrow { text-transform:uppercase; letter-spacing:.08em; font-size:.72rem; font-weight:700; color:var(--accent); margin:0; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:.9rem 1rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:.9rem 1rem; box-shadow:var(--shadow); }
   .card h2 { margin:0 0 .5rem; font-size:1rem; }
   .mine { border:2px solid var(--accent); }
   .mine .time { font-size:2.2rem; font-weight:800; line-height:1.1; }
@@ -39,7 +43,7 @@
   .systems button { font:inherit; font-size:.85rem; padding:.5rem .2rem; border-radius:9px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
   .systems button[aria-pressed="true"] { border:2px solid var(--accent); font-weight:700; }
   .steps { margin:.2rem 0 .6rem; padding-left:1.3rem; display:grid; gap:.35rem; }
-  .go { display:inline-block; background:var(--accent); color:#fff; text-decoration:none; font-weight:700; padding:.55rem 1rem; border-radius:999px; }
+  .go { display:inline-block; background:var(--accent); color:var(--accent-ink); text-decoration:none; font-weight:700; padding:.55rem 1rem; border-radius:999px; }
   .linkbox { display:flex; gap:.4rem; margin-top:.4rem; }
   .linkbox input { flex:1; min-width:0; font:inherit; font-size:.8rem; padding:.4rem .5rem; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
   .linkbox button { font:inherit; font-size:.85rem; padding:.4rem .7rem; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
@@ -177,7 +181,9 @@ function render(data, offline) {
   const when = new Date(data.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   app.append(el("footer", { class: "small muted" },
     offline ? el("span", { class: "offline" }, `No connection. Showing the copy from ${when}.`) : `Updated ${when}. Refreshes on its own.`,
-    el("br"), "View only. Changes are made in the Pre-Pro Suite app."));
+    el("br"), "View only. Changes are made in the Pre-Pro Suite app.",
+    // Without https the browser can't keep the page itself for offline use.
+    window.isSecureContext ? "" : el("span", {}, el("br"), "To see it with no signal, keep this tab open (a reload needs a connection).")));
 }
 
 // "Get the app": install steps for the system the person picks, then how
@@ -221,13 +227,18 @@ function installCard() {
     if (!system) return;
     const sys = SYSTEMS[system];
     const steps = el("ol", { class: "steps" }, sys.steps.map((t) => el("li", {}, t)),
-      el("li", {}, "Open Pre-Pro Suite, click Join with an invite link, and paste this link:"));
+      el("li", {}, "Open Pre-Pro Suite, choose Join a production, and paste this link:"));
     const link = el("input", { readonly: "", value: location.href, "aria-label": "Your invite link" });
     link.addEventListener("focus", () => link.select());
     const copy = el("button", { type: "button" }, "Copy");
+    // Plain http (a producer's laptop on the Wi-Fi) has no clipboard API,
+    // so fall back to the older copy command on the selected link.
     copy.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(location.href); copy.textContent = "Copied"; }
-      catch { link.focus(); link.select(); }
+      let ok = false;
+      try { await navigator.clipboard.writeText(location.href); ok = true; }
+      catch { link.focus(); link.select(); try { ok = document.execCommand("copy"); } catch { ok = false; } }
+      copy.textContent = ok ? "Copied" : "Press Ctrl+C";
+      setTimeout(() => { copy.textContent = "Copy"; }, 2000);
     });
     body.append(
       el("a", { class: "go", href: DOWNLOAD + "?os=" + system, target: "_blank", rel: "noopener" }, "Download for " + sys.name),

@@ -98,19 +98,32 @@
   // A new production first says what kind it is, then adds its details.
   let typing = $state(untrack(() => askDetails));
   let syncing = $state(false);
+  /** Connected right now (the live dot), not just set up to share. */
+  let live = $state(false);
   let myAccess = $state<Access | null>(null);
 
   async function checkSync() {
     try {
       const [f, srv] = await Promise.all([api.syncStatus(), api.serverStatus()]);
       syncing = !!f.folder || !!srv.url;
+      live = !!f.folder || srv.connected;
       thread.shared = syncing;
-      myAccess = srv.url ? srv.access : null;
+      const next = srv.url ? srv.access : null;
+      // Same access: keep the same object, so nothing redraws for it.
+      if (JSON.stringify(next) !== JSON.stringify(myAccess)) myAccess = next;
     } catch {
       syncing = false;
     }
   }
-  onMount(checkSync);
+  // Hosting starts a moment after the production opens: follow the status
+  // as it changes instead of only looking once.
+  onMount(() => {
+    checkSync();
+    let unlisten: (() => void) | undefined;
+    if (inDesktopApp) import("@tauri-apps/api/event").then(({ listen }) => listen("sync-status", checkSync)).then((u) => (unlisten = u), () => {});
+    const t = setInterval(checkSync, 5000);
+    return () => { clearInterval(t); unlisten?.(); };
+  });
   let fileInput = $state<HTMLInputElement>();
 
   // A script file waiting for "New draft of an episode, or a new episode?"
@@ -418,7 +431,7 @@
       </div>
       <div class="group">
         <button class="btn" onclick={() => (sharing = true)} title="Share this production with your crew">
-          <Users size={16} aria-hidden="true" /> {syncing ? "Shared" : "Work together"}{#if syncing}<span class="live" aria-hidden="true"></span>{/if}
+          <Users size={16} aria-hidden="true" /> {syncing ? "Shared" : "Work together"}{#if syncing}<span class="live" class:off={!live} aria-hidden="true" title={live ? "Connected" : "Not connected right now"}></span>{/if}
         </button>
         <PackageButton label />
       </div>
@@ -551,6 +564,7 @@
   .tools .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
   .icon-only { padding: 0.45rem; }
   .live { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }
+  .live.off { background: var(--ink-3); }
   .home { container: home / inline-size; max-width: var(--page); margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.5rem; }
   .access-note { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.8rem; margin: 0 0 1rem; }
   .warn { margin: 0.6rem 0 0.4rem; padding: 0.5rem 0.7rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warn, #e8a33d) 14%, var(--surface)); }
