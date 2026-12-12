@@ -9,6 +9,8 @@
     title?: string;
     /** Shown in the closed box instead of the label ("CU" for "Close-up (CU)"). */
     short?: string;
+    /** A color dot before the label (breakdown categories). */
+    color?: string;
   }
 </script>
 
@@ -188,7 +190,7 @@
   {#if trigger}
     {@render trigger()}
   {:else}
-    <span class="value">{current?.short ?? current?.label ?? placeholder}</span>
+    <span class="value">{#if current?.color}<i class="dot" style:--c={current.color}></i>{/if}{current?.short ?? current?.label ?? placeholder}</span>
     <ChevronDown size={15} aria-hidden="true" />
   {/if}
 </button>
@@ -224,7 +226,7 @@
         onpointerdown={(e) => e.preventDefault()}
         onclick={() => choose(i)}
       >
-        <span>{o.label}</span>
+        <span>{#if o.color}<i class="dot" style:--c={o.color}></i>{/if}{o.label}</span>
         {#if o.value === value}<Check size={14} aria-hidden="true" />{/if}
       </li>
     {/each}
@@ -240,6 +242,7 @@
   .select.placeholder .value { color: var(--ink-3); }
   .select :global(svg) { flex: none; color: var(--ink-3); }
   .value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--c); margin-right: 0.45rem; vertical-align: -0.05rem; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
   .select-menu {
     position: fixed; z-index: 200; margin: 0; padding: 0.3rem; list-style: none; overflow: auto;
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);

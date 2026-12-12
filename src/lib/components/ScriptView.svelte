@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { lastSameAs, rememberSameAs } from "$lib/sameAs";
   import HereNow from "./HereNow.svelte";
   import { PAGES_HELP } from "$lib/words";
   import { tidyName } from "$lib/tidyName";
@@ -131,7 +132,15 @@
     if (!view || !t) return;
     picked = true;
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, t.from + 1 > t.to ? t.from : t.from + 1)));
-    requestAnimationFrame(() => view?.domAtPos(t.from).node.parentElement?.scrollIntoView({ block: "center", behavior: "smooth" }));
+    // Scroll the paper itself (scrollIntoView on the paragraph was a no-op
+    // inside the nested scroller), centring the tag.
+    requestAnimationFrame(() => {
+      if (!view || view.isDestroyed || !paperWrap) return;
+      const at = view.coordsAtPos(Math.min(t.from, view.state.doc.content.size));
+      const w = paperWrap.getBoundingClientRect();
+      const top = at.top - w.top + paperWrap.scrollTop - paperWrap.clientHeight / 2;
+      paperWrap.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    });
   }
 
   // Which scene the cursor is in, by counting headings before it.
@@ -693,8 +702,10 @@
   }
   let renamingTag = $state(false);
   let newTagName = $state("");
+  // A different tag closes the name field (not a redraw of the same one,
+  // such as clicking into the field).
   $effect(() => {
-    void tagHere;
+    void tagHereKey;
     renamingTag = false;
   });
 
@@ -849,34 +860,46 @@
       .map((e) => ({ value: e.id, label: e.name, group: catById.get(e.category)?.c.label ?? e.category }))
       .sort((a, b) => (a.group ?? "").localeCompare(b.group ?? "") || a.label.localeCompare(b.label)),
   );
-  /** "Same as": picked for you when the same script words were accepted before. */
+  /** "Same as": picked for you when the same script words went into a tag
+   *  before: the one you picked last for those words, else the last one
+   *  they were accepted into. */
   let sameAs = $state("");
+  function guessSameAs(c: TagHit | null): string {
+    if (!c) return "";
+    const key = matchKey(c.text);
+    const mine = lastSameAs()[key];
+    if (mine && known.some((e) => e.id === mine)) return mine;
+    const before = acceptedTags.findLast((t) => t.element && matchKey(t.text) === key);
+    return before?.element && known.some((e) => e.id === before.element) ? before.element : "";
+  }
   $effect(() => {
     void currentKey;
     untrack(() => {
-      const c = current;
-      const before = c ? acceptedTags.find((t) => t.element && matchKey(t.text) === matchKey(c.text)) : null;
-      sameAs = before?.element && known.some((e) => e.id === before.element) ? before.element : "";
+      sameAs = guessSameAs(current);
+      // Moving on closes a name field left open on the last one.
+      renaming = false;
     });
   });
   $effect(() => {
     // Once the list arrives, pick again.
     void known;
     untrack(() => {
-      const c = current;
-      if (!c || sameAs) return;
-      const before = acceptedTags.find((t) => t.element && matchKey(t.text) === matchKey(c.text));
-      if (before?.element && known.some((e) => e.id === before.element)) sameAs = before.element;
+      if (current && !sameAs) sameAs = guessSameAs(current);
     });
   });
   const sameAsElement = $derived(known.find((e) => e.id === sameAs) ?? null);
   /** Accept, into the "Same as" pick when there is one. */
-  const acceptCurrent = (all = false) => current && accept(current, all, current.category, sameAsElement);
+  const acceptCurrent = (all = false) => {
+    if (!current) return;
+    rememberSameAs(current.text, sameAsElement?.id ?? "");
+    return accept(current, all, current.category, sameAsElement);
+  };
   async function tagAsExisting(id: string) {
     if (!view || !selectionText) return;
     const e = known.find((x) => x.id === id);
     if (!e) return;
     const { from, to } = view.state.selection;
+    rememberSameAs(selectionText, e.id);
     const tr = view.state.tr.removeMark(from, to, schema.marks.tag);
     tr.addMark(from, to, schema.marks.tag.create({ category: e.category, name: e.name, element: e.id, status: "accepted" }));
     view.dispatch(tr);
@@ -958,7 +981,6 @@
   function setType(type: BlockType) {
     if (!view) return;
     setBlockType(schema.nodes[type])(view.state, view.dispatch);
-    view.focus();
   }
 
   function goToScene(i: number) {
@@ -970,7 +992,6 @@
     });
     if (target < 0) return;
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, target)));
-    view.focus();
     // Put the heading near the top of the page, every time (the editor's own
     // scrolling only moves as little as needed, so it often stayed put).
     (view.nodeDOM(target - 1) as HTMLElement | null)?.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -1159,13 +1180,16 @@
         {@const here = tagHere}
         <div class="tagbar card" class:below={barAt?.below} role="toolbar" aria-label="Change this tag" bind:clientHeight={barH} bind:clientWidth={barW}
           style:--tail="{barAt?.tail ?? 0}px" style:left="{barAt?.x ?? 0}px" style:top="{barAt?.y ?? 0}px" style:visibility={barAt ? "visible" : "hidden"}>
-          <span class="small muted"><b class="words">“{here.text.length > 24 ? here.text.slice(0, 24) + "…" : here.text}”</b>{#if here.name && matchKey(here.name) !== matchKey(here.text)} (tag name {here.name}){/if} is {catById.get(here.category)?.c.label ?? here.category}{here.status === "suggested" ? " (suggested)" : ""}. Change to</span>
-          {#each palette as c (c.id)}
-            <button class="chip" class:on={c.id === here.category} style:--c={c.color} onmousedown={(e) => e.preventDefault()} onclick={() => retag(here, c.id)}>{c.label}</button>
-          {/each}
+          <span class="tag-name" style:--c={catById.get(here.category)?.c.color}>{here.name || here.text}</span>
+          {#if here.name && matchKey(here.name) !== matchKey(here.text)}<span class="small muted">for “{here.text.length > 24 ? here.text.slice(0, 24) + "…" : here.text}”</span>{/if}
+          {#if here.status === "suggested"}<span class="small muted">(suggested)</span>{/if}
+          <Select class="cat-pick" label="Category" value={here.category} options={palette.map((c) => ({ value: c.id, label: c.label, color: c.color }))}
+            onchange={(v) => v !== here.category && retag(here, v)} />
           {#if renamingTag}
             <form class="rename" onsubmit={(e) => { e.preventDefault(); renameTag(here, newTagName); }}>
-              <input class="field small" bind:value={newTagName} aria-label="New name" />
+              <!-- svelte-ignore a11y_autofocus -->
+              <input class="field small" bind:value={newTagName} aria-label="New name" autofocus
+                onkeydown={(e) => { if (e.key === "Escape") { e.stopPropagation(); renamingTag = false; } }} />
               <button class="btn small primary" aria-label="Save name"><Check size={14} aria-hidden="true" /></button>
             </form>
           {:else if here.status === "accepted"}
@@ -1433,7 +1457,11 @@
     background: var(--surface); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
   }
   .tagbar.below::after { bottom: auto; top: -6px; rotate: 225deg; }
-  .tagbar .words { color: var(--ink); }
+  .tag-name {
+    font-weight: 800; font-size: 1rem; color: var(--ink); padding: 0.05rem 0.55rem; border-radius: 6px;
+    background: color-mix(in srgb, var(--c, var(--accent)) 18%, transparent); border-left: 3px solid var(--c, var(--accent));
+  }
+  .tagbar :global(.cat-pick) { min-width: 9rem; }
   .tagbar.small-bar { padding: 0.15rem; }
   .appears { margin: 0.2rem 0 0; }
   .find .btn.done { color: var(--ink-2); }

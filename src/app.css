@@ -155,6 +155,7 @@ html.autoscrolling, html.autoscrolling * { cursor: var(--cur-move, all-scroll) !
 
 /* A toggle button that is on. */
 .btn[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.btn.primary[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 
 /* Suggestions under a text field (suggest.ts), styled like the app's menus. */
 .suggest-menu {
