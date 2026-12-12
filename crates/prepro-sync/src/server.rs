@@ -1244,7 +1244,13 @@ pub(crate) fn mark_joined(server: &Server, room: &Room, id: Uuid) {
     let producers: Vec<Uuid> = room
         .members
         .lock()
-        .map(|ms| ms.members.iter().filter(|m| m.access.producer).map(|m| m.id).collect())
+        .map(|ms| {
+            ms.members
+                .iter()
+                .filter(|m| m.access.producer)
+                .map(|m| m.id)
+                .collect()
+        })
         .unwrap_or_default();
     for msg in msgs {
         for p in &producers {

@@ -158,9 +158,9 @@ impl Workspace {
     pub(crate) fn undo_sync(&mut self) {
         let now = self.undo_docs();
         let stale = self.app_undo.as_ref().is_some_and(|u| {
-            u.docs.iter().any(|(id, _, doc, _)| {
-                !now.iter().any(|(i, _, d)| i == id && Doc::ptr_eq(d, doc))
-            })
+            u.docs
+                .iter()
+                .any(|(id, _, doc, _)| !now.iter().any(|(i, _, d)| i == id && Doc::ptr_eq(d, doc)))
         });
         if stale || self.app_undo.is_none() {
             let paused = self
@@ -186,7 +186,9 @@ impl Workspace {
 
     /// Call after the command: whatever it changed becomes one step.
     pub fn undo_end(&mut self) {
-        let Some(u) = self.app_undo.as_mut() else { return };
+        let Some(u) = self.app_undo.as_mut() else {
+            return;
+        };
         u.mgr.reset();
         let after = u.mgr.undo_stack().len();
         if after > u.before {
@@ -261,10 +263,10 @@ impl Workspace {
         let docs: Vec<(Uuid, DocumentKind)> = u.docs.iter().map(|d| (d.0, d.1)).collect();
         let mut result = Ok(());
         for (id, kind) in docs {
-            if self.outbox.has_touched(id) {
-                if let Err(e) = self.commit(id, kind) {
-                    result = Err(e);
-                }
+            if self.outbox.has_touched(id)
+                && let Err(e) = self.commit(id, kind)
+            {
+                result = Err(e);
             }
         }
         self.reindex_pub()?;
@@ -315,7 +317,11 @@ mod tests {
 
         assert!(ws.undo().unwrap());
         let back = ws.crew();
-        assert_eq!((back[0].id, back[0].role.as_str()), (id, "Key grip"), "same id, links still work");
+        assert_eq!(
+            (back[0].id, back[0].role.as_str()),
+            (id, "Key grip"),
+            "same id, links still work"
+        );
         assert!(ws.undo().unwrap());
         assert_eq!(ws.crew()[0].role, "Gaffer");
         assert!(ws.undo().unwrap());
@@ -336,7 +342,8 @@ mod tests {
     fn shots_come_back_in_place_and_paused_changes_stay() {
         let dir = tempfile::tempdir().unwrap();
         let mut ws = Workspace::create(dir.path().join("p"), "P").unwrap();
-        ws.import_script("INT. KITCHEN - DAY\n\nHi.\n", "s").unwrap();
+        ws.import_script("INT. KITCHEN - DAY\n\nHi.\n", "s")
+            .unwrap();
         let sid = ws.all_strips()[0].sid.clone();
         for size in ["WS", "MS", "CU"] {
             cmd(&mut ws, |ws| {
@@ -370,7 +377,11 @@ mod tests {
         ws.set_undo_paused(false);
         assert!(ws.undo().unwrap());
         assert_eq!(ws.crew().len(), 1, "Bo was added while paused and stays");
-        assert_eq!(ws.shot_list()[0].shots.len(), 2, "the step before it (adding the third shot) was undone");
+        assert_eq!(
+            ws.shot_list()[0].shots.len(),
+            2,
+            "the step before it (adding the third shot) was undone"
+        );
     }
 
     #[test]

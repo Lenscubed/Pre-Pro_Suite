@@ -678,11 +678,18 @@ struct UndoState {
     can_redo: bool,
 }
 
-fn undo_state(state: &State<AppState>, step: impl FnOnce(&mut Workspace) -> prepro_core::Result<bool>) -> CmdResult<UndoState> {
+fn undo_state(
+    state: &State<AppState>,
+    step: impl FnOnce(&mut Workspace) -> prepro_core::Result<bool>,
+) -> CmdResult<UndoState> {
     let mut guard = state.ws.lock().map_err(|_| UNAVAILABLE.to_string())?;
     let ws = guard.as_mut().ok_or("no project is open")?;
     let done = step(ws).map_err(|e| e.to_string())?;
-    Ok(UndoState { done, can_undo: ws.can_undo(), can_redo: ws.can_redo() })
+    Ok(UndoState {
+        done,
+        can_undo: ws.can_undo(),
+        can_redo: ws.can_redo(),
+    })
 }
 
 #[tauri::command]
