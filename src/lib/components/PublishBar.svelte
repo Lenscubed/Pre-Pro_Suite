@@ -2,12 +2,13 @@
   // Send out call sheets. Sending freezes a numbered copy of the day's call
   // sheet; crew phones show only sent copies, and when the production is
   // shared, the sync server records who opened each one.
-  import { remote, presence } from "$lib/remote.svelte";
+  import { remote } from "$lib/remote.svelte";
   import { api, errorText } from "$lib/api";
-  import { prefs } from "$lib/prefs.svelte";
   import { thread } from "$lib/comments.svelte";
   import type { CallSheet, Publishing } from "$lib/types";
   import PdfButton from "./PdfButton.svelte";
+  import PackageButton from "./PackageButton.svelte";
+  import { dayLabel } from "$lib/strips";
 
   let { sheet, readOnly = false }: { sheet: CallSheet; readOnly?: boolean } = $props();
 
@@ -16,8 +17,10 @@
   const on = $derived(thread.shared);
   let info = $state<Publishing | null>(null);
   let error = $state("");
-  let busy = $state(false);
   let showOpened = $state(false);
+  /** Sending lives in Save everything; this opens it on this day. */
+  let sendOpen = $state(false);
+  const paper = $derived(`Call sheet, ${dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })}`);
 
   $effect(() => {
     void remote.settled;
@@ -30,30 +33,25 @@
   const latest = $derived(info?.versions[0] ?? null);
   const people = $derived(latest ? latest.opened.length + (info?.not_opened.length ?? 0) : 0);
 
-  async function publish() {
-    busy = true;
-    try {
-      info = await api.publishCallSheet(sheet.day, presence.me || prefs.myName);
-      error = "";
-    } catch (e) {
-      error = errorText(e);
-    } finally {
-      busy = false;
-    }
+  function sent() {
+    sendOpen = false;
+    api.callSheetPublishing(sheet.day).then((p) => (info = p), (e) => (error = errorText(e)));
   }
 
   const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 </script>
+
+{#if sendOpen}<PackageButton bare day={sheet.day} sending ondone={sent} />{/if}
 
 {#if on && info}
   <section class="publish card" class:stale={info.changed} aria-label="Publishing">
     <div class="row">
       <div class="status">
         {#if !latest}
-          <strong>Not sent out yet.</strong>
+          <strong>Not sent to the crew yet.</strong>
           <span class="small muted">Sending freezes a copy as version 1. Crew phones show only sent copies.</span>
         {:else}
-          <strong>Version {latest.version} sent {when(latest.published_at)}{latest.by ? ` by ${latest.by}` : ""}.</strong>
+          <strong>{paper}, version {latest.version} sent {when(latest.published_at)}{latest.by ? ` by ${latest.by}` : ""}.</strong>
           {#if info.changed}
             <span class="small">You've changed this call sheet since then. Crew still see version {latest.version} until you send it again.</span>
           {:else}
@@ -69,7 +67,7 @@
           write={(path, paper) => api.exportPublishedCallSheetPdf(sheet.day, latest!.version, path, paper)} />
       {/if}
       {#if !readOnly && (!latest || info.changed)}
-        <button class="btn primary" disabled={busy} onclick={publish}>{latest ? `Send out version ${latest.version + 1}` : "Send out"}</button>
+        <button class="btn primary" onclick={() => (sendOpen = true)} title="Opens Save everything, ready to send">{latest ? `Send version ${latest.version + 1}` : "Send to the crew"}</button>
       {/if}
     </div>
     {#if latest && showOpened}
