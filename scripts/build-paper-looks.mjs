@@ -50,7 +50,16 @@ const grain = (rgb, alpha) =>
 
 const P = `:root[data-look="paper"]`;
 const ring = (y) => `radial-gradient(circle at 19px ${y}, transparent 0 4.6px, var(--pp-hole) 4.9px 6.3px, transparent 6.7px)`;
-const cut = (y) => `radial-gradient(circle at 19px ${y}, transparent 0 4.8px, #000 5.1px)`;
+/* The card's outline for clip-path: everything far past its edges (so its
+   shadow shows), minus the folded corner and two round punch holes. The
+   holes are traced as 20-sided circles; with evenodd, the thin seams drawn
+   to and from each hole cancel out. */
+const holeAt = (y, r = 4.9) =>
+  Array.from({ length: 21 }, (_, i) => {
+    const a = (i / 20) * 2 * Math.PI;
+    return `calc(19px + ${(r * Math.cos(a)).toFixed(2)}px) calc(${y} + ${(r * Math.sin(a)).toFixed(2)}px)`;
+  }).join(", ");
+const punched = `polygon(evenodd, -999px -999px, calc(100% - var(--pp-ear)) -999px, calc(100% - var(--pp-ear)) 0, 100% var(--pp-ear), calc(100% + 999px) var(--pp-ear), calc(100% + 999px) calc(100% + 999px), -999px calc(100% + 999px), -999px -999px, ${holeAt("30%")}, -999px -999px, ${holeAt("70%")}, -999px -999px)`;
 const EARS = `.papers .paper, .next.card, details.card.palette, article.card, aside.side > .card`;
 const BARS = `:is(.meter:not([role="img"]), .progress)`;
 
@@ -101,10 +110,14 @@ ${P} .papers .paper {
   /* Two punch holes down the left: cut through (the page behind shows),
      ringed in a faded page color. */
   background: ${ring("30%")}, ${ring("70%")}, var(--pp-grain), var(--surface);
-  background-origin: border-box; /* rings line up with the holes (the mask counts from the border) */
-  -webkit-mask: ${cut("30%")}, ${cut("70%")}; -webkit-mask-composite: source-in;
-  mask: ${cut("30%")}, ${cut("70%")}; mask-composite: intersect;
+  background-origin: border-box; /* rings line up with the holes (the clip counts from the border) */
+  /* Half-strength shadow at rest; full when pointed at. */
+  box-shadow: 0 1px 2px rgba(30, 39, 51, 0.025), 0 2px 10px rgba(30, 39, 51, 0.02);
 }
+${P} .papers .paper:hover { box-shadow: var(--shadow); }
+${P}[data-theme="dark"] .papers .paper:not(:hover) { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 4px 16px rgba(0, 0, 0, 0.15); }
+/* The Home toolbar gets the full shadow. */
+${P} nav.tools { box-shadow: var(--shadow); }
 /* Thin ruled lines under the description's lines only, inside the margins. */
 ${P} .papers .paper > p.muted {
   background: repeating-linear-gradient(to bottom, transparent 0 calc(1.5em - 1px), var(--pp-rule) calc(1.5em - 1px) 1.5em);
@@ -128,7 +141,7 @@ ${P} :is(${EARS}) {
   position: relative;
   clip-path: polygon(-999px -999px, calc(100% - var(--pp-ear)) -999px, calc(100% - var(--pp-ear)) 0, 100% var(--pp-ear), calc(100% + 999px) var(--pp-ear), calc(100% + 999px) calc(100% + 999px), -999px calc(100% + 999px));
 }
-${P} .papers .paper { --pp-ear: 32px; }
+${P} .papers .paper { --pp-ear: 32px; clip-path: ${punched}; }
 /* Keep text clear of the fold: the top row of a panel stops short of it. */
 ${P} .next.card > .head { padding-right: 1.6rem; }
 ${P} aside.side > .card > :first-child, ${P} article.card > :first-child { margin-right: 1.4rem; }
