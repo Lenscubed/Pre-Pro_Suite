@@ -272,6 +272,7 @@
     {readOnly}
     fresh={!editing.overhead && !!editing.frame}
     mine={myDepts}
+    pin={editing.overhead ? { key: `overhead:${editing.overhead.id}`, label: `Overhead · ${editing.overhead.title || "Scene " + sceneNum(editScene.scene)}` } : null}
     onaddequipment={addEquipment}
     onsave={save}
     onclose={() => (editing = null)}

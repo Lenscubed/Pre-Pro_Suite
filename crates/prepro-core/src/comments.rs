@@ -5,7 +5,10 @@
 //!
 //! A comment points at its subject with a target key such as `scene:<sid>`,
 //! `day:<id>`, `shot:<id>` or `element:<id>`, or `pin:<spot>` for a pin
-//! dropped on any spot of a page. `@Name` in the text mentions someone; the
+//! dropped on any spot of a page. A spot is `<surface>@<x>,<y>`: what it's
+//! on (`page:stripboard`, `frame:<id>`) and where, as shares of its width
+//! and height (the app's `src/lib/pins.ts`). Older pins name a thing on the
+//! page instead (`pin:strip:<id>`). `@Name` in the text mentions someone; the
 //! app highlights it. Replies hang under the first comment of a thread.
 //!
 //! Small profile pictures live here too (map `avatars`, name → picture), so
@@ -400,6 +403,13 @@ mod tests {
         assert!(ws.add_element("props", "Hat", "").is_err());
         ws.add_comment(&NewComment::on("general:all", "Sam", "Looks good"))
             .unwrap();
+    }
+
+    #[test]
+    fn position_pins_are_valid_targets() {
+        let spot = format!("pin:page:script:{}@0.6200,0.4000", Uuid::new_v4());
+        assert!(valid_target(&spot));
+        assert!(valid_target("pin:frame:abc:3d@1.0000,0.0000"));
     }
 
     #[test]
