@@ -32,8 +32,8 @@ pub struct Workspace {
     pub(crate) comments: Option<(Uuid, Doc)>,
     /// What this computer may change; `None` means everything.
     pub(crate) access: Option<crate::access::Access>,
-    /// The last record deleted from a list page, for "Undo" (memory only).
-    pub(crate) last_removed: Option<crate::undo_delete::Removed>,
+    /// Ctrl+Z history for lists, tables, and the stripboard (memory only).
+    pub(crate) app_undo: Option<crate::app_undo::AppUndo>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,7 +123,7 @@ impl Workspace {
             outbox,
             comments: None,
             access: None,
-            last_removed: None,
+            app_undo: None,
         };
         ws.adopt_canonical_stripboard()?;
         ws.adopt_comments()?;

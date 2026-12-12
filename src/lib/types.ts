@@ -955,3 +955,10 @@ export interface ExhibitG {
 }
 
 export type ActorTimesPatch = Partial<Pick<ActorTimes, "makeup_in" | "on_set" | "meal1_out" | "meal1_in" | "meal2_out" | "meal2_in" | "dismissed" | "makeup_out" | "stunt" | "outfits">>;
+
+/** What Ctrl+Z (or Ctrl+Shift+Z) did; mirrors the desktop app's UndoState. */
+export interface UndoState {
+  done: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+}

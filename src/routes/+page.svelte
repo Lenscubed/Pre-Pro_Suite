@@ -8,6 +8,7 @@
   import Overheads from "$lib/components/Overheads.svelte";
   import { pageName } from "$lib/words";
   import { confirmSaved } from "$lib/saveStatus.svelte";
+  import { undoKey, undoStep } from "$lib/appUndo.svelte";
   import Equipment from "$lib/components/Equipment.svelte";
   import ShotList from "$lib/components/ShotList.svelte";
   import Storyboards from "$lib/components/Storyboards.svelte";
@@ -152,6 +153,13 @@
       e.preventDefault();
       setTimeout(() => confirmSaved());
     }
+    // Ctrl+Z / Ctrl+Shift+Z on list pages, tables, and the stripboard. Text
+    // boxes, the script editor, and pop-up editors keep their own undo.
+    const step = summary ? undoKey(e) : null;
+    if (step && !isEditing() && panes[active]?.nav?.kind !== "script" && !document.querySelector("dialog[open], [aria-modal=true]")) {
+      e.preventDefault();
+      void undoStep(step === "undo");
+    }
     if (summary && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
       e.preventDefault();
       jump.open = !jump.open;
@@ -168,6 +176,13 @@
   }
 
   $effect(() => setProductionName(summary?.title ?? ""));
+  // The script editor keeps its own undo: while it's open, its changes stay
+  // out of Ctrl+Z on other pages.
+  const scriptOpen = $derived(!!summary && panes.some((p) => p.nav?.kind === "script"));
+  $effect(() => {
+    const paused = scriptOpen;
+    untrack(() => void api.setUndoPaused(paused).catch(() => {}));
+  });
   // Remember it for the start screen (not the demo productions in a browser).
   $effect(() => {
     if (summary && inDesktopApp) rememberProduction(summary.path, summary.title);

@@ -54,7 +54,7 @@ pub mod storyboard;
 pub mod stripboard;
 pub mod suggest;
 pub mod sync;
-pub mod undo_delete;
+pub mod app_undo;
 pub mod versions;
 pub mod workspace;
 
