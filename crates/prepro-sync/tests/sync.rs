@@ -396,6 +396,39 @@ async fn producer_and_crew_sync_through_a_server() {
     .await;
     let blob = a.ws(|w| w.reference_images(None)[0].blob.clone());
     assert_eq!(a.ws(|w| w.image(&blob).unwrap().0), png);
+
+    // Inviting the same person twice is refused, so nobody shows up twice.
+    _a2.send(ClientMsg::Invite {
+        name: "ana  ruiz".into(),
+        email: String::new(),
+        role: String::new(),
+        access: None,
+    });
+    until("duplicate refused", || {
+        a.events()
+            .iter()
+            .any(|e| matches!(e, ClientEvent::Error(m) if m.contains("already invited")))
+    })
+    .await;
+
+    // Removing Ana ends her connection at once; her copy stays.
+    let ana = a
+        .events()
+        .iter()
+        .rev()
+        .find_map(|e| match e {
+            ClientEvent::Members(m) => m.iter().find(|m| m.name == "Ana Ruiz").map(|m| m.id),
+            _ => None,
+        })
+        .unwrap();
+    _a2.send(ClientMsg::RemoveMember { member: ana });
+    until("Ana is told she was removed", || {
+        b.events()
+            .iter()
+            .any(|e| matches!(e, ClientEvent::Rejected(m) if m.contains("removed")))
+    })
+    .await;
+    assert_eq!(b.ws(|w| w.elements().len()), 2, "her copy stays");
 }
 
 async fn http_post(addr: std::net::SocketAddr, path: &str, body: &str) -> String {
