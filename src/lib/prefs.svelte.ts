@@ -38,6 +38,8 @@ class Prefs {
   paper = $state<Paper>(load("prepro.paper", defaultPaper()));
   /** The name comments are signed with, when no sync server says who you are. */
   myName = $state<string>(load("prepro.myName", ""));
+  /** The email last given when hosting or joining, to fill in next time. */
+  myEmail = $state<string>(load("prepro.myEmail", ""));
   /** Look for app updates at launch and once a day. */
   autoUpdate = $state<boolean>(load("prepro.autoUpdate", true));
   /** The "smarter suggestions" card was shown and closed. */
@@ -67,6 +69,7 @@ class Prefs {
     localStorage.setItem("prepro.patterns", JSON.stringify(this.patterns));
     localStorage.setItem("prepro.paper", JSON.stringify(this.paper));
     localStorage.setItem("prepro.myName", JSON.stringify(this.myName));
+    localStorage.setItem("prepro.myEmail", JSON.stringify(this.myEmail));
     localStorage.setItem("prepro.autoUpdate", JSON.stringify(this.autoUpdate));
     localStorage.setItem("prepro.modelOffered", JSON.stringify(this.modelOffered));
     localStorage.setItem("prepro.revisionTint", JSON.stringify(this.revisionTint));

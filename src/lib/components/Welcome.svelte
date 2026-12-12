@@ -18,7 +18,15 @@
   let found = $state<SharedProject[]>([]);
   let joining = $state<SharedProject | null>(null);
   let title = $state("");
-  let parent = $state("");
+  // Where new copies go: the last folder picked, else Documents/Pre-Pro Suite.
+  let parent = $state(localStorage.getItem("prepro.lastParent") ?? "");
+  if (inDesktopApp && !localStorage.getItem("prepro.lastParent")) {
+    import("@tauri-apps/api/path")
+      .then(async ({ documentDir, join }) => {
+        if (!parent) parent = await join(await documentDir(), "Pre-Pro Suite");
+      })
+      .catch(() => {});
+  }
   let error = $state("");
   let busy = $state(false);
 
@@ -30,7 +38,10 @@
 
   async function chooseParent() {
     const p = await pickFolder();
-    if (p) parent = p;
+    if (p) {
+      parent = p;
+      localStorage.setItem("prepro.lastParent", p);
+    }
   }
 
   async function create(e: Event) {
@@ -315,7 +326,7 @@
   {:else if mode === "invite"}
     <form class="card new" onsubmit={joinLink}>
       <h2>Join a Production</h2>
-      <p class="muted small">You get your own copy that stays in step with everyone, even offline.</p>
+      <p class="muted small">You get your own copy that stays in step with everyone, even offline. Joined before? Pick the same folder and your copy picks up where it left off.</p>
       <div class="where">
         <span>Keep this computer's copy in</span>
         <button type="button" class="btn" onclick={chooseParent}>{parent || "Choose a folder…"}</button>
@@ -361,7 +372,9 @@
       {/if}
       <div class="actions">
         <button type="button" class="btn ghost" onclick={() => (mode = "choose")}>Back</button>
-        <button class="btn primary" disabled={busy || !invite || !parent}>{busy ? "Joining…" : "Join with link"}</button>
+        <button class="btn primary" disabled={busy || !invite || !parent}>
+          {busy ? "Joining…" : !invite ? "Paste their invite link first" : !parent ? "Choose a folder first" : "Join with link"}
+        </button>
       </div>
     </form>
   {:else if mode === "join"}

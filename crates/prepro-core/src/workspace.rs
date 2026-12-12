@@ -109,6 +109,28 @@ impl Workspace {
         Self::load(Project::create_from_manifest(root, manifest)?)
     }
 
+    /// Joins into a folder: an empty one gets a fresh copy; the folder of an
+    /// earlier copy of the same production is opened again, so rejoining
+    /// never makes a second copy.
+    pub fn open_or_create_from_manifest(
+        root: impl AsRef<Path>,
+        manifest: &crate::project::Manifest,
+    ) -> Result<Self> {
+        let root = root.as_ref();
+        if !root.join(crate::project::MANIFEST_FILE).is_file() {
+            return Self::create_from_manifest(root, manifest);
+        }
+        let ws = Self::open(root)?;
+        if ws.project.manifest().id != manifest.id {
+            return Err(Error::Invalid(format!(
+                "that folder holds a different production ({}); pick an empty folder or your copy of {}",
+                ws.project.manifest().title,
+                manifest.title
+            )));
+        }
+        Ok(ws)
+    }
+
     fn load(project: Project) -> Result<Self> {
         let catalog = Catalog::new(project.load_doc(project.catalog_id())?);
         let index = Index::open(&project.index_path())?;
@@ -125,6 +147,12 @@ impl Workspace {
             access: None,
             app_undo: None,
         };
+        // A crew copy keeps its limits while offline.
+        if let Ok(d) = crate::device::load(ws.project.root())
+            && d.server.is_some()
+        {
+            ws.access = d.access;
+        }
         ws.adopt_canonical_stripboard()?;
         ws.adopt_comments()?;
         let ids: Vec<Uuid> = ws.script_ids();
@@ -716,6 +744,35 @@ impl Workspace {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn rejoining_opens_the_earlier_copy_and_keeps_its_limits() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = Workspace::create(dir.path().join("A"), "A").unwrap();
+        let manifest = a.project().manifest().clone();
+        let path = dir.path().join("B");
+        let mut b = Workspace::open_or_create_from_manifest(&path, &manifest).unwrap();
+        b.add_element("props", "Lamp", "").unwrap();
+        let mut d = crate::device::load(&path).unwrap();
+        d.server = Some(crate::device::ServerLink {
+            url: "http://x".into(),
+            token: "t".into(),
+        });
+        crate::device::save(&path, &d).unwrap();
+        let crew = crate::access::Access {
+            schedule: true,
+            ..Default::default()
+        };
+        b.set_access(Some(crew));
+        drop(b);
+        let b = Workspace::open_or_create_from_manifest(&path, &manifest).unwrap();
+        assert_eq!(b.elements().len(), 1, "the same copy, not a new one");
+        assert_eq!(b.access(), Some(crew), "still crew while offline");
+        let other = Workspace::create(dir.path().join("C"), "C").unwrap();
+        let wrong = Workspace::open_or_create_from_manifest(dir.path().join("C"), &manifest);
+        drop(other);
+        assert!(matches!(wrong, Err(Error::Invalid(_))));
+    }
+
     #[test]
     fn a_new_draft_keeps_unchanged_tags_and_scene_ids() {
         let dir = tempfile::tempdir().unwrap();

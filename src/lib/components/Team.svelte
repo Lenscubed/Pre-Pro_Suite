@@ -50,7 +50,8 @@
       crew = c;
       shared = !!s.url;
       iProduce = !s.url || !!s.access?.producer;
-      members = shared && iProduce ? await api.members() : [];
+      // Crew see the team and what each person can change too (no links).
+      members = shared ? await api.members().catch(() => []) : [];
       error = "";
     } catch (e) {
       error = errorText(e);
@@ -388,7 +389,7 @@
   .pick .role { margin-left: auto; }
   .person.faded { opacity: 0.6; border-style: dashed; }
   .person.invited { border-style: dashed; border-color: var(--accent); }
-  .person .state { color: var(--accent-ink); font-weight: 600; }
+  .person .state { color: var(--accent); font-weight: 600; }
   .pic { position: relative; display: inline-flex; }
   .dot { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--ok, #2f9e5b); border: 2px solid var(--surface); }
   .role { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }

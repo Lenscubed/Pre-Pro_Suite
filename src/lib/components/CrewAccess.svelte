@@ -25,6 +25,11 @@
   let confirmRemove = $state("");
   let inviting = $state(false);
   let mailOpen = $state(false);
+  /** Email alerts are set up, so invites can be emailed. */
+  let mailOn = $state(false);
+  /** Asked each time: email this person their link. */
+  let emailLink = $state(true);
+  let note = $state("");
   /** The person whose settings are open. */
   let editing = $state("");
   const person = $derived(members.find((m) => m.id === editing));
@@ -37,6 +42,7 @@
     }
     // The crew list from the paperwork, to invite people already on it.
     crewList = await api.crew().catch(() => []);
+    mailOn = !!(await api.getMail().catch(() => null));
   });
 
   async function run(p: Promise<Member[]>) {
@@ -72,10 +78,17 @@
     await run(api.invite(draft.name, draft.email, draft.role, draftAccess ?? undefined));
     if (!error) {
       const added = members.find((m) => m.name.trim().toLowerCase() === draft.name.trim().toLowerCase());
+      const mail = mailOn && emailLink && !!draft.email.trim();
       draft = { name: "", email: "", role: "" };
       draftAccess = null;
       inviting = false;
-      if (added) copy(added);
+      if (added) {
+        copy(added);
+        if (mail) {
+          note = `Emailing ${added.name}…`;
+          api.sendInvite(added.id).then((m) => (note = m), (e) => (error = errorText(e)));
+        }
+      }
     }
   }
 
@@ -120,6 +133,7 @@
     </ul>
     <p class="small muted">Each person has their own link. On a phone it opens their call sheet; on a computer it shows how to install the app and join. Keep links private.</p>
   {/if}
+  {#if note && !error}<p class="small muted" role="status">{note}</p>{/if}
   {#if error && !inviting && !person}<p class="error" role="alert">{error}</p>{/if}
 </section>
 
@@ -133,11 +147,14 @@
       <input class="field" bind:value={draft.name} placeholder="Name" aria-label="New person's name" />
       <RolePicker label="New person's role" value={draft.role} onchange={setDraftRole} />
       <input class="field" bind:value={draft.email} placeholder="Email (optional, for alerts)" aria-label="New person's email" type="email" />
+      {#if mailOn && draft.email.trim()}
+        <label class="small alerts"><input type="checkbox" bind:checked={emailLink} /> Email them their link</label>
+      {/if}
       {#if draft.role.trim()}
         <p class="small label">What they can change</p>
         <AccessPicker compact label="New person's access" value={draftStarts} onchange={(x) => (draftAccess = x)} />
       {/if}
-      <div><button class="btn primary" disabled={!draft.name.trim() || !draft.role.trim()}>Invite and copy link</button></div>
+      <div><button class="btn primary" disabled={!draft.name.trim() || !draft.role.trim()}>{mailOn && emailLink && draft.email.trim() ? "Invite, email, and copy link" : "Invite and copy link"}</button></div>
     </form>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </Modal>

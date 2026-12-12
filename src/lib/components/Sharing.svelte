@@ -5,6 +5,7 @@
   import { Copy, Folder, Info, Laptop, Server, Users } from "@lucide/svelte";
   import CrewAccess from "./CrewAccess.svelte";
   import Modal from "./Modal.svelte";
+  import { prefs } from "$lib/prefs.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -13,7 +14,15 @@
   let choice = $state<"host" | "server" | "folder" | null>(null);
   let error = $state("");
   let busy = $state(false);
-  let form = $state({ name: "", email: "", url: "", code: "" });
+  // Filled in from last time, so hosting again doesn't ask twice.
+  let form = $state({ name: prefs.myName, email: prefs.myEmail, url: "", code: "" });
+  if (!form.name) api.me().then((m) => { if (m && !form.name) form.name = m.name; }).catch(() => {});
+
+  function remember() {
+    prefs.myName = form.name.trim();
+    prefs.myEmail = form.email.trim();
+    prefs.apply();
+  }
   let timer: ReturnType<typeof setInterval> | undefined;
   let unlisten: (() => void) | undefined;
 
@@ -63,6 +72,7 @@
   }
 
   let confirmStop = $state(false);
+  let confirmLeave = $state(false);
   let elsewhere = $state(false);
   let copiedCode = $state(false);
 
@@ -95,7 +105,11 @@
     <div class="status">
       <p class="state" class:bad={!server.connected}>
         <span class="dot" aria-hidden="true"></span>
-        {#if !server.connected}
+        {#if server.rejected}
+          Not connected
+        {:else if server.paused}
+          Disconnected. Your changes stay on this computer until you reconnect.
+        {:else if !server.connected}
           Offline. Your changes go up when the connection is back.
         {:else if server.hosting}
           Hosting from this computer
@@ -133,9 +147,14 @@
     {/if}
 
     <div class="foot">
-      <button class="btn ghost small" disabled={busy} onclick={() => (confirmStop = true)}>
-        {server.hosting ? "Stop hosting" : "Disconnect"}
-      </button>
+      {#if server.paused || server.rejected}
+        <button class="btn ghost small" disabled={busy} onclick={() => (confirmLeave = true)}>Make it my own copy</button>
+        <button class="btn primary small" disabled={busy} onclick={() => act(() => api.reconnectServer())}>Reconnect</button>
+      {:else}
+        <button class="btn ghost small" disabled={busy} onclick={() => (confirmStop = true)}>
+          {server.hosting ? "Stop hosting" : "Disconnect"}
+        </button>
+      {/if}
     </div>
   {:else if folderStatus.folder}
     {@const f = folderStatus.folder}
@@ -169,7 +188,7 @@
 
 {#if choice === "host"}
   <Modal title="Host From This Computer" icon={Laptop} onclose={() => (choice = null)}>
-    <form class="form" onsubmit={(e) => { e.preventDefault(); act(() => api.hostHere(form.name, form.email)); }}>
+    <form class="form" onsubmit={(e) => { e.preventDefault(); remember(); act(() => api.hostHere(form.name, form.email)); }}>
       <input class="field" bind:value={form.name} placeholder="Your name" aria-label="Your name" />
       <input class="field" bind:value={form.email} type="email" placeholder="Your email (optional)" aria-label="Your email" />
       <p class="small muted">You'll be the producer and invite your crew by role. Your computer may ask to allow connections.</p>
@@ -179,7 +198,7 @@
   </Modal>
 {:else if choice === "server"}
   <Modal title="Use Your Own Server" icon={Server} onclose={() => (choice = null)}>
-    <form class="form" onsubmit={(e) => { e.preventDefault(); act(() => api.connectServer(form.url, form.code, form.name, form.email)); }}>
+    <form class="form" onsubmit={(e) => { e.preventDefault(); remember(); act(() => api.connectServer(form.url, form.code, form.name, form.email)); }}>
       <input class="field" bind:value={form.url} placeholder="Server address, like https://sync.myfilm.com" aria-label="Server address" />
       <input class="field" bind:value={form.code} placeholder="Setup code" aria-label="Setup code" />
       <input class="field" bind:value={form.name} placeholder="Your name" aria-label="Your name" />
@@ -209,11 +228,23 @@
     <p class="small">
       {server.hosting
         ? "The production goes offline for everyone until you host again. Nothing is deleted."
-        : "Your copy stays on this computer. Everyone else carries on."}
+        : server.access && !server.access.producer
+          ? "Your copy stays on this computer. Reconnect any time to catch up."
+          : "Your copy stays on this computer. Everyone else carries on."}
     </p>
     <div class="row">
       <button class="btn primary" disabled={busy} onclick={() => { confirmStop = false; act(() => api.stopServerSync()); }}>{server.hosting ? "Stop hosting" : "Disconnect"}</button>
       <button class="btn ghost" onclick={() => (confirmStop = false)}>Cancel</button>
+    </div>
+  </Modal>
+{/if}
+
+{#if confirmLeave}
+  <Modal title="Make It Your Own Copy?" onclose={() => (confirmLeave = false)}>
+    <p class="small">Your copy stops syncing with the production for good, and you can change everything in it. To join again later, ask your producer for a new link.</p>
+    <div class="row">
+      <button class="btn primary" disabled={busy} onclick={() => { confirmLeave = false; act(() => api.leaveProduction()); }}>Make it my own</button>
+      <button class="btn ghost" onclick={() => (confirmLeave = false)}>Cancel</button>
     </div>
   </Modal>
 {/if}
@@ -242,7 +273,7 @@
   .people { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
   .people li { display: flex; gap: 0.4rem; align-items: center; }
   .avatar { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: var(--accent-ink, #fff); display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; }
-  .foot { display: flex; justify-content: flex-end; border-top: 1px solid var(--border); padding-top: 0.7rem; }
+  .foot { display: flex; justify-content: flex-end; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.7rem; }
   .row { display: flex; gap: 0.5rem; }
   .error { color: var(--danger); font-weight: 600; }
 </style>

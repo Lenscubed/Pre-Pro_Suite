@@ -11,6 +11,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::access::Access;
 use crate::error::{IoContext, Result};
 use crate::project::write_atomic;
 
@@ -34,6 +35,14 @@ pub struct DeviceSettings {
     /// Which crew line is the person using this computer ("You").
     #[serde(default)]
     pub me: Option<Uuid>,
+    /// What this computer may change, as the server last said. Kept so a
+    /// crew copy stays within its limits while offline or disconnected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub access: Option<Access>,
+    /// The person chose Disconnect: keep the link, but don't sign in until
+    /// they choose Reconnect.
+    #[serde(default)]
+    pub paused: bool,
 }
 
 /// How this computer signs in to a sync server. The token is a secret: it
@@ -65,6 +74,8 @@ pub fn load(project_root: &Path) -> Result<DeviceSettings> {
         server: old.as_ref().and_then(|s| s.server.clone()),
         hosting: false,
         me: old.as_ref().and_then(|s| s.me),
+        access: old.as_ref().and_then(|s| s.access),
+        paused: old.as_ref().is_some_and(|s| s.paused),
     };
     save(project_root, &fresh)?;
     Ok(fresh)

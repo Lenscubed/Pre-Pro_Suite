@@ -291,6 +291,8 @@ export const api = {
   connectServer: (url: string, setupCode: string, name: string, email: string) =>
     call<ServerStatus>("connect_server", { url, setupCode, name, email }),
   stopServerSync: () => call<ServerStatus>("stop_server_sync"),
+  reconnectServer: () => call<ServerStatus>("reconnect_server"),
+  leaveProduction: () => call<ServerStatus>("leave_production"),
   checkInvite: (link: string) => call<InviteInfo>("check_invite", { link }),
   joinWithLink: (link: string, path: string) => call<ProjectSummary>("join_with_link", { link, path }),
   /** Productions hosted on this Wi-Fi (listens for a couple of seconds). */
@@ -316,6 +318,7 @@ export const api = {
   getMail: () => call<MailView | null>("get_mail"),
   setMail: (settings: MailSettings | null) => call<MailView | null>("set_mail", { settings }),
   testMail: (to: string) => call<string>("test_mail", { to }),
+  sendInvite: (member: string) => call<string>("send_invite", { member }),
   comments: (target?: string) => call<Comment[]>("comments", { target: target ?? null }),
   commentCounts: () => call<Record<string, number>>("comment_counts"),
   addComment: (comment: NewComment) => call<Comment[]>("add_comment", { comment }),

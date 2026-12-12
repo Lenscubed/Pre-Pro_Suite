@@ -136,6 +136,11 @@ pub enum ClientMsg {
     TestMail {
         to: String,
     },
+    /// Producer only: emails someone their invite link (the producer is
+    /// asked each time).
+    SendInvite {
+        member: Uuid,
+    },
     /// Pictures (blob hashes) this computer has; the server answers with
     /// the ones it wants.
     HaveBlobs {

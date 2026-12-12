@@ -702,6 +702,34 @@ async fn handle(server: Arc<Server>, mut socket: WebSocket) {
                     send(&mut socket, &fatal("you were removed from this production")).await;
                     break;
                 };
+                if let ClientMsg::SendInvite { member: who } = &msg {
+                    if !member.access.producer {
+                        if !send(&mut socket, &err("only the producer can manage the crew list")).await { break; }
+                        continue;
+                    }
+                    let mail = room.mail.lock().ok().and_then(|m| m.clone());
+                    let title = room.ws.lock().map(|w| w.project().manifest().title.clone()).unwrap_or_default();
+                    let target = room.member(*who);
+                    let (room2, me, from) = (room.clone(), member.id, member.name.clone());
+                    let link = target.as_ref().map(|t| server.link(&t.token)).unwrap_or_default();
+                    tokio::spawn(async move {
+                        let result = match (mail, target) {
+                            (None, _) => Err("set up email alerts first".to_string()),
+                            (_, None) => Err("that person isn't on the list anymore".to_string()),
+                            (Some(_), Some(t)) if t.email.trim().is_empty() => Err(format!("{} has no email address", t.name)),
+                            (Some(m), Some(t)) => {
+                                let (subject, body) = crate::alerts::compose_invite(&title, &t.name, &from, &link);
+                                m.send(&t.email, &t.name, &subject, &body).await.map(|()| format!("Emailed {} their link.", t.name))
+                            }
+                        };
+                        let msg = match result {
+                            Ok(message) => ServerMsg::MailSent { ok: true, message },
+                            Err(e) => ServerMsg::MailSent { ok: false, message: e },
+                        };
+                        room2.send(0, Some(me), msg);
+                    });
+                    continue;
+                }
                 if let ClientMsg::TestMail { to } = &msg {
                     if !member.access.producer {
                         if !send(&mut socket, &err("only the producer can manage email alerts")).await { break; }
@@ -932,7 +960,7 @@ fn on_message(
             }
             vec![]
         }
-        ClientMsg::TestMail { .. } => vec![],
+        ClientMsg::TestMail { .. } | ClientMsg::SendInvite { .. } => vec![],
         ClientMsg::HaveBlobs { hashes } => {
             let Ok(ws) = room.ws.lock() else {
                 return vec![];
@@ -981,8 +1009,10 @@ fn on_message(
                 })
                 .collect()
         }
-        ClientMsg::Members
-        | ClientMsg::GetMail
+        // Crew may see who's on the team and what each person can change,
+        // but never their links or email addresses.
+        ClientMsg::Members if !access.producer => vec![members_view(server, room, false)],
+        ClientMsg::GetMail
         | ClientMsg::SetMail { .. }
         | ClientMsg::Invite { .. }
         | ClientMsg::Answer { .. }
@@ -1207,6 +1237,10 @@ impl Drop for AbortOnDrop {
 }
 
 fn members_msg(server: &Server, room: &Room) -> ServerMsg {
+    members_view(server, room, true)
+}
+
+fn members_view(server: &Server, room: &Room, producer: bool) -> ServerMsg {
     let members = room
         .members
         .lock()
@@ -1216,11 +1250,19 @@ fn members_msg(server: &Server, room: &Room) -> ServerMsg {
                 .map(|m| Member {
                     id: m.id,
                     name: m.name.clone(),
-                    email: m.email.clone(),
+                    email: if producer {
+                        m.email.clone()
+                    } else {
+                        String::new()
+                    },
                     role: m.role.clone(),
                     access: m.access,
-                    link: server.link(&m.token),
-                    alerts: m.alerts,
+                    link: if producer {
+                        server.link(&m.token)
+                    } else {
+                        String::new()
+                    },
+                    alerts: producer && m.alerts,
                     joined: m.joined.clone(),
                 })
                 .collect()

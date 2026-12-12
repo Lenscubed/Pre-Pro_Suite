@@ -230,6 +230,28 @@ pub(crate) fn compose_mention(
 }
 
 /// The email that goes out when a call sheet is published.
+/// The invite email: who it's from, the link, and what opening it does.
+pub(crate) fn compose_invite(
+    production: &str,
+    to_name: &str,
+    from: &str,
+    link: &str,
+) -> (String, String) {
+    let subject = format!("You're invited to {production}");
+    let from = if from.is_empty() {
+        "Your producer".to_string()
+    } else {
+        from.to_string()
+    };
+    let body = format!(
+        "Hi {to_name},\n\n{from} invited you to work on {production} in Pre-Pro Suite.\n\n\
+         Open your link:\n{link}\n\n\
+         On a computer it shows how to install the app and join. On a phone it opens your call sheet.\n\n\
+         This link is yours alone, so please don't share it.\n"
+    );
+    (subject, body)
+}
+
 pub(crate) fn compose_published(p: &PublishedSheet, to_name: &str, link: &str) -> (String, String) {
     let sheet = &p.sheet;
     let date = nice_date(&sheet.date);

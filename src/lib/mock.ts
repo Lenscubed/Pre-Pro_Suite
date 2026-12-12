@@ -1494,12 +1494,12 @@ export const mock = {
         url: "http://192.168.1.20:7878", connected: true, server_name: "This computer", my_name: demoServer.me, access: producer,
         access_text: "Producer", people: demoServer.members.slice(0, 1).map((m) => ({ member: m.id, name: m.name, place: "stripboard" })),
         members: demoServer.members, problem: null, mail: null, mail_result: null,
-        hosting: { address: "http://192.168.1.20:7878", setup_code: "4821-7730" }, knocks: demoServer.knocks,
+        hosting: { address: "http://192.168.1.20:7878", setup_code: "4821-7730" }, knocks: demoServer.knocks, paused: false, rejected: false,
       };
     }
     return {
       url: null, connected: false, server_name: "", my_name: "", access: null, access_text: "",
-      people: [], members: [], problem: null, mail: null, mail_result: null, hosting: null, knocks: [],
+      people: [], members: [], problem: null, mail: null, mail_result: null, hosting: null, knocks: [], paused: false, rejected: false,
     };
   },
   /** Screenshots and tests only: pretend this browser is hosting, so the crew screens can be seen. */
@@ -1527,7 +1527,10 @@ export const mock = {
     const k = demoServer.knocks.find((x) => x.id === knock);
     if (!k) throw new Error("they stopped waiting");
     demoServer.knocks = demoServer.knocks.filter((x) => x.id !== knock);
-    if (role !== null) mock.invite({ name: k.name, email: "", role, access: null });
+    const norm = (n: string) => n.trim().split(/\s+/).join(" ").toLowerCase();
+    if (role !== null && !demoServer.members.some((m) => norm(m.name) === norm(k.name))) {
+      mock.invite({ name: k.name, email: "", role, access: null });
+    }
   },
   host_here(): ServerStatus {
     throw new Error("hosting needs the desktop app");
@@ -1536,6 +1539,12 @@ export const mock = {
     throw new Error("connecting to a sync server needs the desktop app");
   },
   stop_server_sync(): ServerStatus {
+    return mock.server_status();
+  },
+  reconnect_server(): ServerStatus {
+    return mock.server_status();
+  },
+  leave_production(): ServerStatus {
     return mock.server_status();
   },
   check_invite(): InviteInfo {
@@ -1552,6 +1561,10 @@ export const mock = {
   invite({ name, email, role, access }: { name: string; email: string; role: string; access: Access | null }): Member[] {
     if (!demoServer) throw new Error("inviting needs the desktop app");
     if (!name.trim()) throw new Error("the person needs a name");
+    const norm = (n: string) => n.trim().split(/\s+/).join(" ").toLowerCase();
+    if (demoServer.members.some((m) => norm(m.name) === norm(name))) {
+      throw new Error(`${name.trim()} is already invited; copy their link from the list instead`);
+    }
     demoServer.members.push({
       id: uuid(), name: name.trim(), email: email.trim(), role, access: access ?? accessForRole(role),
       link: `http://192.168.1.20:7878/join/${uuid().slice(0, 12)}`, alerts: !!email.trim(),
@@ -1643,6 +1656,9 @@ export const mock = {
   },
   test_mail(): string {
     throw new Error("email alerts need the desktop app");
+  },
+  send_invite(): string {
+    throw new Error("email needs the desktop app");
   },
   publish_call_sheet({ day, by }: { day: string; by: string }): Publishing {
     const sheet = callSheet(day);

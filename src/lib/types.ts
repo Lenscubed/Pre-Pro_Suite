@@ -632,6 +632,10 @@ export interface ServerStatus {
   hosting: { address: string; setup_code: string } | null;
   /** People on the same Wi-Fi asking to join (producers only). */
   knocks: KnockView[];
+  /** Disconnected on purpose; the link is kept for Reconnect. */
+  paused: boolean;
+  /** The server stopped this link (removed, or given a new one). */
+  rejected: boolean;
 }
 
 /** Mirrors prepro_sync::protocol::KnockView: someone asking to join. */
