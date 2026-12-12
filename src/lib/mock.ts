@@ -463,7 +463,7 @@ function locationList(): Location[] {
   });
 }
 
-const COMMENT_TARGET = /^(scene|day|shot|element|location|general|pin):.{1,160}$/;
+const COMMENT_TARGET = /^(scene|day|shot|element|location|general|pin):.{1,300}$/;
 
 /** Mirrors the core: `@Name` for a known crew member or actor, longest name first. */
 /** One entry per person, every job joined: mirrors core people::one_per_person. */
@@ -485,9 +485,13 @@ export function onePerPerson(crew: CrewMember[]): CrewMember[] {
   return out;
 }
 
+function mentionable(): string[] {
+  const authors = Object.values(need().comments).map((r) => r.author ?? "");
+  return [...new Set([...crewList().map((c) => c.name), ...castList().map((c) => c.actor), ...authors].map((n) => n.trim()).filter(Boolean))].sort();
+}
+
 function commentMentions(text: string): string[] {
-  const names = [...new Set([...crewList().map((c) => c.name), ...castList().map((c) => c.actor)].filter((n) => n.trim()))]
-    .sort((a, b) => b.length - a.length);
+  const names = mentionable().sort((a, b) => b.length - a.length);
   const lower = text.toLowerCase();
   const out: string[] = [];
   for (const n of names) {
@@ -1626,6 +1630,9 @@ export const mock = {
   },
   avatars(): Record<string, string> {
     return { ...need().avatars };
+  },
+  mention_names(): string[] {
+    return mentionable();
   },
   person_colors(): Record<string, string> {
     return { ...(need().colors ?? {}) };

@@ -1672,6 +1672,11 @@ fn set_avatar(
 }
 
 #[tauri::command]
+fn mention_names(state: State<AppState>) -> CmdResult<Vec<String>> {
+    with_ws(&state, |ws| Ok(ws.mentionable()))
+}
+
+#[tauri::command]
 fn person_colors(state: State<AppState>) -> CmdResult<std::collections::BTreeMap<String, String>> {
     with_ws(&state, |ws| Ok(ws.person_colors()))
 }
@@ -1919,6 +1924,7 @@ pub fn run() {
             avatars,
             set_avatar,
             person_colors,
+            mention_names,
             set_person_color,
             resolve_comment,
             remove_comment,

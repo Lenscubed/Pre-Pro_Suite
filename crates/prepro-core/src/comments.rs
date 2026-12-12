@@ -93,7 +93,7 @@ pub(crate) fn valid_target(t: &str) -> bool {
         kind,
         "scene" | "day" | "shot" | "element" | "location" | "general" | "pin"
     ) && !id.is_empty()
-        && id.len() <= 160
+        && id.len() <= 300
 }
 
 /// `@Ana` or `@Ana Ruiz` when that's a known name; the longest known name wins.
@@ -160,12 +160,20 @@ impl Workspace {
         Ok(&self.comments.as_ref().expect("just made").1)
     }
 
-    /// Names people might @mention: crew, actors and the cast's characters.
-    fn mentionable(&self) -> Vec<String> {
+    /// Names people might @mention: crew, actors, and anyone who has written
+    /// in the chat (people invited but not on the crew list yet).
+    pub fn mentionable(&self) -> Vec<String> {
         let mut names: Vec<String> = self.crew().into_iter().map(|c| c.name).collect();
         if let Ok(cast) = self.cast_list() {
             names.extend(cast.into_iter().map(|c| c.actor));
         }
+        if let Some((_, doc)) = &self.comments {
+            let map = doc.get_or_insert_map(COMMENTS);
+            let txn = doc.transact();
+            let keys: Vec<String> = map.keys(&txn).map(str::to_owned).collect();
+            names.extend(keys.iter().map(|k| get(&read(&txn, &map, k), "author")));
+        }
+        names = names.into_iter().map(|n| n.trim().to_owned()).collect();
         names.retain(|n| !n.trim().is_empty());
         names.sort();
         names.dedup();

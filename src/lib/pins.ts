@@ -6,16 +6,38 @@
 // surface's width and height. Measured on the surface itself, not the
 // window, a pin keeps its spot through scrolling, zooming, and resizing.
 //
+// On pages, which reflow when the window changes size, a pin also keeps an
+// anchor: the path to the thing that was clicked (child numbers from the
+// surface down) and the spot as shares of that thing's own box, after a
+// `;`: `pin:page:stripboard@0.5000,0.3000;2.0.5.1:0.2500:0.6000`. While that
+// thing is still there, the pin follows it; otherwise the shares of the
+// surface place it.
+//
 // Older pins were tied to a thing on the page (`pin:strip:<id>`); they still
 // show, at the thing they were left on.
 
-export type Spot = { surface: string; x: number; y: number };
+export type Anchor = { path: number[]; x: number; y: number };
+export type Spot = { surface: string; x: number; y: number; anchor?: Anchor };
+
+/** Deepest anchor kept: deeper clicks anchor to their ancestor at this depth. */
+const MAX_DEPTH = 24;
 
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
 
 /** The comment target for a spot. */
 export function spotTarget(s: Spot): string {
-  return `pin:${s.surface}@${clamp01(s.x).toFixed(4)},${clamp01(s.y).toFixed(4)}`;
+  const base = `pin:${s.surface}@${clamp01(s.x).toFixed(4)},${clamp01(s.y).toFixed(4)}`;
+  const a = s.anchor;
+  return a && a.path.length ? `${base};${a.path.join(".")}:${clamp01(a.x).toFixed(4)}:${clamp01(a.y).toFixed(4)}` : base;
+}
+
+function parseAnchor(text: string): Anchor | undefined {
+  const [p, xs, ys, extra] = text.split(":");
+  if (extra !== undefined || !p || !/^\d+(\.\d+)*$/.test(p)) return undefined;
+  const x = Number(xs);
+  const y = Number(ys);
+  if (xs === "" || ys === "" || !Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+  return { path: p.split(".").map(Number).slice(0, MAX_DEPTH), x: clamp01(x), y: clamp01(y) };
 }
 
 /** The spot a position pin's target names, or null for anything else. */
@@ -24,12 +46,37 @@ export function parseSpot(target: string): Spot | null {
   const at = target.lastIndexOf("@");
   if (at < 5) return null;
   const surface = target.slice(4, at);
-  const [xs, ys, extra] = target.slice(at + 1).split(",");
+  const [coords, anchorText] = target.slice(at + 1).split(";", 2);
+  const [xs, ys, extra] = coords.split(",");
   if (extra !== undefined) return null;
   const x = Number(xs);
   const y = Number(ys);
   if (!surface || xs === "" || ys === "" || !Number.isFinite(x) || !Number.isFinite(y)) return null;
-  return { surface, x: clamp01(x), y: clamp01(y) };
+  const anchor = anchorText ? parseAnchor(anchorText) : undefined;
+  return anchor ? { surface, x: clamp01(x), y: clamp01(y), anchor } : { surface, x: clamp01(x), y: clamp01(y) };
+}
+
+/** The anchor for a click on `el` inside `surface`, or undefined when `el`
+ *  isn't inside it. */
+export function anchorFor(surface: Element, el: Element, clientX: number, clientY: number): Anchor | undefined {
+  const chain: Element[] = [];
+  for (let e: Element | null = el; e && e !== surface; e = e.parentElement) chain.unshift(e);
+  if (!chain.length || chain[0].parentElement !== surface) return undefined;
+  const kept = chain.slice(0, MAX_DEPTH);
+  const path = kept.map((e) => Array.prototype.indexOf.call(e.parentElement!.children, e) as number);
+  const r = kept[kept.length - 1].getBoundingClientRect();
+  if (!r.width || !r.height) return undefined;
+  return { path, ...spotIn(r, clientX, clientY) };
+}
+
+/** The element an anchor names, or null when the page changed under it. */
+export function resolveAnchor(surface: Element, a: Anchor): Element | null {
+  let e: Element | null = surface;
+  for (const i of a.path) {
+    e = e?.children[i] ?? null;
+    if (!e) return null;
+  }
+  return e === surface ? null : e;
 }
 
 /** The thing an older pin was tied to (its `data-pin` key), or null. */

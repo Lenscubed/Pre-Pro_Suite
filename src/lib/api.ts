@@ -329,6 +329,8 @@ export const api = {
   setAvatar: (name: string, data: string | null) => call<Record<string, string>>("set_avatar", { name, data }),
   /** Each person's color: lowercased name → "#rrggbb". */
   personColors: () => call<Record<string, string>>("person_colors"),
+  /** Names an @mention can pick from. */
+  mentionNames: () => call<string[]>("mention_names"),
   setPersonColor: (name: string, color: string | null) => call<Record<string, string>>("set_person_color", { name, color }),
   resolveComment: (id: string, resolved: boolean) => call<Comment[]>("resolve_comment", { id, resolved }),
   removeComment: (id: string) => call<Comment[]>("remove_comment", { id }),

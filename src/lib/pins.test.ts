@@ -44,4 +44,11 @@ describe("position pins", () => {
     );
     expect(n).toEqual({ "pin:p@0.1,0.1": 1, "pin:p@0.5,0.5": 2 });
   });
+
+  it("keeps a page pin's anchor", () => {
+    const t = spotTarget({ surface: "page:stripboard", x: 0.5, y: 0.3, anchor: { path: [2, 0, 5], x: 0.25, y: 0.6 } });
+    expect(t).toBe("pin:page:stripboard@0.5000,0.3000;2.0.5:0.2500:0.6000");
+    expect(parseSpot(t)).toEqual({ surface: "page:stripboard", x: 0.5, y: 0.3, anchor: { path: [2, 0, 5], x: 0.25, y: 0.6 } });
+    expect(parseSpot("pin:page:x@0.1,0.2;bad")).toEqual({ surface: "page:x", x: 0.1, y: 0.2 });
+  });
 });

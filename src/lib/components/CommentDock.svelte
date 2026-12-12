@@ -28,7 +28,7 @@
 
 <style>
   .comment-dock {
-    position: fixed; right: 1.2rem; bottom: 1.2rem; z-index: 16; width: 3.4rem; height: 3.4rem; border-radius: 50%;
+    position: fixed; right: 1.2rem; bottom: 1.2rem; z-index: 95; width: 3.4rem; height: 3.4rem; border-radius: 50%;
     display: grid; place-items: center; border: 0; cursor: var(--cur-pointer, pointer);
     background: var(--accent); color: var(--accent-ink, #fff); box-shadow: var(--shadow-lift);
     transition: transform 0.12s ease, box-shadow 0.12s ease;

@@ -6,7 +6,9 @@ import { pictureUrl } from "./pictures.svelte";
 export const wallpaper = $state({ blob: "", url: "" });
 
 export function setWallpaper(blob: string) {
-  if (blob === wallpaper.blob) return;
+  // The same picture again: only look again if it wasn't here before (a
+  // wallpaper set on another computer arrives a moment after its name).
+  if (blob === wallpaper.blob && (wallpaper.url || !blob)) return;
   wallpaper.blob = blob;
   wallpaper.url = "";
   if (!blob) return;

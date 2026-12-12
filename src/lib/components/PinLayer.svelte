@@ -7,7 +7,7 @@
   import { MapPin } from "@lucide/svelte";
   import { onDestroy, onMount } from "svelte";
   import { showThread, thread } from "$lib/comments.svelte";
-  import { legacyPinKey, numberPins, parseSpot, spotIn, spotTarget } from "$lib/pins";
+  import { anchorFor, legacyPinKey, numberPins, parseSpot, resolveAnchor, spotIn, spotTarget } from "$lib/pins";
   import { personColor } from "$lib/personColor";
   import { presence } from "$lib/remote.svelte";
   import { prefs } from "$lib/prefs.svelte";
@@ -41,6 +41,10 @@
     if (spot) {
       const el = found.get(spot.surface);
       if (!el) return null;
+      // On a page, follow the thing it was pinned to through reflows.
+      const on = spot.anchor ? resolveAnchor(el, spot.anchor) : null;
+      const box = on?.getClientRects().length ? on.getBoundingClientRect() : null;
+      if (box && spot.anchor) return { x: box.left + spot.anchor.x * box.width, y: box.top + spot.anchor.y * box.height, z: layer(el) };
       const r = el.getBoundingClientRect();
       return { x: r.left + spot.x * r.width, y: r.top + spot.y * r.height, z: layer(el) };
     }
@@ -93,8 +97,12 @@
     const el = surfaceAt(e.target);
     if (!el) return;
     const s = spotIn(el.getBoundingClientRect(), e.clientX, e.clientY);
+    const surface = el.dataset.pinSurface!;
+    // Pop-ups (frames, overheads) keep their shape; pages reflow, so a page
+    // pin also remembers what it was put on.
+    const anchor = surface.startsWith("page:") && e.target instanceof Element ? anchorFor(el, e.target, e.clientX, e.clientY) : undefined;
     thread.draft = {
-      target: spotTarget({ surface: el.dataset.pinSurface!, ...s }),
+      target: spotTarget({ surface, ...s, anchor }),
       label: el.dataset.pinLabel || "Pinned spot",
       link: el.dataset.pinLink ?? thread.link,
     };

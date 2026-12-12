@@ -1,3 +1,7 @@
+<script lang="ts" module>
+  const unsent = { text: "" };
+</script>
+
 <script lang="ts">
   // The one chat panel: every comment in the production, in one place that
   // looks the same everywhere. "This page" shows the conversations on the
@@ -22,7 +26,11 @@
     ongo: (c: Comment) => void;
   } = $props();
 
-  let text = $state("");
+  // Kept while the panel is closed, so a click outside doesn't lose words.
+  let text = $state(unsent.text);
+  $effect(() => {
+    unsent.text = text;
+  });
   let error = $state("");
   let showResolved = $state(false);
   let filter = $state("all");
@@ -37,6 +45,15 @@
   onMount(() => {
     void refreshAvatars();
     void refreshCounts();
+    // A click anywhere else closes the panel, except while picking a spot
+    // for a pin (and on pins or the chat button, which have their own jobs).
+    const outside = (e: PointerEvent) => {
+      if (thread.pinning || e.defaultPrevented || !(e.target instanceof Element)) return;
+      if (e.target.closest(".chat-panel, .comment-dock, .pin-ui, .mention-list")) return;
+      close();
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
   });
   // Others' messages arrive while the panel is open.
   $effect(() => {
@@ -205,7 +222,80 @@
     thread.open = null;
   }
 
+  // @mentions: typing @ suggests people as you go; picking one puts in
+  // their full name, spaces and all.
+  let names = $state<string[]>([]);
+  $effect(() => {
+    void remote.settled;
+    api.mentionNames().then((n) => (names = n), () => {});
+  });
+  let mention = $state<{ which: "new" | "reply"; start: number; query: string; index: number } | null>(null);
+  const norm = (n: string) => n.toLowerCase();
+  const mentionMatches = $derived(
+    mention
+      ? names
+          .filter((n) => n.trim() && n !== author && (!mention!.query || norm(n).split(/\s+/).some((w) => w.startsWith(norm(mention!.query))) || norm(n).startsWith(norm(mention!.query))))
+          .slice(0, 6)
+      : [],
+  );
+
+  /** Looks for "@words" right before the caret. */
+  function findMention(which: "new" | "reply", el: HTMLTextAreaElement) {
+    const before = el.value.slice(0, el.selectionStart ?? el.value.length);
+    const m = /(^|\s)@([^@\n]{0,30})$/.exec(before);
+    if (!m) {
+      mention = null;
+      return;
+    }
+    const query = m[2];
+    // Two words past the @ that match nobody: it's just text.
+    if (query.split(/\s+/).length > 3) {
+      mention = null;
+      return;
+    }
+    mention = { which, start: before.length - query.length - 1, query, index: 0 };
+  }
+
+  function pickMention(name: string) {
+    if (!mention) return;
+    const el = mention.which === "new" ? box : (listEl?.querySelector<HTMLTextAreaElement>(".reply-form textarea") ?? undefined);
+    const value = mention.which === "new" ? text : replyText;
+    const end = mention.start + 1 + mention.query.length;
+    const next = `${value.slice(0, mention.start)}@${name} ${value.slice(end)}`;
+    if (mention.which === "new") text = next;
+    else replyText = next;
+    const caret = mention.start + name.length + 2;
+    mention = null;
+    tick().then(() => {
+      el?.focus();
+      el?.setSelectionRange(caret, caret);
+    });
+  }
+
+  /** Arrow keys, Enter, and Tab pick from the suggestions while they show. */
+  function mentionKey(e: KeyboardEvent): boolean {
+    if (!mention || !mentionMatches.length) return false;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const n = mentionMatches.length;
+      mention.index = (mention.index + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
+      return true;
+    }
+    if ((e.key === "Enter" && !e.ctrlKey && !e.metaKey) || e.key === "Tab") {
+      e.preventDefault();
+      pickMention(mentionMatches[mention.index] ?? mentionMatches[0]);
+      return true;
+    }
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      mention = null;
+      return true;
+    }
+    return false;
+  }
+
   function onkey(e: KeyboardEvent) {
+    if (mentionKey(e)) return;
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(e);
     if (e.key === "Escape" && thread.draft) {
       e.stopPropagation();
@@ -247,6 +337,18 @@
     return { pin: false, text: c.place || "Comment" };
   }
 </script>
+
+{#snippet mentionList()}
+  <ul class="mention-list" role="listbox" aria-label="Mention someone">
+    {#each mentionMatches as n, i (n)}
+      <li role="option" aria-selected={mention?.index === i}>
+        <button type="button" class:on={mention?.index === i} onpointerdown={(e) => { e.preventDefault(); pickMention(n); }}>
+          <Avatar name={n} size={20} /> {n}
+        </button>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
 
 {#snippet text_of(c: Comment)}
   <p class="text">{#each parts(c) as p, i (i)}{#if p.at}<mark>{p.t}</mark>{:else}{p.t}{/if}{/each}</p>
@@ -323,7 +425,9 @@
           {/if}
           <form class="reply-form" onsubmit={(e) => reply(e, c)}>
             <textarea class="field" rows="2" placeholder="Reply…" bind:value={replyText} aria-label="Reply to {c.author}"
-              onkeydown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) reply(e, c); }}></textarea>
+              oninput={(e) => findMention("reply", e.currentTarget)} onclick={(e) => findMention("reply", e.currentTarget)}
+              onkeydown={(e) => { if (mentionKey(e)) return; if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) reply(e, c); }}></textarea>
+            {#if mention?.which === "reply" && mentionMatches.length}{@render mentionList()}{/if}
             <div class="acts">
               {#if c.link && !onScreen(c)}
                 <button type="button" class="btn ghost small" onclick={() => { thread.view = "here"; ongo(c); }} title="Go to the page this was left on"><ArrowRight size={14} aria-hidden="true" /> Go there</button>
@@ -352,7 +456,9 @@
     {#if !presence.me}
       <input class="field" bind:value={prefs.myName} placeholder="Your name" aria-label="Your name" />
     {/if}
-    <textarea class="field" bind:this={box} bind:value={text} rows="2" placeholder={dest.hint} aria-label="New message" onkeydown={onkey}></textarea>
+    {#if mention?.which === "new" && mentionMatches.length}{@render mentionList()}{/if}
+    <textarea class="field" bind:this={box} bind:value={text} rows="2" placeholder={dest.hint} aria-label="New message" onkeydown={onkey}
+      oninput={(e) => findMention("new", e.currentTarget)} onclick={(e) => findMention("new", e.currentTarget)}></textarea>
     <div class="tools">
       <button type="button" class="pic" onclick={() => picker?.click()} disabled={!author.trim()}
         title={hasPicture ? "Change your picture" : "Add your picture"} aria-label={hasPicture ? "Change your picture" : "Add your picture"}>
@@ -362,7 +468,8 @@
       <input type="file" accept="image/*" hidden bind:this={picker} onchange={setPicture} />
       <button type="button" class="btn small icon-only" class:on={thread.pinning || !!thread.draft} onclick={startPin}
         title="Pin to a spot: click anywhere on the page or in a pop-up" aria-label="Pin to a spot"><MapPin size={16} /></button>
-      <span class="grow small muted">Ctrl+Enter</span>
+      <span class="grow"></span>
+      <span class="small muted keys">Ctrl+Enter</span>
       <button class="btn primary small" disabled={!text.trim()}><Send size={14} aria-hidden="true" /> Send</button>
     </div>
     {#if error}<p class="error small" role="alert">{error}</p>{/if}
@@ -371,7 +478,7 @@
 
 <style>
   .chat-panel {
-    position: fixed; right: 0.75rem; top: 0.75rem; bottom: 0.75rem; width: min(23rem, calc(100vw - 1.5rem)); z-index: 80;
+    position: fixed; right: 0.75rem; top: 0.75rem; bottom: 0.75rem; width: min(23rem, calc(100vw - 1.5rem)); z-index: 96;
     display: flex; flex-direction: column; padding: 0; overflow: hidden; box-shadow: var(--shadow-lift);
   }
   header { display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 0.8rem 0.4rem 1rem; color: var(--ink); }
@@ -415,6 +522,16 @@
   .acts .btn, .tools .btn { display: inline-flex; align-items: center; gap: 0.3rem; }
   .grow { flex: 1; }
   .more { margin: 0.5rem 0.9rem; }
+  .mention-list {
+    list-style: none; margin: 0; padding: 0.25rem; display: grid; gap: 0.1rem; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-lift);
+  }
+  .mention-list button {
+    width: 100%; display: flex; align-items: center; gap: 0.45rem; border: 0; background: none; font: inherit; color: inherit;
+    padding: 0.3rem 0.45rem; border-radius: var(--radius-sm); cursor: var(--cur-pointer, pointer); text-align: left;
+  }
+  .mention-list button.on, .mention-list button:hover { background: var(--surface-2); }
+  .keys { white-space: nowrap; }
   .compose { display: grid; gap: 0.45rem; padding: 0.7rem 0.8rem 0.8rem; border-top: 1px solid var(--border); background: var(--surface); }
   .draft { display: flex; align-items: center; justify-content: space-between; gap: 0.3rem; }
   textarea { resize: vertical; font: inherit; min-height: 2.6rem; }
