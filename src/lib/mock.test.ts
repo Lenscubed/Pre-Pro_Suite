@@ -208,3 +208,26 @@ describe("overheads", () => {
     expect(mock.overheads({ sid: kitchen })).toEqual([]);
   });
 });
+
+describe("Ctrl+Z (mock, like app_undo)", () => {
+  it("steps list changes back and forward, and skips paused ones", () => {
+    mock.create_project({ path: "/tmp/Z", title: "Z" });
+    expect(mock.undo().done).toBe(false);
+    const [ana] = mock.add_crew({ patch: { name: "Ana", role: "Gaffer", department: "Grip and electric", phone: "", email: "" } } as never);
+    mock.update_crew({ id: ana.id, patch: { role: "Key grip" } } as never);
+    mock.remove_crew({ id: ana.id });
+    expect(mock.crew()).toHaveLength(0);
+    expect(mock.undo()).toMatchObject({ done: true, can_redo: true });
+    expect(mock.crew()[0]).toMatchObject({ id: ana.id, role: "Key grip" });
+    mock.undo();
+    expect(mock.crew()[0].role).toBe("Gaffer");
+    mock.redo();
+    expect(mock.crew()[0].role).toBe("Key grip");
+    mock.set_undo_paused({ paused: true });
+    mock.add_crew({ patch: { name: "Bo", role: "", department: "", phone: "", email: "" } } as never);
+    mock.set_undo_paused({ paused: false });
+    mock.undo();
+    expect(mock.crew().map((c) => c.name).sort()).toEqual(["Ana", "Bo"]);
+    expect(mock.crew().find((c) => c.name === "Ana")?.role).toBe("Gaffer");
+  });
+});

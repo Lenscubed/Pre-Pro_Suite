@@ -193,7 +193,10 @@
       // Keep the pointer inside the bar's rounded corners.
       const room = Math.max(0, barW / 2 - 16);
       const tail = Math.max(-room, Math.min(room, wordX - pageX));
-      barAt = { x: pageX - w.left + paperWrap.scrollLeft, y: below ? bottom + 8 : top - barH - 8, below, tail };
+      // The small Tag button (while writing) sits right over the words instead.
+      const small = !tagHere && !reviewMode && !tagOpen;
+      const x = small ? wordX : pageX;
+      barAt = { x: x - w.left + paperWrap.scrollLeft, y: below ? bottom + 8 : top - barH - 8, below, tail: small ? 0 : tail };
     } catch {
       barAt = null;
     }
@@ -203,6 +206,8 @@
     void selectionText;
     void barH;
     void barW;
+    void tagOpen;
+    void reviewMode;
     void version;
     const f = requestAnimationFrame(placeBar);
     return () => cancelAnimationFrame(f);

@@ -1892,30 +1892,47 @@ export const mock = {
 const UNDO_SKIP = new Set(["docs", "documents", "comments", "images", "blobs", "avatars", "opened", "published", "versions", "savedVersions", "pagesLocked", "me"]);
 const UNDO_WRITES = /^(set|update|remove|add|move|reorder|resolve|rename|delete|cancel|replace|accept|reject|apply|fill|keep|toggle|mark|duplicate|restore|save)_/;
 const UNDO_NOT = /^(set_undo_paused|save_.*pdf|save_.*version|set_pdf_watermark|set_profile|set_mail|add_comment|update_comment|remove_comment|resolve_comment|add_picture|remove_picture|set_avatar)/;
-const undoMock = { past: [] as string[], future: [] as string[], paused: false };
-function undoSnap(): string {
-  const p = need() as unknown as Record<string, unknown>;
-  return JSON.stringify(Object.fromEntries(Object.entries(p).filter(([k]) => !UNDO_SKIP.has(k))));
+type UndoPart = Record<string, unknown>;
+/** Each step keeps what it changed, before and after, so undoing it leaves
+ *  later changes made while paused (or by others) alone, like Yjs does. */
+const undoMock = { past: [] as Array<[UndoPart, UndoPart]>, future: [] as Array<[UndoPart, UndoPart]>, paused: false };
+function undoSnap(): UndoPart {
+  const p = need() as unknown as UndoPart;
+  return JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(p).filter(([k]) => !UNDO_SKIP.has(k)))));
 }
-function undoPut(snap: string) {
-  Object.assign(need(), JSON.parse(snap));
+const isRecord = (v: unknown): v is UndoPart => !!v && typeof v === "object" && !Array.isArray(v);
+/** Puts back `from` wherever the step changed it (from → to), key by key in record maps. */
+function undoPut(from: UndoPart, to: UndoPart) {
+  const p = need() as unknown as UndoPart;
+  for (const k of new Set([...Object.keys(from), ...Object.keys(to)])) {
+    const a = from[k], b = to[k];
+    if (JSON.stringify(a) === JSON.stringify(b)) continue;
+    if (isRecord(a) && isRecord(b) && isRecord(p[k])) {
+      const cur = p[k] as UndoPart;
+      for (const sub of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        if (JSON.stringify(a[sub]) === JSON.stringify(b[sub])) continue;
+        if (a[sub] === undefined) delete cur[sub];
+        else cur[sub] = structuredClone(a[sub]);
+      }
+    } else p[k] = structuredClone(a);
+  }
 }
 function undoAnswer(done: boolean): UndoState {
   return { done, can_undo: undoMock.past.length > 0, can_redo: undoMock.future.length > 0 };
 }
 const mockUndo = {
   undo(): UndoState {
-    const before = undoMock.past.pop();
-    if (before === undefined || !project) return undoAnswer(false);
-    undoMock.future.push(undoSnap());
-    undoPut(before);
+    const step = undoMock.past.pop();
+    if (!step || !project) return undoAnswer(false);
+    undoMock.future.push(step);
+    undoPut(step[0], step[1]);
     return undoAnswer(true);
   },
   redo(): UndoState {
-    const next = undoMock.future.pop();
-    if (next === undefined || !project) return undoAnswer(false);
-    undoMock.past.push(undoSnap());
-    undoPut(next);
+    const step = undoMock.future.pop();
+    if (!step || !project) return undoAnswer(false);
+    undoMock.past.push(step);
+    undoPut(step[1], step[0]);
     return undoAnswer(true);
   },
   set_undo_paused({ paused }: { paused: boolean }): UndoState {
@@ -1938,8 +1955,9 @@ for (const name of Object.keys(mock) as Array<keyof typeof mock>) {
     if (!project || undoMock.paused) return run(a);
     const before = undoSnap();
     const out = run(a);
-    if (project && undoSnap() !== before) {
-      undoMock.past.push(before);
+    const after = project ? undoSnap() : null;
+    if (after && JSON.stringify(after) !== JSON.stringify(before)) {
+      undoMock.past.push([before, after]);
       undoMock.future = [];
     }
     return out;
