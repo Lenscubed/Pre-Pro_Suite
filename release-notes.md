@@ -5,3 +5,13 @@
 - Team chart: people you invited who haven't opened their link yet show as "Invited · not joined yet", with a button to copy their link again. People not invited yet stay faded.
 - Script: the tag box stays centered over the page; only its little pointer slides to point at the words.
 - A slimmer pointing finger.
+- A new look, Paper: dotted notebook pages, punched cards with folded corners, highlighter titles, and pencil lines. It's now the app's only look.
+- Working together is steadier: removing someone or making them a new link cuts them off right away, the same person never shows up twice, and stopping and coming back remembers your name, email, folder, and access.
+- Asking to join on the same Wi-Fi: the producer picks who it is from the team chart, and someone new can pick their own name from the list of people not joined yet.
+- Everyone has their own color (change it under your profile), used for their cursor, picture, and pins. Pins show the writer's picture.
+- Who's here: faces of the people on the same page show in its top bar.
+- Two people typing in the same script line no longer lose words when one presses Enter.
+- Chat: @ suggests names as you type, clicking outside closes it, pins stay with the content when the window changes size, and it works over pop-ups.
+- Crew in other places: when Tailscale is running, the invite offers its address. Shared folders are clearly marked as one person on several computers.
+- Script: a bigger tag name and one color-coded category menu, "Same as" remembers your last pick, and clicking an accepted suggestion jumps to it.
+- Call Sheets: This Day sits on the left. Pages reopen instantly, and Home rests its cards on a soft shadow.
