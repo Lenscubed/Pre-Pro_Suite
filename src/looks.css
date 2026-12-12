@@ -13,6 +13,10 @@
   --radius: 10px;
   --radius-sm: 6px;
   --btn-radius: 12px;
+  /* One padding scale: page gutters, cards, and the denser repeated cards. */
+  --gutter: 1.2rem;
+  --pad-card: 1.2rem;
+  --pad-tight: 1rem;
   --bg: #f4f6f8;
   --surface: #ffffff;
   --surface-2: #eef1f4;

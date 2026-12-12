@@ -411,16 +411,16 @@
 {/if}
 
 <style>
-  .warn-wrap { max-width: var(--page); margin: 1rem auto 0; padding: 0 1rem; }
+  .warn-wrap { max-width: var(--page); margin: 1rem auto 0; padding: 0 var(--gutter); }
   .warn-wrap:empty { display: none; }
   .view { min-height: var(--pane-h, 100vh); }
   :global(.select.day-pick) { width: auto; }
   .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }
-  .layout { max-width: var(--page); margin: 1rem auto 3rem; padding: 0 1rem; display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 1rem; align-items: start; }
-  .sheet { padding: 1.5rem; display: grid; gap: 1.2rem; order: 2; min-width: 0; }
+  .layout { max-width: var(--page); margin: 1rem auto 3rem; padding: 0 var(--gutter); display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+  .sheet { padding: var(--pad-card); display: grid; gap: 1.2rem; order: 2; min-width: 0; }
   /* This Day sits on the left: you start there, the sheet fills in beside it. */
-  .panel { order: 1; position: sticky; top: 4.5rem; padding: 1rem; display: grid; gap: 0.5rem; }
+  .panel { order: 1; position: sticky; top: 4.5rem; padding: var(--pad-tight); display: grid; gap: 0.5rem; }
   .panel h3 { margin: 0 0 0.2rem; }
   .field-row { display: grid; gap: 0.1rem; }
   .field-row > span { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }

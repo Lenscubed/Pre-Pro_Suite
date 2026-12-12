@@ -286,10 +286,10 @@
   :global(tr.flash) td { background: color-mix(in srgb, var(--accent) 18%, transparent); transition: background 0.6s ease; }
   .view { min-height: var(--pane-h, 100vh); }
   .tabs { display: flex; gap: 0.35rem; max-width: var(--page); margin: 1rem auto 0; padding: 0 1.2rem; }
-  .tabs button { border: 1.5px solid var(--border); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 0.3rem 0.9rem; font-weight: 600; cursor: var(--cur-pointer, pointer); }
+  .tabs button { border: 1.5px solid var(--border); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 0.3rem 0.85rem; font-weight: 600; font-size: 0.88rem; cursor: var(--cur-pointer, pointer); }
   .tabs button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
-  .sheet { max-width: var(--page); margin: 1rem auto 3rem; padding: 1.2rem; overflow-x: auto; }
+  .sheet { max-width: var(--page); margin: 1rem auto 3rem; padding: var(--pad-card); overflow-x: auto; }
   .sheet.wide { max-width: min(110rem, calc(100vw - 2rem)); }
   table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.4rem; border-bottom: 2px solid var(--border); }

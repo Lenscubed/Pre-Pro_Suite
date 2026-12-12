@@ -20,7 +20,7 @@
 </details>
 
 <style>
-  .palette { padding: 1.2rem; display: grid; gap: 0.6rem; }
+  .palette { padding: var(--pad-card); display: grid; gap: 0.6rem; }
   .palette[open] > summary { margin-bottom: 0.6rem; }
   summary { cursor: var(--cur-pointer, pointer); list-style: none; display: flex; align-items: center; gap: 0.4rem; }
   summary::-webkit-details-marker { display: none; }

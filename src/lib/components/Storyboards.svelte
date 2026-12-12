@@ -332,7 +332,7 @@
   .add-shot { display: inline-flex; align-items: center; gap: 0.3rem; }
   .more-scenes { max-width: var(--page); margin: 1rem auto 2rem; padding: 0 1.2rem; }
   .link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: var(--cur-pointer, pointer); }
-  .choose { max-width: var(--page); margin: 1.2rem auto; padding: 1.2rem; }
+  .choose { max-width: var(--page); margin: 1.2rem auto; padding: var(--pad-card); }
   .choose h3 { margin: 0 0 0.2rem; }
   .styles { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.7rem; margin-top: 0.8rem; }
   .style {

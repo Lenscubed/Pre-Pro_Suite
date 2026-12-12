@@ -161,7 +161,7 @@
   :global(.select.day-pick) { width: auto; }
   .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.4rem; display: grid; gap: 0.8rem; justify-items: start; }
-  .sheet { max-width: var(--page); margin: 1rem auto 3rem; padding: 1.5rem; display: grid; gap: 1rem; }
+  .sheet { max-width: var(--page); margin: 1rem auto 3rem; padding: var(--pad-card); display: grid; gap: 1rem; }
   .top { display: flex; justify-content: space-between; align-items: end; border-bottom: 3px solid var(--ink); padding-bottom: 0.5rem; }
   .right { text-align: right; }
   .eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
