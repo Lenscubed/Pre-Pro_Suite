@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keep } from "$lib/keep";
   import { offerUndo } from "$lib/saveStatus.svelte";
   import { suggest } from "$lib/suggest";
   import SaveStatus from "./SaveStatus.svelte";
@@ -58,9 +59,9 @@
 
   $effect(() => {
     void remote.settled; // reload after changes from another computer
-    void load(api.castList(), (v) => (cast = v));
-    void load(api.crew(), (v) => (crew = v));
-    void load(api.locations(), (v) => (locations = v));
+    void load(api.castList(), (v) => (cast = keep(cast, v)));
+    void load(api.crew(), (v) => (crew = keep(crew, v)));
+    void load(api.locations(), (v) => (locations = keep(locations, v)));
   });
 
   // Scroll to the row "Fix in" asked for, once the rows are there.

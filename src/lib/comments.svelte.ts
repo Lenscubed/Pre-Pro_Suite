@@ -2,6 +2,7 @@
 // what the panel shows, the pins on screen, and profile pictures.
 
 import { api } from "./api";
+import { keep } from "./keep";
 import type { Comment } from "./types";
 
 export const thread = $state({
@@ -56,7 +57,9 @@ export function openTotal(): number {
 
 export async function refreshCounts() {
   try {
-    [thread.counts, thread.list] = await Promise.all([api.commentCounts(), api.comments()]);
+    const [counts, list] = await Promise.all([api.commentCounts(), api.comments()]);
+    thread.counts = keep(thread.counts, counts);
+    thread.list = keep(thread.list, list);
   } catch {
     thread.counts = {};
     thread.list = [];
@@ -65,7 +68,9 @@ export async function refreshCounts() {
 
 export async function refreshAvatars() {
   try {
-    [thread.avatars, thread.colors] = await Promise.all([api.avatars(), api.personColors()]);
+    const [avatars, colors] = await Promise.all([api.avatars(), api.personColors()]);
+    thread.avatars = keep(thread.avatars, avatars);
+    thread.colors = keep(thread.colors, colors);
   } catch {
     thread.avatars = {};
     thread.colors = {};

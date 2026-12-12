@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keep } from "$lib/keep";
   import BreakdownSheet from "$lib/components/BreakdownSheet.svelte";
   import DepartmentList from "$lib/components/DepartmentList.svelte";
   import Home, { type Nav } from "$lib/components/Home.svelte";
@@ -336,7 +337,7 @@
       return;
     }
     waiting = false;
-    summary = await api.summary();
+    summary = keep(summary, await api.summary());
     // Screens reload their data; the script editor merges changes itself.
     remote.settled++;
   }

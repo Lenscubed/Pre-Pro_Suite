@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HereNow from "./HereNow.svelte";
   import { PAGES_HELP } from "$lib/words";
   import { tidyName } from "$lib/tidyName";
   import { matchKey } from "$lib/matchKey";
@@ -1036,6 +1037,7 @@
       aria-label="Focus on the page" title={focus ? "Show the scene list and side panel again" : "Hide the scene list and side panel, just the page"}>
       {#if focus}<Minimize2 size={16} aria-hidden="true" />{:else}<Maximize2 size={16} aria-hidden="true" />{/if}
     </button>
+    <HereNow place="script" />
     <span class="muted small status">{saving ? "Saving…" : savedFdx || "Saved"}</span>
     <ScriptPrint scriptId={meta.id} title={meta.title}
       more={inDesktopApp ? [{ label: "Final Draft file", icon: FileDown, title: "Accepted tags carry over", run: saveFdx }] : []} />

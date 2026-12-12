@@ -6,6 +6,7 @@
   import { Check, LoaderCircle, Redo2, Undo2 } from "@lucide/svelte";
   import { saveStatus } from "$lib/saveStatus.svelte";
   import { undoStep } from "$lib/appUndo.svelte";
+  import HereNow from "./HereNow.svelte";
   let pulse = $state(false);
   $effect(() => {
     if (!saveStatus.flash) return;
@@ -36,6 +37,7 @@
   }
 </script>
 
+<HereNow />
 {#if saveStatus.undo && !saveStatus.pending}
   <span class="saved small undo" role="status">
     <Check size={14} aria-hidden="true" /> Deleted{saveStatus.undo.label ? ` ${saveStatus.undo.label}` : ""}.

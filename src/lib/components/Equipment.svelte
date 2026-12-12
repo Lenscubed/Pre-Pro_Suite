@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keep } from "$lib/keep";
   import { offerUndo } from "$lib/saveStatus.svelte";
   import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
@@ -45,7 +46,7 @@
 
   async function run(p: Promise<EquipmentItem[]>) {
     try {
-      items = await p;
+      items = keep(items, await p);
       error = "";
     } catch (e) {
       error = errorText(e);

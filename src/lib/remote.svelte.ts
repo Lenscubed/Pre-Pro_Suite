@@ -2,6 +2,7 @@
 // "remote-change" event; screens watch `remote.tick` and reload.
 
 import { api, inDesktopApp } from "./api";
+import { keep } from "./keep";
 import type { KnockView, Present, RemoteChange } from "./types";
 
 export const remote = $state({
@@ -25,9 +26,10 @@ export const presence = $state({ people: [] as Present[], me: "", knocks: [] as 
 export async function refreshPresence() {
   try {
     const s = await api.serverStatus();
-    presence.people = s.people;
-    presence.me = s.my_name;
-    presence.knocks = s.knocks ?? [];
+    // Status events come often: only touch what changed, so nothing redraws.
+    presence.people = keep(presence.people, s.people);
+    if (presence.me !== s.my_name) presence.me = s.my_name;
+    presence.knocks = keep(presence.knocks, s.knocks ?? []);
   } catch {
     presence.people = [];
     presence.knocks = [];

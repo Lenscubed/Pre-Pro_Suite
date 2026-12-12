@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keep } from "$lib/keep";
   import SaveStatus from "./SaveStatus.svelte";
   import { pageName, PAGES_HELP } from "$lib/words";
   import BackButton from "./BackButton.svelte";
@@ -46,7 +47,7 @@
 
   async function run(p: Promise<Board>) {
     try {
-      board = await p;
+      board = keep(board, await p);
       error = "";
     } catch (e) {
       error = errorText(e);

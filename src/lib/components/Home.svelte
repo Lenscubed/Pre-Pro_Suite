@@ -18,6 +18,7 @@
 </script>
 
 <script lang="ts">
+  import { keep } from "$lib/keep";
   import AccessibilityButton from "./AccessibilityButton.svelte";
   import PackageButton from "./PackageButton.svelte";
   import ProductionDetails from "./ProductionDetails.svelte";
@@ -287,10 +288,11 @@
 
   async function refresh() {
     try {
-      current = await api.summary();
+      const fresh = await api.summary();
+      current = keep<ProjectSummary | null>(current, fresh);
       // Keep the app's copy current too (quick jump, palette, titles).
-      onsummary?.(current);
-      info = await api.productionInfo().catch(() => info);
+      onsummary?.(current ?? fresh);
+      info = keep(info, await api.productionInfo().catch(() => info));
       const days = (await api.board()).days;
       shootDays = days.length;
       const today = new Date().toISOString().slice(0, 10);

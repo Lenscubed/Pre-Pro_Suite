@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keep } from "$lib/keep";
   import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
   import Select from "./Select.svelte";
@@ -40,7 +41,7 @@
 
   async function run(p: Promise<CallSheet>) {
     try {
-      sheet = await p;
+      sheet = keep(sheet, await p);
       error = "";
     } catch (e) {
       error = errorText(e);

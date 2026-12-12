@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keep } from "$lib/keep";
   import { offerUndo } from "$lib/saveStatus.svelte";
   import SaveStatus from "./SaveStatus.svelte";
   import LinkedButton from "./LinkedButton.svelte";
@@ -44,8 +45,8 @@
 
   async function run(p: Promise<SceneShots[]>) {
     try {
-      list = await p;
-      orphans = await api.orphanShots();
+      list = keep(list, await p);
+      orphans = keep(orphans, await api.orphanShots());
       error = "";
     } catch (e) {
       error = errorText(e);
