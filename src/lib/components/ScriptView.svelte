@@ -960,6 +960,12 @@
     (view.nodeDOM(target - 1) as HTMLElement | null)?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
+  // A hand-drawn line in one color, as a tile that repeats along a tag's bottom edge.
+  function handLine(color: string): string {
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='40' height='3' viewBox='0 0 40 3' preserveAspectRatio='none'><path d='M0 1.9C8 1.6 14 2.1 22 1.8S34 1.6 40 1.9' fill='none' stroke='${color}' stroke-width='2'/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+
   // Tag colors and markings for the editor, from the project palette.
   const tagCss = $derived(
     palette
@@ -967,13 +973,15 @@
         const sel = `.page .tag[data-category="${c.id}"]`;
         const base = `${sel}{--c:${c.color};--soft:${withAlpha(c.color, 0.28)}}`;
         const look: Record<string, string> = {
-          // The Paper look draws the line a little wavy, like it was underlined by hand.
+          // The Paper look draws the line by hand: nearly straight, with a slight wobble.
           highlight: prefs.look === "paper"
-            ? `${sel}.tag-accepted{background:var(--soft);text-decoration:underline wavy 1px var(--c);text-underline-offset:2px;text-decoration-skip-ink:none}`
+            ? `${sel}.tag-accepted{background:${handLine(c.color)} left bottom / 40px 3px repeat-x,var(--soft)}`
             : `${sel}.tag-accepted{background:var(--soft);box-shadow:inset 0 -2px 0 var(--c)}`,
           circle: `${sel}.tag-accepted{outline:2px solid var(--c);border-radius:999px;outline-offset:1px}`,
           box: `${sel}.tag-accepted{outline:2px solid var(--c);outline-offset:1px}`,
-          underline: `${sel}.tag-accepted{text-decoration:underline ${prefs.look === "paper" ? "wavy 1.5px" : "2.5px"} var(--c);text-underline-offset:3px${prefs.look === "paper" ? ";text-decoration-skip-ink:none" : ""}}`,
+          underline: prefs.look === "paper"
+            ? `${sel}.tag-accepted{background:${handLine(c.color)} left bottom / 40px 3px repeat-x;padding-bottom:2px}`
+            : `${sel}.tag-accepted{text-decoration:underline 2.5px var(--c);text-underline-offset:3px}`,
           asterisk: `${sel}.tag-accepted::after{content:"*";color:var(--c);font-weight:700}`,
         };
         return base + look[c.marking];
