@@ -6,10 +6,13 @@ export const saveStatus = $state({
   flash: 0,
   /** A delete that "Undo" in the Saved note can take back, for a few seconds. */
   undo: null as { label: string; reload: () => void; at: number } | null,
+  /** What the last Ctrl+Z or Ctrl+Shift+Z did, shown for a few seconds. */
+  stepped: null as { text: string; redo: boolean; at: number } | null,
 });
 
 /** After a delete on a list page: offers "Undo" next to Saved. */
 export function offerUndo(label: string, reload: () => void) {
+  saveStatus.stepped = null;
   saveStatus.undo = { label, reload, at: Date.now() };
 }
 

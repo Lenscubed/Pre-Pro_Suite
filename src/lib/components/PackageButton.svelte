@@ -1,25 +1,37 @@
 <script lang="ts">
   // Save a package: every PDF for the whole production, or for one shoot
-  // day, as separate PDFs in one zip or joined into one PDF.
-  import { Package } from "@lucide/svelte";
+  // day, as separate PDFs in one zip or joined into one PDF. When working
+  // together, it can send the call sheets to the crew instead: each send is
+  // a numbered version ("Call sheet, Day 3, version 2"), kept apart from
+  // script revisions.
+  import { Package, Send } from "@lucide/svelte";
+  import { thread } from "$lib/comments.svelte";
+  import { presence } from "$lib/remote.svelte";
   import { api, errorText, inDesktopApp, savePackage } from "$lib/api";
   import { prefs } from "$lib/prefs.svelte";
   import { dayLabel, shortDate } from "$lib/strips";
   import type { BoardDay } from "$lib/types";
   import Modal from "./Modal.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Select from "./Select.svelte";
   import { proState } from "$lib/proState.svelte";
   import { proOn } from "$lib/pro";
   import { pageName } from "$lib/words";
   import { readableAccent, sectionCard, SECTION_ICONS } from "$lib/sections";
 
-  let { label = false, bare = false, ondone }: {
+  let { label = false, bare = false, ondone, day = "", sending = false }: {
     label?: boolean;
     /** No button: opens right away (from a page's Save PDF menu), calls ondone when closed. */
     bare?: boolean;
     ondone?: () => void;
+    /** Start with this shoot day picked. */
+    day?: string;
+    /** Start on "Send to the crew" (from the call sheet's Send button). */
+    sending?: boolean;
   } = $props();
+  /** Sending reaches the crew through sync, so it's only offered when working together. */
+  let mode = $state<"pdf" | "send">(untrack(() => (sending ? "send" : "pdf")));
+  const canSend = $derived(thread.shared);
   let open = $state(false);
   function close() {
     open = false;
@@ -29,7 +41,7 @@
     if (bare) void show();
   });
   let days = $state<BoardDay[]>([]);
-  let pick = $state("");
+  let pick = $state(untrack(() => day));
   let combined = $state(false);
   let busy = $state(false);
   let status = $state("");
@@ -69,6 +81,34 @@
     }
   }
 
+  /** Sends each picked day's call sheet that changed (or was never sent) as its next version. */
+  async function send() {
+    busy = true;
+    error = "";
+    status = "Sending…";
+    try {
+      const targets = pick ? days.filter((d) => d.id === pick) : days;
+      const sent: string[] = [];
+      let same = 0;
+      for (const d of targets) {
+        const before = await api.callSheetPublishing(d.id);
+        if (before.versions.length && !before.changed) {
+          same++;
+          continue;
+        }
+        const after = await api.publishCallSheet(d.id, presence.me || prefs.myName);
+        sent.push(`Call sheet, ${dayLabel(d)}, version ${after.versions[0]?.version ?? 1}`);
+      }
+      const already = same ? ` ${same === 1 ? "One was" : `${same} were`} already up to date.` : "";
+      status = sent.length === 1 ? `Sent ${sent[0]}.${already}` : sent.length ? `Sent ${sent.length} call sheets.${already}` : targets.length ? "Already sent: nothing changed since." : "No shoot days yet.";
+    } catch (e) {
+      status = "";
+      error = errorText(e);
+    } finally {
+      busy = false;
+    }
+  }
+
   async function save() {
     busy = true;
     error = "";
@@ -94,9 +134,25 @@
 
 {#if open}
   <Modal title="Save Everything" icon={Package} brand onclose={close}>
-    <p class="small muted">Every paper as PDFs, ready to send or print.</p>
-    <Select label="What to include" value={pick} onchange={(v) => (pick = v)}
+    {#if canSend}
+      <div class="mode" role="radiogroup" aria-label="What to do">
+        <button role="radio" aria-checked={mode === "pdf"} class:on={mode === "pdf"} onclick={() => { mode = "pdf"; status = ""; }}><Package size={15} aria-hidden="true" /> Save as PDFs</button>
+        <button role="radio" aria-checked={mode === "send"} class:on={mode === "send"} onclick={() => { mode = "send"; status = ""; }}><Send size={15} aria-hidden="true" /> Send to the crew</button>
+      </div>
+    {/if}
+    {#if mode === "send" && canSend}
+      <p class="small muted">Sends the call sheets to everyone's app and phone link. Each send is a numbered version, like "Call sheet, Day 3, version 2". If you change a call sheet later, send it again to make the next version. Everything else is already shared as you work.</p>
+    {:else}
+      <p class="small muted">Every paper as PDFs, ready to send or print.</p>
+    {/if}
+    <Select label={mode === "send" && canSend ? "Which call sheets" : "What to include"} value={pick} onchange={(v) => (pick = v)}
       options={[{ value: "", label: "The whole production" }, ...days.map((d) => ({ value: d.id, label: `${dayLabel(d)}${shortDate(d.date) ? ` · ${shortDate(d.date)}` : ""}` }))]} />
+    {#if mode === "send" && canSend}
+    <div class="acts">
+      {#if status}<span class="small" role="status">{status}</span>{/if}
+      <button class="btn primary" disabled={busy || !days.length} onclick={send}><Send size={15} aria-hidden="true" /> {busy ? "Sending…" : pick ? "Send call sheet" : "Send call sheets"}</button>
+    </div>
+    {:else}
     <ul class="papers" aria-label="What goes in">
       {#each papers as x (x.key)}
         <li style:--c={x.color}><span class="dot" aria-hidden="true">{#if x.Icon}<x.Icon size={14} />{/if}</span>{x.label}</li>
@@ -111,11 +167,15 @@
       {#if status}<span class="small" role="status">{status}</span>{/if}
       <button class="btn primary" disabled={busy || !inDesktopApp} title={inDesktopApp ? "" : "Needs the desktop app"} onclick={save}>{busy ? "Saving…" : combined ? "Save PDF" : "Save zip"}</button>
     </div>
+    {/if}
     {#if error}<p class="small error" role="alert">{error}</p>{/if}
   </Modal>
 {/if}
 
 <style>
+  .mode { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; padding: 0.25rem; margin-bottom: 0.6rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+  .mode button { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.45rem 0.6rem; border: 0; border-radius: calc(var(--radius-sm) - 2px); background: transparent; color: var(--ink-2); font: inherit; font-weight: 600; cursor: var(--cur-pointer, pointer); }
+  .mode button.on { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--border); }
   .as { display: grid; gap: 0.4rem; margin: 0.6rem 0; }
   .as label { display: flex; gap: 0.55rem; align-items: start; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: var(--cur-pointer, pointer); }
   .as label.on { border-color: var(--accent); }

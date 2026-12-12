@@ -1,10 +1,11 @@
 <script lang="ts">
   // "Saved" in the top bar: everything saves as it changes. Shows "Saving…"
-  // while a change is being written, pulses when Ctrl+S is pressed, and
-  // after a delete offers "Undo" for a few seconds.
-  import { Check, LoaderCircle, Undo2 } from "@lucide/svelte";
+  // while a change is being written, pulses when Ctrl+S is pressed, after a
+  // delete offers "Undo" for a few seconds, and after Ctrl+Z says what
+  // happened (with Redo).
+  import { Check, LoaderCircle, Redo2, Undo2 } from "@lucide/svelte";
   import { saveStatus } from "$lib/saveStatus.svelte";
-  import { api } from "$lib/api";
+  import { undoStep } from "$lib/appUndo.svelte";
   let pulse = $state(false);
   $effect(() => {
     if (!saveStatus.flash) return;
@@ -20,15 +21,18 @@
     return () => clearTimeout(t);
   });
 
+  $effect(() => {
+    const s = saveStatus.stepped;
+    if (!s) return;
+    const t = setTimeout(() => saveStatus.stepped === s && (saveStatus.stepped = null), 6000);
+    return () => clearTimeout(t);
+  });
+
   async function undo() {
     const u = saveStatus.undo;
-    saveStatus.undo = null;
     if (!u) return;
-    try {
-      await api.undoRemove();
-    } finally {
-      u.reload();
-    }
+    await undoStep(true);
+    u.reload();
   }
 </script>
 
@@ -37,8 +41,15 @@
     <Check size={14} aria-hidden="true" /> Deleted{saveStatus.undo.label ? ` ${saveStatus.undo.label}` : ""}.
     <button class="undo-btn" onclick={undo}><Undo2 size={13} aria-hidden="true" /> Undo</button>
   </span>
+{:else if saveStatus.stepped && !saveStatus.pending}
+  <span class="saved small undo" role="status">
+    {saveStatus.stepped.text}
+    {#if saveStatus.stepped.redo}
+      <button class="undo-btn" onclick={() => undoStep(false)} title="Ctrl+Shift+Z"><Redo2 size={13} aria-hidden="true" /> Redo</button>
+    {/if}
+  </span>
 {:else}
-  <span class="saved small" class:pulse role="status" title="Everything saves as you go. Ctrl+S also works.">
+  <span class="saved small" class:pulse role="status" title="Everything saves as you go. Ctrl+S also works. Ctrl+Z steps back a change.">
     {#if saveStatus.pending}<LoaderCircle size={14} class="spin" aria-hidden="true" /> Saving…{:else}<Check size={14} aria-hidden="true" /> Saved{/if}
   </span>
 {/if}

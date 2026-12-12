@@ -605,6 +605,8 @@ export interface Member {
   /** Their personal invite link: whoever has it can sign in as them. */
   link: string;
   alerts: boolean;
+  /** When they first signed in with their link (RFC 3339); missing while invited but not joined yet. */
+  joined?: string | null;
 }
 
 /** Mirrors prepro_sync::Present: someone connected right now. */
@@ -955,3 +957,10 @@ export interface ExhibitG {
 }
 
 export type ActorTimesPatch = Partial<Pick<ActorTimes, "makeup_in" | "on_set" | "meal1_out" | "meal1_in" | "meal2_out" | "meal2_in" | "dismissed" | "makeup_out" | "stunt" | "outfits">>;
+
+/** What Ctrl+Z (or Ctrl+Shift+Z) did; mirrors the desktop app's UndoState. */
+export interface UndoState {
+  done: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+}

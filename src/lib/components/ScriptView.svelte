@@ -170,8 +170,11 @@
   });
 
   // The tag bar floats just above its words, so the page never moves for it.
-  let barAt = $state<{ x: number; y: number; below: boolean } | null>(null);
+  // It stays centered over the script page; only its little pointer slides
+  // left or right to point at the middle of the words.
+  let barAt = $state<{ x: number; y: number; below: boolean; tail: number } | null>(null);
   let barH = $state(0);
+  let barW = $state(0);
   function placeBar() {
     if (!view || view.isDestroyed || !paperWrap) return void (barAt = null);
     const from = tagHere ? tagHere.from : view.state.selection.from;
@@ -184,7 +187,16 @@
       const top = Math.min(a.top, b.top) - w.top + paperWrap.scrollTop;
       const bottom = Math.max(a.bottom, b.bottom) - w.top + paperWrap.scrollTop;
       const below = top - barH - 10 < paperWrap.scrollTop;
-      barAt = { x: (a.left + (a.top === b.top ? b.right : a.left)) / 2 - w.left + paperWrap.scrollLeft, y: below ? bottom + 8 : top - barH - 8, below };
+      const wordX = (a.left + (a.top === b.top ? b.right : a.left)) / 2;
+      const page = view.dom.getBoundingClientRect();
+      const pageX = page.left + page.width / 2;
+      // Keep the pointer inside the bar's rounded corners.
+      const room = Math.max(0, barW / 2 - 16);
+      const tail = Math.max(-room, Math.min(room, wordX - pageX));
+      // The small Tag button (while writing) sits right over the words instead.
+      const small = !tagHere && !reviewMode && !tagOpen;
+      const x = small ? wordX : pageX;
+      barAt = { x: x - w.left + paperWrap.scrollLeft, y: below ? bottom + 8 : top - barH - 8, below, tail: small ? 0 : tail };
     } catch {
       barAt = null;
     }
@@ -193,6 +205,9 @@
     void tagHereKey;
     void selectionText;
     void barH;
+    void barW;
+    void tagOpen;
+    void reviewMode;
     void version;
     const f = requestAnimationFrame(placeBar);
     return () => cancelAnimationFrame(f);
@@ -992,6 +1007,8 @@
   }
 </script>
 
+<svelte:window onresize={placeBar} />
+
 <svelte:head>
   {@html `<style>${tagCss}</style>`}
 </svelte:head>
@@ -1127,8 +1144,8 @@
     >
       {#if tagHere}
         {@const here = tagHere}
-        <div class="tagbar card" class:below={barAt?.below} role="toolbar" aria-label="Change this tag" bind:clientHeight={barH}
-          style:left="{barAt?.x ?? 0}px" style:top="{barAt?.y ?? 0}px" style:visibility={barAt ? "visible" : "hidden"}>
+        <div class="tagbar card" class:below={barAt?.below} role="toolbar" aria-label="Change this tag" bind:clientHeight={barH} bind:clientWidth={barW}
+          style:--tail="{barAt?.tail ?? 0}px" style:left="{barAt?.x ?? 0}px" style:top="{barAt?.y ?? 0}px" style:visibility={barAt ? "visible" : "hidden"}>
           <span class="small muted"><b class="words">“{here.text.length > 24 ? here.text.slice(0, 24) + "…" : here.text}”</b>{#if here.name && matchKey(here.name) !== matchKey(here.text)} (tag name {here.name}){/if} is {catById.get(here.category)?.c.label ?? here.category}{here.status === "suggested" ? " (suggested)" : ""}. Change to</span>
           {#each palette as c (c.id)}
             <button class="chip" class:on={c.id === here.category} style:--c={c.color} onmousedown={(e) => e.preventDefault()} onclick={() => retag(here, c.id)}>{c.label}</button>
@@ -1145,8 +1162,8 @@
           <button class="btn ghost small" onmousedown={(e) => e.preventDefault()} onclick={untagAtCursor}>Remove tag</button>
         </div>
       {:else if selectionText && !readOnly}
-        <div class="tagbar card" class:below={barAt?.below} class:small-bar={!reviewMode && !tagOpen} role="toolbar" aria-label="Tag the selected words" bind:clientHeight={barH}
-          style:left="{barAt?.x ?? 0}px" style:top="{barAt?.y ?? 0}px" style:visibility={barAt ? "visible" : "hidden"}>
+        <div class="tagbar card" class:below={barAt?.below} class:small-bar={!reviewMode && !tagOpen} role="toolbar" aria-label="Tag the selected words" bind:clientHeight={barH} bind:clientWidth={barW}
+          style:--tail="{barAt?.tail ?? 0}px" style:left="{barAt?.x ?? 0}px" style:top="{barAt?.y ?? 0}px" style:visibility={barAt ? "visible" : "hidden"}>
           {#if !reviewMode && !tagOpen}
             <!-- While writing, just a small button: selecting words to cut or move them isn't interrupted. -->
             <button class="btn ghost small" onmousedown={(e) => e.preventDefault()} onclick={() => (tagOpen = true)} title="Tag these words for the breakdown (Alt+1 to Alt+0 picks a category straight away)">
@@ -1399,7 +1416,7 @@
     translate: -50% 0; box-shadow: var(--shadow-lift);
   }
   .tagbar::after {
-    content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; translate: -50% 0; rotate: 45deg;
+    content: ""; position: absolute; left: calc(50% + var(--tail, 0px)); bottom: -6px; width: 10px; height: 10px; translate: -50% 0; rotate: 45deg;
     background: var(--surface); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
   }
   .tagbar.below::after { bottom: auto; top: -6px; rotate: 225deg; }

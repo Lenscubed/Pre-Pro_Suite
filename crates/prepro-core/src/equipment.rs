@@ -244,8 +244,6 @@ impl Workspace {
     pub fn remove_equipment(&mut self, id: Uuid) -> Result<Vec<EquipmentItem>> {
         let item = self.equipment().into_iter().find(|e| e.id == id);
         let element = item.as_ref().and_then(|e| e.element);
-        let r = self.remember_removed(EQUIPMENT, id, item.map(|i| i.name).unwrap_or_default());
-        r.undismiss = element.map(|e| (DISMISSED, e.to_string()));
         let doc = self.catalog.doc();
         let map = doc.get_or_insert_map(EQUIPMENT);
         let dismissed = doc.get_or_insert_map(DISMISSED);
