@@ -38,11 +38,13 @@
 /* ---------- Home cards: punched notebook paper ---------- */
 
 :root[data-look="paper"] .papers .paper {
+  /* The same faded page color as the Open button, so the holes stay quiet. */
+  --pp-hole: color-mix(in srgb, var(--accent) 12%, var(--surface));
   border: 1px solid var(--border);
   padding-left: 2.6rem;
   /* Two punch holes down the left: cut through (the page behind shows),
-     ringed in the page color. */
-  background: radial-gradient(circle at 19px 30%, transparent 0 4.6px, var(--accent) 4.9px 5.9px, transparent 6.3px), radial-gradient(circle at 19px 70%, transparent 0 4.6px, var(--accent) 4.9px 5.9px, transparent 6.3px), var(--pp-grain), var(--surface);
+     ringed in a faded page color. */
+  background: radial-gradient(circle at 19px 30%, transparent 0 4.6px, var(--pp-hole) 4.9px 6.3px, transparent 6.7px), radial-gradient(circle at 19px 70%, transparent 0 4.6px, var(--pp-hole) 4.9px 6.3px, transparent 6.7px), var(--pp-grain), var(--surface);
   background-origin: border-box; /* rings line up with the holes (the mask counts from the border) */
   -webkit-mask: radial-gradient(circle at 19px 30%, transparent 0 4.8px, #000 5.1px), radial-gradient(circle at 19px 70%, transparent 0 4.8px, #000 5.1px); -webkit-mask-composite: source-in;
   mask: radial-gradient(circle at 19px 30%, transparent 0 4.8px, #000 5.1px), radial-gradient(circle at 19px 70%, transparent 0 4.8px, #000 5.1px); mask-composite: intersect;

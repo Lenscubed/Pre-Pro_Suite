@@ -49,7 +49,7 @@ const grain = (rgb, alpha) =>
   );
 
 const P = `:root[data-look="paper"]`;
-const ring = (y) => `radial-gradient(circle at 19px ${y}, transparent 0 4.6px, var(--accent) 4.9px 5.9px, transparent 6.3px)`;
+const ring = (y) => `radial-gradient(circle at 19px ${y}, transparent 0 4.6px, var(--pp-hole) 4.9px 6.3px, transparent 6.7px)`;
 const cut = (y) => `radial-gradient(circle at 19px ${y}, transparent 0 4.8px, #000 5.1px)`;
 const EARS = `.papers .paper, .next.card, details.card.palette, article.card, aside.side > .card`;
 const BARS = `:is(.meter:not([role="img"]), .progress)`;
@@ -94,10 +94,12 @@ ${P} .tabs button:not(.on) { background: var(--surface); }
 /* ---------- Home cards: punched notebook paper ---------- */
 
 ${P} .papers .paper {
+  /* The same faded page color as the Open button, so the holes stay quiet. */
+  --pp-hole: color-mix(in srgb, var(--accent) 12%, var(--surface));
   border: 1px solid var(--border);
   padding-left: 2.6rem;
   /* Two punch holes down the left: cut through (the page behind shows),
-     ringed in the page color. */
+     ringed in a faded page color. */
   background: ${ring("30%")}, ${ring("70%")}, var(--pp-grain), var(--surface);
   background-origin: border-box; /* rings line up with the holes (the mask counts from the border) */
   -webkit-mask: ${cut("30%")}, ${cut("70%")}; -webkit-mask-composite: source-in;
