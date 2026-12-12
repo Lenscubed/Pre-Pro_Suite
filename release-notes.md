@@ -1,38 +1,7 @@
-- A new look, "Fog": light cool greys, the Manrope font, softly rounded buttons, and a calm grey for the app's own color, so it never gets mixed up with a paperwork color. Each page still has its own color.
-- New pointers, drawn cleanly on every system. The pointer choices are gone from Settings.
 - Chat is one panel: the round button opens it on any page. "This page" shows the conversations here, "Everything" shows them all with filters, and the small Comment buttons on scenes and shots open the same panel. Replies, Resolve, @mentions, pictures, and Go there all live in it.
 - Pins go anywhere: click the pin in the message box, then click any spot on a page or inside a pop-up (a storyboard drawing, 3D blocking, or an overhead). Pins stay on their spot and carry the same number as their message.
-- Script import from PDF, Fountain, and Word files works again on Linux (it filled the page with numbers).
-- Delete a script: hover its name on Production Home and click the bin. It goes away for everyone; your breakdown lists stay.
-- Someone with more than one job (a producer who also directs) shows once in crew lists, call sheets, and the contact sheet, with every job. On the crew page their other jobs sit right under their name.
-- The team chart lets you add another job for anyone, not just yourself.
-- Production details has a real time zone picker: type a city to find it.
-- Right-click opens the app's own menu (Cut, Copy, Paste, Select all), so the pointer stays. Shift + right-click still opens the system menu.
-- Pop-up text is sharp: pop-ups no longer sit between pixels.
-- Settings: clicking another row opens it straight away, instead of only closing the one that was open.
-- A fourth production type, Custom: tick the paperwork and advanced tools yourself.
-- Script import uses your computer's own file picker, so PDF and Word scripts show up.
-- Suggestions come from one "Find suggestions" button, which reads the script with the suggestions model. The first time, it asks for the one-time download. Its arrow menu manages the model. Nothing is suggested before that, and set-aside suggestions stay out of sight.
-- Reviewing suggestions: the keys keep working after you click the page, and clicking a suggestion on the page jumps to it. Drag the dots at either end of a suggestion to change which words it covers. Rename a suggestion (R) so two different "bag"s become two things. Select words to tag them, or add them to something already in the breakdown, like "car" to "beat-up car".
-- Accepting a character once accepts them everywhere in the script.
-- Whole names: "computer chair" is suggested as a computer chair, not a computer.
-- Rule-of-thirds lines (two lines each way, a framing guide) for the sketch pad and 3D blocking. They're never saved into the picture.
-- 3D blocking figures are plain mannequins, without hair or noses.
-- Fixes: dark-mode tooltips are dark. ⋯ menus stay inside the window. Making an overhead from 3D blocking saves it even if you press Done without changes. A shoot day's "Save everything" has only that day's breakdown sheets. Storyboard PDF outlines fit each picture exactly.
-- A tag remembers both its script words and its tag name, and every page shows the tag name. Renaming a tag (on Department Lists or Equipment) renames it everywhere; the script words stay as written.
-- Only accepted cast reach the stripboard, call sheets, storyboards, and overheads. Accepting a character once counts in every scene where they speak.
-- Script: the tag bar floats above the words instead of pushing the script around. While writing, selecting words shows only a small Tag button. Review shows "Reviewing · Done", how many times a suggestion appears, a "Same as" pick, and an Accepted tab. Find suggestions says when it last ran, and reads long scenes in smaller pieces so it misses less.
-- Cleaner, rounder pointers with an outline that matches the pop-ups. The app icon outline matches Fog.
-- GNOME Software and other app stores now show the license and description.
-- Film terms setting removed: each page has one name. Pop-ups no longer scroll the page behind them, a click outside Settings closes all of it, See linked closes when you click away or leave, and Home comes back where you left it.
-- Save everything adds the lined script when you've lined scenes.
-- Crew roles and departments are dropdowns; location contacts pick from your people; address search and nearest hospital on Locations.
-- Storyboards ask once how you want to board (pictures, drawings, or 3D), offer "Start from shot N" or "Start empty", share the shot description with the Shot List, and add shots from the page. Overheads get a tile per shot and an Unlink from 3D button.
-- Equipment fills itself from the breakdown; deleted rows stay deleted. Pickup and return dates sit behind a toggle (always on with Equipment costs).
-- Stripboard: drag banners, the version panel opens below the bar, and Things to Check links to the right row and lets you mark items as OK.
-- Call sheets: click a time to set it, times are written one way (7 becomes 7:00 AM), prep, setup, and wrap times fill in crew call, scene starts, and wrap, banners sit in place with times, notes are shared with the stripboard, and Send out shows only when working together.
-- Deleting a crew member, equipment row, or shot shows Undo next to Saved for a few seconds.
-- Pointers: the pointing finger is as wide as the others, and every pointer has the same outline (off-white in dark mode, dark grey in light mode).
-- Production banners fill their space instead of shrinking to fit.
-- Script: the outline and drag handles always sit on top of tag colors. Deleting a script says its tagged things stay in your lists, with an option to delete them too.
-- Stripboard banners come from a fixed list (Lunch, Company move, Second meal, Safety meeting, Rehearsal, Break), each with a usual length that call sheets count when working out times. Scenes not yet scheduled no longer look like they can be reordered.
+- Ctrl+Z works on every list page, table, and the stripboard, as many steps back as you like until you close the production. Ctrl+Shift+Z (or Ctrl+Y) steps forward again. Changes other people make are never undone by yours. The script editor, drawings, and 3D blocking keep their own undo.
+- Send to the crew lives in Save everything (shown when working together). Each send is a numbered version, like "Call sheet, Day 3, version 2"; change a call sheet and send it again for the next version. The Send button on a call sheet opens it ready to go.
+- Team chart: people you invited who haven't opened their link yet show as "Invited · not joined yet", with a button to copy their link again. People not invited yet stay faded.
+- Script: the tag box stays centered over the page; only its little pointer slides to point at the words.
+- A slimmer pointing finger.
