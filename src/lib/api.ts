@@ -300,8 +300,10 @@ export const api = {
   /** Asks to join one; returns the request id. */
   lanKnock: (url: string, project: string, name: string) => call<string>("lan_knock", { url, project, name }),
   lanKnockStatus: (url: string, id: string) => call<KnockAnswer>("lan_knock_status", { url, id }),
+  /** Names on the team that haven't joined yet, to claim when asking to join. */
+  lanNames: (url: string, project: string) => call<string[]>("lan_names", { url, project }),
   /** Producer: let someone in with a job, or turn them away (null). */
-  answerKnock: (knock: string, role: string | null) => call<void>("answer_knock", { knock, role }),
+  answerKnock: (knock: string, role: string | null, person: string | null = null) => call<void>("answer_knock", { knock, role, person }),
   setPlace: (place: string) => call<void>("set_place", { place }),
   sendCursor: (doc: string, data: string) => call<void>("send_cursor", { doc, data }),
   members: () => call<Member[]>("members"),
@@ -325,6 +327,9 @@ export const api = {
   /** Profile pictures: lowercased name → picture blob. */
   avatars: () => call<Record<string, string>>("avatars"),
   setAvatar: (name: string, data: string | null) => call<Record<string, string>>("set_avatar", { name, data }),
+  /** Each person's color: lowercased name → "#rrggbb". */
+  personColors: () => call<Record<string, string>>("person_colors"),
+  setPersonColor: (name: string, color: string | null) => call<Record<string, string>>("set_person_color", { name, color }),
   resolveComment: (id: string, resolved: boolean) => call<Comment[]>("resolve_comment", { id, resolved }),
   removeComment: (id: string) => call<Comment[]>("remove_comment", { id }),
 };

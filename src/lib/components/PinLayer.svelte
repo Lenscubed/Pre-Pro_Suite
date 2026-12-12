@@ -8,13 +8,17 @@
   import { onDestroy, onMount } from "svelte";
   import { showThread, thread } from "$lib/comments.svelte";
   import { legacyPinKey, numberPins, parseSpot, spotIn, spotTarget } from "$lib/pins";
+  import { personColor } from "$lib/personColor";
+  import { presence } from "$lib/remote.svelte";
+  import { prefs } from "$lib/prefs.svelte";
+  import Avatar from "./Avatar.svelte";
 
-  type Shown = { key: string; id: string; n: number; x: number; y: number; z: number; color: string; label: string };
+  type Shown = { key: string; id: string; n: number; x: number; y: number; z: number; author: string; label: string };
   let pins = $state<Shown[]>([]);
   let draftAt = $state<{ x: number; y: number; z: number } | null>(null);
 
-  /** The same color as the person's picture when they have none (Avatar). */
-  const colorOf = (name: string) => `hsl(${[...name.toLowerCase()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)} 45% 45%)`;
+  /** Who's writing the next message, for the draft pin. */
+  const me = $derived(presence.me || prefs.myName || "?");
 
   /** Pop-ups stack above the page: a pin sits just above its own layer. */
   function layer(el: Element): number {
@@ -64,7 +68,7 @@
       if (!n || c.parent || c.resolved || out.some((p) => p.key === c.target)) continue;
       const p = at(c.target)!;
       if (p.y < -20 || p.y > innerHeight + 20 || p.x < -20 || p.x > innerWidth + 20) continue;
-      out.push({ key: c.target, id: c.id, n, ...p, color: colorOf(c.author), label: c.place || "Pinned spot" });
+      out.push({ key: c.target, id: c.id, n, ...p, author: c.author, label: c.place || "Pinned spot" });
     }
     pins = out;
     draftAt = thread.draft ? at(thread.draft.target) : null;
@@ -145,13 +149,16 @@
 
 {#each pins as p (p.key)}
   <button class="pin-ui pin" class:on={thread.selected === p.id} style:left="{p.x}px" style:top="{p.y}px" style:z-index={p.z}
-    style:--c={p.color} onclick={() => showThread(p.id)} aria-label="Pin {p.n}: open its messages ({p.label})" title="Pin {p.n}">
-    <span>{p.n}</span>
+    style:--c={personColor(p.author)} onclick={() => showThread(p.id)} aria-label="Pin {p.n} by {p.author}: open its messages ({p.label})" title="Pin {p.n} · {p.author}">
+    <span class="face"><Avatar name={p.author} size={22} /></span>
+    <span class="n">{p.n}</span>
   </button>
 {/each}
 
 {#if draftAt}
-  <span class="pin-ui pin draft" style:left="{draftAt.x}px" style:top="{draftAt.y}px" style:z-index={draftAt.z} aria-hidden="true"><span>+</span></span>
+  <span class="pin-ui pin draft" style:left="{draftAt.x}px" style:top="{draftAt.y}px" style:z-index={draftAt.z} style:--c={personColor(me)} aria-hidden="true">
+    <span class="face"><Avatar name={me} size={22} /></span>
+  </span>
 {/if}
 
 {#if thread.pinning}
@@ -163,16 +170,25 @@
 
 <style>
   /* A teardrop whose point is the spot itself. */
+  /* A teardrop in the writer's color, their picture inside, the pin's
+     number (as in the chat panel) on a small badge. */
   .pin {
-    position: fixed; width: 26px; height: 26px; margin: -26px 0 0 0; padding: 0; display: grid; place-items: center;
+    position: fixed; width: 30px; height: 30px; margin: -30px 0 0 0; padding: 0; display: grid; place-items: center;
     border-radius: 50% 50% 50% 3px; border: 2px solid var(--surface); background: var(--c, var(--accent)); color: #fff;
-    font: 800 0.72rem/1 var(--font-ui, inherit); box-shadow: 0 2px 6px rgb(0 0 0 / 0.28); cursor: var(--cur-pointer, pointer);
+    font: 800 0.62rem/1 var(--font-ui, inherit); box-shadow: 0 2px 6px rgb(0 0 0 / 0.28); cursor: var(--cur-pointer, pointer);
     transition: transform 0.12s ease;
+  }
+  .face { display: grid; place-items: center; border-radius: 50%; overflow: hidden; width: 22px; height: 22px; }
+  .face :global(.avatar) { box-shadow: none !important; }
+  .n {
+    position: absolute; top: -7px; right: -8px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box;
+    display: grid; place-items: center; border-radius: 999px; background: var(--surface); color: var(--ink);
+    border: 1.5px solid var(--c); font-size: 0.6rem;
   }
   .pin:hover { transform: scale(1.12); transform-origin: 0 100%; }
   .pin.on { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 40%, transparent), 0 2px 6px rgb(0 0 0 / 0.28); transform: scale(1.12); transform-origin: 0 100%; }
   .pin:focus-visible { outline: none; box-shadow: var(--focus); }
-  .pin.draft { background: var(--accent); color: var(--accent-ink); pointer-events: none; animation: drop 0.2s ease-out; }
+  .pin.draft { pointer-events: none; animation: drop 0.2s ease-out; }
   @keyframes drop { from { translate: 0 -8px; opacity: 0; } }
   .dock {
     position: fixed; left: 0; right: 0; margin-inline: auto; width: fit-content; bottom: 1.2rem; z-index: 90; display: flex; align-items: center; gap: 0.6rem;

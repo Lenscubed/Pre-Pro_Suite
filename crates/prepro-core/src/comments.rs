@@ -28,6 +28,8 @@ use crate::workspace::Workspace;
 
 const COMMENTS: &str = "comments";
 const AVATARS: &str = "avatars";
+/// Each person's color (name, lowercased → "#rrggbb"), the same everywhere.
+const COLORS: &str = "colors";
 /// Profile pictures are small; the app shrinks them before saving.
 const MAX_AVATAR_BYTES: usize = 256 * 1024;
 
@@ -326,6 +328,52 @@ impl Workspace {
         Ok(self.avatars())
     }
 
+    /// Colors people picked for themselves, by name (lowercased).
+    pub fn person_colors(&self) -> BTreeMap<String, String> {
+        let Some((_, doc)) = &self.comments else {
+            return BTreeMap::new();
+        };
+        let map = doc.get_or_insert_map(COLORS);
+        let txn = doc.transact();
+        map.iter(&txn)
+            .filter_map(|(k, v)| match v.to_json(&txn) {
+                yrs::Any::String(s) if is_hex_color(&s) => Some((k.to_owned(), s.to_string())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Sets (or with `None`, goes back to the automatic one) `name`'s color.
+    pub fn set_person_color(
+        &mut self,
+        name: &str,
+        color: Option<&str>,
+    ) -> Result<BTreeMap<String, String>> {
+        let key = name.trim().to_lowercase();
+        if key.is_empty() {
+            return Err(Error::Invalid("type your name first".into()));
+        }
+        let color = color.map(|c| c.trim().to_lowercase());
+        if color.as_deref().is_some_and(|c| !is_hex_color(c)) {
+            return Err(Error::Invalid("pick a color from the list".into()));
+        }
+        let doc = self.comments_doc()?.clone();
+        let map = doc.get_or_insert_map(COLORS);
+        {
+            let mut txn = doc.transact_mut();
+            match color {
+                Some(c) => {
+                    map.insert(&mut txn, key, c);
+                }
+                None => {
+                    map.remove(&mut txn, &key);
+                }
+            }
+        }
+        self.save_comments()?;
+        Ok(self.person_colors())
+    }
+
     fn comment_target(&self, id: Uuid) -> Result<String> {
         self.comments(None)
             .into_iter()
@@ -342,6 +390,10 @@ impl Workspace {
             .expect("made first");
         self.commit(id, DocumentKind::Comments)
     }
+}
+
+fn is_hex_color(c: &str) -> bool {
+    c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|ch| ch.is_ascii_hexdigit())
 }
 
 #[cfg(test)]
@@ -462,5 +514,9 @@ mod tests {
         assert!(ws.referenced_blobs().contains(&blob));
         assert!(ws.set_avatar("Ana Ruiz", None).unwrap().is_empty());
         assert!(ws.set_avatar(" ", None).is_err());
+        let colors = ws.set_person_color("Ana Ruiz", Some("#E5484D")).unwrap();
+        assert_eq!(colors.get("ana ruiz").map(String::as_str), Some("#e5484d"));
+        assert!(ws.set_person_color("Ana Ruiz", Some("red")).is_err());
+        assert!(ws.set_person_color("ana ruiz", None).unwrap().is_empty());
     }
 }

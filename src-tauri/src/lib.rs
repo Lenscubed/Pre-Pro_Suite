@@ -1672,6 +1672,21 @@ fn set_avatar(
 }
 
 #[tauri::command]
+fn person_colors(state: State<AppState>) -> CmdResult<std::collections::BTreeMap<String, String>> {
+    with_ws(&state, |ws| Ok(ws.person_colors()))
+}
+
+/// Sets someone's color ("#rrggbb"), or back to the automatic one.
+#[tauri::command]
+fn set_person_color(
+    state: State<AppState>,
+    name: String,
+    color: Option<String>,
+) -> CmdResult<std::collections::BTreeMap<String, String>> {
+    with_ws(&state, |ws| ws.set_person_color(&name, color.as_deref()))
+}
+
+#[tauri::command]
 fn resolve_comment(state: State<AppState>, id: String, resolved: bool) -> CmdResult<Vec<Comment>> {
     let id = parse_id(&id)?;
     with_ws(&state, |ws| ws.resolve_comment(id, resolved))
@@ -1880,6 +1895,7 @@ pub fn run() {
             lan::lan_knock,
             lan::lan_knock_status,
             lan::answer_knock,
+            lan::lan_names,
             remote::connect_server,
             remote::stop_server_sync,
             remote::reconnect_server,
@@ -1902,6 +1918,8 @@ pub fn run() {
             add_comment,
             avatars,
             set_avatar,
+            person_colors,
+            set_person_color,
             resolve_comment,
             remove_comment,
         ])

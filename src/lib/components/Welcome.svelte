@@ -96,6 +96,19 @@
   let lanPick = $state<LanProduction | null>(null);
   let myName = $state(prefs.myName);
   let knock = $state<{ id: string; p: LanProduction } | null>(null);
+  /** People on that production's team who haven't joined yet. */
+  let teamNames = $state<string[]>([]);
+  $effect(() => {
+    const p = lanPick;
+    teamNames = [];
+    if (p) api.lanNames(p.url, p.id).then((n) => { if (lanPick === p) teamNames = n; }, () => {});
+  });
+  const norm = (n: string) => n.trim().split(/\s+/).join(" ").toLowerCase();
+  /** Names to offer: the ones that start like what's typed (all of them while it's empty). */
+  const nameMatches = $derived(
+    teamNames.filter((n) => !myName.trim() || norm(n).split(" ").some((w) => w.startsWith(norm(myName))) || norm(n).startsWith(norm(myName))),
+  );
+  const claimed = $derived(teamNames.some((n) => norm(n) === norm(myName)));
   let poll: ReturnType<typeof setInterval> | undefined;
 
   async function scan() {
@@ -357,6 +370,18 @@
               <span>Your name</span>
               <input class="field" bind:value={myName} placeholder="How the crew knows you" />
             </label>
+            {#if nameMatches.length && !claimed}
+              <div class="claim">
+                <span class="small muted">Already on the team? Pick your name:</span>
+                <div class="names">
+                  {#each nameMatches.slice(0, 12) as n (n)}
+                    <button type="button" class="btn ghost small" onclick={() => (myName = n)}>{n}</button>
+                  {/each}
+                </div>
+              </div>
+            {:else if claimed}
+              <p class="small muted">You'll join as {myName.trim()}, already on the team.</p>
+            {/if}
             <button type="button" class="btn primary" disabled={busy || !myName.trim() || !parent} onclick={askToJoin}
               title={parent ? "" : "Choose where to keep your copy first"}>Ask to join</button>
           {/if}
@@ -437,6 +462,8 @@
 </main>
 
 <style>
+  .claim { display: grid; gap: 0.3rem; }
+  .names { display: flex; flex-wrap: wrap; gap: 0.3rem; }
   .update { position: absolute; top: 1rem; right: 1rem; }
   .welcome {
     min-height: 100vh; position: relative; display: flex; flex-direction: column; align-items: center;

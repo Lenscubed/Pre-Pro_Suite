@@ -525,6 +525,7 @@ async fn asking_to_join_on_the_same_network() {
     a_client.send(ClientMsg::Answer {
         knock: id.parse().unwrap(),
         role: Some("Sound mixer".into()),
+        person: None,
     });
     until("producer sees the new member", || {
         a.events().iter().any(|e| matches!(e, ClientEvent::Members(m) if m.iter().any(|m| m.name == "Sam Lee" && m.role == "Sound mixer")))
@@ -561,6 +562,7 @@ async fn asking_to_join_on_the_same_network() {
     a_client.send(ClientMsg::Answer {
         knock: id.parse().unwrap(),
         role: None,
+        person: None,
     });
     let mut state = String::new();
     for _ in 0..40 {
@@ -574,4 +576,60 @@ async fn asking_to_join_on_the_same_network() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     assert_eq!(state, "out");
+
+    // People on the crew list who haven't joined show as names to claim;
+    // someone who typed "Bo" is let in as Bo Diaz from the chart.
+    a.ws(|w| {
+        w.add_crew(&prepro_core::people::CrewPatch {
+            name: Some("Bo Diaz".into()),
+            role: Some("Gaffer".into()),
+            ..Default::default()
+        })
+    })
+    .unwrap();
+    let mut names = serde_json::Value::Null;
+    for _ in 0..40 {
+        names = json_body(&http_get(addr, &format!("/knock/names/{}", manifest.id)).await);
+        if names["names"]
+            .as_array()
+            .is_some_and(|n| n.iter().any(|n| n == "Bo Diaz"))
+        {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(
+        names["names"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|n| n == "Bo Diaz"),
+        "{names}"
+    );
+    assert!(
+        !names["names"].as_array().unwrap().iter().any(|n| n == "Jo"),
+        "Jo already joined"
+    );
+    let r = http_post(
+        addr,
+        "/knock",
+        &format!(r#"{{"project":"{}","name":"Bo"}}"#, manifest.id),
+    )
+    .await;
+    let id = json_body(&r)["id"].as_str().unwrap().to_owned();
+    until("producer sees Bo", || {
+        a.events()
+            .iter()
+            .any(|e| matches!(e, ClientEvent::Knocks(k) if k.iter().any(|k| k.name == "Bo")))
+    })
+    .await;
+    a_client.send(ClientMsg::Answer {
+        knock: id.parse().unwrap(),
+        role: Some("Gaffer".into()),
+        person: Some("Bo Diaz".into()),
+    });
+    until("Bo is on the list under the chart's name", || {
+        a.events().iter().any(|e| matches!(e, ClientEvent::Members(m) if m.iter().any(|m| m.name == "Bo Diaz") && !m.iter().any(|m| m.name == "Bo")))
+    })
+    .await;
 }

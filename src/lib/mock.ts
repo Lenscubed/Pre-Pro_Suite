@@ -155,6 +155,8 @@ interface MockProject {
   blobs: Record<string, string>;
   /** Profile pictures: lowercased name → blob. */
   avatars: Record<string, string>;
+  /** Each person's color: lowercased name → "#rrggbb". */
+  colors?: Record<string, string>;
   /** This computer's crew line ("You"), like `.device/` in the core. */
   me?: string;
 }
@@ -1519,17 +1521,21 @@ export const mock = {
     demoKnocks.set(id, { state: "waiting", link: null });
     return id;
   },
+  lan_names(): string[] {
+    return ["Bo Diaz", "Sam Lee"];
+  },
   lan_knock_status({ id }: { url: string; id: string }): KnockAnswer {
     return demoKnocks.get(id) ?? { state: "out", link: null };
   },
-  answer_knock({ knock, role }: { knock: string; role: string | null }): void {
+  answer_knock({ knock, role, person }: { knock: string; role: string | null; person?: string | null }): void {
     if (!demoServer) throw new Error("needs the desktop app");
     const k = demoServer.knocks.find((x) => x.id === knock);
     if (!k) throw new Error("they stopped waiting");
     demoServer.knocks = demoServer.knocks.filter((x) => x.id !== knock);
     const norm = (n: string) => n.trim().split(/\s+/).join(" ").toLowerCase();
-    if (role !== null && !demoServer.members.some((m) => norm(m.name) === norm(k.name))) {
-      mock.invite({ name: k.name, email: "", role, access: null });
+    const name = person?.trim() || k.name;
+    if (role !== null && !demoServer.members.some((m) => norm(m.name) === norm(name))) {
+      mock.invite({ name, email: "", role, access: null });
     }
   },
   host_here(): ServerStatus {
@@ -1620,6 +1626,19 @@ export const mock = {
   },
   avatars(): Record<string, string> {
     return { ...need().avatars };
+  },
+  person_colors(): Record<string, string> {
+    return { ...(need().colors ?? {}) };
+  },
+  set_person_color({ name, color }: { name: string; color: string | null }): Record<string, string> {
+    const key = name.trim().toLowerCase();
+    if (!key) throw new Error("type your name first");
+    const p = need();
+    p.colors ??= {};
+    if (color === null) delete p.colors[key];
+    else if (/^#[0-9a-f]{6}$/i.test(color.trim())) p.colors[key] = color.trim().toLowerCase();
+    else throw new Error("pick a color from the list");
+    return { ...p.colors };
   },
   set_avatar({ name, data }: { name: string; data: string | null }): Record<string, string> {
     const key = name.trim().toLowerCase();
@@ -1907,7 +1926,7 @@ export const mock = {
 // change; scripts, comments, pictures, and saved versions are left out.
 const UNDO_SKIP = new Set(["docs", "documents", "comments", "images", "blobs", "avatars", "opened", "published", "versions", "savedVersions", "pagesLocked", "me"]);
 const UNDO_WRITES = /^(set|update|remove|add|move|reorder|resolve|rename|delete|cancel|replace|accept|reject|apply|fill|keep|toggle|mark|duplicate|restore|save)_/;
-const UNDO_NOT = /^(set_undo_paused|save_.*pdf|save_.*version|set_pdf_watermark|set_profile|set_mail|add_comment|update_comment|remove_comment|resolve_comment|add_picture|remove_picture|set_avatar)/;
+const UNDO_NOT = /^(set_undo_paused|save_.*pdf|save_.*version|set_pdf_watermark|set_profile|set_mail|add_comment|update_comment|remove_comment|resolve_comment|add_picture|remove_picture|set_avatar|set_person_color)/;
 type UndoPart = Record<string, unknown>;
 /** Each step keeps what it changed, before and after, so undoing it leaves
  *  later changes made while paused (or by others) alone, like Yjs does. */

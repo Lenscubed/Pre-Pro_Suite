@@ -398,6 +398,7 @@ impl Server {
             .route("/sync", get(sync_socket))
             .route("/knock", axum::routing::post(knock))
             .route("/knock/{id}", get(knock_status))
+            .route("/knock/names/{project}", get(knock_names))
             .merge(crate::phone::routes())
             .with_state(self.clone())
     }
@@ -1047,14 +1048,22 @@ fn on_message(
             drop(current);
             vec![mail_msg(room)]
         }
-        ClientMsg::Answer { knock, role } => {
-            let Some(name) = room.knocks.lock().ok().and_then(|k| {
+        ClientMsg::Answer {
+            knock,
+            role,
+            person,
+        } => {
+            let Some(asked) = room.knocks.lock().ok().and_then(|k| {
                 k.iter()
                     .find(|k| k.id == knock && k.answer.is_none())
                     .map(|k| k.name.clone())
             }) else {
                 return vec![err("they stopped waiting")];
             };
+            let name = person
+                .map(|p| p.trim().chars().take(60).collect::<String>())
+                .filter(|p| !p.is_empty())
+                .unwrap_or(asked);
             let mut replies = Vec::new();
             // Someone already on the list comes back as themselves, never as a copy.
             let existing = room.members.lock().ok().and_then(|ms| {
@@ -1437,6 +1446,63 @@ async fn knock(
     }
     room.send_knocks();
     axum::Json(serde_json::json!({ "id": id })).into_response()
+}
+
+/// People on the team who haven't joined from the app yet, so someone
+/// asking to join can pick their own name instead of typing a new one.
+async fn knock_names(
+    State(server): State<Arc<Server>>,
+    UrlPath(project): UrlPath<Uuid>,
+) -> Response {
+    if !server.cfg.knocks {
+        return (
+            axum::http::StatusCode::FORBIDDEN,
+            "this server doesn't take requests to join",
+        )
+            .into_response();
+    }
+    let Some(room) = server
+        .rooms
+        .lock()
+        .ok()
+        .and_then(|r| r.get(&project).cloned())
+    else {
+        return (
+            axum::http::StatusCode::NOT_FOUND,
+            "that production isn't here anymore",
+        )
+            .into_response();
+    };
+    axum::Json(serde_json::json!({ "names": unclaimed_names(&room) })).into_response()
+}
+
+fn unclaimed_names(room: &Room) -> Vec<String> {
+    let (joined, invited): (Vec<StoredMember>, Vec<StoredMember>) = room
+        .members
+        .lock()
+        .map(|ms| ms.members.clone())
+        .unwrap_or_default()
+        .into_iter()
+        .partition(|m| m.joined.is_some());
+    let crew: Vec<String> = room
+        .ws
+        .lock()
+        .map(|w| w.crew().into_iter().map(|c| c.name).collect())
+        .unwrap_or_default();
+    let mut out: Vec<String> = Vec::new();
+    for name in invited.into_iter().map(|m| m.name).chain(crew) {
+        let name = name.trim().to_owned();
+        if name.is_empty()
+            || joined.iter().any(|m| same_name(&m.name, &name))
+            || out.iter().any(|n| same_name(n, &name))
+        {
+            continue;
+        }
+        out.push(name);
+    }
+    out.sort_by_key(|n| n.to_lowercase());
+    out.truncate(300);
+    out
 }
 
 /// "waiting", "in" with their invite link, or "out".

@@ -6,6 +6,7 @@
   import CrewAccess from "./CrewAccess.svelte";
   import Modal from "./Modal.svelte";
   import { prefs } from "$lib/prefs.svelte";
+  import { personColor } from "$lib/personColor";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -140,7 +141,7 @@
         <h3>Here now</h3>
         <ul class="people">
           {#each server.people as p, i (i)}
-            <li><span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>{p.name} <span class="muted small">in {PLACES[p.place] ?? p.place}</span></li>
+            <li><span class="avatar" aria-hidden="true" style:background={personColor(p.name)}>{p.name.slice(0, 1).toUpperCase()}</span>{p.name} <span class="muted small">in {PLACES[p.place] ?? p.place}</span></li>
           {/each}
         </ul>
       </div>
@@ -272,7 +273,7 @@
   .icon-btn { padding: 0.25rem; display: grid; place-items: center; }
   .people { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
   .people li { display: flex; gap: 0.4rem; align-items: center; }
-  .avatar { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: var(--accent-ink, #fff); display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; }
+  .avatar { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; }
   .foot { display: flex; justify-content: flex-end; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.7rem; }
   .row { display: flex; gap: 0.5rem; }
   .error { color: var(--danger); font-weight: 600; }

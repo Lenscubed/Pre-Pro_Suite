@@ -26,6 +26,8 @@ export const thread = $state({
   numbers: {} as Record<string, number>,
   /** Profile pictures: lowercased name → picture blob. */
   avatars: {} as Record<string, string>,
+  /** Each person's picked color: lowercased name → "#rrggbb" (personColor.ts). */
+  colors: {} as Record<string, string>,
   /** Shared with a crew (server or shared folder): only then do comments show. */
   shared: false,
   /** Picking a spot to pin a message to. */
@@ -63,9 +65,10 @@ export async function refreshCounts() {
 
 export async function refreshAvatars() {
   try {
-    thread.avatars = await api.avatars();
+    [thread.avatars, thread.colors] = await Promise.all([api.avatars(), api.personColors()]);
   } catch {
     thread.avatars = {};
+    thread.colors = {};
   }
 }
 

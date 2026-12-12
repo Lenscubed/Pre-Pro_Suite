@@ -10,15 +10,10 @@ import { yCursorPlugin } from "y-prosemirror";
 import type { Plugin } from "prosemirror-state";
 import { api, inDesktopApp } from "./api";
 import { fromBase64, toBase64 } from "./base64";
+import { personColor } from "./personColor";
 
-/** Distinct, readable cursor colors; a person keeps theirs by name. */
-const COLORS = ["#e5484d", "#0090ff", "#30a46c", "#f76b15", "#8e4ec6", "#d6409f", "#12a594", "#ffb224"];
-
-export function cursorColor(name: string): string {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return COLORS[h % COLORS.length];
-}
+/** A person's cursor is their own color (personColor.ts). */
+export const cursorColor = personColor;
 
 export interface LiveCursors {
   plugin: Plugin;

@@ -159,6 +159,10 @@ pub enum ClientMsg {
     Answer {
         knock: Uuid,
         role: Option<String>,
+        /// Someone on the team chart this is: they come in under that name
+        /// (and that person's link, if they were invited), never as a copy.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        person: Option<String>,
     },
 }
 

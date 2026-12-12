@@ -164,11 +164,37 @@ pub(crate) fn answer_knock(
     state: State<AppState>,
     knock: String,
     role: Option<String>,
+    person: Option<String>,
 ) -> CmdResult<()> {
     let knock = knock.parse().map_err(|_| "not a request id")?;
     state
         .remote
-        .send_msg(prepro_sync::protocol::ClientMsg::Answer { knock, role })
+        .send_msg(prepro_sync::protocol::ClientMsg::Answer {
+            knock,
+            role,
+            person,
+        })
+}
+
+/// Names on the team that haven't joined yet, to pick from when asking.
+#[tauri::command]
+pub(crate) async fn lan_names(url: String, project: String) -> CmdResult<Vec<String>> {
+    let url = local_url(&url)?;
+    let r = client()?
+        .get(format!("{url}/knock/names/{project}"))
+        .send()
+        .await
+        .map_err(|_| "couldn't reach that computer".to_string())?;
+    let text = answer_text(r).await?;
+    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    Ok(v["names"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|n| n.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default())
 }
 
 #[cfg(test)]
