@@ -49,6 +49,24 @@ pub fn lan_ip() -> Option<IpAddr> {
     (!ip.is_unspecified() && !ip.is_loopback()).then_some(ip)
 }
 
+/// This computer's Tailscale address (100.64.0.0/10), when Tailscale is
+/// running: crew elsewhere reach the host there instead of on the Wi-Fi.
+/// Asks the system which address it would use to reach Tailscale's own DNS
+/// address, so it needs no Tailscale tools and works on every system.
+pub fn tailscale_ip() -> Option<IpAddr> {
+    let s = UdpSocket::bind("0.0.0.0:0").ok()?;
+    s.connect("100.100.100.100:53").ok()?;
+    match s.local_addr().ok()?.ip() {
+        IpAddr::V4(v4) if is_tailscale(v4) => Some(IpAddr::V4(v4)),
+        _ => None,
+    }
+}
+
+fn is_tailscale(ip: std::net::Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    a == 100 && (64..128).contains(&b)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -65,5 +83,12 @@ mod tests {
         assert!(parse_link("http://x/join/short").is_err());
         assert_eq!(socket_url("https://a.b/"), "wss://a.b/sync");
         assert_eq!(socket_url("http://1.2.3.4:7878"), "ws://1.2.3.4:7878/sync");
+    }
+
+    #[test]
+    fn tells_tailscale_addresses() {
+        assert!(is_tailscale("100.101.5.9".parse().unwrap()));
+        assert!(!is_tailscale("100.20.5.9".parse().unwrap()));
+        assert!(!is_tailscale("192.168.1.5".parse().unwrap()));
     }
 }

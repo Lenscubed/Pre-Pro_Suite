@@ -25,6 +25,10 @@
   let confirmRemove = $state("");
   let inviting = $state(false);
   let mailOpen = $state(false);
+  /** The host's Tailscale address, for crew in other places. */
+  let tailscale = $state<string | null>(null);
+  /** A member's link through Tailscale instead of the Wi-Fi. */
+  const viaTailscale = (link: string) => (tailscale ? link.replace(/^https?:\/\/[^/]+/, tailscale) : "");
   /** Email alerts are set up, so invites can be emailed. */
   let mailOn = $state(false);
   /** Asked each time: email this person their link. */
@@ -43,6 +47,7 @@
     // The crew list from the paperwork, to invite people already on it.
     crewList = await api.crew().catch(() => []);
     mailOn = !!(await api.getMail().catch(() => null));
+    tailscale = (await api.serverStatus().catch(() => null))?.hosting?.tailscale ?? null;
   });
 
   async function run(p: Promise<Member[]>) {
@@ -92,10 +97,10 @@
     }
   }
 
-  async function copy(m: Member) {
+  async function copy(m: Member, link = m.link, mark = m.id) {
     try {
-      await navigator.clipboard.writeText(m.link);
-      copied = m.id;
+      await navigator.clipboard.writeText(link);
+      copied = mark;
       setTimeout(() => (copied = ""), 2000);
     } catch {
       error = "Couldn't copy. Select the link and copy it by hand.";
@@ -132,6 +137,7 @@
       {/each}
     </ul>
     <p class="small muted">Each person has their own link. On a phone it opens their call sheet; on a computer it shows how to install the app and join. Keep links private.</p>
+    {#if tailscale}<p class="small muted">Crew in other places: open a person and copy their Tailscale link instead.</p>{/if}
   {/if}
   {#if note && !error}<p class="small muted" role="status">{note}</p>{/if}
   {#if error && !inviting && !person}<p class="error" role="alert">{error}</p>{/if}
@@ -175,10 +181,18 @@
       <input type="checkbox" checked={m.alerts} disabled={!m.email} onchange={(e) => run(api.updateMember(m.id, { alerts: (e.currentTarget as HTMLInputElement).checked }))} />
       {m.email ? `Email alerts to ${m.email}` : "No email, so no alerts"}
     </label>
+    <p class="small label">{tailscale ? "Link on this Wi-Fi" : "Invite link"}</p>
     <div class="row">
       <input class="field link" readonly value={m.link} aria-label="Invite link for {m.name}" onfocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
       <button class="btn small" onclick={() => copy(m)}>{copied === m.id ? "Copied" : "Copy"}</button>
     </div>
+    {#if tailscale}
+      <p class="small label">Link through Tailscale <span class="muted">(crew in other places; they need Tailscale too)</span></p>
+      <div class="row">
+        <input class="field link" readonly value={viaTailscale(m.link)} aria-label="Tailscale link for {m.name}" onfocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
+        <button class="btn small" onclick={() => copy(m, viaTailscale(m.link), `${m.id}:ts`)}>{copied === `${m.id}:ts` ? "Copied" : "Copy"}</button>
+      </div>
+    {/if}
     <div class="row end">
       <button class="btn ghost small" title="The old link stops working" onclick={() => run(api.newLink(m.id))}>New link</button>
       {#if confirmRemove === m.id}

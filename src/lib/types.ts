@@ -629,7 +629,8 @@ export interface ServerStatus {
   problem: string | null;
   mail: MailView | null;
   mail_result: [boolean, string] | null;
-  hosting: { address: string; setup_code: string } | null;
+  /** `tailscale`: the same server through Tailscale, for crew in other places. */
+  hosting: { address: string; setup_code: string; tailscale?: string | null } | null;
   /** People on the same Wi-Fi asking to join (producers only). */
   knocks: KnockView[];
   /** Disconnected on purpose; the link is kept for Reconnect. */

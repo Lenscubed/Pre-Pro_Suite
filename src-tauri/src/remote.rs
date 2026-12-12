@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use prepro_core::{Access, ProjectSummary, ServerLink, Uuid, Workspace, device};
 use prepro_sync::client::{self, Host};
-use prepro_sync::net::{lan_ip, parse_link};
+use prepro_sync::net::{lan_ip, parse_link, tailscale_ip};
 use prepro_sync::{
     ClientEvent, ClientHandle, ClientMsg, Connection, MailSettings, MailView, Member, Present,
     Server, ServerConfig,
@@ -54,6 +54,9 @@ pub(crate) struct Hosting {
     /// The address others on the same network use.
     pub address: String,
     pub setup_code: String,
+    /// The same server through Tailscale (`http://100.x.y.z:7878`), when
+    /// Tailscale is running here: for crew in other places.
+    pub tailscale: Option<String>,
 }
 
 struct Running {
@@ -259,6 +262,7 @@ impl RemoteState {
                         s.hosting = Some(Hosting {
                             address,
                             setup_code: server.setup_code().to_owned(),
+                            tailscale: tailscale_ip().map(|ip| format!("http://{ip}:{HOST_PORT}")),
                         });
                     }
                 }
@@ -411,6 +415,7 @@ pub(crate) async fn host_here(
         s.hosting = Some(Hosting {
             address,
             setup_code: server.setup_code().to_owned(),
+            tailscale: tailscale_ip().map(|ip| format!("http://{ip}:{HOST_PORT}")),
         });
     }
     state

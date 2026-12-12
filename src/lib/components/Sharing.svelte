@@ -88,9 +88,9 @@
   }
 
   const OPTIONS = [
-    { key: "host", icon: Laptop, title: "Host here", line: "This computer is the server. Best on the same Wi-Fi." },
-    { key: "server", icon: Server, title: "Your own server", line: "For crews in different places." },
-    { key: "folder", icon: Folder, title: "Shared folder", line: "Dropbox, Drive, Syncthing, and so on. No server." },
+    { key: "host", icon: Laptop, title: "Host here", line: "This computer is the server. For a crew on the same Wi-Fi, or elsewhere with Tailscale." },
+    { key: "server", icon: Server, title: "Your own server", line: "Always on, for crews in different places. Phones work anywhere." },
+    { key: "folder", icon: Folder, title: "Your own computers", line: "Through Dropbox, Drive, or Syncthing. For one person on several computers." },
   ] as const;
 
   const onServer = $derived(!!server?.url);
@@ -130,6 +130,12 @@
           <button class="btn ghost small icon-btn" title="Crew in other places?" aria-label="Crew in other places?" onclick={() => (elsewhere = true)}><Info size={14} /></button>
           {#if copiedCode}<span class="small good">Copied</span>{/if}
         </div>
+        {#if server.hosting.tailscale}
+          <div class="code small">
+            <span class="muted">Tailscale</span> <b>{server.hosting.tailscale}</b>
+            <button class="btn ghost small icon-btn" title="Copy the Tailscale address" aria-label="Copy the Tailscale address" onclick={() => copyText(server!.hosting!.tailscale!)}><Copy size={14} /></button>
+          </div>
+        {/if}
         <p class="small muted">Crew on this Wi-Fi can pick Join a production in their app and ask to join; you let them in here. Keep the app open while your crew works.</p>
       {/if}
     </div>
@@ -168,7 +174,7 @@
       <p class="small muted">
         {f.others === 0 ? "No one else yet." : `${f.others} other ${f.others === 1 ? "computer" : "computers"}.`} Last checked {when(f.last_sync)}.
       </p>
-      {#if f.others === 0}<p class="small">To add someone: on their computer, choose <b>Open a shared project</b> and pick this folder.</p>{/if}
+      {#if f.others === 0}<p class="small">To add another of your computers: on it, choose <b>Open a shared folder</b> and pick this folder. For a crew, stop sharing here and use Host here instead.</p>{/if}
     </div>
     <div class="foot"><button class="btn ghost small" onclick={() => act(() => api.stopFolderSync())}>Stop sharing</button></div>
   {:else}
@@ -211,8 +217,11 @@
   </Modal>
 {:else if choice === "folder"}
   <Modal title="Share Through a Folder" icon={Folder} onclose={() => (choice = null)}>
-    <p class="small">Pick a folder that your sync app (Dropbox, Google Drive, OneDrive, Nextcloud, or Syncthing) keeps on every computer. Changes arrive as fast as that app copies them, usually within a minute.</p>
-    <p class="small muted">Everyone with the folder can change everything. On Linux, Google Drive needs a tool such as rclone.</p>
+    <p class="small">Keeps your own computers in step, say a laptop and a desktop, through a folder your sync app (Dropbox, Google Drive, OneDrive, Nextcloud, or Syncthing) copies everywhere. Changes arrive as fast as that app copies them, usually within a minute.</p>
+    <div class="note small">
+      <strong>Made for one person, not a team.</strong> A shared folder has no invites, roles, or limits (everyone with the folder can change everything), no phone view or call sheet sending, no email alerts, and no live cursors or faces. Chat arrives as slowly as the folder syncs. For a crew, use <b>Host here</b>, or your own server.
+    </div>
+    <p class="small muted">On Linux, Google Drive needs a tool such as rclone.</p>
     <div><button class="btn primary" onclick={share} disabled={busy || !inDesktopApp} title={inDesktopApp ? "" : "Needs the desktop app"}>{busy ? "Connecting…" : "Choose a folder…"}</button></div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </Modal>
@@ -220,7 +229,19 @@
 
 {#if elsewhere}
   <Modal title="Crew in Other Places" icon={Info} onclose={() => (elsewhere = false)}>
-    <p class="small">The address above works on the same Wi-Fi. For crew elsewhere, install Tailscale (a free private network) on each computer, then invite links work from anywhere. The hosting guide walks through it.</p>
+    <p class="small">The address above works on this Wi-Fi only. For crew in other places, use <b>Tailscale</b>, a free private network that links your computers as if they shared a Wi-Fi.</p>
+    <ol class="small steps">
+      <li>Install Tailscale on this computer and sign in. Invite each crew member to your Tailscale network from the Tailscale app (it calls it a "tailnet").</li>
+      <li>They install Tailscale on their computer, sign in, and accept your invite.</li>
+      <li>Open Work Together again: a Tailscale address shows under this one. Open a person on the crew list and copy their <b>Tailscale link</b>.</li>
+    </ol>
+    <p class="small"><b>What to expect:</b> everything works as on the Wi-Fi, except:</p>
+    <ul class="small steps">
+      <li>Ask to join and the "On the same Wi-Fi" list don't reach them. They join with their link.</li>
+      <li>Their phone needs the Tailscale app, signed in, to open the call sheet link.</li>
+      <li>Phones keep a copy for no signal only on https addresses, which Tailscale links aren't. Keep the call sheet tab open on set.</li>
+      <li>This computer must be on with the app open for anyone to sync.</li>
+    </ul>
   </Modal>
 {/if}
 
@@ -277,4 +298,6 @@
   .foot { display: flex; justify-content: flex-end; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.7rem; }
   .row { display: flex; gap: 0.5rem; }
   .error { color: var(--danger); font-weight: 600; }
+  .note { padding: 0.6rem 0.75rem; border-radius: var(--radius-sm); background: var(--surface-2); border-left: 3px solid var(--accent); }
+  .steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; }
 </style>

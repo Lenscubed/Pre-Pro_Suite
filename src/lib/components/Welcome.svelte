@@ -301,7 +301,7 @@
         <span class="ic" aria-hidden="true"><Link2 size={18} /></span>
         <strong>Join a production</strong>
       </button>
-      <button class="tile" onclick={() => (mode = "join")} disabled={!inDesktopApp} title="Shared through Dropbox, Drive, Syncthing, or similar">
+      <button class="tile" onclick={() => (mode = "join")} disabled={!inDesktopApp} title="Your own production, kept in step on your computers through Dropbox, Drive, or Syncthing">
         <span class="ic" aria-hidden="true"><FolderSync size={18} /></span>
         <strong>Open a shared folder</strong>
       </button>
@@ -330,7 +330,7 @@
       <button class="tile" onclick={() => (mode = "join")} disabled={!inDesktopApp} title={inDesktopApp ? "" : "Needs the desktop app"}>
         <span class="ic" aria-hidden="true"><FolderSync size={22} /></span>
         <strong>Open a shared folder</strong>
-        <span class="small muted">Shared through Dropbox, Drive, Syncthing, or similar.</span>
+        <span class="small muted">Your production on another of your computers, through Dropbox, Drive, or Syncthing.</span>
       </button>
     </div>
     <button class="btn ghost sample" onclick={openSample} disabled={busy}>
@@ -406,7 +406,7 @@
     <form class="card new" onsubmit={join}>
       <h2>Open a Shared Project</h2>
       <p class="muted small">
-        Pick the folder your crew shares through Dropbox, Google Drive, Syncthing, or similar.
+        Pick the folder your sync app (Dropbox, Google Drive, Syncthing, or similar) keeps on your computers. This is for one person on several computers; to work with a crew, join with their invite link instead.
       </p>
       <div class="where">
         <span>Shared folder</span>
