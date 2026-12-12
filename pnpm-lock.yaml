@@ -83,6 +83,9 @@ importers:
       svelte-check:
         specifier: ^4.6.0
         version: 4.7.9(picomatch@4.0.7)(svelte@5.60.2)(typescript@6.0.3)
+      svg-path-properties:
+        specifier: 2.2.0
+        version: 2.2.0
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -662,6 +665,10 @@ packages:
   svelte@5.60.2:
     resolution: {integrity: sha512-AlsscDbX17QNh1MV4ZO/7a8XpjDrWTDX8Wv3QjHzFATvC7NL+z/PRvu0poBAkVZe8dvpvieGBqcJio7aopkh0A==}
     engines: {node: '>=18'}
+
+  svg-path-properties@2.2.0:
+    resolution: {integrity: sha512-sHyCQCJXfPXbxG6Nj3eWZ6gUsRpkjRia+3hPwy8iWt0AIdnLRacY5SnGxLnjWtsPhE0ICS8fY7xOUNl+90yLSw==}
+    engines: {node: '>=22.0.0'}
 
   three@0.187.0:
     resolution: {integrity: sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==}
@@ -1280,6 +1287,8 @@ snapshots:
       zimmerframe: 1.1.5
     transitivePeerDependencies:
       - '@typescript-eslint/types'
+
+  svg-path-properties@2.2.0: {}
 
   three@0.187.0: {}
 
