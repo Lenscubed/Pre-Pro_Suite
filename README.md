@@ -140,6 +140,8 @@ Pre-Pro Suite is free and open source under the [Apache License 2.0](LICENSE). Y
 
 Every part the app is built on allows the same: the license check below fails the build if anything doesn't. The app lists all of them under **Settings → About Pre-Pro Suite**.
 
+The app comes as is, with no warranty. Safety and labor details it fills in, such as the nearest hospital, hour limits, and weather, are a starting point: check them before your shoot.
+
 ## Build from Source
 
 You need Rust (stable), Node 22 or newer, and pnpm. On Linux, also the WebKitGTK and Vulkan development packages.

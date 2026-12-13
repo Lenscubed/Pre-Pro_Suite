@@ -40,6 +40,7 @@
     Free and open source under the Apache License 2.0. Free to use on any production, including paid ones.
   </p>
   <p class="small muted">No accounts, and nothing about you or your productions is sent to the people who make the app.</p>
+  <p class="small muted">The app comes as is, with no warranty. Check safety and labor details yourself before you rely on them, such as the nearest hospital, hour limits, and weather.</p>
   <div class="row">
     <span class="small">Source code: <code>{SOURCE}</code></span>
     <button class="btn ghost small" onclick={copySource}>{copied ? "Copied" : "Copy link"}</button>

@@ -150,7 +150,7 @@
 
 {#if open && kind === "hospital"}
   <Modal title="Nearest Hospital" icon={HospitalIcon} onclose={() => (open = false)}>
-    <p class="muted small">Hospitals near {location.set}. Check that the one you pick has an emergency room before the shoot.</p>
+    <p class="muted small">Hospitals near {location.set}. Before the shoot, check that the one you pick has an emergency room and how to get there.</p>
     <OnlineConsent />
     {#if !at && !hospitals}
       <p class="small">First, where is {location.set}?</p>
