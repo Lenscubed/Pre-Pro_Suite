@@ -465,8 +465,9 @@
   /* Blurred and covered with the page color, so it sets a mood without
      getting in the way of reading. */
   .wallpaper {
-    position: fixed; inset: -48px; z-index: -1; pointer-events: none;
-    background-size: cover; background-position: center; filter: blur(18px) saturate(1.1);
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    /* The picture is already blurred (shrunk, see wallpaper.svelte.ts): no live filter. */
+    background-size: cover; background-position: center;
   }
   .wallpaper::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 74%, transparent); }
   .panes.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; padding: 0.5rem; height: 100vh; box-sizing: border-box; }

@@ -91,7 +91,7 @@
   content: ""; position: absolute; top: 0; right: 0; width: var(--pp-ear); height: var(--pp-ear); pointer-events: none; z-index: 2;
   background: linear-gradient(225deg, transparent 0 calc(50% - 0.5px), var(--btn-edge) calc(50% - 0.5px) calc(50% + 0.5px), color-mix(in srgb, var(--accent) 18%, var(--surface-2)) calc(50% + 0.5px));
   border-bottom-left-radius: 6px;
-  filter: drop-shadow(-1px 2px 1.5px rgba(0, 0, 0, 0.12));
+  /* (No drop-shadow filter: filters repaint with the page and flickered on Linux.) */
 }
 /* A highlighted panel (the suggestion under review) keeps its accent edge
    along the fold too, instead of stopping where the corner is cut. */
