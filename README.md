@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  Free and open source · Free for paid productions too · Windows, macOS, Linux, and Chromebooks
+  Free and open source · Free for commercial productions too · Linux, macOS, Windows, and Chromebooks
 </p>
 
 <picture>
