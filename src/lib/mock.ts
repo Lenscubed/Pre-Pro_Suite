@@ -765,19 +765,34 @@ function checkCategory(id: string) {
   if (!need().palette.some((c) => c.id === id)) throw new Error(`unknown breakdown category "${id}"`);
 }
 
-/** Mirrors SAMPLE_TAGS in crates/prepro-core/src/sample.rs. */
+/** Mirrors SAMPLE_TAGS in crates/prepro-core/src/sample.rs: longer names first. */
 const SAMPLE_TAGS: Array<[string, string]> = [
-  ["MARA", "cast"],
-  ["HALE", "cast"],
-  ["REVOLVER", "props"],
-  ["LANTERN", "props"],
-  ["SUITCASE", "props"],
-  ["RED COAT", "wardrobe"],
-  ["dog", "vehicles_animals"],
-  ["car", "vehicles_animals"],
-  ["BARKS", "sound_music"],
-  ["Rain", "special_effects"],
+  ["LADY MACBETH", "cast"],
+  ["MACBETH", "cast"],
+  ["BANQUO", "cast"],
+  ["DUNCAN", "cast"],
+  ["FIRST WITCH", "cast"],
+  ["SECOND WITCH", "cast"],
+  ["THIRD WITCH", "cast"],
+  ["MALCOLM", "cast"],
+  ["ROSS", "cast"],
+  ["letter", "props"],
+  ["torch", "props"],
+  ["dishes", "props"],
+  ["Thunder", "special_effects"],
+  ["lightning", "special_effects"],
+  ["Alarum", "sound_music"],
+  ["Hautboys", "sound_music"],
+  ["Flourish", "sound_music"],
+  ["bell", "sound_music"],
+  ["Attendants", "extras_atmosphere"],
+  ["Servants", "extras_atmosphere"],
+  ["bleeding", "makeup_hair"],
 ];
+/** Mirrors ESTIMATES, DAYS, and CALLS in crates/prepro-core/src/sample.rs. */
+const SAMPLE_ESTIMATES = [30, 90, 180, 75, 90, 45, 120, 75];
+const SAMPLE_DAYS = [[0, 2], [1, 5], [3, 4], [6, 7]];
+const SAMPLE_CALLS = [["6:00 AM", "7:00 AM"], ["6:00 AM", "7:00 AM"], ["8:00 AM", "9:00 AM"], ["4:00 PM", "5:00 PM"]];
 
 export const mock = {
   default_palette: () => DEFAULT_PALETTE,
@@ -824,19 +839,19 @@ export const mock = {
     return summary();
   },
   /** Mirrors crates/prepro-core/src/sample.rs. */
-  open_sample({ days }: { days: [string, string] }): ProjectSummary {
-    mock.create_project({ path: "/demo/Sample production", title: "The Long Night (Sample)" });
-    const id = mock.import_script({ source: sampleScript, fileName: "The Long Night" }).document.id;
+  open_sample({ days }: { days: [string, string, string, string] }): ProjectSummary {
+    mock.create_project({ path: "/demo/Sample production", title: "Macbeth (Sample)" });
+    const id = mock.import_script({ source: sampleScript, fileName: "Macbeth" }).document.id;
     script.acceptWords(doc(id), SAMPLE_TAGS, (category, name) => mock.resolve_element({ category, name }).id);
-    mock.reorder_cast({ elements: [mock.resolve_element({ category: "cast", name: "MARA" }).id] });
+    mock.reorder_cast({ elements: ["MACBETH", "LADY MACBETH"].map((name) => mock.resolve_element({ category: "cast", name }).id) });
     const sids = board().unscheduled.map((s) => s.sid);
-    sids.forEach((sid, i) => mock.set_estimate({ sid, minutes: [90, 45, 75, 40, 30][i] ?? null }));
-    const first = mock.add_shoot_day({ date: days[0] }).days[0].id;
-    const second = mock.add_shoot_day({ date: days[1] }).days[1].id;
-    sids.forEach((sid, i) => mock.move_strip({ sid, day: i < 2 ? first : second, index: i < 2 ? i : i - 2 }));
-    mock.update_call_times({ day: first, patch: { crew_call: "5:00 PM", shoot_call: "6:00 PM" } });
-    mock.update_call_times({ day: second, patch: { crew_call: "4:00 PM", shoot_call: "5:00 PM" } });
-    for (const [size, description] of [["WS", "Kitchen, Mara at sink"], ["INS", "Revolver on the counter"], ["CU", "The door"]])
+    sids.forEach((sid, i) => mock.set_estimate({ sid, minutes: SAMPLE_ESTIMATES[i] ?? null }));
+    SAMPLE_DAYS.forEach((scenes, n) => {
+      const day = mock.add_shoot_day({ date: days[n] }).days[n].id;
+      scenes.forEach((i, index) => sids[i] && mock.move_strip({ sid: sids[i], day, index }));
+      mock.update_call_times({ day, patch: { crew_call: SAMPLE_CALLS[n][0], shoot_call: SAMPLE_CALLS[n][1] } });
+    });
+    for (const [size, description] of [["WS", "The desert place, three witches"], ["MS", "First and Second Witch"], ["CU", "Third Witch"]])
       mock.add_shot({ sid: sids[0], patch: { size, description } as ShotPatch });
     return summary();
   },

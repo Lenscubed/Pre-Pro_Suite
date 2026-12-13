@@ -178,13 +178,13 @@ describe("storyboards", () => {
 
 describe("sample production", () => {
   it("fills the script, schedule, call sheets, and shots like the core", () => {
-    mock.open_sample({ days: ["2027-01-04", "2027-01-05"] });
+    mock.open_sample({ days: ["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07"] });
     const b = mock.board();
     expect(b.unscheduled).toEqual([]);
-    expect(b.days.map((d) => d.strips.length)).toEqual([2, 3]);
-    expect(mock.cast_list().map((c) => c.element.name)).toEqual(["Mara", "Hale"]);
-    expect(mock.department({ category: "props" }).map((i) => i.element.name)).toContain("Revolver");
-    expect(mock.call_sheet({ day: b.days[0].id }).times.crew_call).toBe("5:00 PM");
+    expect(b.days.map((d) => d.strips.length)).toEqual([2, 2, 2, 2]);
+    expect(mock.cast_list().map((c) => c.element.name).slice(0, 2)).toEqual(["Macbeth", "Lady Macbeth"]);
+    expect(mock.department({ category: "props" }).map((i) => i.element.name)).toContain("Letter");
+    expect(mock.call_sheet({ day: b.days[0].id }).times.crew_call).toBe("6:00 AM");
     expect(mock.shot_list()[0].shots.length).toBe(3);
   });
 });

@@ -57,7 +57,7 @@ Bigger productions can switch on **advanced production tools** (revisions, day o
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset=".github/assets/stripboard-light.webp">
-  <img src=".github/assets/stripboard-dark.webp" alt="The stripboard with scenes dragged into two shoot days">
+  <img src=".github/assets/stripboard-dark.webp" alt="The stripboard with scenes dragged into four shoot days">
 </picture>
 
 - **Stripboard.** Drag scenes into shoot days. Page counts, run times, and clash checks update as you go.

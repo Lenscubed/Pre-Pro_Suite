@@ -271,9 +271,14 @@ export function acceptWords(doc: Y.Doc, words: Array<[string, string]>, resolve:
     for (const b of blocks(doc)) {
       if (!b.text || (b.kind !== "action" && b.kind !== "character")) continue;
       const text = plain(b.text);
+      // Earlier (longer) words win: "MACBETH" inside "LADY MACBETH" isn't tagged again.
+      const taken: Array<[number, number]> = [];
       for (const [word, category] of words) {
         const esc = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         for (const m of text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, "gu"))) {
+          const at = m.index!;
+          if (taken.some(([s, e]) => at < e && s < at + word.length)) continue;
+          taken.push([at, at + word.length]);
           b.text!.format(m.index!, word.length, { tag: { category, name: word, element: resolve(category, word), status: "accepted" } });
         }
       }
@@ -321,11 +326,25 @@ export function search(doc: Y.Doc, query: string, limit = 20): TextHit[] {
 
 export { matchKey };
 
+/** Printed lines a block takes on a standard page (mirrors core printed_lines). */
+function printedLines(kind: string, text: string): number {
+  const width = kind === "dialogue" ? 35 : kind === "parenthetical" ? 25 : 60;
+  const body = text.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil([...l].length / width)), 0);
+  return body + (kind === "dialogue" || kind === "parenthetical" ? 0 : 1);
+}
+
 export function scenes(doc: Y.Doc): Scene[] {
   const out: Scene[] = [];
+  let lines = 0;
+  const finish = () => {
+    const last = out.at(-1);
+    if (last) last.eighths = Math.max(1, Math.round((lines * 8) / 54));
+  };
   for (const b of blocks(doc)) {
     const text = plain(b.text);
     if (b.kind === "scene_heading") {
+      finish();
+      lines = 0;
       const m = /^(INT\.\/EXT\.|INT\.|EXT\.|EST\.|I\/E)?\s*(.*?)(?: - (.*))?$/i.exec(text)!;
       out.push({
         sid: String(b.el.getAttribute("sid") ?? ""),
@@ -343,10 +362,10 @@ export function scenes(doc: Y.Doc): Scene[] {
     }
     const scene = out.at(-1);
     if (!scene) continue;
+    lines += printedLines(b.kind, text);
     const rev = b.el.getAttribute("rev");
     if (rev && !scene.revised.includes(String(rev))) scene.revised.push(String(rev));
     if (b.kind === "scene_heading") continue;
-    scene.eighths = Math.max(1, Math.round(((scene.eighths * 54) / 8 + text.split("\n").length + 1) * 8 / 54));
     if (b.kind === "character") {
       const n = text.split("(")[0].trim();
       if (n && !scene.speaking.includes(n)) scene.speaking.push(n);
@@ -365,6 +384,7 @@ export function scenes(doc: Y.Doc): Scene[] {
       }
     }
   }
+  finish();
   nameSpeakers(out);
   return out;
 }
