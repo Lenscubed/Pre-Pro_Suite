@@ -58,7 +58,8 @@ for (const p of meta.packages) {
 }
 
 const npm = JSON.parse(
-  execFileSync("pnpm", ["licenses", "list", "--prod", "--json"], { cwd: root, encoding: "utf8" }),
+  // pnpm is a .cmd script on Windows, which only a shell can start.
+  execFileSync("pnpm", ["licenses", "list", "--prod", "--json"], { cwd: root, encoding: "utf8", shell: process.platform === "win32" }),
 );
 let pkgs = 0;
 for (const [license, list] of Object.entries(npm)) {
