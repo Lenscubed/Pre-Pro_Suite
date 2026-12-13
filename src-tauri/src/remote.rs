@@ -307,6 +307,20 @@ impl RemoteState {
         }
     }
 
+    /// Tells the sync server you changed your name, when connected under
+    /// another one.
+    pub(crate) fn rename_me(&self, name: &str) {
+        let known = self.status.lock().map(|s| s.my_name.clone()).unwrap_or_default();
+        if known.is_empty() || known == name {
+            return;
+        }
+        if self.send(ClientMsg::Rename { name: name.to_owned() }).is_ok()
+            && let Ok(mut s) = self.status.lock()
+        {
+            s.my_name = name.to_owned();
+        }
+    }
+
     pub(crate) fn send_msg(&self, msg: ClientMsg) -> CmdResult<()> {
         self.send(msg)
     }
@@ -598,6 +612,11 @@ pub(crate) fn send_cursor(state: State<AppState>, doc: String, data: String) {
 }
 
 async fn members_after(state: &State<'_, AppState>, msg: ClientMsg) -> CmdResult<Vec<Member>> {
+    // Forget the last refusal first: it used to stay, so every later change
+    // (removing someone, say) was answered with that old error at once.
+    if let Ok(mut s) = state.remote.status.lock() {
+        s.problem = None;
+    }
     let before = status_now(&state.remote).members;
     state.remote.send(msg)?;
     for _ in 0..40 {

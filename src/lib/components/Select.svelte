@@ -204,8 +204,9 @@
     aria-label={label}
     class="select-menu"
     class:up={place.up}
-    style:left="{place.left}px"
-    style:top="{place.top}px"
+    style:left="{Math.round(place.left)}px"
+    style:top={place.up ? undefined : `${Math.round(place.top)}px`}
+    style:bottom={place.up ? `${Math.round(innerHeight - place.top)}px` : undefined}
     style:min-width="{place.width}px"
     style:max-height="{place.max}px"
   >
@@ -248,7 +249,7 @@
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
     box-shadow: var(--shadow-lift, 0 8px 24px rgb(0 0 0 / 0.16)); max-width: min(26rem, calc(100vw - 1rem));
   }
-  .select-menu.up { transform: translateY(-100%); }
+  /* .up: placed by its bottom edge (no half-pixel shift, so text stays sharp). */
   li[role="option"] {
     display: flex; align-items: center; justify-content: space-between; gap: 0.8rem;
     padding: 0.4rem 0.6rem; border-radius: 6px; cursor: var(--cur-pointer, pointer); white-space: nowrap;

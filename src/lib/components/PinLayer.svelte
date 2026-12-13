@@ -156,7 +156,7 @@
 </script>
 
 {#each pins as p (p.key)}
-  <button class="pin-ui pin" class:on={thread.selected === p.id} style:left="{p.x}px" style:top="{p.y}px" style:z-index={p.z}
+  <button class="pin-ui pin" class:on={thread.selected === p.id} style:left="{Math.round(p.x)}px" style:top="{Math.round(p.y)}px" style:z-index={p.z}
     style:--c={personColor(p.author)} onclick={() => showThread(p.id)} aria-label="Pin {p.n} by {p.author}: open its messages ({p.label})" title="Pin {p.n} · {p.author}">
     <span class="face"><Avatar name={p.author} size={22} /></span>
     <span class="n">{p.n}</span>
@@ -164,7 +164,7 @@
 {/each}
 
 {#if draftAt}
-  <span class="pin-ui pin draft" style:left="{draftAt.x}px" style:top="{draftAt.y}px" style:z-index={draftAt.z} style:--c={personColor(me)} aria-hidden="true">
+  <span class="pin-ui pin draft" style:left="{Math.round(draftAt.x)}px" style:top="{Math.round(draftAt.y)}px" style:z-index={draftAt.z} style:--c={personColor(me)} aria-hidden="true">
     <span class="face"><Avatar name={me} size={22} /></span>
   </span>
 {/if}

@@ -204,6 +204,9 @@
       if (k && v) root.setProperty(k, v);
     }
     // The pointer takes the same color, rimmed in the page background color.
+    // (The theme goes on first: this runs before the layout applies it, and
+    // read the old theme's colors, e.g. a light pointer on the dark Welcome.)
+    document.documentElement.dataset.theme = prefs.theme;
     const css = getComputedStyle(document.documentElement);
     const accent = css.getPropertyValue("--accent").trim();
     const dark = prefs.theme === "dark";
@@ -271,7 +274,7 @@
     });
   });
 
-  // On wide windows the page makes room for the chat panel.
+  // Pop-ups move aside for the chat panel (see ChatPanel.svelte).
   $effect(() => {
     document.documentElement.classList.toggle("chat-open", !!summary && thread.panel);
   });

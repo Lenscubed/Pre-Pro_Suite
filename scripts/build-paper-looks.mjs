@@ -118,12 +118,12 @@ ${P} .papers .paper {
    shadow, no movement, so buttons stay under the pointer) when pointed at.
    While the page scrolls, cards don't react (no flicker under a moving
    pointer): see scrollQuiet.ts. */
-${P} .home :is(.papers .paper, .next, .palette, nav.tools, .you .me, .look, .banner) {
+${P} .home :is(.papers .paper, .next, .palette, .catalog, nav.tools, .you .me, .look, .banner) {
   box-shadow: var(--float);
   transition: box-shadow 0.18s ease, transform 0.12s ease;
 }
-${P} .home :is(.papers .paper, .next, .palette, .you .me, .look):hover { box-shadow: var(--float-lift); }
-${P}.scrolling .home :is(.papers .paper, .next, .palette, .you .me, .look) { pointer-events: none; }
+${P} .home :is(.papers .paper, .next, .palette, .catalog, nav.tools, .you .me):hover { box-shadow: var(--float-lift); }
+${P}.scrolling .home :is(.papers .paper, .next, .palette, .catalog, .you .me) { pointer-events: none; }
 /* Thin ruled lines under the description's lines only, inside the margins. */
 ${P} .papers .paper > p.muted {
   background: repeating-linear-gradient(to bottom, transparent 0 calc(1.5em - 1px), var(--pp-rule) calc(1.5em - 1px) 1.5em);
@@ -162,7 +162,9 @@ ${P} :is(${EARS})::before {
 /* A highlighted panel (the suggestion under review) keeps its accent edge
    along the fold too, instead of stopping where the corner is cut. */
 ${P} .review.on::before {
-  background: linear-gradient(225deg, transparent 0 calc(50% - 0.5px), var(--accent) calc(50% - 0.5px) calc(50% + 1.5px), color-mix(in srgb, var(--accent) 18%, var(--surface-2)) calc(50% + 1.5px));
+  /* The same edge as the panel's: a solid accent line, then its soft halo. */
+  background: linear-gradient(225deg, transparent 0 calc(50% - 0.5px), var(--accent) calc(50% - 0.5px) calc(50% + 1.5px),
+    color-mix(in srgb, var(--accent) 45%, var(--surface-2)) calc(50% + 1.5px) calc(50% + 4.5px), color-mix(in srgb, var(--accent) 18%, var(--surface-2)) calc(50% + 4.5px));
 }
 
 /* ---------- Highlighter under titles ---------- */

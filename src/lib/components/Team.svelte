@@ -38,6 +38,13 @@
   let shared = $state(false);
   let iProduce = $state(true);
   let error = $state("");
+  // A refusal shows for a few seconds, then clears itself.
+  $effect(() => {
+    if (!error) return;
+    const shown = error;
+    const t = setTimeout(() => error === shown && (error = ""), 6000);
+    return () => clearTimeout(t);
+  });
   /** The open person's key (their name, lowercased). */
   let openKey = $state<string | null>(null);
   let busy = $state(false);

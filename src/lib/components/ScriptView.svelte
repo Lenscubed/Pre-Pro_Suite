@@ -724,6 +724,10 @@
     const words = view.state.doc.textBetween(from, to, " ").trim();
     if (!words) return;
     const tr = view.state.tr.removeMark(t.from, t.to, schema.marks.tag).removeMark(from, to, schema.marks.tag);
+    // Suggestions the new range covers, even partly, are replaced whole.
+    for (const o of tagsIn(view.state.doc)) {
+      if (o.status === "suggested" && o.from < to && o.to > from && !(o.from === t.from && o.to === t.to)) tr.removeMark(o.from, o.to, schema.marks.tag);
+    }
     tr.addMark(from, to, schema.marks.tag.create({ category: t.category, name: words, element: null, status: "suggested", check: t.check === "dropped" ? null : t.check }));
     view.dispatch(tr);
     const k = tagsIn(view.state.doc).filter((x) => x.status === "suggested" && x.check !== "dropped").findIndex((x) => x.from === from);
@@ -799,9 +803,13 @@
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const rp = view.state.doc.resolve(current.from);
-    // Stop at the paragraph's edges and at the next tag either side.
+    // Stop at the paragraph's edges and at the next accepted tag either side.
+    // Other suggestions can be covered: dropping there replaces them (a model
+    // that tagged each word of one phrase gets fixed in one drag).
     const cur = current;
-    const others = tagsIn(view.state.doc).filter((t) => t.from >= rp.start() && t.to <= rp.end() && !(t.from === cur.from && t.to === cur.to));
+    const others = tagsIn(view.state.doc).filter(
+      (t) => t.status !== "suggested" && t.from >= rp.start() && t.to <= rp.end() && !(t.from === cur.from && t.to === cur.to),
+    );
     const start = Math.max(rp.start(), ...others.filter((t) => t.to <= cur.from).map((t) => t.to));
     const stop = Math.min(rp.end(), ...others.filter((t) => t.from >= cur.to).map((t) => t.from));
     drag = { end, start, stop };
@@ -1175,7 +1183,7 @@
       {#if tagHere}
         {@const here = tagHere}
         <div class="tagbar card" class:below={barAt?.below} role="toolbar" aria-label="Change this tag" bind:clientHeight={barH} bind:clientWidth={barW}
-          style:--tail="{barAt?.tail ?? 0}px" style:left="{barAt?.x ?? 0}px" style:top="{barAt?.y ?? 0}px" style:visibility={barAt ? "visible" : "hidden"}>
+          style:--tail="{Math.round(barAt?.tail ?? 0)}px" style:left="{Math.round(barAt?.x ?? 0)}px" style:top="{Math.round(barAt?.y ?? 0)}px" style:visibility={barAt ? "visible" : "hidden"}>
           <span class="tag-name" style:--c={catById.get(here.category)?.c.color}>{here.name || here.text}</span>
           {#if here.name && matchKey(here.name) !== matchKey(here.text)}<span class="small muted">for “{here.text.length > 24 ? here.text.slice(0, 24) + "…" : here.text}”</span>{/if}
           {#if here.status === "suggested"}<span class="small muted">(suggested)</span>{/if}
@@ -1196,7 +1204,7 @@
         </div>
       {:else if selectionText && !readOnly}
         <div class="tagbar card" class:below={barAt?.below} class:small-bar={!reviewMode && !tagOpen} role="toolbar" aria-label="Tag the selected words" bind:clientHeight={barH} bind:clientWidth={barW}
-          style:--tail="{barAt?.tail ?? 0}px" style:left="{barAt?.x ?? 0}px" style:top="{barAt?.y ?? 0}px" style:visibility={barAt ? "visible" : "hidden"}>
+          style:--tail="{Math.round(barAt?.tail ?? 0)}px" style:left="{Math.round(barAt?.x ?? 0)}px" style:top="{Math.round(barAt?.y ?? 0)}px" style:visibility={barAt ? "visible" : "hidden"}>
           {#if !reviewMode && !tagOpen}
             <!-- While writing, just a small button: selecting words to cut or move them isn't interrupted. -->
             <button class="btn ghost small" onmousedown={(e) => e.preventDefault()} onclick={() => (tagOpen = true)} title="Tag these words for the breakdown (Alt+1 to Alt+0 picks a category straight away)">
@@ -1495,7 +1503,9 @@
   .review, .scene-box { padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; overflow-wrap: break-word; }
   .review:focus { outline: none; }
   .stats-btn { justify-self: start; display: inline-flex; align-items: center; gap: 0.3rem; }
-  .smart-note { display: flex; align-items: center; gap: 0.35rem; color: var(--accent); margin: 0; }
+  /* The icon sits on the first line when the note wraps. */
+  .smart-note { display: flex; align-items: flex-start; gap: 0.35rem; color: var(--accent); margin: 0; line-height: 1.4; }
+  .smart-note :global(svg) { flex: none; margin-top: calc((1.4em - 13px) / 2); }
   .by-scene { display: grid; gap: 0.35rem; max-height: 22rem; overflow: auto; border-top: 1px solid var(--border); padding-top: 0.6rem; }
   .sgroup ul { list-style: none; margin: 0.15rem 0 0.3rem; padding: 0 0 0 1.2rem; display: grid; gap: 0.1rem; }
   .sgroup-head {

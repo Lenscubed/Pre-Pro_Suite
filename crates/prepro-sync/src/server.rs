@@ -954,6 +954,41 @@ fn on_message(
             room.send(0, None, room.presence());
             vec![]
         }
+        ClientMsg::Rename { name } => {
+            let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ");
+            if name.is_empty() {
+                return vec![err("type your name")];
+            }
+            let me = member.id;
+            let out = change_members(server, room, |ms| {
+                if ms.members.iter().any(|m| m.id != me && same_name(&m.name, &name)) {
+                    return Err("someone else on the team already has that name");
+                }
+                let m = ms.members.iter_mut().find(|m| m.id == me).ok_or("no such person")?;
+                m.name = name.clone();
+                Ok(())
+            });
+            if matches!(out.first(), Some(ServerMsg::Error { .. })) {
+                return out;
+            }
+            if let Ok(mut p) = room.present.lock() {
+                for v in p.values_mut().filter(|v| v.member == me) {
+                    v.name = name.clone();
+                }
+            }
+            room.send(0, None, room.presence());
+            // Producers see the new name on the team list (only they get
+            // links and emails, so each is sent their own copy).
+            let producers: Vec<Uuid> = room
+                .members
+                .lock()
+                .map(|ms| ms.members.iter().filter(|m| m.access.producer && m.id != me).map(|m| m.id).collect())
+                .unwrap_or_default();
+            for p in producers {
+                room.send(0, Some(p), members_msg(server, room));
+            }
+            vec![members_view(server, room, access.producer)]
+        }
         ClientMsg::Cursor { doc, data } => {
             // Cursors are small; anything bigger isn't one.
             if data.len() <= 8 * 1024 {

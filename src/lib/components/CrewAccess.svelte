@@ -18,6 +18,13 @@
   let members = $state<Member[]>([]);
   let crewList = $state<CrewMember[]>([]);
   let error = $state("");
+  // A refusal shows for a few seconds, then clears itself.
+  $effect(() => {
+    if (!error) return;
+    const shown = error;
+    const t = setTimeout(() => error === shown && (error = ""), 6000);
+    return () => clearTimeout(t);
+  });
   let copied = $state("");
   let draft = $state({ name: "", email: "", role: "" });
   // Set only when the producer adjusts the role's access by hand.

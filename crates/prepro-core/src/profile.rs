@@ -126,6 +126,7 @@ impl Workspace {
         if let Some(name) = name
             && name != old
         {
+            self.rename_person(&old, name)?;
             for c in lines(&self.crew(), &old)
                 .into_iter()
                 .map(|c| c.id)

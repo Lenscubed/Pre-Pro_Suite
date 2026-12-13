@@ -23,7 +23,6 @@
   import { formatDuration, normalizeTime, parseDuration, PREP, SETUP, WRAP_OUT } from "$lib/dayPlan";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
-  import CommentButton from "./CommentButton.svelte";
   import RestWarnings from "./RestWarnings.svelte";
   import PublishBar from "./PublishBar.svelte";
 
@@ -207,7 +206,6 @@
     {/if}
     {#if sheet}
       <Checks day={sheet.day} version={sheet} onfix={(c) => (c.fix_in === "stripboard" ? onstripboard() : onfix?.(c))} />
-      <CommentButton small={false} target="day:{sheet.day}" title="{dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })} call sheet" />
       <SaveStatus />
     <PdfButton date={sheet.date} name={`Call sheet - ${dayLabel({ second_unit: sheet.second_unit, number: sheet.day_number })}`} title="Save this day's call sheet as a PDF to send to cast and crew"
         write={(path, paper) => api.exportCallSheetPdf(sheet!.day, path, paper)} />

@@ -186,3 +186,7 @@ html.resizing *, html.resizing *::before, html.resizing *::after { transition: n
 :is(.tabs, .list-tabs) button { transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease; }
 :is(.tabs, .list-tabs) button:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
 :is(.tabs, .list-tabs) button:active { transform: translateY(0); }
+
+/* A tick box and its words always line up, whatever the text size. */
+label:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: 0.45em; }
+label:has(> input[type="checkbox"]) > input[type="checkbox"] { vertical-align: 0; margin: 0; }

@@ -411,13 +411,24 @@ async fn producer_and_crew_sync_through_a_server() {
     })
     .await;
 
+    // Ana adds to her name: she stays one person, under the new name.
+    _b_client.send(ClientMsg::Rename {
+        name: "Ana  Ruiz Vega".into(),
+    });
+    until("the producer sees her new name", || {
+        a.events().iter().any(|e| {
+            matches!(e, ClientEvent::Members(m) if m.iter().any(|m| m.name == "Ana Ruiz Vega") && !m.iter().any(|m| m.name == "Ana Ruiz"))
+        })
+    })
+    .await;
+
     // Removing Ana ends her connection at once; her copy stays.
     let ana = a
         .events()
         .iter()
         .rev()
         .find_map(|e| match e {
-            ClientEvent::Members(m) => m.iter().find(|m| m.name == "Ana Ruiz").map(|m| m.id),
+            ClientEvent::Members(m) => m.iter().find(|m| m.name == "Ana Ruiz Vega").map(|m| m.id),
             _ => None,
         })
         .unwrap();

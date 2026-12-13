@@ -20,7 +20,6 @@
   import { fullSize, shortSize, sizeOptions } from "$lib/shotSizes";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
-  import CommentButton from "./CommentButton.svelte";
   import PictureButton from "./PictureButton.svelte";
 
   let { onback, onstoryboards }: { onback: () => void; onstoryboards?: () => void } = $props();
@@ -118,7 +117,7 @@
     <section class="card scene" data-scene={s.scene.sid}>
       <h3 style:--strip={STRIP_KINDS[stripKind(s.scene.int_ext, s.scene.time)].color}>
         <span class="num">{sceneNum(s.scene)}</span><span class="heading">{s.scene.heading}</span>
-        <span class="cmt"><LinkedButton sid={s.scene.sid} /><CommentButton target="scene:{s.scene.sid}" title="Scene {sceneNum(s.scene)}: {s.scene.set}" /></span>
+        <span class="cmt"><LinkedButton sid={s.scene.sid} /></span>
       </h3>
       {#if s.shots.length}
         <div class="table-scroll">

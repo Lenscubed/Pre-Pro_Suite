@@ -578,7 +578,7 @@
   .sky.on { border-color: var(--accent); box-shadow: var(--focus); }
   .gl { padding: 2rem; color: #ddd; text-align: center; }
   .hint {
-    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 0.6rem 1rem; border-radius: 999px;
+    position: absolute; inset: 0; width: fit-content; height: fit-content; margin: auto; padding: 0.6rem 1rem; border-radius: 999px;
     background: rgb(255 255 255 / 0.88); color: #333; font-size: 0.9rem; pointer-events: none; text-align: center;
   }
   .readout { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }

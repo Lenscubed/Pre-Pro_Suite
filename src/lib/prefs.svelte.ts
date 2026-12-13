@@ -13,9 +13,6 @@ function load<T>(key: string, fallback: T): T {
   }
 }
 
-function systemTheme(): Theme {
-  return typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
 
 function defaultPaper(): Paper {
   const region = typeof navigator !== "undefined" ? (navigator.language.split("-")[1] ?? "").toUpperCase() : "";
@@ -26,7 +23,8 @@ function defaultPaper(): Paper {
 export const ZOOM_STEPS = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2, 2.25, 2.5];
 
 class Prefs {
-  theme = $state<Theme>(load("prepro.theme", systemTheme()));
+  /** Dark unless you picked light (Jonathan, 0.9). */
+  theme = $state<Theme>(load("prepro.theme", "dark"));
   /** The draft Paper look, to try: Fog is the default. */
   /** Pattern overlays on category colors, for colorblind users. */
   patterns = $state<boolean>(load("prepro.patterns", false));
@@ -89,3 +87,6 @@ class Prefs {
 }
 
 export const prefs = new Prefs();
+// The theme goes on the page before anything draws, so the first screen (and
+// its pointer, painted from the page colors) is already in the right theme.
+if (typeof document !== "undefined") document.documentElement.dataset.theme = prefs.theme;

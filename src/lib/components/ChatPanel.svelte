@@ -9,14 +9,14 @@
   // filters. Pinned messages carry the same numbers as their pins on the
   // page. A message without a pin is about this page, about one thing (from
   // a Comment button), or, in Everything, about the whole production.
-  import { ArrowRight, Camera, Check, Globe, MapPin, MessagesSquare, Reply, RotateCcw, Send, Trash2, X } from "@lucide/svelte";
+  import { ArrowRight, Camera, Check, MapPin, MessagesSquare, Reply, RotateCcw, Send, Trash2, X } from "@lucide/svelte";
   import { onMount, tick } from "svelte";
   import { api, errorText } from "$lib/api";
   import { avatarData, GENERAL, refreshAvatars, refreshCounts, thread } from "$lib/comments.svelte";
   import { isPinTarget, legacyPinKey, parseSpot } from "$lib/pins";
   import { prefs } from "$lib/prefs.svelte";
   import { presence, remote } from "$lib/remote.svelte";
-  import { sectionCard } from "$lib/sections";
+  import { readableAccent, sectionCard } from "$lib/sections";
   import type { Comment } from "$lib/types";
   import { pageName } from "$lib/words";
   import Avatar from "./Avatar.svelte";
@@ -88,6 +88,17 @@
     return { key: card?.key ?? kind, title: card ? pageName(kind) : kind };
   }
 
+  /** A page's color (its Home card's), readable on this theme; none for the production chat. */
+  function colorOf(key: string): string | undefined {
+    const card = key === "production" ? undefined : sectionCard(key);
+    return card ? readableAccent(card.accent, prefs.theme) : undefined;
+  }
+
+  /** On Home there's no page: the first tab is the production's own chat. */
+  const onHome = $derived(!here);
+  /** The first tab: this page's threads, or on Home the production chat (and Home's pins). */
+  const inFirstTab = (c: Comment) => (onHome ? c.target === GENERAL || onScreen(c) : onScreen(c));
+
   const tops = $derived(thread.list.filter((c) => !c.parent));
   const repliesOf = (id: string) => thread.list.filter((c) => c.parent === id);
   const latest = (c: Comment) => repliesOf(c.id).reduce((m, r) => (r.at > m ? r.at : m), c.at);
@@ -106,9 +117,8 @@
 
   function inView(c: Comment): boolean {
     if (thread.open) return c.target === thread.open.target;
-    if (thread.view === "here") return onScreen(c);
+    if (thread.view === "here") return inFirstTab(c);
     if (filter === "pinned") return isPinTarget(c.target);
-    if (filter === "production") return c.target === GENERAL;
     if (filter !== "all") return paperOf(c).key === filter;
     return true;
   }
@@ -118,7 +128,7 @@
   );
   const resolvedCount = $derived(inScope.filter((c) => c.resolved).length);
   const openAll = $derived(tops.filter((c) => !c.resolved).length);
-  const openHere = $derived(tops.filter((c) => !c.resolved && onScreen(c)).length);
+  const openHere = $derived(tops.filter((c) => !c.resolved && inFirstTab(c)).length);
 
   /** Where a new message goes, in words, and its target. */
   const dest = $derived.by(() => {
@@ -330,9 +340,10 @@
   }
 
   /** What a thread is about, for its little label. */
-  function about(c: Comment): { pin: boolean; n?: number; text: string } {
+  function about(c: Comment): { pin: boolean; n?: number; text: string } | null {
     if (isPinTarget(c.target)) return { pin: true, n: thread.numbers[c.target], text: c.place || "Pinned spot" };
-    if (c.target === GENERAL) return { pin: false, text: "Whole production" };
+    // The production chat needs no label: it's the Production tab on Home.
+    if (c.target === GENERAL) return null;
     if (c.target.startsWith("general:")) return { pin: false, text: `${c.place || pageName(c.target.slice(8))} page` };
     return { pin: false, text: c.place || "Comment" };
   }
@@ -369,7 +380,7 @@
   {:else}
     <div class="seg" role="tablist" aria-label="Which messages">
       <button role="tab" aria-selected={thread.view === "here"} class:on={thread.view === "here"} onclick={() => (thread.view = "here")}>
-        This page{#if openHere}<span class="n">{openHere}</span>{/if}
+        {onHome ? "Production" : "This page"}{#if openHere}<span class="n">{openHere}</span>{/if}
       </button>
       <button role="tab" aria-selected={thread.view === "all"} class:on={thread.view === "all"} onclick={() => (thread.view = "all")}>
         Everything{#if openAll}<span class="n">{openAll}</span>{/if}
@@ -379,9 +390,8 @@
       <div class="filters" aria-label="Show">
         <button class="chip" class:on={filter === "all"} onclick={() => (filter = "all")}>All</button>
         <button class="chip" class:on={filter === "pinned"} onclick={() => (filter = "pinned")}><MapPin size={12} aria-hidden="true" /> Pinned</button>
-        <button class="chip" class:on={filter === "production"} onclick={() => (filter = "production")}><Globe size={12} aria-hidden="true" /> Whole production</button>
         {#each papers as p (p.key)}
-          <button class="chip" class:on={filter === p.key} onclick={() => (filter = p.key)}>{p.title}</button>
+          <button class="chip" class:on={filter === p.key} style:--c={colorOf(p.key)} onclick={() => (filter = p.key)}>{p.title}</button>
         {/each}
       </div>
     {/if}
@@ -393,6 +403,7 @@
         <MessagesSquare size={26} aria-hidden="true" />
         <p class="small muted">
           {#if thread.open}No messages about this yet.
+          {:else if thread.view === "here" && onHome}No production messages yet. Write below to message the whole team.
           {:else if thread.view === "here"}Nothing on this page yet. Write below, or click the pin to point at a spot.
           {:else}No messages yet.{/if}
           Type @ and a name to mention someone.
@@ -406,7 +417,7 @@
       <article class="thread" class:open class:resolved={c.resolved} data-thread={c.id}>
         <button class="head" onclick={() => pick(c)} aria-expanded={open}>
           <span class="meta"><Avatar name={c.author} size={22} /><strong>{c.author}</strong><span class="muted small">{when(c.at)}</span></span>
-          <span class="chip about" class:pin={a.pin}>{#if a.pin}<MapPin size={11} aria-hidden="true" />{#if a.n}{a.n} ·{/if}{/if} {a.text}</span>
+          {#if a}<span class="chip about" class:pin={a.pin} style:--c={colorOf(paperOf(c).key)}>{#if a.pin}<MapPin size={11} aria-hidden="true" />{#if a.n}{a.n} ·{/if}{/if} {a.text}</span>{/if}
           {#if open}{@render text_of(c)}{:else}<span class="text clamp">{c.text}</span>{/if}
           {#if !open && (rs.length || c.resolved)}
             <span class="small muted">{rs.length ? `${rs.length} ${rs.length === 1 ? "reply" : "replies"}` : ""}{rs.length && c.resolved ? " · " : ""}{c.resolved ? "Resolved" : ""}</span>
@@ -501,6 +512,9 @@
   button.chip { cursor: var(--cur-pointer, pointer); }
   button.chip.on { background: var(--surface); color: var(--ink); border-color: var(--accent); }
   .chip.pin { color: var(--ink); }
+  /* Labels and filters take their page's color (Home card colors). */
+  .chip[style*="--c"] { color: var(--c); background: color-mix(in srgb, var(--c) 13%, var(--surface)); }
+  button.chip.on[style*="--c"] { border-color: var(--c); }
   .list { flex: 1; overflow: auto; border-top: 1px solid var(--border); }
   .empty { display: grid; justify-items: center; gap: 0.4rem; text-align: center; color: var(--muted); padding: 2rem 1.2rem; }
   .thread { border-bottom: 1px solid var(--border); }
@@ -543,9 +557,10 @@
     display: grid; place-items: center; background: var(--surface); border: 1px solid var(--border); color: var(--muted);
   }
   .error { color: var(--danger); font-weight: 600; margin: 0; }
-  /* On wide windows the page makes room; on narrow ones the panel slides over it. */
-  @media (min-width: 1200px) {
-    :global(html.chat-open body) { padding-right: 24rem; }
+  /* The panel slides over the page (the page doesn't reflow under it). A
+     pop-up that's open, like a storyboard drawing, moves aside so the chat
+     never covers it. */
+  @media (min-width: 900px) {
     :global(html.chat-open .modal:not(.beside)) { right: 24rem; max-width: calc(100vw - 26rem); }
   }
 </style>

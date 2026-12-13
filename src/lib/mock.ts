@@ -1334,7 +1334,13 @@ export const mock = {
       p.me = main.id;
     }
     const old = main.name;
-    if (name && name !== old) for (const c of crewList().filter(same(old))) writeRecord(p.crew, c.id, { name });
+    if (name && name !== old) {
+      for (const c of crewList().filter(same(old))) writeRecord(p.crew, c.id, { name });
+      // Your messages, picture, and color follow the new name (core rename_person).
+      for (const r of Object.values(p.comments)) if ((r.author ?? "").trim().toLowerCase() === old.trim().toLowerCase()) r.author = name;
+      const [ok, nk] = [old.trim().toLowerCase(), name.toLowerCase()];
+      for (const m of [p.avatars, p.colors ?? {}]) if (ok !== nk && m[ok] && !m[nk]) { m[nk] = m[ok]; delete m[ok]; }
+    }
     const now = name ?? old;
     if (patch.director !== undefined) {
       const dirs = crewList().filter((c) => same(now)(c) && c.id !== main!.id && c.role.toLowerCase() === "director");

@@ -1,4 +1,4 @@
-- Chat is one panel: the round button opens it on any page. "This page" shows the conversations here, "Everything" shows them all with filters, and the small Comment buttons on scenes and shots open the same panel. Replies, Resolve, @mentions, pictures, and Go there all live in it.
+- Chat is one panel: the round button opens it on any page and slides over the page. "This page" shows the conversations here (on Home, "Production" is the whole team's chat), and "Everything" shows them all, with labels and filters in each page's color. Replies, Resolve, @mentions, pictures, and Go there all live in it.
 - Pins go anywhere: click the pin in the message box, then click any spot on a page or inside a pop-up (a storyboard drawing, 3D blocking, or an overhead). Pins stay on their spot and carry the same number as their message.
 - Ctrl+Z works on every list page, table, and the stripboard, as many steps back as you like until you close the production. Ctrl+Shift+Z (or Ctrl+Y) steps forward again. Changes other people make are never undone by yours. The script editor, drawings, and 3D blocking keep their own undo.
 - Send to the crew lives in Save everything (shown when working together). Each send is a numbered version, like "Call sheet, Day 3, version 2"; change a call sheet and send it again for the next version. The Send button on a call sheet opens it ready to go.
@@ -15,3 +15,6 @@
 - Crew in other places: when Tailscale is running, the invite offers its address. Shared folders are clearly marked as one person on several computers.
 - Script: a bigger tag name and one color-coded category menu, "Same as" remembers your last pick, and clicking an accepted suggestion jumps to it.
 - Call Sheets: This Day sits on the left. Pages reopen instantly, and Home rests its cards on a soft shadow.
+- Changing your name (adding a last name, say) keeps you the same person everywhere, and removing someone from the team works every time.
+- Dark mode is the default, and the Equipment page no longer stalls while working together.
+- Suggestion handles can be dragged across other suggestions to replace them, like a phrase the model tagged one word at a time.

@@ -67,9 +67,16 @@
     if (added) notice = `Added ${added} ${added === 1 ? "item" : "items"} from the breakdown, each under its usual department.`;
   }
 
+  // Breakdown items come in once each time the page opens, not again on
+  // every change from another computer (each pass writes and re-syncs).
+  let filled = false;
   $effect(() => {
     void remote.settled; // reload after changes from another computer
-    void run(api.equipment()).then(() => (readOnly ? undefined : autoFill().catch(() => {})));
+    void run(api.equipment()).then(() => {
+      if (readOnly || filled) return;
+      filled = true;
+      autoFill().catch(() => {});
+    });
     api.unusedElements().then((u) => (unused = new Set(u)), () => {});
     api.overheads().then((list) => {
       const m = new Map<string, number>();

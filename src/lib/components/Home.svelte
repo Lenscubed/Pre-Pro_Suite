@@ -407,10 +407,10 @@
   {#if bannerUrl}<div class="banner pic" style:--pic="url({bannerUrl})"><img src={bannerUrl} alt="" /></div>{:else if info && !info.banner}<div class="banner plain" style:--c={look.color} aria-hidden="true"></div>{/if}
   <header>
     <div class="who">
-      <button class="look" style:--c={look.color} style:--on={textOn(look.color)} onclick={() => (lookOpen = true)}
-        aria-label="Change this production's icon, color, and banner" title="Icon, color, and banner">
+      <!-- Just the production's icon: it's changed in Settings now. -->
+      <span class="look" style:--c={look.color} style:--on={textOn(look.color)} aria-hidden="true">
         {#if photoUrl}<img src={photoUrl} alt="" />{:else}<LookIcon size={24} aria-hidden="true" />{/if}
-      </button>
+      </span>
       <div>
       <p class="eyebrow">Production</p>
       <h1 title={s.path}>{s.title}</h1>
@@ -578,13 +578,11 @@
   .banner.plain { height: 5rem; background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, white)); }
   .who { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }
   .look {
-    width: 3.2rem; height: 3.2rem; border-radius: 14px; flex: none; display: grid; place-items: center; border: 0; cursor: var(--cur-pointer, pointer);
+    width: 3.2rem; height: 3.2rem; border-radius: 14px; flex: none; display: grid; place-items: center; border: 0;
     background: var(--c); color: var(--on); box-shadow: var(--shadow); transition: transform 0.12s ease;
   }
   .look { overflow: hidden; padding: 0; }
   .look img { width: 100%; height: 100%; object-fit: cover; }
-  .look:hover { transform: translateY(-1px) rotate(-3deg); }
-  .look:focus-visible { outline: none; box-shadow: var(--focus); }
   /* Title on the left, you on the right; the tools get their own full-width row underneath, so they never cover the title. */
   header { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who you" "tools tools"; gap: 0.9rem 1rem; align-items: start; }
   .who { grid-area: who; align-self: center; }

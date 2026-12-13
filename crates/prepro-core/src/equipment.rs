@@ -278,6 +278,12 @@ impl Workspace {
             .into_iter()
             .filter(|e| e.category == category && !linked.contains(&e.id) && !e.in_post)
             .collect();
+        if elements.is_empty() {
+            // Nothing new: no write, no reindex, nothing to sync. (The
+            // Equipment page asks on every open; writing anyway froze the
+            // app while sharing, as each call rebuilt the index.)
+            return Ok((self.equipment(), 0));
+        }
         for e in &elements {
             let p = EquipmentPatch {
                 department: Some(department.to_owned()),

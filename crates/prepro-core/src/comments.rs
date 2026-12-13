@@ -382,6 +382,44 @@ impl Workspace {
         Ok(self.person_colors())
     }
 
+    /// Someone changed their name (added a last name, say): their messages,
+    /// picture, and color follow them, so they stay one person.
+    pub fn rename_person(&mut self, old: &str, new: &str) -> Result<()> {
+        let (old_key, new_key) = (old.trim().to_lowercase(), new.trim().to_lowercase());
+        if self.comments.is_none() || old_key.is_empty() || new_key.is_empty() || old.trim() == new.trim() {
+            return Ok(());
+        }
+        let doc = self.comments_doc()?.clone();
+        let comments = doc.get_or_insert_map(COMMENTS);
+        let mine: Vec<String> = {
+            let txn = doc.transact();
+            comments
+                .keys(&txn)
+                .filter(|k| get(&read(&txn, &comments, k), "author").trim().eq_ignore_ascii_case(old.trim()))
+                .map(str::to_owned)
+                .collect()
+        };
+        let name = Some(new.trim().to_owned());
+        for k in &mine {
+            write(&doc, &comments, k, &[("author", &name)]);
+        }
+        if old_key != new_key {
+            // (Maps first: getting one opens its own transaction.)
+            let maps = [doc.get_or_insert_map(AVATARS), doc.get_or_insert_map(COLORS)];
+            let mut txn = doc.transact_mut();
+            for map in maps {
+                let had = map.get(&txn, &old_key).map(|v| v.to_json(&txn));
+                if let Some(yrs::Any::String(v)) = had
+                    && map.get(&txn, &new_key).is_none()
+                {
+                    map.insert(&mut txn, new_key.clone(), v.to_string());
+                    map.remove(&mut txn, &old_key);
+                }
+            }
+        }
+        self.save_comments()
+    }
+
     fn comment_target(&self, id: Uuid) -> Result<String> {
         self.comments(None)
             .into_iter()
@@ -408,6 +446,18 @@ fn is_hex_color(c: &str) -> bool {
 mod tests {
     use super::*;
     use crate::people::CrewPatch;
+
+    #[test]
+    fn renaming_keeps_your_messages_picture_and_color() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("p"), "P").unwrap();
+        ws.add_comment(&NewComment::on("general:production", "Jo", "Hi")).unwrap();
+        ws.set_person_color("Jo", Some("#3366cc")).unwrap();
+        ws.rename_person("Jo", "Jo Park").unwrap();
+        assert_eq!(ws.comments(None)[0].author, "Jo Park");
+        assert_eq!(ws.person_colors().get("jo park").map(String::as_str), Some("#3366cc"));
+        assert!(!ws.person_colors().contains_key("jo"));
+    }
 
     #[test]
     fn comment_resolve_and_remove() {

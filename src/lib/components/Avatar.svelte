@@ -29,8 +29,8 @@
 
 <style>
   .avatar { border-radius: 50%; flex: none; object-fit: cover; display: inline-block; }
-  /* A thin ring in their color, so a picture still says who it is at a glance. */
-  .pic { box-shadow: 0 0 0 1.5px var(--c); }
+  /* A ring in their color, so a picture still says who it is at a glance. */
+  .pic { box-shadow: 0 0 0 2.5px var(--c); }
   .initials {
     display: inline-grid; place-items: center; font-weight: 700; color: #fff;
     background: var(--c);

@@ -95,6 +95,11 @@ pub enum ClientMsg {
         doc: Uuid,
         data: String,
     },
+    /// Anyone: changes their own name (say, adding a last name), so they
+    /// stay the same person everywhere.
+    Rename {
+        name: String,
+    },
     /// Producer only: the crew list.
     Members,
     /// Producer only.

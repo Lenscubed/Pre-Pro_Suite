@@ -811,7 +811,13 @@ fn set_me(
     state: State<AppState>,
     patch: prepro_core::ProfilePatch,
 ) -> CmdResult<prepro_core::Profile> {
-    with_ws(&state, |ws| ws.set_me(&patch))
+    let me = with_ws(&state, |ws| ws.set_me(&patch))?;
+    // Working together: the sync server learns the new name too, so you stay
+    // the same person (not a new one) for everyone.
+    if patch.name.is_some() {
+        state.remote.rename_me(&me.name);
+    }
+    Ok(me)
 }
 
 #[tauri::command]
