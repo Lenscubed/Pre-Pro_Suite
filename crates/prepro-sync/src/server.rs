@@ -211,8 +211,23 @@ impl Room {
 pub struct Server {
     cfg: ServerConfig,
     setup_code: String,
+    /// Recent wrong setup codes, so nobody can guess it by trying fast.
+    bad_setup: Mutex<Vec<std::time::Instant>>,
     rooms: Mutex<HashMap<Uuid, Arc<Room>>>,
     next_conn: AtomicU64,
+}
+
+/// Wrong setup codes allowed in [`SETUP_WINDOW`] before the server stops checking.
+const SETUP_TRIES: usize = 10;
+const SETUP_WINDOW: Duration = Duration::from_secs(10 * 60);
+
+/// Compares secrets in the same time whatever they hold, so timing gives nothing away.
+fn same_secret(a: &str, b: &str) -> bool {
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+            == 0
 }
 
 fn new_token() -> String {
@@ -272,6 +287,7 @@ impl Server {
         Ok(Arc::new(Self {
             cfg,
             setup_code,
+            bad_setup: Mutex::new(Vec::new()),
             rooms: Mutex::new(rooms),
             next_conn: AtomicU64::new(1),
         }))
@@ -321,7 +337,7 @@ impl Server {
                 .ok()?
                 .members
                 .iter()
-                .find(|m| m.token == token)
+                .find(|m| same_secret(&m.token, token))
                 .cloned();
             if let Some(m) = found {
                 return Some((room.clone(), m));
@@ -337,8 +353,16 @@ impl Server {
         owner_email: &str,
         manifest: &Manifest,
     ) -> Result<String, String> {
-        if setup_code.trim() != self.setup_code {
-            return Err("that setup code isn't right for this server".into());
+        {
+            let mut bad = self.bad_setup.lock().map_err(|_| "server error")?;
+            bad.retain(|t| t.elapsed() < SETUP_WINDOW);
+            if bad.len() >= SETUP_TRIES {
+                return Err("too many wrong setup codes; wait ten minutes, then try again".into());
+            }
+            if !same_secret(setup_code.trim(), &self.setup_code) {
+                bad.push(std::time::Instant::now());
+                return Err("that setup code isn't right for this server".into());
+            }
         }
         let mut rooms = self.rooms.lock().map_err(|_| "server error")?;
         if rooms.contains_key(&manifest.id) {
@@ -1580,4 +1604,43 @@ async fn knock_status(State(server): State<Arc<Server>>, UrlPath(id): UrlPath<Uu
         return axum::Json(body).into_response();
     }
     (axum::http::StatusCode::NOT_FOUND, "no such request").into_response()
+}
+
+#[cfg(test)]
+mod guard_tests {
+    use super::*;
+
+    #[test]
+    fn secrets_compare_by_content() {
+        assert!(same_secret("abc123", "abc123"));
+        assert!(!same_secret("abc123", "abc124"));
+        assert!(!same_secret("abc", "abc123"));
+    }
+
+    #[test]
+    fn wrong_setup_codes_lock_the_door() {
+        let dir = tempfile::tempdir().unwrap();
+        let server = Server::open(ServerConfig {
+            data_dir: dir.path().to_path_buf(),
+            public_url: "http://127.0.0.1:1".into(),
+            name: "Test".into(),
+            setup_code: Some("right-code".into()),
+            alert_quiet: ServerConfig::ALERT_QUIET,
+            knocks: false,
+        })
+        .unwrap();
+        let ws = Workspace::create(dir.path().join("p"), "Film").unwrap();
+        let manifest = ws.project().manifest().clone();
+        for _ in 0..SETUP_TRIES {
+            let e = server
+                .create_project("guess", "Jo", "", &manifest)
+                .unwrap_err();
+            assert!(e.contains("isn't right"), "{e}");
+        }
+        // Even the right code waits once there were too many wrong ones.
+        let e = server
+            .create_project("right-code", "Jo", "", &manifest)
+            .unwrap_err();
+        assert!(e.contains("too many"), "{e}");
+    }
 }

@@ -64,7 +64,7 @@
     {/if}
     {#if editing && rules}
       <div class="limits">
-        <p class="small muted">Use the numbers from your union agreement or local law. These only warn; nothing is blocked.</p>
+        <p class="small muted">Use the numbers from your union agreement or local law. These warnings are a guide, not legal advice, and nothing is blocked.</p>
         <label>Crew rest between wrap and next call <input class="field" type="number" min="1" max="24" step="0.5" value={rules.crew_rest} onchange={(e) => save("crew_rest", e.currentTarget.value)} /> hours</label>
         <label>Cast rest between wrap and next call <input class="field" type="number" min="1" max="24" step="0.5" value={rules.cast_rest} onchange={(e) => save("cast_rest", e.currentTarget.value)} /> hours</label>
         <label>Most hours a minor works in a day <input class="field" type="number" min="1" max="24" step="0.5" value={rules.minor_hours} onchange={(e) => save("minor_hours", e.currentTarget.value)} /> hours</label>

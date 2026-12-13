@@ -234,7 +234,7 @@
     busy = true;
     try {
       const now = new Date();
-      onopen(await api.openSample([toIso(addDays(now, 7)), toIso(addDays(now, 8))]));
+      onopen(await api.openSample([toIso(addDays(now, 7)), toIso(addDays(now, 8)), toIso(addDays(now, 9)), toIso(addDays(now, 10))]));
     } catch (err) {
       error = errorText(err);
     } finally {

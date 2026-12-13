@@ -141,7 +141,7 @@
 
   <fieldset disabled={readOnly || busy}>
     <legend>Wallpaper</legend>
-    <p class="small muted">A picture behind Home and every page. The app dims and blurs it so text stays easy to read.</p>
+    <p class="small muted">A picture behind Home and every page.</p>
     {#if wall}<div class="wall" aria-hidden="true"><span style:background-image="url({wall})"></span></div>{/if}
     <div class="row">
       <button type="button" class="btn small" onclick={() => wallFile?.click()}>

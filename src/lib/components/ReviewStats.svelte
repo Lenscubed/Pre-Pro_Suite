@@ -57,7 +57,7 @@
 {/snippet}
 
 <Modal title="Suggestion Stats" icon={BarChart3} {onclose} wide>
-  <p class="small muted">What happened to suggestions when people reviewed them in this production. It shows which kinds of suggestions work well and which need a better word list.</p>
+  <p class="small muted">How many suggestions of each kind people accepted or rejected in this production.</p>
   <div class="legend small">
     <span><i class="a"></i> Accepted</span><span><i class="m"></i> Accepted as another category</span><span><i class="r"></i> Rejected</span>
   </div>

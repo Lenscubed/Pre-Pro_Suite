@@ -543,6 +543,13 @@ impl Workspace {
             .collect();
         let day_sids: HashSet<&str> = scenes.iter().map(|s| s.sid.as_str()).collect();
         let post = self.post_elements();
+        // Items go by their catalog name ("Revolver"), not the script's words ("REVOLVER").
+        let names: std::collections::HashMap<String, String> = self
+            .catalog
+            .elements()
+            .into_iter()
+            .map(|e| (e.id.to_string(), e.name))
+            .collect();
         let needs = self
             .project
             .palette()
@@ -556,7 +563,13 @@ impl Workspace {
                     .flat_map(|s| s.tags.iter())
                     .filter(|t| t.category == c.id && t.status == TagStatus::Accepted)
                     .filter(|t| t.element.as_ref().is_none_or(|e| !post.contains(e)))
-                    .map(|t| t.name.clone())
+                    .map(|t| {
+                        t.element
+                            .as_ref()
+                            .and_then(|e| names.get(e))
+                            .cloned()
+                            .unwrap_or_else(|| crate::catalog::tidy_name(&c.id, &t.name))
+                    })
                     .filter(|n| seen.insert(n.to_lowercase()))
                     .collect();
                 (!items.is_empty()).then(|| DayNeeds {
@@ -897,7 +910,7 @@ mod tests {
         assert_eq!(sheet.cast[1].on_set, "8:00 AM");
         assert_eq!(sheet.crew[0].call, "6:00 AM");
         assert_eq!(sheet.needs.len(), 1);
-        assert_eq!(sheet.needs[0].items, ["REVOLVER"]);
+        assert_eq!(sheet.needs[0].items, ["Revolver"]);
         // Portland in January, from the map link, with no time zone set yet
         // (a guess from the longitude): about 7:51 AM and 4:40 PM.
         let sun = sheet.sun.clone().unwrap();

@@ -20,6 +20,7 @@
 <script lang="ts">
   import { keep } from "$lib/keep";
   import AccessibilityButton from "./AccessibilityButton.svelte";
+  import About from "./About.svelte";
   import PackageButton from "./PackageButton.svelte";
   import ProductionDetails from "./ProductionDetails.svelte";
   import Me from "./Me.svelte";
@@ -81,6 +82,7 @@
   let detailsOpen = $state(false);
   let versionsOpen = $state(false);
   let accessOpen = $state(false);
+  let aboutOpen = $state(false);
   let retyping = $state(false);
   let welcomed = $state(false);
   // The sample production offers a short tour the first time it opens.
@@ -94,6 +96,7 @@
     else if (row === "advanced") proOpen = true;
     else if (row === "versions") versionsOpen = true;
     else if (row === "tour") { settingsOpen = false; touring = true; }
+    else if (row === "about") aboutOpen = true;
     else accessOpen = true;
   }
   // A new production first says what kind it is, then adds its details.
@@ -507,6 +510,7 @@
     {#if askDetails && !typing && !welcomed}<ProductionDetails bare first ondone={() => (welcomed = true)} />{/if}
     {#if detailsOpen}<ProductionDetails bare ondone={() => (detailsOpen = false)} />{/if}
     {#if versionsOpen}<Versions bare current={s} onopen={(n) => { current = n; onsummary?.(n); settingsOpen = false; }} ondone={() => (versionsOpen = false)} />{/if}
+    {#if aboutOpen}<About ondone={() => (aboutOpen = false)} />{/if}
     {#if accessOpen}<AccessibilityButton bare palette={s.categories.map((c) => c.category)} ondone={() => (accessOpen = false)} />{/if}
     {#if choosing}
       <ChoosePaperwork summary={s} onchange={(n) => { current = n; onsummary?.(n); }} onclose={() => (choosing = false)} />
@@ -621,7 +625,9 @@
     width: 1.9rem; height: 1.9rem; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.9rem;
     background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
   }
-  .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: clamp(0.7rem, 1.4cqi, 1rem); }
+  .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: clamp(0.7rem, 1.4cqi, 1rem); container: papers / inline-size; }
+  /* The script is where everything starts, so its card takes two columns when there's room. */
+  @container papers (min-width: 31rem) { .papers :global([data-card="script"]) { grid-column: span 2; } }
   aside { display: grid; gap: 1rem; }
   .error { color: var(--danger); font-weight: 600; }
   .script-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.2rem; }

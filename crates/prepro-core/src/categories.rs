@@ -50,6 +50,18 @@ pub fn validate_palette(palette: &[CategoryStyle]) -> Result<(), String> {
         if c.id.trim().is_empty() {
             return Err("a category has an empty id".into());
         }
+        // Ids end up in the editor's styles and in file names: keep them plain.
+        if c.id.len() > 64
+            || !c
+                .id
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
+        {
+            return Err(format!(
+                "category id \"{}\" may only use letters, digits, _ and -",
+                c.id
+            ));
+        }
         if !seen.insert(c.id.as_str()) {
             return Err(format!("category id \"{}\" is used twice", c.id));
         }
@@ -70,6 +82,14 @@ pub fn validate_palette(palette: &[CategoryStyle]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn category_ids_stay_plain() {
+        let mut p = default_palette();
+        assert!(validate_palette(&p).is_ok());
+        p[0].id = "cast\"]{}</style>".into();
+        assert!(validate_palette(&p).is_err());
+    }
 
     #[test]
     fn default_palette_matches_convention() {

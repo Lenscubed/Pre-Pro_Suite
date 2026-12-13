@@ -41,7 +41,7 @@ Whichever you pick, everyone keeps a full copy on their own computer and can kee
 3. If your computer asks whether to allow incoming connections, say yes. Allow it on private networks only; you don't need public ones.
 4. Under **Your crew**, add each person and tick what they can change. Leave every box unticked for view only. Click **Copy link** and send each person their own link.
 
-People on the same Wi-Fi can now open their link. **Keep the app open** while others work. When you close it, everyone keeps working on their own copy, and their changes come together the next time you host.
+People on the same Wi-Fi can now open their link. Host on a private Wi-Fi, like at home, school, or on set: this way isn't encrypted, so on public Wi-Fi use Tailscale instead. **Keep the app open** while others work. When you close it, everyone keeps working on their own copy, and their changes come together the next time you host.
 
 ### Crew in other places (Tailscale)
 

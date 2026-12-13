@@ -114,12 +114,12 @@ fn create_project(
 }
 
 /// Opens the sample production, making it the first time (or after the
-/// person deleted it). `days` are the dates of its two shoot days.
+/// person deleted it). `days` are the dates of its four shoot days.
 #[tauri::command]
 fn open_sample(
     app: tauri::AppHandle,
     state: State<AppState>,
-    days: [String; 2],
+    days: [String; 4],
 ) -> CmdResult<ProjectSummary> {
     use tauri::Manager;
     let dir = app
@@ -132,7 +132,7 @@ fn open_sample(
     } else {
         let _ = std::fs::remove_dir_all(&dir);
         Workspace::create(&dir, prepro_core::sample::SAMPLE_TITLE).and_then(|mut ws| {
-            ws.fill_sample([&days[0], &days[1]])?;
+            ws.fill_sample([&days[0], &days[1], &days[2], &days[3]])?;
             Ok(ws)
         })
     }

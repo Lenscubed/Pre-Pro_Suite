@@ -4,6 +4,11 @@
 //! on, and run only when they press a button or open a call sheet. Each
 //! service asks apps to name themselves, so requests carry the app's name
 //! and its project page, and nothing about the person.
+//!
+//! The services ask that apps can stop using them on request without an
+//! app update, so before a lookup the app reads `services.json` from the
+//! project's GitHub page (once every few hours). If a service is switched
+//! off there, its lookup says so and people type the details by hand.
 
 use std::time::Duration;
 
@@ -45,11 +50,85 @@ async fn get(url: &str) -> CmdResult<String> {
     r.text().await.map_err(offline)
 }
 
+/// Where the on/off switches live. Missing or unreachable means "on".
+const SWITCHES_URL: &str =
+    "https://raw.githubusercontent.com/Lenscubed/Pre-Pro_Suite/main/services.json";
+const SWITCHES_FOR: Duration = Duration::from_secs(6 * 60 * 60);
+
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(default)]
+struct Switches {
+    addresses: bool,
+    hospitals: bool,
+    weather: bool,
+}
+
+impl Default for Switches {
+    fn default() -> Self {
+        Self {
+            addresses: true,
+            hospitals: true,
+            weather: true,
+        }
+    }
+}
+
+static SWITCHES: std::sync::Mutex<Option<(std::time::Instant, Switches)>> =
+    std::sync::Mutex::new(None);
+
+async fn switches() -> Switches {
+    if let Ok(g) = SWITCHES.lock()
+        && let Some((at, s)) = *g
+        && at.elapsed() < SWITCHES_FOR
+    {
+        return s;
+    }
+    let fetched = async {
+        let r = client()
+            .ok()?
+            .get(SWITCHES_URL)
+            .timeout(Duration::from_secs(5))
+            .send()
+            .await
+            .ok()?;
+        if !r.status().is_success() {
+            return None;
+        }
+        serde_json::from_str::<Switches>(&r.text().await.ok()?).ok()
+    }
+    .await;
+    let s = fetched.unwrap_or_default();
+    if let Ok(mut g) = SWITCHES.lock() {
+        *g = Some((std::time::Instant::now(), s));
+    }
+    s
+}
+
+fn switched_off(what: &str) -> String {
+    format!("{what} is turned off for now. Type it in by hand.")
+}
+
+/// OpenStreetMap's address search takes at most one request a second from
+/// the whole app; this keeps a fast typist under that.
+static LAST_ADDRESS: tokio::sync::Mutex<Option<std::time::Instant>> =
+    tokio::sync::Mutex::const_new(None);
+
 /// Places that match an address, best first.
 #[tauri::command]
 pub async fn lookup_address(address: String) -> CmdResult<Vec<Place>> {
     if address.trim().is_empty() {
         return Ok(Vec::new());
+    }
+    if !switches().await.addresses {
+        return Err(switched_off("Address search"));
+    }
+    {
+        let mut last = LAST_ADDRESS.lock().await;
+        if let Some(at) = *last {
+            let gap = Duration::from_secs(1).saturating_sub(at.elapsed());
+            tokio::time::sleep(gap).await;
+        }
+        *last = Some(std::time::Instant::now());
     }
     Ok(geo::parse_nominatim(
         &get(&geo::nominatim_url(&address)).await?,
@@ -60,6 +139,9 @@ pub async fn lookup_address(address: String) -> CmdResult<Vec<Place>> {
 /// servers are common, so each public server is tried in turn.
 #[tauri::command]
 pub async fn find_hospitals(lat: f64, lon: f64) -> CmdResult<Vec<Hospital>> {
+    if !switches().await.hospitals {
+        return Err(switched_off("Hospital search"));
+    }
     let at = LatLon { lat, lon };
     let c = client()?;
     let body = format!("data={}", geo::url_encode(&geo::hospitals_query(at)));
@@ -98,6 +180,9 @@ pub async fn find_hospitals(lat: f64, lon: f64) -> CmdResult<Vec<Hospital>> {
 /// place is outside the US or the date is beyond the forecast (about a week).
 #[tauri::command]
 pub async fn fetch_forecast(lat: f64, lon: f64, date: String) -> CmdResult<Option<String>> {
+    if !switches().await.weather {
+        return Ok(None);
+    }
     let at = LatLon { lat, lon };
     let c = client()?;
     let r = c

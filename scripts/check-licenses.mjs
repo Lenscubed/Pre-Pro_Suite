@@ -36,7 +36,7 @@ for (const p of meta.packages) {
   if (!allowed(p.license)) problems.push(`crate ${p.name} ${p.version}: ${p.license ?? "no license field"}`);
 }
 
-const npm = JSON.parse(execFileSync("pnpm", ["licenses", "list", "--prod", "--json"], { encoding: "utf8" }));
+const npm = JSON.parse(execFileSync("pnpm", ["licenses", "list", "--prod", "--json"], { encoding: "utf8", shell: process.platform === "win32" }));
 let pkgs = 0;
 for (const [license, list] of Object.entries(npm)) {
   for (const p of list) {
