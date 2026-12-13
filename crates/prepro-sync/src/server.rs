@@ -961,10 +961,18 @@ fn on_message(
             }
             let me = member.id;
             let out = change_members(server, room, |ms| {
-                if ms.members.iter().any(|m| m.id != me && same_name(&m.name, &name)) {
+                if ms
+                    .members
+                    .iter()
+                    .any(|m| m.id != me && same_name(&m.name, &name))
+                {
                     return Err("someone else on the team already has that name");
                 }
-                let m = ms.members.iter_mut().find(|m| m.id == me).ok_or("no such person")?;
+                let m = ms
+                    .members
+                    .iter_mut()
+                    .find(|m| m.id == me)
+                    .ok_or("no such person")?;
                 m.name = name.clone();
                 Ok(())
             });
@@ -982,7 +990,13 @@ fn on_message(
             let producers: Vec<Uuid> = room
                 .members
                 .lock()
-                .map(|ms| ms.members.iter().filter(|m| m.access.producer && m.id != me).map(|m| m.id).collect())
+                .map(|ms| {
+                    ms.members
+                        .iter()
+                        .filter(|m| m.access.producer && m.id != me)
+                        .map(|m| m.id)
+                        .collect()
+                })
                 .unwrap_or_default();
             for p in producers {
                 room.send(0, Some(p), members_msg(server, room));

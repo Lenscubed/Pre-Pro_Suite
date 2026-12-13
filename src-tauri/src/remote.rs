@@ -310,11 +310,19 @@ impl RemoteState {
     /// Tells the sync server you changed your name, when connected under
     /// another one.
     pub(crate) fn rename_me(&self, name: &str) {
-        let known = self.status.lock().map(|s| s.my_name.clone()).unwrap_or_default();
+        let known = self
+            .status
+            .lock()
+            .map(|s| s.my_name.clone())
+            .unwrap_or_default();
         if known.is_empty() || known == name {
             return;
         }
-        if self.send(ClientMsg::Rename { name: name.to_owned() }).is_ok()
+        if self
+            .send(ClientMsg::Rename {
+                name: name.to_owned(),
+            })
+            .is_ok()
             && let Ok(mut s) = self.status.lock()
         {
             s.my_name = name.to_owned();
