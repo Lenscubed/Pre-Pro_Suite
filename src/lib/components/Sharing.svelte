@@ -88,7 +88,7 @@
   }
 
   const OPTIONS = [
-    { key: "host", icon: Laptop, title: "Host here", line: "This computer is the server. For a crew on the same Wi-Fi, or elsewhere with Tailscale." },
+    { key: "host", icon: Laptop, title: "Host here", line: "This computer is the server. For a crew on a private Wi-Fi, or elsewhere with Tailscale." },
     { key: "server", icon: Server, title: "Your own server", line: "Always on, for crews in different places. Phones work anywhere." },
     { key: "folder", icon: Folder, title: "Your own computers", line: "Through Dropbox, Drive, or Syncthing. For one person on several computers." },
   ] as const;
@@ -137,6 +137,7 @@
           </div>
         {/if}
         <p class="small muted">Crew on this Wi-Fi can pick Join a production in their app and ask to join; you let them in here. Keep the app open while your crew works.</p>
+        <p class="small muted">Use a private Wi-Fi, like at home, school, or on set. On public Wi-Fi, connect through Tailscale instead.</p>
       {/if}
     </div>
 

@@ -91,7 +91,7 @@ There's no account to make and no company server in the middle. Your production'
 
 | Way | Good for |
 | --- | --- |
-| **Host from this computer** | A crew in one place, on the same Wi-Fi. Crew elsewhere can join through [Tailscale](https://tailscale.com). |
+| **Host from this computer** | A crew in one place, on a private Wi-Fi. Crew elsewhere can join through [Tailscale](https://tailscale.com). |
 | **Your production's own server** | Crews in different places and at different times. Runs in Docker on any always-on computer. |
 | **Shared folder** | One person on several computers, through Dropbox, Google Drive, OneDrive, Nextcloud, or Syncthing. |
 

@@ -625,7 +625,9 @@
     width: 1.9rem; height: 1.9rem; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.9rem;
     background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
   }
-  .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: clamp(0.7rem, 1.4cqi, 1rem); }
+  .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: clamp(0.7rem, 1.4cqi, 1rem); container: papers / inline-size; }
+  /* The script is where everything starts, so its card takes two columns when there's room. */
+  @container papers (min-width: 31rem) { .papers :global([data-card="script"]) { grid-column: span 2; } }
   aside { display: grid; gap: 1rem; }
   .error { color: var(--danger); font-weight: 600; }
   .script-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.2rem; }
