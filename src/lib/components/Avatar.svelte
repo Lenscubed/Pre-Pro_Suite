@@ -1,8 +1,9 @@
 <script lang="ts">
-  // Someone's small profile picture, or their initials on a color picked
-  // from their name when they haven't set one.
+  // Someone's small profile picture, or their initials on their own color
+  // when they haven't set one.
   import { thread } from "$lib/comments.svelte";
   import { pictureUrl } from "$lib/pictures.svelte";
+  import { personColor } from "$lib/personColor";
 
   let { name, size = 28 }: { name: string; size?: number } = $props();
 
@@ -16,20 +17,22 @@
   const initials = $derived(
     name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => [...w][0]?.toUpperCase() ?? "").join("") || "?",
   );
-  const hue = $derived([...name.toLowerCase()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7));
+  const color = $derived(personColor(name));
 </script>
 
 {#if url}
-  <img class="avatar" src={url} alt="" style:width="{size}px" style:height="{size}px" />
+  <img class="avatar pic" src={url} alt="" style:width="{size}px" style:height="{size}px" style:--c={color} />
 {:else}
   <span class="avatar initials" aria-hidden="true" style:width="{size}px" style:height="{size}px" style:font-size="{size * 0.4}px"
-    style:--h={hue}>{initials}</span>
+    style:--c={color}>{initials}</span>
 {/if}
 
 <style>
   .avatar { border-radius: 50%; flex: none; object-fit: cover; display: inline-block; }
+  /* A ring in their color, so a picture still says who it is at a glance. */
+  .pic { box-shadow: 0 0 0 2.5px var(--c); }
   .initials {
     display: inline-grid; place-items: center; font-weight: 700; color: #fff;
-    background: hsl(var(--h) 45% 45%);
+    background: var(--c);
   }
 </style>

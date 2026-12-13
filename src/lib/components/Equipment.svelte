@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { recall, remember } from "$lib/lastSeen";
+  import { keep } from "$lib/keep";
   import { offerUndo } from "$lib/saveStatus.svelte";
   import SaveStatus from "./SaveStatus.svelte";
   import BackButton from "./BackButton.svelte";
@@ -27,7 +29,8 @@
     costs?: boolean;
   } = $props();
 
-  let items = $state<EquipmentItem[]>([]);
+  let items = $state<EquipmentItem[]>(recall("equipment", []));
+  $effect(() => remember("equipment", $state.snapshot(items)));
   /** Pickup and return: for gear that's rented or checked out (a film school's gear room). */
   const dates = $derived(costs || prefs.rentalDates);
   let error = $state("");
@@ -45,7 +48,7 @@
 
   async function run(p: Promise<EquipmentItem[]>) {
     try {
-      items = await p;
+      items = keep(items, await p);
       error = "";
     } catch (e) {
       error = errorText(e);
@@ -64,9 +67,16 @@
     if (added) notice = `Added ${added} ${added === 1 ? "item" : "items"} from the breakdown, each under its usual department.`;
   }
 
+  // Breakdown items come in once each time the page opens, not again on
+  // every change from another computer (each pass writes and re-syncs).
+  let filled = false;
   $effect(() => {
     void remote.settled; // reload after changes from another computer
-    void run(api.equipment()).then(() => (readOnly ? undefined : autoFill().catch(() => {})));
+    void run(api.equipment()).then(() => {
+      if (readOnly || filled) return;
+      filled = true;
+      autoFill().catch(() => {});
+    });
     api.unusedElements().then((u) => (unused = new Set(u)), () => {});
     api.overheads().then((list) => {
       const m = new Map<string, number>();
@@ -175,7 +185,7 @@
 <style>
   .view { min-height: var(--pane-h, 100vh); padding-bottom: 3rem; }
   .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
-  .tools, .empty, .group { max-width: var(--page); margin: 1rem auto 0; padding: 0.9rem; }
+  .tools, .empty, .group { max-width: var(--page); margin: 1rem auto 0; padding: var(--pad-tight); }
   .tools { display: grid; gap: 0.7rem; }
   .add { display: grid; grid-template-columns: 1fr 2fr 5rem auto; gap: 0.5rem; }
   .fill { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }

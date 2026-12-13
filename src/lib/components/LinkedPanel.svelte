@@ -114,7 +114,7 @@
 
 <svelte:window onkeydown={onkey} onresize={placeUnderBar} onpointerdowncapture={outside} />
 
-<aside bind:this={panel} class="linked card side-panel" style:top="{top}px" aria-label="Everything tied to this scene">
+<aside bind:this={panel} class="linked card side-panel" style:top="{Math.round(top)}px" aria-label="Everything tied to this scene">
   <header>
     <div>
       <p class="eyebrow">Linked to</p>

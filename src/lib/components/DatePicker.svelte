@@ -140,8 +140,9 @@
     role="dialog"
     aria-label={label}
     tabindex="-1"
-    style:left="{place.left}px"
-    style:top="{place.top}px"
+    style:left="{Math.round(place.left)}px"
+    style:top={place.up ? undefined : `${Math.round(place.top)}px`}
+    style:bottom={place.up ? `${Math.round(innerHeight - place.top)}px` : undefined}
     onkeydown={onkey}
   >
     <div class="head">
@@ -200,7 +201,7 @@
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
     box-shadow: var(--shadow-lift, 0 8px 24px rgb(0 0 0 / 0.16));
   }
-  .calendar.up { transform: translateY(-100%); }
+  /* .up: placed by its bottom edge (no half-pixel shift, so text stays sharp). */
   .head { display: flex; align-items: center; justify-content: space-between; }
   .nav { border: 0; background: none; color: inherit; border-radius: 6px; padding: 0.25rem; display: grid; place-items: center; cursor: var(--cur-pointer, pointer); }
   .nav:hover { background: var(--surface-2); }

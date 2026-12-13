@@ -18,6 +18,13 @@
   let members = $state<Member[]>([]);
   let crewList = $state<CrewMember[]>([]);
   let error = $state("");
+  // A refusal shows for a few seconds, then clears itself.
+  $effect(() => {
+    if (!error) return;
+    const shown = error;
+    const t = setTimeout(() => error === shown && (error = ""), 6000);
+    return () => clearTimeout(t);
+  });
   let copied = $state("");
   let draft = $state({ name: "", email: "", role: "" });
   // Set only when the producer adjusts the role's access by hand.
@@ -25,6 +32,15 @@
   let confirmRemove = $state("");
   let inviting = $state(false);
   let mailOpen = $state(false);
+  /** The host's Tailscale address, for crew in other places. */
+  let tailscale = $state<string | null>(null);
+  /** A member's link through Tailscale instead of the Wi-Fi. */
+  const viaTailscale = (link: string) => (tailscale ? link.replace(/^https?:\/\/[^/]+/, tailscale) : "");
+  /** Email alerts are set up, so invites can be emailed. */
+  let mailOn = $state(false);
+  /** Asked each time: email this person their link. */
+  let emailLink = $state(true);
+  let note = $state("");
   /** The person whose settings are open. */
   let editing = $state("");
   const person = $derived(members.find((m) => m.id === editing));
@@ -37,6 +53,8 @@
     }
     // The crew list from the paperwork, to invite people already on it.
     crewList = await api.crew().catch(() => []);
+    mailOn = !!(await api.getMail().catch(() => null));
+    tailscale = (await api.serverStatus().catch(() => null))?.hosting?.tailscale ?? null;
   });
 
   async function run(p: Promise<Member[]>) {
@@ -72,17 +90,24 @@
     await run(api.invite(draft.name, draft.email, draft.role, draftAccess ?? undefined));
     if (!error) {
       const added = members.find((m) => m.name.trim().toLowerCase() === draft.name.trim().toLowerCase());
+      const mail = mailOn && emailLink && !!draft.email.trim();
       draft = { name: "", email: "", role: "" };
       draftAccess = null;
       inviting = false;
-      if (added) copy(added);
+      if (added) {
+        copy(added);
+        if (mail) {
+          note = `Emailing ${added.name}…`;
+          api.sendInvite(added.id).then((m) => (note = m), (e) => (error = errorText(e)));
+        }
+      }
     }
   }
 
-  async function copy(m: Member) {
+  async function copy(m: Member, link = m.link, mark = m.id) {
     try {
-      await navigator.clipboard.writeText(m.link);
-      copied = m.id;
+      await navigator.clipboard.writeText(link);
+      copied = mark;
       setTimeout(() => (copied = ""), 2000);
     } catch {
       error = "Couldn't copy. Select the link and copy it by hand.";
@@ -119,7 +144,9 @@
       {/each}
     </ul>
     <p class="small muted">Each person has their own link. On a phone it opens their call sheet; on a computer it shows how to install the app and join. Keep links private.</p>
+    {#if tailscale}<p class="small muted">Crew in other places: open a person and copy their Tailscale link instead.</p>{/if}
   {/if}
+  {#if note && !error}<p class="small muted" role="status">{note}</p>{/if}
   {#if error && !inviting && !person}<p class="error" role="alert">{error}</p>{/if}
 </section>
 
@@ -133,11 +160,14 @@
       <input class="field" bind:value={draft.name} placeholder="Name" aria-label="New person's name" />
       <RolePicker label="New person's role" value={draft.role} onchange={setDraftRole} />
       <input class="field" bind:value={draft.email} placeholder="Email (optional, for alerts)" aria-label="New person's email" type="email" />
+      {#if mailOn && draft.email.trim()}
+        <label class="small alerts"><input type="checkbox" bind:checked={emailLink} /> Email them their link</label>
+      {/if}
       {#if draft.role.trim()}
         <p class="small label">What they can change</p>
         <AccessPicker compact label="New person's access" value={draftStarts} onchange={(x) => (draftAccess = x)} />
       {/if}
-      <div><button class="btn primary" disabled={!draft.name.trim() || !draft.role.trim()}>Invite and copy link</button></div>
+      <div><button class="btn primary" disabled={!draft.name.trim() || !draft.role.trim()}>{mailOn && emailLink && draft.email.trim() ? "Invite, email, and copy link" : "Invite and copy link"}</button></div>
     </form>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </Modal>
@@ -158,10 +188,18 @@
       <input type="checkbox" checked={m.alerts} disabled={!m.email} onchange={(e) => run(api.updateMember(m.id, { alerts: (e.currentTarget as HTMLInputElement).checked }))} />
       {m.email ? `Email alerts to ${m.email}` : "No email, so no alerts"}
     </label>
+    <p class="small label">{tailscale ? "Link on this Wi-Fi" : "Invite link"}</p>
     <div class="row">
       <input class="field link" readonly value={m.link} aria-label="Invite link for {m.name}" onfocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
       <button class="btn small" onclick={() => copy(m)}>{copied === m.id ? "Copied" : "Copy"}</button>
     </div>
+    {#if tailscale}
+      <p class="small label">Link through Tailscale <span class="muted">(crew in other places; they need Tailscale too)</span></p>
+      <div class="row">
+        <input class="field link" readonly value={viaTailscale(m.link)} aria-label="Tailscale link for {m.name}" onfocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
+        <button class="btn small" onclick={() => copy(m, viaTailscale(m.link), `${m.id}:ts`)}>{copied === `${m.id}:ts` ? "Copied" : "Copy"}</button>
+      </div>
+    {/if}
     <div class="row end">
       <button class="btn ghost small" title="The old link stops working" onclick={() => run(api.newLink(m.id))}>New link</button>
       {#if confirmRemove === m.id}

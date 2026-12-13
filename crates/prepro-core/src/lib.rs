@@ -8,6 +8,7 @@
 //! generates story content. It stores, links and labels what people write.
 
 pub mod access;
+pub mod app_undo;
 pub mod blobs;
 pub mod board;
 pub mod callsheet;
@@ -54,7 +55,6 @@ pub mod storyboard;
 pub mod stripboard;
 pub mod suggest;
 pub mod sync;
-pub mod undo_delete;
 pub mod versions;
 pub mod workspace;
 

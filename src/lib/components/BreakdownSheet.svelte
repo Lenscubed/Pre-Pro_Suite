@@ -16,7 +16,6 @@
   import type { CategoryStyle, DocumentMeta, Scene } from "$lib/types";
   import Mark from "./Mark.svelte";
   import PdfButton from "./PdfButton.svelte";
-  import CommentButton from "./CommentButton.svelte";
 
   let { doc, palette, sid = null, onback, backTo = "Home" }: {
     doc: DocumentMeta;
@@ -81,7 +80,6 @@
     <Select value={String(index)} label="Scene" options={scenes.map((s, i) => ({ value: String(i), label: `Scene ${s.number}: ${s.set}` }))} onchange={(v) => (index = Number(v))} />
     <button class="btn" disabled={index >= scenes.length - 1} onclick={() => index++}>Next →</button>
     {#if scene}<LinkedButton sid={scene.sid} small={false} />{/if}
-    {#if scene}<CommentButton small={false} target="scene:{scene.sid}" title="Scene {scene.number}: {scene.set}" />{/if}
     <SaveStatus />
     <PdfButton
       sheet={{ table: "breakdown", name: "Breakdown" }}

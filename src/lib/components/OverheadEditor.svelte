@@ -28,12 +28,15 @@
     readOnly = false,
     fresh = false,
     mine = null,
+    pin = null,
     onaddequipment,
     onsave,
     onclose,
   }: {
     /** "Scene 3: INT. KITCHEN - NIGHT" */
     heading: string;
+    /** Lets chat pins sit on the picture: the pin surface's key and name. */
+    pin?: { key: string; label: string } | null;
     title?: string;
     shot?: string | null;
     /** The storyboard frame it came from, if its blocking can be read again. */
@@ -300,7 +303,7 @@
 <Modal title="Overhead · {heading}" icon={MapIcon} onclose={tryClose} huge>
   <div class="overhead">
     <div class="main">
-      <div class="floor-wrap">
+      <div class="floor-wrap" data-pin-surface={pin?.key} data-pin-label={pin?.label}>
         <svg
           bind:this={svg}
           class="floor"
@@ -511,7 +514,7 @@
   .floor-wrap { position: relative; min-height: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: #fff; }
   .floor { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; }
   .hint {
-    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 0.6rem 1rem; border-radius: 999px;
+    position: absolute; inset: 0; width: fit-content; height: fit-content; margin: auto; padding: 0.6rem 1rem; border-radius: 999px;
     background: rgb(0 0 0 / 0.06); color: #333; font-size: 0.9rem; pointer-events: none; text-align: center;
   }
   .tip { position: absolute; left: 0.6rem; top: 0.55rem; color: #666; pointer-events: none; background: rgb(255 255 255 / 0.85); padding: 0.1rem 0.35rem; border-radius: 4px; }

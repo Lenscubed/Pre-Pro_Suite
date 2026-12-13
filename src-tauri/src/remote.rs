@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use prepro_core::{Access, ProjectSummary, ServerLink, Uuid, Workspace, device};
 use prepro_sync::client::{self, Host};
-use prepro_sync::net::{lan_ip, parse_link};
+use prepro_sync::net::{lan_ip, parse_link, tailscale_ip};
 use prepro_sync::{
     ClientEvent, ClientHandle, ClientMsg, Connection, MailSettings, MailView, Member, Present,
     Server, ServerConfig,
@@ -43,6 +43,10 @@ pub(crate) struct ServerStatus {
     pub hosting: Option<Hosting>,
     /// People on the same Wi-Fi asking to join, for the producer.
     pub knocks: Vec<prepro_sync::protocol::KnockView>,
+    /// Disconnected on purpose: the link is kept for Reconnect.
+    pub paused: bool,
+    /// The server stopped this link (removed, or given a new one).
+    pub rejected: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -50,6 +54,9 @@ pub(crate) struct Hosting {
     /// The address others on the same network use.
     pub address: String,
     pub setup_code: String,
+    /// The same server through Tailscale (`http://100.x.y.z:7878`), when
+    /// Tailscale is running here: for crew in other places.
+    pub tailscale: Option<String>,
 }
 
 struct Running {
@@ -106,6 +113,8 @@ impl Host for AppHost {
                     server,
                 } => {
                     s.connected = true;
+                    s.rejected = false;
+                    s.paused = false;
                     s.my_name = name;
                     s.access_text = access.describe();
                     s.access = Some(access);
@@ -144,7 +153,11 @@ impl Host for AppHost {
                     }
                 }
                 ClientEvent::Rejected(reason) => {
+                    // Their copy keeps its limits (saved with the device
+                    // settings); it never turns into the producer's copy.
                     s.connected = false;
+                    s.rejected = true;
+                    s.people.clear();
                     s.problem = Some(reason);
                 }
                 ClientEvent::Disconnected => {
@@ -231,6 +244,15 @@ impl RemoteState {
         let Some(link) = settings.server.clone() else {
             return;
         };
+        if settings.paused {
+            if let Ok(mut s) = self.status.lock() {
+                s.url = Some(link.url.clone());
+                s.paused = true;
+                s.access = ws.access();
+                s.access_text = ws.access().map(|a| a.describe()).unwrap_or_default();
+            }
+            return;
+        }
         let mut server_stop = None;
         if settings.hosting {
             match self.start_host(ws) {
@@ -240,6 +262,7 @@ impl RemoteState {
                         s.hosting = Some(Hosting {
                             address,
                             setup_code: server.setup_code().to_owned(),
+                            tailscale: tailscale_ip().map(|ip| format!("http://{ip}:{HOST_PORT}")),
                         });
                     }
                 }
@@ -284,6 +307,28 @@ impl RemoteState {
         }
     }
 
+    /// Tells the sync server you changed your name, when connected under
+    /// another one.
+    pub(crate) fn rename_me(&self, name: &str) {
+        let known = self
+            .status
+            .lock()
+            .map(|s| s.my_name.clone())
+            .unwrap_or_default();
+        if known.is_empty() || known == name {
+            return;
+        }
+        if self
+            .send(ClientMsg::Rename {
+                name: name.to_owned(),
+            })
+            .is_ok()
+            && let Ok(mut s) = self.status.lock()
+        {
+            s.my_name = name.to_owned();
+        }
+    }
+
     pub(crate) fn send_msg(&self, msg: ClientMsg) -> CmdResult<()> {
         self.send(msg)
     }
@@ -303,6 +348,7 @@ fn save_link(ws: &Workspace, link: Option<ServerLink>, hosting: bool) -> CmdResu
     let mut settings = device::load(&root).map_err(|e| e.to_string())?;
     settings.server = link;
     settings.hosting = hosting;
+    settings.paused = false;
     if settings.server.is_some() {
         // One way of syncing at a time.
         settings.shared_folder = None;
@@ -391,6 +437,7 @@ pub(crate) async fn host_here(
         s.hosting = Some(Hosting {
             address,
             setup_code: server.setup_code().to_owned(),
+            tailscale: tailscale_ip().map(|ip| format!("http://{ip}:{HOST_PORT}")),
         });
     }
     state
@@ -434,9 +481,48 @@ pub(crate) async fn connect_server(
     Ok(status_now(&state.remote))
 }
 
-/// Stops server sync on this computer. The server and everyone else carry on.
+/// Stops server sync on this computer. The server and everyone else carry
+/// on. The producer (or whoever hosts) goes back to a private copy; crew
+/// keep their link and their limits, paused until they choose Reconnect.
 #[tauri::command]
-pub(crate) fn stop_server_sync(state: State<AppState>) -> CmdResult<ServerStatus> {
+pub(crate) fn stop_server_sync(app: AppHandle, state: State<AppState>) -> CmdResult<ServerStatus> {
+    let hosting = status_now(&state.remote).hosting.is_some();
+    state.remote.stop();
+    with_ws(&state, |ws| {
+        let crew = !hosting && ws.access().is_some_and(|a| !a.producer);
+        if crew {
+            let root = ws.project().root().to_path_buf();
+            let mut settings = device::load(&root)?;
+            settings.paused = true;
+            device::save(&root, &settings)?;
+        } else {
+            save_link(ws, None, false).map_err(prepro_core::Error::Invalid)?;
+            ws.set_sync_enabled(false);
+            ws.set_access(None);
+        }
+        Ok(())
+    })?;
+    resume_open(&app, &state)?;
+    Ok(status_now(&state.remote))
+}
+
+/// Signs in again after Disconnect, or after the server stopped the link.
+#[tauri::command]
+pub(crate) fn reconnect_server(app: AppHandle, state: State<AppState>) -> CmdResult<ServerStatus> {
+    with_ws(&state, |ws| {
+        let root = ws.project().root().to_path_buf();
+        let mut settings = device::load(&root)?;
+        settings.paused = false;
+        device::save(&root, &settings)
+    })?;
+    resume_open(&app, &state)?;
+    Ok(status_now(&state.remote))
+}
+
+/// Crew only: forgets the invite link and makes this copy their own. Their
+/// changes no longer reach the production, and theirs no longer arrive.
+#[tauri::command]
+pub(crate) fn leave_production(state: State<AppState>) -> CmdResult<ServerStatus> {
     state.remote.stop();
     with_ws(&state, |ws| {
         save_link(ws, None, false).map_err(prepro_core::Error::Invalid)?;
@@ -445,6 +531,14 @@ pub(crate) fn stop_server_sync(state: State<AppState>) -> CmdResult<ServerStatus
         Ok(())
     })?;
     Ok(status_now(&state.remote))
+}
+
+fn resume_open(app: &AppHandle, state: &State<AppState>) -> CmdResult<()> {
+    let guard = state.ws.lock().map_err(|_| UNAVAILABLE)?;
+    if let Some(ws) = guard.as_ref() {
+        state.remote.resume(app, ws);
+    }
+    Ok(())
 }
 
 /// What an invite link leads to, before joining.
@@ -485,7 +579,16 @@ pub(crate) async fn join_with_link(
         let (url, token) = (url.clone(), token.clone());
         on_rt(&state, async move { client::peek(&url, &token).await }).await?
     };
-    let mut ws = Workspace::create_from_manifest(&path, &manifest).map_err(|e| e.to_string())?;
+    // An earlier copy of the same production is opened, not copied again,
+    // also when the person picked that copy's own folder.
+    let picked = std::path::Path::new(&path);
+    let manifest_in = |p: &std::path::Path| p.join(prepro_core::project::MANIFEST_FILE).is_file();
+    let path = match picked.parent() {
+        Some(up) if !manifest_in(picked) && manifest_in(up) => up.to_path_buf(),
+        _ => picked.to_path_buf(),
+    };
+    let mut ws =
+        Workspace::open_or_create_from_manifest(&path, &manifest).map_err(|e| e.to_string())?;
     ws.set_access(Some(access));
     save_link(&ws, Some(ServerLink { url, token }), false)?;
     // Opening it picks up the saved link and starts syncing.
@@ -517,6 +620,11 @@ pub(crate) fn send_cursor(state: State<AppState>, doc: String, data: String) {
 }
 
 async fn members_after(state: &State<'_, AppState>, msg: ClientMsg) -> CmdResult<Vec<Member>> {
+    // Forget the last refusal first: it used to stay, so every later change
+    // (removing someone, say) was answered with that old error at once.
+    if let Ok(mut s) = state.remote.status.lock() {
+        s.problem = None;
+    }
     let before = status_now(&state.remote).members;
     state.remote.send(msg)?;
     for _ in 0..40 {
@@ -525,10 +633,12 @@ async fn members_after(state: &State<'_, AppState>, msg: ClientMsg) -> CmdResult
         if s.members != before {
             return Ok(s.members);
         }
-        if let Some(p) = s
-            .problem
-            .filter(|p| p.contains("producer") || p.contains("person") || p.contains("name"))
-        {
+        if let Some(p) = s.problem.filter(|p| {
+            p.contains("producer")
+                || p.contains("person")
+                || p.contains("name")
+                || p.contains("invited")
+        }) {
             return Err(p);
         }
     }
@@ -630,6 +740,25 @@ pub(crate) async fn set_mail(
         }
     }
     Ok(status_now(&state.remote).mail)
+}
+
+/// Emails someone their invite link and waits up to half a minute.
+#[tauri::command]
+pub(crate) async fn send_invite(state: State<'_, AppState>, member: String) -> CmdResult<String> {
+    let member = member
+        .parse()
+        .map_err(|_| "that person isn't on the list")?;
+    if let Ok(mut s) = state.remote.status.lock() {
+        s.mail_result = None;
+    }
+    state.remote.send(ClientMsg::SendInvite { member })?;
+    for _ in 0..300 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        if let Some((ok, message)) = status_now(&state.remote).mail_result {
+            return if ok { Ok(message) } else { Err(message) };
+        }
+    }
+    Err("the email server didn't answer in time".into())
 }
 
 /// Sends a test email and waits up to half a minute for the result.

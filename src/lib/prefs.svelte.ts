@@ -13,9 +13,6 @@ function load<T>(key: string, fallback: T): T {
   }
 }
 
-function systemTheme(): Theme {
-  return typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
 
 function defaultPaper(): Paper {
   const region = typeof navigator !== "undefined" ? (navigator.language.split("-")[1] ?? "").toUpperCase() : "";
@@ -26,13 +23,17 @@ function defaultPaper(): Paper {
 export const ZOOM_STEPS = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2, 2.25, 2.5];
 
 class Prefs {
-  theme = $state<Theme>(load("prepro.theme", systemTheme()));
+  /** Dark unless you picked light (Jonathan, 0.9). */
+  theme = $state<Theme>(load("prepro.theme", "dark"));
+  /** The draft Paper look, to try: Fog is the default. */
   /** Pattern overlays on category colors, for colorblind users. */
   patterns = $state<boolean>(load("prepro.patterns", false));
   /** Paper size for PDFs: US letter in North America, A4 almost everywhere else. */
   paper = $state<Paper>(load("prepro.paper", defaultPaper()));
   /** The name comments are signed with, when no sync server says who you are. */
   myName = $state<string>(load("prepro.myName", ""));
+  /** The email last given when hosting or joining, to fill in next time. */
+  myEmail = $state<string>(load("prepro.myEmail", ""));
   /** Look for app updates at launch and once a day. */
   autoUpdate = $state<boolean>(load("prepro.autoUpdate", true));
   /** The "smarter suggestions" card was shown and closed. */
@@ -54,11 +55,14 @@ class Prefs {
 
   apply() {
     document.documentElement.dataset.theme = this.theme;
+    // Paper is the app's one look (looks-paper.css, layered on looks.css).
+    document.documentElement.dataset.look = "paper";
     localStorage.setItem("prepro.theme", JSON.stringify(this.theme));
     localStorage.setItem("prepro.thirds", JSON.stringify(this.thirds));
     localStorage.setItem("prepro.patterns", JSON.stringify(this.patterns));
     localStorage.setItem("prepro.paper", JSON.stringify(this.paper));
     localStorage.setItem("prepro.myName", JSON.stringify(this.myName));
+    localStorage.setItem("prepro.myEmail", JSON.stringify(this.myEmail));
     localStorage.setItem("prepro.autoUpdate", JSON.stringify(this.autoUpdate));
     localStorage.setItem("prepro.modelOffered", JSON.stringify(this.modelOffered));
     localStorage.setItem("prepro.revisionTint", JSON.stringify(this.revisionTint));
@@ -83,3 +87,6 @@ class Prefs {
 }
 
 export const prefs = new Prefs();
+// The theme goes on the page before anything draws, so the first screen (and
+// its pointer, painted from the page colors) is already in the right theme.
+if (typeof document !== "undefined") document.documentElement.dataset.theme = prefs.theme;

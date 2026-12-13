@@ -272,6 +272,7 @@
     {readOnly}
     fresh={!editing.overhead && !!editing.frame}
     mine={myDepts}
+    pin={editing.overhead ? { key: `overhead:${editing.overhead.id}`, label: `Overhead · ${editing.overhead.title || "Scene " + sceneNum(editScene.scene)}` } : null}
     onaddequipment={addEquipment}
     onsave={save}
     onclose={() => (editing = null)}
@@ -302,10 +303,10 @@
     background: var(--strip); color: #1c1c1c; border: 1px solid color-mix(in srgb, #000 12%, var(--strip));
   }
   .scene h3 span { font-weight: 800; }
-  .plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.8rem; }
+  .plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.8rem; }
   .plan { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
   .pic {
-    display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; padding: 0; overflow: hidden; cursor: var(--cur-pointer, pointer);
+    display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; cursor: var(--cur-pointer, pointer);
     border: 0; border-bottom: 1px solid var(--border); background: #fff;
   }
   .pic :global(svg) { width: 100%; height: 100%; display: block; }
@@ -314,7 +315,7 @@
   .what { display: grid; gap: 0.1rem; flex: 1; min-width: 0; }
   .actions { display: flex; gap: 0.2rem; }
   .add {
-    aspect-ratio: 16 / 10; border: 2px dashed var(--border); border-radius: var(--radius-sm);
+    aspect-ratio: 16 / 9; border: 2px dashed var(--border); border-radius: var(--radius-sm);
     display: flex; flex-direction: column; gap: 0.4rem; align-items: center; justify-content: center; padding: 0.6rem; min-height: fit-content;
   }
   .add .btn { width: min(100%, 15rem); justify-content: center; }

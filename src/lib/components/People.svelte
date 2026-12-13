@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { recall, remember } from "$lib/lastSeen";
+  import { keep } from "$lib/keep";
   import { offerUndo } from "$lib/saveStatus.svelte";
   import { suggest } from "$lib/suggest";
   import SaveStatus from "./SaveStatus.svelte";
@@ -37,9 +39,14 @@
   const packets = $derived(proOn(proState.pro, "location_packets"));
 
   let current = $state<"cast" | "crew" | "locations">("cast");
-  let cast = $state<CastMember[]>([]);
-  let crew = $state<CrewMember[]>([]);
-  let locations = $state<Location[]>([]);
+  let cast = $state<CastMember[]>(recall("people.cast", []));
+  let crew = $state<CrewMember[]>(recall("people.crew", []));
+  let locations = $state<Location[]>(recall("people.locations", []));
+  $effect(() => {
+    remember("people.cast", $state.snapshot(cast));
+    remember("people.crew", $state.snapshot(crew));
+    remember("people.locations", $state.snapshot(locations));
+  });
   let error = $state("");
   let draft = $state<CrewPatch>({ name: "", role: "", department: "" });
 
@@ -58,9 +65,9 @@
 
   $effect(() => {
     void remote.settled; // reload after changes from another computer
-    void load(api.castList(), (v) => (cast = v));
-    void load(api.crew(), (v) => (crew = v));
-    void load(api.locations(), (v) => (locations = v));
+    void load(api.castList(), (v) => (cast = keep(cast, v)));
+    void load(api.crew(), (v) => (crew = keep(crew, v)));
+    void load(api.locations(), (v) => (locations = keep(locations, v)));
   });
 
   // Scroll to the row "Fix in" asked for, once the rows are there.
@@ -279,10 +286,10 @@
   :global(tr.flash) td { background: color-mix(in srgb, var(--accent) 18%, transparent); transition: background 0.6s ease; }
   .view { min-height: var(--pane-h, 100vh); }
   .tabs { display: flex; gap: 0.35rem; max-width: var(--page); margin: 1rem auto 0; padding: 0 1.2rem; }
-  .tabs button { border: 1.5px solid var(--border); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 0.3rem 0.9rem; font-weight: 600; cursor: var(--cur-pointer, pointer); }
+  .tabs button { border: 1.5px solid var(--border); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 0.3rem 0.85rem; font-weight: 600; font-size: 0.88rem; cursor: var(--cur-pointer, pointer); }
   .tabs button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
-  .sheet { max-width: var(--page); margin: 1rem auto 3rem; padding: 1.2rem; overflow-x: auto; }
+  .sheet { max-width: var(--page); margin: 1rem auto 3rem; padding: var(--pad-card); overflow-x: auto; }
   .sheet.wide { max-width: min(110rem, calc(100vw - 2rem)); }
   table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 0.4rem; border-bottom: 2px solid var(--border); }

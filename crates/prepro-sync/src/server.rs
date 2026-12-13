@@ -68,6 +68,9 @@ pub(crate) struct StoredMember {
     token: String,
     #[serde(default = "yes")]
     alerts: bool,
+    /// When they first signed in with their link (app or phone), RFC 3339.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    joined: Option<String>,
 }
 
 fn yes() -> bool {
@@ -364,6 +367,7 @@ impl Server {
             access: Access::FULL,
             token: token.clone(),
             alerts: true,
+            joined: None,
         };
         let (tx, _) = broadcast::channel(256);
         let room = Room {
@@ -394,6 +398,7 @@ impl Server {
             .route("/sync", get(sync_socket))
             .route("/knock", axum::routing::post(knock))
             .route("/knock/{id}", get(knock_status))
+            .route("/knock/names/{project}", get(knock_names))
             .merge(crate::phone::routes())
             .with_state(self.clone())
     }
@@ -418,15 +423,16 @@ impl Server {
 
 fn open_room(dir: &Path) -> Result<Room, String> {
     let ws = Workspace::open(dir.join("project")).map_err(|e| e.to_string())?;
-    let members: Members = std::fs::read_to_string(dir.join("members.json"))
+    let mut members: Members = std::fs::read_to_string(dir.join("members.json"))
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
+    let merged = merge_duplicates(&mut members);
     let mail = std::fs::read_to_string(dir.join("mail.json"))
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok());
     let (tx, _) = broadcast::channel(256);
-    Ok(Room {
+    let room = Room {
         dir: dir.to_path_buf(),
         ws: Mutex::new(ws),
         members: Mutex::new(members),
@@ -437,7 +443,13 @@ fn open_room(dir: &Path) -> Result<Room, String> {
         announce: Mutex::new(Vec::new()),
         mentioned: Mutex::new(Vec::new()),
         knocks: Mutex::new(Vec::new()),
-    })
+    };
+    if merged {
+        let ms = room.members.lock().map_err(|_| "members locked")?;
+        room.save_members(&ms).map_err(|e| e.to_string())?;
+        drop(ms);
+    }
+    Ok(room)
 }
 
 /// Keeps a secrets file readable by its owner only, where the system allows.
@@ -654,6 +666,7 @@ async fn handle(server: Arc<Server>, mut socket: WebSocket) {
     if !send(&mut socket, &welcome).await {
         return;
     }
+    mark_joined(&server, &room, member_id);
     if let Some(m) = room.member(member_id)
         && let Ok(mut p) = room.present.lock()
     {
@@ -690,6 +703,34 @@ async fn handle(server: Arc<Server>, mut socket: WebSocket) {
                     send(&mut socket, &fatal("you were removed from this production")).await;
                     break;
                 };
+                if let ClientMsg::SendInvite { member: who } = &msg {
+                    if !member.access.producer {
+                        if !send(&mut socket, &err("only the producer can manage the crew list")).await { break; }
+                        continue;
+                    }
+                    let mail = room.mail.lock().ok().and_then(|m| m.clone());
+                    let title = room.ws.lock().map(|w| w.project().manifest().title.clone()).unwrap_or_default();
+                    let target = room.member(*who);
+                    let (room2, me, from) = (room.clone(), member.id, member.name.clone());
+                    let link = target.as_ref().map(|t| server.link(&t.token)).unwrap_or_default();
+                    tokio::spawn(async move {
+                        let result = match (mail, target) {
+                            (None, _) => Err("set up email alerts first".to_string()),
+                            (_, None) => Err("that person isn't on the list anymore".to_string()),
+                            (Some(_), Some(t)) if t.email.trim().is_empty() => Err(format!("{} has no email address", t.name)),
+                            (Some(m), Some(t)) => {
+                                let (subject, body) = crate::alerts::compose_invite(&title, &t.name, &from, &link);
+                                m.send(&t.email, &t.name, &subject, &body).await.map(|()| format!("Emailed {} their link.", t.name))
+                            }
+                        };
+                        let msg = match result {
+                            Ok(message) => ServerMsg::MailSent { ok: true, message },
+                            Err(e) => ServerMsg::MailSent { ok: false, message: e },
+                        };
+                        room2.send(0, Some(me), msg);
+                    });
+                    continue;
+                }
                 if let ClientMsg::TestMail { to } = &msg {
                     if !member.access.producer {
                         if !send(&mut socket, &err("only the producer can manage email alerts")).await { break; }
@@ -734,6 +775,10 @@ async fn handle(server: Arc<Server>, mut socket: WebSocket) {
                     continue;
                 }
                 if !send(&mut socket, &env.msg).await { break; }
+                // Removed, or given a new link: this connection ends now.
+                if env.to == Some(member_id) && matches!(env.msg, ServerMsg::Error { fatal: true, .. }) {
+                    break;
+                }
             }
         }
     }
@@ -909,6 +954,55 @@ fn on_message(
             room.send(0, None, room.presence());
             vec![]
         }
+        ClientMsg::Rename { name } => {
+            let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ");
+            if name.is_empty() {
+                return vec![err("type your name")];
+            }
+            let me = member.id;
+            let out = change_members(server, room, |ms| {
+                if ms
+                    .members
+                    .iter()
+                    .any(|m| m.id != me && same_name(&m.name, &name))
+                {
+                    return Err("someone else on the team already has that name");
+                }
+                let m = ms
+                    .members
+                    .iter_mut()
+                    .find(|m| m.id == me)
+                    .ok_or("no such person")?;
+                m.name = name.clone();
+                Ok(())
+            });
+            if matches!(out.first(), Some(ServerMsg::Error { .. })) {
+                return out;
+            }
+            if let Ok(mut p) = room.present.lock() {
+                for v in p.values_mut().filter(|v| v.member == me) {
+                    v.name = name.clone();
+                }
+            }
+            room.send(0, None, room.presence());
+            // Producers see the new name on the team list (only they get
+            // links and emails, so each is sent their own copy).
+            let producers: Vec<Uuid> = room
+                .members
+                .lock()
+                .map(|ms| {
+                    ms.members
+                        .iter()
+                        .filter(|m| m.access.producer && m.id != me)
+                        .map(|m| m.id)
+                        .collect()
+                })
+                .unwrap_or_default();
+            for p in producers {
+                room.send(0, Some(p), members_msg(server, room));
+            }
+            vec![members_view(server, room, access.producer)]
+        }
         ClientMsg::Cursor { doc, data } => {
             // Cursors are small; anything bigger isn't one.
             if data.len() <= 8 * 1024 {
@@ -916,7 +1010,7 @@ fn on_message(
             }
             vec![]
         }
-        ClientMsg::TestMail { .. } => vec![],
+        ClientMsg::TestMail { .. } | ClientMsg::SendInvite { .. } => vec![],
         ClientMsg::HaveBlobs { hashes } => {
             let Ok(ws) = room.ws.lock() else {
                 return vec![];
@@ -965,8 +1059,10 @@ fn on_message(
                 })
                 .collect()
         }
-        ClientMsg::Members
-        | ClientMsg::GetMail
+        // Crew may see who's on the team and what each person can change,
+        // but never their links or email addresses.
+        ClientMsg::Members if !access.producer => vec![members_view(server, room, false)],
+        ClientMsg::GetMail
         | ClientMsg::SetMail { .. }
         | ClientMsg::Invite { .. }
         | ClientMsg::Answer { .. }
@@ -1001,17 +1097,33 @@ fn on_message(
             drop(current);
             vec![mail_msg(room)]
         }
-        ClientMsg::Answer { knock, role } => {
-            let Some(name) = room.knocks.lock().ok().and_then(|k| {
+        ClientMsg::Answer {
+            knock,
+            role,
+            person,
+        } => {
+            let Some(asked) = room.knocks.lock().ok().and_then(|k| {
                 k.iter()
                     .find(|k| k.id == knock && k.answer.is_none())
                     .map(|k| k.name.clone())
             }) else {
                 return vec![err("they stopped waiting")];
             };
+            let name = person
+                .map(|p| p.trim().chars().take(60).collect::<String>())
+                .filter(|p| !p.is_empty())
+                .unwrap_or(asked);
             let mut replies = Vec::new();
-            let answer = match role {
-                Some(role) => {
+            // Someone already on the list comes back as themselves, never as a copy.
+            let existing = room.members.lock().ok().and_then(|ms| {
+                ms.members
+                    .iter()
+                    .find(|m| same_name(&m.name, &name))
+                    .map(|m| m.token.clone())
+            });
+            let answer = match (role, existing) {
+                (Some(_), Some(token)) => server.link(&token),
+                (Some(role), None) => {
                     let token = new_token();
                     let role = role.trim().to_owned();
                     replies = change_members(server, room, |ms| {
@@ -1023,6 +1135,7 @@ fn on_message(
                             role,
                             token: token.clone(),
                             alerts: true,
+                            joined: None,
                         });
                         Ok(())
                     });
@@ -1031,7 +1144,7 @@ fn on_message(
                     }
                     server.link(&token)
                 }
-                None => String::new(),
+                (None, _) => String::new(),
             };
             if let Ok(mut k) = room.knocks.lock()
                 && let Some(k) = k.iter_mut().find(|k| k.id == knock)
@@ -1054,6 +1167,15 @@ fn on_message(
             if name.is_empty() {
                 return vec![err("give the person a name")];
             }
+            if room
+                .members
+                .lock()
+                .is_ok_and(|ms| ms.members.iter().any(|m| same_name(&m.name, name)))
+            {
+                return vec![err(format!(
+                    "{name} is already invited; copy their link from the list instead"
+                ))];
+            }
             change_members(server, room, |ms| {
                 ms.members.push(StoredMember {
                     id: Uuid::new_v4(),
@@ -1063,6 +1185,7 @@ fn on_message(
                     access: given,
                     token: new_token(),
                     alerts: true,
+                    joined: None,
                 });
                 Ok(())
             })
@@ -1122,20 +1245,34 @@ fn on_message(
                     "you can't remove yourself; make someone else producer first",
                 )];
             }
-            change_members(server, room, |ms| {
+            let out = change_members(server, room, |ms| {
                 ms.members.retain(|m| m.id != id);
                 Ok(())
-            })
+            });
+            room.send(
+                0,
+                Some(id),
+                fatal("you were removed from this production; your copy stays on this computer"),
+            );
+            out
         }
-        ClientMsg::NewLink { member: id } => change_members(server, room, |ms| {
-            let m = ms
-                .members
-                .iter_mut()
-                .find(|m| m.id == id)
-                .ok_or("no such person")?;
-            m.token = new_token();
-            Ok(())
-        }),
+        ClientMsg::NewLink { member: id } => {
+            let out = change_members(server, room, |ms| {
+                let m = ms
+                    .members
+                    .iter_mut()
+                    .find(|m| m.id == id)
+                    .ok_or("no such person")?;
+                m.token = new_token();
+                Ok(())
+            });
+            room.send(
+                0,
+                Some(id),
+                fatal("your producer made you a new invite link; ask them for it"),
+            );
+            out
+        }
     }
 }
 
@@ -1158,6 +1295,10 @@ impl Drop for AbortOnDrop {
 }
 
 fn members_msg(server: &Server, room: &Room) -> ServerMsg {
+    members_view(server, room, true)
+}
+
+fn members_view(server: &Server, room: &Room, producer: bool) -> ServerMsg {
     let members = room
         .members
         .lock()
@@ -1167,11 +1308,20 @@ fn members_msg(server: &Server, room: &Room) -> ServerMsg {
                 .map(|m| Member {
                     id: m.id,
                     name: m.name.clone(),
-                    email: m.email.clone(),
+                    email: if producer {
+                        m.email.clone()
+                    } else {
+                        String::new()
+                    },
                     role: m.role.clone(),
                     access: m.access,
-                    link: server.link(&m.token),
-                    alerts: m.alerts,
+                    link: if producer {
+                        server.link(&m.token)
+                    } else {
+                        String::new()
+                    },
+                    alerts: producer && m.alerts,
+                    joined: m.joined.clone(),
                 })
                 .collect()
         })
@@ -1211,6 +1361,80 @@ fn change_members(
 /// The Pre-Pro Suite project of a member token, for the phone view.
 pub(crate) fn room_for(server: &Server, token: &str) -> Option<(Arc<Room>, String)> {
     server.find_token(token).map(|(r, m)| (r, m.name))
+}
+
+/// Names match ignoring case and extra spaces ("sam  lee" is "Sam Lee").
+fn same_name(a: &str, b: &str) -> bool {
+    let norm = |s: &str| {
+        s.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase()
+    };
+    norm(a) == norm(b)
+}
+
+/// One entry per person: copies with the same name (from joining more than
+/// one way in older versions) become one. The copy that signed in last
+/// stays, keeping the most access any copy had.
+fn merge_duplicates(ms: &mut Members) -> bool {
+    let mut out: Vec<StoredMember> = Vec::new();
+    let mut changed = false;
+    for m in std::mem::take(&mut ms.members) {
+        if let Some(keep) = out.iter_mut().find(|k| same_name(&k.name, &m.name)) {
+            changed = true;
+            let newer = m.joined.as_deref().unwrap_or("") > keep.joined.as_deref().unwrap_or("");
+            let producer = keep.access.producer || m.access.producer;
+            if newer {
+                let email = if m.email.is_empty() {
+                    keep.email.clone()
+                } else {
+                    m.email.clone()
+                };
+                *keep = StoredMember { email, ..m };
+            } else if keep.email.is_empty() {
+                keep.email = m.email;
+            }
+            if producer {
+                keep.access = Access::FULL;
+            }
+        } else {
+            out.push(m);
+        }
+    }
+    ms.members = out;
+    changed
+}
+
+/// Notes the first time someone signs in with their link in the app (not
+/// just opening the phone view), so the producer's Team chart can tell "invited" from
+/// "joined". Producers connected now get the new list.
+pub(crate) fn mark_joined(server: &Server, room: &Room, id: Uuid) {
+    if !room.member(id).is_some_and(|m| m.joined.is_none()) {
+        return;
+    }
+    let msgs = change_members(server, room, |ms| {
+        if let Some(m) = ms.members.iter_mut().find(|m| m.id == id) {
+            m.joined = Some(chrono::Utc::now().to_rfc3339());
+        }
+        Ok(())
+    });
+    let producers: Vec<Uuid> = room
+        .members
+        .lock()
+        .map(|ms| {
+            ms.members
+                .iter()
+                .filter(|m| m.access.producer)
+                .map(|m| m.id)
+                .collect()
+        })
+        .unwrap_or_default();
+    for msg in msgs {
+        for p in &producers {
+            room.send(0, Some(*p), msg.clone());
+        }
+    }
 }
 
 pub(crate) type ServerState = State<Arc<Server>>;
@@ -1271,6 +1495,63 @@ async fn knock(
     }
     room.send_knocks();
     axum::Json(serde_json::json!({ "id": id })).into_response()
+}
+
+/// People on the team who haven't joined from the app yet, so someone
+/// asking to join can pick their own name instead of typing a new one.
+async fn knock_names(
+    State(server): State<Arc<Server>>,
+    UrlPath(project): UrlPath<Uuid>,
+) -> Response {
+    if !server.cfg.knocks {
+        return (
+            axum::http::StatusCode::FORBIDDEN,
+            "this server doesn't take requests to join",
+        )
+            .into_response();
+    }
+    let Some(room) = server
+        .rooms
+        .lock()
+        .ok()
+        .and_then(|r| r.get(&project).cloned())
+    else {
+        return (
+            axum::http::StatusCode::NOT_FOUND,
+            "that production isn't here anymore",
+        )
+            .into_response();
+    };
+    axum::Json(serde_json::json!({ "names": unclaimed_names(&room) })).into_response()
+}
+
+fn unclaimed_names(room: &Room) -> Vec<String> {
+    let (joined, invited): (Vec<StoredMember>, Vec<StoredMember>) = room
+        .members
+        .lock()
+        .map(|ms| ms.members.clone())
+        .unwrap_or_default()
+        .into_iter()
+        .partition(|m| m.joined.is_some());
+    let crew: Vec<String> = room
+        .ws
+        .lock()
+        .map(|w| w.crew().into_iter().map(|c| c.name).collect())
+        .unwrap_or_default();
+    let mut out: Vec<String> = Vec::new();
+    for name in invited.into_iter().map(|m| m.name).chain(crew) {
+        let name = name.trim().to_owned();
+        if name.is_empty()
+            || joined.iter().any(|m| same_name(&m.name, &name))
+            || out.iter().any(|n| same_name(n, &name))
+        {
+            continue;
+        }
+        out.push(name);
+    }
+    out.sort_by_key(|n| n.to_lowercase());
+    out.truncate(300);
+    out
 }
 
 /// "waiting", "in" with their invite link, or "out".

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keep } from "$lib/keep";
   import BreakdownSheet from "$lib/components/BreakdownSheet.svelte";
   import DepartmentList from "$lib/components/DepartmentList.svelte";
   import Home, { type Nav } from "$lib/components/Home.svelte";
@@ -8,6 +9,7 @@
   import Overheads from "$lib/components/Overheads.svelte";
   import { pageName } from "$lib/words";
   import { confirmSaved } from "$lib/saveStatus.svelte";
+  import { undoKey, undoStep } from "$lib/appUndo.svelte";
   import Equipment from "$lib/components/Equipment.svelte";
   import ShotList from "$lib/components/ShotList.svelte";
   import Storyboards from "$lib/components/Storyboards.svelte";
@@ -22,8 +24,7 @@
   import { proState } from "$lib/proState.svelte";
   import { isEditing, listenForRemoteChanges, remote } from "$lib/remote.svelte";
   import { onMount, tick, untrack } from "svelte";
-  import Comments from "$lib/components/Comments.svelte";
-  import AllComments from "$lib/components/AllComments.svelte";
+  import ChatPanel from "$lib/components/ChatPanel.svelte";
   import ContextMenu from "$lib/components/ContextMenu.svelte";
   import PinLayer from "$lib/components/PinLayer.svelte";
   import CommentDock from "$lib/components/CommentDock.svelte";
@@ -33,7 +34,8 @@
   import LinkedPanel from "$lib/components/LinkedPanel.svelte";
   import KnockBar from "$lib/components/KnockBar.svelte";
   import { focusScene, linked } from "$lib/linked.svelte";
-  import { openThread, refreshCounts, thread, refreshShared } from "$lib/comments.svelte";
+  import { refreshCounts, thread, refreshShared } from "$lib/comments.svelte";
+  import { pageSurface } from "$lib/pins";
   import { pictures, refreshPictureCounts } from "$lib/pictures.svelte";
   import Pictures from "$lib/components/Pictures.svelte";
   import { prefs } from "$lib/prefs.svelte";
@@ -49,6 +51,9 @@
   import { rememberProduction } from "$lib/recent";
   import { enableAutoscroll, needsAutoscroll } from "$lib/autoscroll";
   import { lockOverlayScroll } from "$lib/scrollLock";
+  import { revealCard } from "$lib/revealCard";
+  import { quietWhileScrolling } from "$lib/scrollQuiet";
+  import { forProduction } from "$lib/lastSeen";
 
   let summary = $state<ProjectSummary | null>(null);
   /** One side of the two-pane view. `trail`: pages reached through a link go back to the page that linked. */
@@ -152,6 +157,13 @@
       e.preventDefault();
       setTimeout(() => confirmSaved());
     }
+    // Ctrl+Z / Ctrl+Shift+Z on list pages, tables, and the stripboard. Text
+    // boxes, the script editor, and pop-up editors keep their own undo.
+    const step = summary ? undoKey(e) : null;
+    if (step && !isEditing() && panes[active]?.nav?.kind !== "script" && !document.querySelector("dialog[open], [aria-modal=true]")) {
+      e.preventDefault();
+      void undoStep(step === "undo");
+    }
     if (summary && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
       e.preventDefault();
       jump.open = !jump.open;
@@ -168,10 +180,19 @@
   }
 
   $effect(() => setProductionName(summary?.title ?? ""));
+  // The script editor keeps its own undo: while it's open, its changes stay
+  // out of Ctrl+Z on other pages.
+  const scriptOpen = $derived(!!summary && panes.some((p) => p.nav?.kind === "script"));
+  $effect(() => {
+    const paused = scriptOpen;
+    untrack(() => void api.setUndoPaused(paused).catch(() => {}));
+  });
   // Remember it for the start screen (not the demo productions in a browser).
   $effect(() => {
     if (summary && inDesktopApp) rememberProduction(summary.path, summary.title);
   });
+  // Pages redraw from what they showed last time, for this production only.
+  $effect(() => forProduction(summary?.path));
 
   // Each page takes its Home card's color, pop-ups included.
   $effect(() => {
@@ -182,12 +203,15 @@
       const [k, v] = decl.split(/:(.*)/s).map((x) => x?.trim());
       if (k && v) root.setProperty(k, v);
     }
-    // The pointer takes the same color.
+    // The pointer takes the same color, rimmed in the page background color.
+    // (The theme goes on first: this runs before the layout applies it, and
+    // read the old theme's colors, e.g. a light pointer on the dark Welcome.)
+    document.documentElement.dataset.theme = prefs.theme;
     const css = getComputedStyle(document.documentElement);
     const accent = css.getPropertyValue("--accent").trim();
     const dark = prefs.theme === "dark";
     try {
-      for (const [k, v] of Object.entries(pointerCss(accent, dark, css.getPropertyValue("--ink").trim()))) root.setProperty(`--cur-${k}`, v);
+      for (const [k, v] of Object.entries(pointerCss(accent, dark, css.getPropertyValue("--bg").trim()))) root.setProperty(`--cur-${k}`, v);
     } catch {
       CURSOR_KINDS.forEach((k) => root.removeProperty(`--cur-${k}`));
     }
@@ -204,6 +228,7 @@
   let justCreated = $state(false);
   onMount(() => (needsAutoscroll() ? enableAutoscroll() : undefined));
   onMount(lockOverlayScroll);
+  onMount(quietWhileScrolling);
 
   onMount(() => {
     listenForRemoteChanges();
@@ -221,36 +246,37 @@
     proState.pro = summary?.pro ?? null;
   });
 
-  // New comments remember the page they were left on, for the all-comments view.
+  // New comments remember the page they were left on; "This page" in the
+  // chat covers every page on screen (both sides of the split view).
   $effect(() => {
     thread.link = nav ? JSON.stringify(nav) : "";
+    thread.here = panes.map((p) => (p.nav ? JSON.stringify(p.nav) : ""));
   });
 
-  /** Goes to where a thread was left, then opens it there. */
-  /** From All Comments: just the page it was left on; pins show there. */
-  function goToComment(c: Comment) {
+  /** From the chat: goes to the page a thread was left on; its pin shows there. */
+  async function goToComment(c: Comment) {
     const to = c.link ? (JSON.parse(c.link) as Nav | null) : null;
-    thread.all = false;
-    if (c.link && JSON.stringify(nav) !== c.link) panes[active] = { nav: to, trail: [] };
-  }
-
-  async function openFromAll(c: Comment) {
-    const back = c.link ? (JSON.parse(c.link) as Nav | null) : null;
     if (c.link && JSON.stringify(nav) !== c.link) {
-      panes[active] = { nav: back, trail: [] };
+      panes[active] = { nav: to, trail: [] };
       await tick();
     }
-    thread.all = false;
-    openThread(c.target, c.place || "Comments");
+    thread.view = "here";
+    thread.selected = c.id;
   }
 
-  // A comment thread belongs to the screen it was opened on.
+  // One thing's comments belong to the screen they were opened on.
   $effect(() => {
     void nav;
     untrack(() => {
       thread.open = null;
+      thread.draft = null;
       pictures.open = null;
     });
+  });
+
+  // Pop-ups move aside for the chat panel (see ChatPanel.svelte).
+  $effect(() => {
+    document.documentElement.classList.toggle("chat-open", !!summary && thread.panel);
   });
 
   // Comments show once the production is shared.
@@ -301,9 +327,7 @@
         if (before && !p.nav) {
           const key = before.kind === "department" ? "departments" : before.kind;
           tick().then(() =>
-            requestAnimationFrame(() =>
-              document.querySelector(`.pane:nth-child(${i + 1}) [data-card="${CSS.escape(key)}"], [data-card="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "center" }),
-            ),
+            revealCard(() => document.querySelector<HTMLElement>(`.pane:nth-child(${i + 1}) [data-card="${CSS.escape(key)}"], [data-card="${CSS.escape(key)}"]`)),
           );
         }
       });
@@ -320,7 +344,7 @@
       return;
     }
     waiting = false;
-    summary = await api.summary();
+    summary = keep(summary, await api.summary());
     // Screens reload their data; the script editor merges changes itself.
     remote.settled++;
   }
@@ -341,7 +365,7 @@
   {/key}
 {/if}
 
-{#if summary && nav}
+{#if summary}
   <PinLayer />
 {/if}
 {#if summary && thread.shared}
@@ -352,18 +376,12 @@
   <KnockBar />
 {/if}
 
-{#if summary && linked.sid && !thread.open && !thread.all}
+{#if summary && linked.sid && !thread.panel}
   <LinkedPanel sid={linked.sid} {palette} documents={summary.documents} onnav={fromLinked} onclose={() => (linked.sid = null)} />
 {/if}
 
-{#if summary && thread.all && !thread.open}
-  <AllComments onclose={() => (thread.all = false)} ongo={goToComment} onchange={refreshCounts} />
-{/if}
-
-{#if summary && thread.open}
-  {#key thread.open.target}
-    <Comments target={thread.open.target} title={thread.open.title} onclose={() => (thread.open = null)} onchange={refreshCounts} />
-  {/key}
+{#if summary && thread.panel}
+  <ChatPanel ongo={goToComment} />
 {/if}
 
 {#snippet page(i: number)}
@@ -408,7 +426,7 @@
     <DepartmentList {palette} category={nav.category} onback={() => goBack(i)} />
   {:else}
     <Home {summary} askDetails={justCreated && i === 0} onsummary={(s) => (summary = s)}
-      onclose={() => { summary = null; panes = [{ nav: null, trail: [] }]; active = 0; thread.open = null; pictures.open = null; linked.sid = null; }}
+      onclose={() => { summary = null; panes = [{ nav: null, trail: [] }]; active = 0; thread.open = null; thread.panel = false; thread.draft = null; pictures.open = null; linked.sid = null; }}
       onnav={(n) => { go(n, i); justCreated = false; }} onbeside={split ? undefined : () => openBeside(null)} />
   {/if}
 {/snippet}
@@ -430,7 +448,9 @@
           </div>
         {/if}
         <Pane backLabel={backLabel(i)} active={i === active} {split} style={split ? sectionStyle(kind, prefs.theme) : ""} onactivate={() => (active = i)} onhome={() => (panes[i] = { nav: null, trail: [], ahead: p.nav ? [p.nav] : [] })}>
-          {@render page(i)}
+          <div class="pin-surface" data-pin-surface={pageSurface(p.nav)} data-pin-label={tabTitle(p.nav)} data-pin-link={p.nav ? JSON.stringify(p.nav) : ""}>
+            {@render page(i)}
+          </div>
         </Pane>
       </div>
     {/each}
@@ -445,12 +465,14 @@
   /* Blurred and covered with the page color, so it sets a mood without
      getting in the way of reading. */
   .wallpaper {
-    position: fixed; inset: -48px; z-index: -1; pointer-events: none;
-    background-size: cover; background-position: center; filter: blur(18px) saturate(1.1);
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    /* The picture is already blurred (shrunk, see wallpaper.svelte.ts): no live filter. */
+    background-size: cover; background-position: center;
   }
   .wallpaper::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 74%, transparent); }
   .panes.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; padding: 0.5rem; height: 100vh; box-sizing: border-box; }
   .col { min-width: 0; }
+  .pin-surface { position: relative; }
   .panes.split .col {
     position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 0; border-radius: 14px; overflow: hidden;
     background: color-mix(in srgb, var(--bg) 60%, transparent); border: 1px solid var(--border);

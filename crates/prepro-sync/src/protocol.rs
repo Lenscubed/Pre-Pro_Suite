@@ -38,6 +38,10 @@ pub struct Member {
     /// Wants an email when the schedule or call sheets change.
     #[serde(default = "yes")]
     pub alerts: bool,
+    /// When they first signed in with their link, RFC 3339; `None` while
+    /// they're invited but haven't joined yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joined: Option<String>,
 }
 
 fn yes() -> bool {
@@ -91,6 +95,11 @@ pub enum ClientMsg {
         doc: Uuid,
         data: String,
     },
+    /// Anyone: changes their own name (say, adding a last name), so they
+    /// stay the same person everywhere.
+    Rename {
+        name: String,
+    },
     /// Producer only: the crew list.
     Members,
     /// Producer only.
@@ -132,6 +141,11 @@ pub enum ClientMsg {
     TestMail {
         to: String,
     },
+    /// Producer only: emails someone their invite link (the producer is
+    /// asked each time).
+    SendInvite {
+        member: Uuid,
+    },
     /// Pictures (blob hashes) this computer has; the server answers with
     /// the ones it wants.
     HaveBlobs {
@@ -150,6 +164,10 @@ pub enum ClientMsg {
     Answer {
         knock: Uuid,
         role: Option<String>,
+        /// Someone on the team chart this is: they come in under that name
+        /// (and that person's link, if they were invited), never as a copy.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        person: Option<String>,
     },
 }
 

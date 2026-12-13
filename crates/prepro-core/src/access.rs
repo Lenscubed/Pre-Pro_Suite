@@ -284,8 +284,17 @@ pub(crate) fn refused(kind: DocumentKind) -> Error {
 impl Workspace {
     /// Limits what this computer may change. `None` lifts every limit
     /// (no server, or a project that isn't shared).
+    /// Sets what this computer may change, and remembers it with this
+    /// computer's settings so the limits hold after a restart, offline too.
     pub fn set_access(&mut self, access: Option<Access>) {
         self.access = access;
+        let root = self.project().root().to_path_buf();
+        if let Ok(mut s) = crate::device::load(&root)
+            && s.access != access
+        {
+            s.access = access;
+            let _ = crate::device::save(&root, &s);
+        }
     }
 
     pub fn access(&self) -> Option<Access> {

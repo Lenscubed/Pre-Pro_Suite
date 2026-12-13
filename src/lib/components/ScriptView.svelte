@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { lastSameAs, rememberSameAs } from "$lib/sameAs";
+  import HereNow from "./HereNow.svelte";
   import { PAGES_HELP } from "$lib/words";
   import { tidyName } from "$lib/tidyName";
   import { matchKey } from "$lib/matchKey";
@@ -130,7 +132,15 @@
     if (!view || !t) return;
     picked = true;
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, t.from + 1 > t.to ? t.from : t.from + 1)));
-    requestAnimationFrame(() => view?.domAtPos(t.from).node.parentElement?.scrollIntoView({ block: "center", behavior: "smooth" }));
+    // Scroll the paper itself (scrollIntoView on the paragraph was a no-op
+    // inside the nested scroller), centring the tag.
+    requestAnimationFrame(() => {
+      if (!view || view.isDestroyed || !paperWrap) return;
+      const at = view.coordsAtPos(Math.min(t.from, view.state.doc.content.size));
+      const w = paperWrap.getBoundingClientRect();
+      const top = at.top - w.top + paperWrap.scrollTop - paperWrap.clientHeight / 2;
+      paperWrap.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    });
   }
 
   // Which scene the cursor is in, by counting headings before it.
@@ -170,8 +180,11 @@
   });
 
   // The tag bar floats just above its words, so the page never moves for it.
-  let barAt = $state<{ x: number; y: number; below: boolean } | null>(null);
+  // It stays centered over the script page; only its little pointer slides
+  // left or right to point at the middle of the words.
+  let barAt = $state<{ x: number; y: number; below: boolean; tail: number } | null>(null);
   let barH = $state(0);
+  let barW = $state(0);
   function placeBar() {
     if (!view || view.isDestroyed || !paperWrap) return void (barAt = null);
     const from = tagHere ? tagHere.from : view.state.selection.from;
@@ -184,7 +197,16 @@
       const top = Math.min(a.top, b.top) - w.top + paperWrap.scrollTop;
       const bottom = Math.max(a.bottom, b.bottom) - w.top + paperWrap.scrollTop;
       const below = top - barH - 10 < paperWrap.scrollTop;
-      barAt = { x: (a.left + (a.top === b.top ? b.right : a.left)) / 2 - w.left + paperWrap.scrollLeft, y: below ? bottom + 8 : top - barH - 8, below };
+      const wordX = (a.left + (a.top === b.top ? b.right : a.left)) / 2;
+      const page = view.dom.getBoundingClientRect();
+      const pageX = page.left + page.width / 2;
+      // Keep the pointer inside the bar's rounded corners.
+      const room = Math.max(0, barW / 2 - 16);
+      const tail = Math.max(-room, Math.min(room, wordX - pageX));
+      // The small Tag button (while writing) sits right over the words instead.
+      const small = !tagHere && !reviewMode && !tagOpen;
+      const x = small ? wordX : pageX;
+      barAt = { x: x - w.left + paperWrap.scrollLeft, y: below ? bottom + 8 : top - barH - 8, below, tail: small ? 0 : tail };
     } catch {
       barAt = null;
     }
@@ -193,6 +215,9 @@
     void tagHereKey;
     void selectionText;
     void barH;
+    void barW;
+    void tagOpen;
+    void reviewMode;
     void version;
     const f = requestAnimationFrame(placeBar);
     return () => cancelAnimationFrame(f);
@@ -677,8 +702,10 @@
   }
   let renamingTag = $state(false);
   let newTagName = $state("");
+  // A different tag closes the name field (not a redraw of the same one,
+  // such as clicking into the field).
   $effect(() => {
-    void tagHere;
+    void tagHereKey;
     renamingTag = false;
   });
 
@@ -697,6 +724,10 @@
     const words = view.state.doc.textBetween(from, to, " ").trim();
     if (!words) return;
     const tr = view.state.tr.removeMark(t.from, t.to, schema.marks.tag).removeMark(from, to, schema.marks.tag);
+    // Suggestions the new range covers, even partly, are replaced whole.
+    for (const o of tagsIn(view.state.doc)) {
+      if (o.status === "suggested" && o.from < to && o.to > from && !(o.from === t.from && o.to === t.to)) tr.removeMark(o.from, o.to, schema.marks.tag);
+    }
     tr.addMark(from, to, schema.marks.tag.create({ category: t.category, name: words, element: null, status: "suggested", check: t.check === "dropped" ? null : t.check }));
     view.dispatch(tr);
     const k = tagsIn(view.state.doc).filter((x) => x.status === "suggested" && x.check !== "dropped").findIndex((x) => x.from === from);
@@ -772,9 +803,13 @@
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const rp = view.state.doc.resolve(current.from);
-    // Stop at the paragraph's edges and at the next tag either side.
+    // Stop at the paragraph's edges and at the next accepted tag either side.
+    // Other suggestions can be covered: dropping there replaces them (a model
+    // that tagged each word of one phrase gets fixed in one drag).
     const cur = current;
-    const others = tagsIn(view.state.doc).filter((t) => t.from >= rp.start() && t.to <= rp.end() && !(t.from === cur.from && t.to === cur.to));
+    const others = tagsIn(view.state.doc).filter(
+      (t) => t.status !== "suggested" && t.from >= rp.start() && t.to <= rp.end() && !(t.from === cur.from && t.to === cur.to),
+    );
     const start = Math.max(rp.start(), ...others.filter((t) => t.to <= cur.from).map((t) => t.to));
     const stop = Math.min(rp.end(), ...others.filter((t) => t.from >= cur.to).map((t) => t.from));
     drag = { end, start, stop };
@@ -833,34 +868,46 @@
       .map((e) => ({ value: e.id, label: e.name, group: catById.get(e.category)?.c.label ?? e.category }))
       .sort((a, b) => (a.group ?? "").localeCompare(b.group ?? "") || a.label.localeCompare(b.label)),
   );
-  /** "Same as": picked for you when the same script words were accepted before. */
+  /** "Same as": picked for you when the same script words went into a tag
+   *  before: the one you picked last for those words, else the last one
+   *  they were accepted into. */
   let sameAs = $state("");
+  function guessSameAs(c: TagHit | null): string {
+    if (!c) return "";
+    const key = matchKey(c.text);
+    const mine = lastSameAs()[key];
+    if (mine && known.some((e) => e.id === mine)) return mine;
+    const before = acceptedTags.findLast((t) => t.element && matchKey(t.text) === key);
+    return before?.element && known.some((e) => e.id === before.element) ? before.element : "";
+  }
   $effect(() => {
     void currentKey;
     untrack(() => {
-      const c = current;
-      const before = c ? acceptedTags.find((t) => t.element && matchKey(t.text) === matchKey(c.text)) : null;
-      sameAs = before?.element && known.some((e) => e.id === before.element) ? before.element : "";
+      sameAs = guessSameAs(current);
+      // Moving on closes a name field left open on the last one.
+      renaming = false;
     });
   });
   $effect(() => {
     // Once the list arrives, pick again.
     void known;
     untrack(() => {
-      const c = current;
-      if (!c || sameAs) return;
-      const before = acceptedTags.find((t) => t.element && matchKey(t.text) === matchKey(c.text));
-      if (before?.element && known.some((e) => e.id === before.element)) sameAs = before.element;
+      if (current && !sameAs) sameAs = guessSameAs(current);
     });
   });
   const sameAsElement = $derived(known.find((e) => e.id === sameAs) ?? null);
   /** Accept, into the "Same as" pick when there is one. */
-  const acceptCurrent = (all = false) => current && accept(current, all, current.category, sameAsElement);
+  const acceptCurrent = (all = false) => {
+    if (!current) return;
+    rememberSameAs(current.text, sameAsElement?.id ?? "");
+    return accept(current, all, current.category, sameAsElement);
+  };
   async function tagAsExisting(id: string) {
     if (!view || !selectionText) return;
     const e = known.find((x) => x.id === id);
     if (!e) return;
     const { from, to } = view.state.selection;
+    rememberSameAs(selectionText, e.id);
     const tr = view.state.tr.removeMark(from, to, schema.marks.tag);
     tr.addMark(from, to, schema.marks.tag.create({ category: e.category, name: e.name, element: e.id, status: "accepted" }));
     view.dispatch(tr);
@@ -942,7 +989,6 @@
   function setType(type: BlockType) {
     if (!view) return;
     setBlockType(schema.nodes[type])(view.state, view.dispatch);
-    view.focus();
   }
 
   function goToScene(i: number) {
@@ -954,10 +1000,15 @@
     });
     if (target < 0) return;
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, target)));
-    view.focus();
     // Put the heading near the top of the page, every time (the editor's own
     // scrolling only moves as little as needed, so it often stayed put).
     (view.nodeDOM(target - 1) as HTMLElement | null)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  // A hand-drawn line in one color, as a tile that repeats along a tag's bottom edge.
+  function handLine(color: string): string {
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='40' height='3' viewBox='0 0 40 3' preserveAspectRatio='none'><path d='M0 1.9C8 1.6 14 2.1 22 1.8S34 1.6 40 1.9' fill='none' stroke='${color}' stroke-width='2'/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   }
 
   // Tag colors and markings for the editor, from the project palette.
@@ -967,10 +1018,11 @@
         const sel = `.page .tag[data-category="${c.id}"]`;
         const base = `${sel}{--c:${c.color};--soft:${withAlpha(c.color, 0.28)}}`;
         const look: Record<string, string> = {
-          highlight: `${sel}.tag-accepted{background:var(--soft);box-shadow:inset 0 -2px 0 var(--c)}`,
+          // Lines are drawn by hand (the Paper look): nearly straight, with a slight wobble.
+          highlight: `${sel}.tag-accepted{background:${handLine(c.color)} left bottom / 40px 3px repeat-x,var(--soft)}`,
           circle: `${sel}.tag-accepted{outline:2px solid var(--c);border-radius:999px;outline-offset:1px}`,
           box: `${sel}.tag-accepted{outline:2px solid var(--c);outline-offset:1px}`,
-          underline: `${sel}.tag-accepted{text-decoration:underline 2.5px var(--c);text-underline-offset:3px}`,
+          underline: `${sel}.tag-accepted{background:${handLine(c.color)} left bottom / 40px 3px repeat-x;padding-bottom:2px}`,
           asterisk: `${sel}.tag-accepted::after{content:"*";color:var(--c);font-weight:700}`,
         };
         return base + look[c.marking];
@@ -992,6 +1044,8 @@
   }
 </script>
 
+<svelte:window onresize={placeBar} />
+
 <svelte:head>
   {@html `<style>${tagCss}</style>`}
 </svelte:head>
@@ -1008,6 +1062,7 @@
       aria-label="Focus on the page" title={focus ? "Show the scene list and side panel again" : "Hide the scene list and side panel, just the page"}>
       {#if focus}<Minimize2 size={16} aria-hidden="true" />{:else}<Maximize2 size={16} aria-hidden="true" />{/if}
     </button>
+    <HereNow place="script" />
     <span class="muted small status">{saving ? "Saving…" : savedFdx || "Saved"}</span>
     <ScriptPrint scriptId={meta.id} title={meta.title}
       more={inDesktopApp ? [{ label: "Final Draft file", icon: FileDown, title: "Accepted tags carry over", run: saveFdx }] : []} />
@@ -1127,15 +1182,18 @@
     >
       {#if tagHere}
         {@const here = tagHere}
-        <div class="tagbar card" class:below={barAt?.below} role="toolbar" aria-label="Change this tag" bind:clientHeight={barH}
-          style:left="{barAt?.x ?? 0}px" style:top="{barAt?.y ?? 0}px" style:visibility={barAt ? "visible" : "hidden"}>
-          <span class="small muted"><b class="words">“{here.text.length > 24 ? here.text.slice(0, 24) + "…" : here.text}”</b>{#if here.name && matchKey(here.name) !== matchKey(here.text)} (tag name {here.name}){/if} is {catById.get(here.category)?.c.label ?? here.category}{here.status === "suggested" ? " (suggested)" : ""}. Change to</span>
-          {#each palette as c (c.id)}
-            <button class="chip" class:on={c.id === here.category} style:--c={c.color} onmousedown={(e) => e.preventDefault()} onclick={() => retag(here, c.id)}>{c.label}</button>
-          {/each}
+        <div class="tagbar card" class:below={barAt?.below} role="toolbar" aria-label="Change this tag" bind:clientHeight={barH} bind:clientWidth={barW}
+          style:--tail="{Math.round(barAt?.tail ?? 0)}px" style:left="{Math.round(barAt?.x ?? 0)}px" style:top="{Math.round(barAt?.y ?? 0)}px" style:visibility={barAt ? "visible" : "hidden"}>
+          <span class="tag-name" style:--c={catById.get(here.category)?.c.color}>{here.name || here.text}</span>
+          {#if here.name && matchKey(here.name) !== matchKey(here.text)}<span class="small muted">for “{here.text.length > 24 ? here.text.slice(0, 24) + "…" : here.text}”</span>{/if}
+          {#if here.status === "suggested"}<span class="small muted">(suggested)</span>{/if}
+          <Select class="cat-pick" label="Category" value={here.category} options={palette.map((c) => ({ value: c.id, label: c.label, color: c.color }))}
+            onchange={(v) => v !== here.category && retag(here, v)} />
           {#if renamingTag}
             <form class="rename" onsubmit={(e) => { e.preventDefault(); renameTag(here, newTagName); }}>
-              <input class="field small" bind:value={newTagName} aria-label="New name" />
+              <!-- svelte-ignore a11y_autofocus -->
+              <input class="field small" bind:value={newTagName} aria-label="New name" autofocus
+                onkeydown={(e) => { if (e.key === "Escape") { e.stopPropagation(); renamingTag = false; } }} />
               <button class="btn small primary" aria-label="Save name"><Check size={14} aria-hidden="true" /></button>
             </form>
           {:else if here.status === "accepted"}
@@ -1145,8 +1203,8 @@
           <button class="btn ghost small" onmousedown={(e) => e.preventDefault()} onclick={untagAtCursor}>Remove tag</button>
         </div>
       {:else if selectionText && !readOnly}
-        <div class="tagbar card" class:below={barAt?.below} class:small-bar={!reviewMode && !tagOpen} role="toolbar" aria-label="Tag the selected words" bind:clientHeight={barH}
-          style:left="{barAt?.x ?? 0}px" style:top="{barAt?.y ?? 0}px" style:visibility={barAt ? "visible" : "hidden"}>
+        <div class="tagbar card" class:below={barAt?.below} class:small-bar={!reviewMode && !tagOpen} role="toolbar" aria-label="Tag the selected words" bind:clientHeight={barH} bind:clientWidth={barW}
+          style:--tail="{Math.round(barAt?.tail ?? 0)}px" style:left="{Math.round(barAt?.x ?? 0)}px" style:top="{Math.round(barAt?.y ?? 0)}px" style:visibility={barAt ? "visible" : "hidden"}>
           {#if !reviewMode && !tagOpen}
             <!-- While writing, just a small button: selecting words to cut or move them isn't interrupted. -->
             <button class="btn ghost small" onmousedown={(e) => e.preventDefault()} onclick={() => (tagOpen = true)} title="Tag these words for the breakdown (Alt+1 to Alt+0 picks a category straight away)">
@@ -1399,11 +1457,15 @@
     translate: -50% 0; box-shadow: var(--shadow-lift);
   }
   .tagbar::after {
-    content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; translate: -50% 0; rotate: 45deg;
+    content: ""; position: absolute; left: calc(50% + var(--tail, 0px)); bottom: -6px; width: 10px; height: 10px; translate: -50% 0; rotate: 45deg;
     background: var(--surface); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
   }
   .tagbar.below::after { bottom: auto; top: -6px; rotate: 225deg; }
-  .tagbar .words { color: var(--ink); }
+  .tag-name {
+    font-weight: 800; font-size: 1rem; color: var(--ink); padding: 0.05rem 0.55rem; border-radius: 6px;
+    background: color-mix(in srgb, var(--c, var(--accent)) 18%, transparent); border-left: 3px solid var(--c, var(--accent));
+  }
+  .tagbar :global(.cat-pick) { min-width: 9rem; }
   .tagbar.small-bar { padding: 0.15rem; }
   .appears { margin: 0.2rem 0 0; }
   .find .btn.done { color: var(--ink-2); }
@@ -1441,7 +1503,9 @@
   .review, .scene-box { padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; overflow-wrap: break-word; }
   .review:focus { outline: none; }
   .stats-btn { justify-self: start; display: inline-flex; align-items: center; gap: 0.3rem; }
-  .smart-note { display: flex; align-items: center; gap: 0.35rem; color: var(--accent); margin: 0; }
+  /* The icon sits on the first line when the note wraps. */
+  .smart-note { display: flex; align-items: flex-start; gap: 0.35rem; color: var(--accent); margin: 0; line-height: 1.4; }
+  .smart-note :global(svg) { flex: none; margin-top: calc((1.4em - 13px) / 2); }
   .by-scene { display: grid; gap: 0.35rem; max-height: 22rem; overflow: auto; border-top: 1px solid var(--border); padding-top: 0.6rem; }
   .sgroup ul { list-style: none; margin: 0.15rem 0 0.3rem; padding: 0 0 0 1.2rem; display: grid; gap: 0.1rem; }
   .sgroup-head {

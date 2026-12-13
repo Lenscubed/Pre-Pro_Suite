@@ -148,6 +148,14 @@ impl Outbox {
         });
     }
 
+    /// Whether a document changed here since last asked.
+    pub(crate) fn has_touched(&self, id: Uuid) -> bool {
+        self.touched
+            .lock()
+            .map(|t| t.get(&id).is_some_and(|r| !r.is_empty()))
+            .unwrap_or(false)
+    }
+
     /// The top-level parts of a document changed here since last asked.
     pub(crate) fn take_touched(&self, id: Uuid) -> BTreeSet<String> {
         self.touched

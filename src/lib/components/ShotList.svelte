@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { recall, remember } from "$lib/lastSeen";
+  import { keep } from "$lib/keep";
   import { offerUndo } from "$lib/saveStatus.svelte";
   import SaveStatus from "./SaveStatus.svelte";
   import LinkedButton from "./LinkedButton.svelte";
@@ -18,7 +20,6 @@
   import { fullSize, shortSize, sizeOptions } from "$lib/shotSizes";
   import Cell from "./Cell.svelte";
   import PdfButton from "./PdfButton.svelte";
-  import CommentButton from "./CommentButton.svelte";
   import PictureButton from "./PictureButton.svelte";
 
   let { onback, onstoryboards }: { onback: () => void; onstoryboards?: () => void } = $props();
@@ -29,7 +30,8 @@
     localStorage.setItem("prepro.tip3d", "1");
   }
 
-  let list = $state<SceneShots[]>([]);
+  let list = $state<SceneShots[]>(recall("shots.list", []));
+  $effect(() => remember("shots.list", $state.snapshot(list)));
   let error = $state("");
   let onlyPlanned = $state(false);
 
@@ -44,8 +46,8 @@
 
   async function run(p: Promise<SceneShots[]>) {
     try {
-      list = await p;
-      orphans = await api.orphanShots();
+      list = keep(list, await p);
+      orphans = keep(orphans, await api.orphanShots());
       error = "";
     } catch (e) {
       error = errorText(e);
@@ -115,7 +117,7 @@
     <section class="card scene" data-scene={s.scene.sid}>
       <h3 style:--strip={STRIP_KINDS[stripKind(s.scene.int_ext, s.scene.time)].color}>
         <span class="num">{sceneNum(s.scene)}</span><span class="heading">{s.scene.heading}</span>
-        <span class="cmt"><LinkedButton sid={s.scene.sid} /><CommentButton target="scene:{s.scene.sid}" title="Scene {sceneNum(s.scene)}: {s.scene.set}" /></span>
+        <span class="cmt"><LinkedButton sid={s.scene.sid} /></span>
       </h3>
       {#if s.shots.length}
         <div class="table-scroll">
@@ -160,7 +162,7 @@
   .view { min-height: var(--pane-h, 100vh); padding-bottom: 3rem; }
   .error { color: var(--danger); max-width: var(--page); margin: 0.5rem auto; padding: 0 1.2rem; }
   .empty { max-width: 64rem; margin: 1rem auto; padding: 1.2rem; }
-  .scene { max-width: var(--page); margin: 1rem auto 0; padding: 0.9rem; display: grid; gap: 0.4rem; }
+  .scene { max-width: var(--page); margin: 1rem auto 0; padding: var(--pad-tight); display: grid; gap: 0.4rem; }
   h3 { display: flex; gap: 0.7rem; align-items: center; background: var(--strip); color: #1c2024; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 6px; padding: 0.4rem 0.6rem; font-size: 0.92rem; }
   .heading { font-family: var(--font-script); font-weight: 700; }
   h3 .cmt { margin-left: auto; }

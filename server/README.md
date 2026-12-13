@@ -8,7 +8,22 @@ There are three ways to connect. Pick the first one that fits.
 | --- | --- | --- |
 | **Host from this computer** | Crews working together in one place (a shoot, a class, an office) | One laptop with the app open |
 | **Your production's own server** | Crews in different places, working at different times | A computer that's always on: a home server, an old PC, or a small rented server |
-| **Shared folder** | Small crews who already share a Dropbox, Google Drive, OneDrive, Nextcloud or Syncthing folder | That folder on every computer |
+| **Shared folder** | **One person on several computers** (a laptop and a desktop), not a crew | A Dropbox, Google Drive, OneDrive, Nextcloud or Syncthing folder on each computer |
+
+Crew in other places can also use **Host from this computer** through [Tailscale](#crew-in-other-places-tailscale), a free private network.
+
+### What each way can do
+
+| | Host here (Wi-Fi) | Host here + Tailscale | Own server (https) | Shared folder |
+| --- | --- | --- | --- | --- |
+| Invite links, roles, and access limits | Yes | Yes | Yes | No: everyone can change everything |
+| Live changes, cursors, and "who's here" | Yes | Yes | Yes | No: changes arrive in about a minute |
+| Chat and pins | Yes | Yes | Yes | Slow (as fast as the folder syncs) |
+| Ask to join from the same Wi-Fi | Yes | No: join with the link | No: join with the link | No |
+| Phone view of the call sheet | Phones on the Wi-Fi | Phones with Tailscale installed | Any phone | No |
+| Phone keeps the call sheet with no signal | Only while the tab stays open | Only while the tab stays open | Yes | No |
+| Email alerts and emailed invites | Yes | Yes | Yes | No |
+| Works when the producer's laptop is off | No | No | Yes | Yes |
 
 Whichever you pick, everyone keeps a full copy on their own computer and can keep working with no connection. Changes merge automatically when computers reconnect, so nobody ends up with a "conflicted copy".
 
@@ -28,13 +43,21 @@ Whichever you pick, everyone keeps a full copy on their own computer and can kee
 
 People on the same Wi-Fi can now open their link. **Keep the app open** while others work. When you close it, everyone keeps working on their own copy, and their changes come together the next time you host.
 
-### Crew in other places
+### Crew in other places (Tailscale)
 
-The link only works for people on your Wi-Fi. For crew elsewhere, the simplest option is [Tailscale](https://tailscale.com), a free private network:
+Links from **Host from this computer** only work on your Wi-Fi. For crew elsewhere, use [Tailscale](https://tailscale.com), a free private network that links your computers as if they were on the same Wi-Fi. The app uses it like any other network, so everything you'd do on the Wi-Fi works the same.
 
-1. Everyone installs Tailscale and joins your Tailscale network (Tailscale calls it a "tailnet"). You invite them from the Tailscale app.
-2. In the Tailscale app on the hosting computer, find its Tailscale address (it starts with `100.`).
-3. In each invite link, replace the part between `http://` and `:7878` with that address before you send it.
+1. Install Tailscale on the hosting computer and sign in.
+2. In the Tailscale app, invite each crew member to your Tailscale network (Tailscale calls it a "tailnet"). They install Tailscale, sign in, and accept.
+3. Host as usual. **Work together** now shows a **Tailscale** address under the Wi-Fi one.
+4. On the crew list, open a person and copy their **Tailscale link** (it starts with `http://100.`). Send that one to people who aren't on your Wi-Fi.
+
+What's different from the Wi-Fi:
+
+- **Ask to join** and the "On the same Wi-Fi" list don't reach people through Tailscale. They join with their link.
+- **Phones** need the Tailscale app, signed in to your network, to open the call sheet link.
+- **No signal on set:** phones only keep a copy of the page for offline use on `https://` addresses, and a Tailscale link is plain `http://`. The call sheet stays readable while its tab is open; a reload needs a connection. For phones that must work offline, use your own server with a web address (below).
+- **The hosting computer must be on**, with the app open, for anyone to sync. Everyone keeps working on their own copy meanwhile.
 
 ## 2. Your production's own server (Docker)
 
@@ -100,12 +123,14 @@ The server is one program, `prepro-server`. Build it with `cargo build --release
 
 The server keeps a full copy of every production in its data folder (the `prepro-data` Docker volume). Each production is an ordinary Pre-Pro Suite project folder under `projects/`, so a backup is just a copy of that folder. Every crew member's computer also holds a full copy.
 
-## 3. Shared folder
+## 3. Shared folder (one person, several computers)
+
+This keeps **your own** computers in step, such as a laptop on set and a desktop at home. It isn't made for a crew: there are no invite links, roles, or access limits (anyone with the folder can change everything), no phone view or call sheet sending, no email alerts, and no live cursors. Chat works, but only as fast as the folder syncs. For a crew, use **Host from this computer** (with Tailscale for people elsewhere) or your own server.
 
 1. Make sure the shared folder (Dropbox, Google Drive, OneDrive, Nextcloud, Syncthing or a network drive) is on every computer.
 2. Keep your production itself somewhere else, not inside the shared folder.
 3. Click **Work together**, choose **Shared folder**, and pick the shared folder. A folder for your production appears inside it.
-4. On the other computers, choose **Open a shared project** on the start screen and pick the same shared folder.
+4. On your other computers, choose **Open a shared folder** on the start screen and pick the same shared folder.
 
 Changes arrive when the folder service copies them, usually within a minute. Each computer only ever writes its own files inside the shared folder, so the folder service never creates conflicted copies. In this mode everyone can change everything, and there's no phone view.
 

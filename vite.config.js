@@ -1,12 +1,16 @@
 import { defineConfig } from "vite";
 import { sveltekit } from "@sveltejs/kit/vite";
+import { handIcons } from "./scripts/hand-icons.mjs";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [sveltekit()],
+  // handIcons redraws every Lucide icon in the hand-drawn "quick pen" style.
+  plugins: [handIcons(), sveltekit()],
+  // Icons are compiled from source (not pre-bundled), so handIcons sees them.
+  optimizeDeps: { exclude: ["@lucide/svelte"] },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

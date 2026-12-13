@@ -9,6 +9,8 @@
     title?: string;
     /** Shown in the closed box instead of the label ("CU" for "Close-up (CU)"). */
     short?: string;
+    /** A color dot before the label (breakdown categories). */
+    color?: string;
   }
 </script>
 
@@ -188,7 +190,7 @@
   {#if trigger}
     {@render trigger()}
   {:else}
-    <span class="value">{current?.short ?? current?.label ?? placeholder}</span>
+    <span class="value">{#if current?.color}<i class="dot" style:--c={current.color}></i>{/if}{current?.short ?? current?.label ?? placeholder}</span>
     <ChevronDown size={15} aria-hidden="true" />
   {/if}
 </button>
@@ -202,8 +204,9 @@
     aria-label={label}
     class="select-menu"
     class:up={place.up}
-    style:left="{place.left}px"
-    style:top="{place.top}px"
+    style:left="{Math.round(place.left)}px"
+    style:top={place.up ? undefined : `${Math.round(place.top)}px`}
+    style:bottom={place.up ? `${Math.round(innerHeight - place.top)}px` : undefined}
     style:min-width="{place.width}px"
     style:max-height="{place.max}px"
   >
@@ -224,7 +227,7 @@
         onpointerdown={(e) => e.preventDefault()}
         onclick={() => choose(i)}
       >
-        <span>{o.label}</span>
+        <span>{#if o.color}<i class="dot" style:--c={o.color}></i>{/if}{o.label}</span>
         {#if o.value === value}<Check size={14} aria-hidden="true" />{/if}
       </li>
     {/each}
@@ -240,12 +243,13 @@
   .select.placeholder .value { color: var(--ink-3); }
   .select :global(svg) { flex: none; color: var(--ink-3); }
   .value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--c); margin-right: 0.45rem; vertical-align: -0.05rem; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
   .select-menu {
     position: fixed; z-index: 200; margin: 0; padding: 0.3rem; list-style: none; overflow: auto;
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
     box-shadow: var(--shadow-lift, 0 8px 24px rgb(0 0 0 / 0.16)); max-width: min(26rem, calc(100vw - 1rem));
   }
-  .select-menu.up { transform: translateY(-100%); }
+  /* .up: placed by its bottom edge (no half-pixel shift, so text stays sharp). */
   li[role="option"] {
     display: flex; align-items: center; justify-content: space-between; gap: 0.8rem;
     padding: 0.4rem 0.6rem; border-radius: 6px; cursor: var(--cur-pointer, pointer); white-space: nowrap;

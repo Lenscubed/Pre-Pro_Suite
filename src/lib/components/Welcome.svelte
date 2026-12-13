@@ -18,7 +18,15 @@
   let found = $state<SharedProject[]>([]);
   let joining = $state<SharedProject | null>(null);
   let title = $state("");
-  let parent = $state("");
+  // Where new copies go: the last folder picked, else Documents/Pre-Pro Suite.
+  let parent = $state(localStorage.getItem("prepro.lastParent") ?? "");
+  if (inDesktopApp && !localStorage.getItem("prepro.lastParent")) {
+    import("@tauri-apps/api/path")
+      .then(async ({ documentDir, join }) => {
+        if (!parent) parent = await join(await documentDir(), "Pre-Pro Suite");
+      })
+      .catch(() => {});
+  }
   let error = $state("");
   let busy = $state(false);
 
@@ -30,7 +38,10 @@
 
   async function chooseParent() {
     const p = await pickFolder();
-    if (p) parent = p;
+    if (p) {
+      parent = p;
+      localStorage.setItem("prepro.lastParent", p);
+    }
   }
 
   async function create(e: Event) {
@@ -85,6 +96,19 @@
   let lanPick = $state<LanProduction | null>(null);
   let myName = $state(prefs.myName);
   let knock = $state<{ id: string; p: LanProduction } | null>(null);
+  /** People on that production's team who haven't joined yet. */
+  let teamNames = $state<string[]>([]);
+  $effect(() => {
+    const p = lanPick;
+    teamNames = [];
+    if (p) api.lanNames(p.url, p.id).then((n) => { if (lanPick === p) teamNames = n; }, () => {});
+  });
+  const norm = (n: string) => n.trim().split(/\s+/).join(" ").toLowerCase();
+  /** Names to offer: the ones that start like what's typed (all of them while it's empty). */
+  const nameMatches = $derived(
+    teamNames.filter((n) => !myName.trim() || norm(n).split(" ").some((w) => w.startsWith(norm(myName))) || norm(n).startsWith(norm(myName))),
+  );
+  const claimed = $derived(teamNames.some((n) => norm(n) === norm(myName)));
   let poll: ReturnType<typeof setInterval> | undefined;
 
   async function scan() {
@@ -277,7 +301,7 @@
         <span class="ic" aria-hidden="true"><Link2 size={18} /></span>
         <strong>Join a production</strong>
       </button>
-      <button class="tile" onclick={() => (mode = "join")} disabled={!inDesktopApp} title="Shared through Dropbox, Drive, Syncthing, or similar">
+      <button class="tile" onclick={() => (mode = "join")} disabled={!inDesktopApp} title="Your own production, kept in step on your computers through Dropbox, Drive, or Syncthing">
         <span class="ic" aria-hidden="true"><FolderSync size={18} /></span>
         <strong>Open a shared folder</strong>
       </button>
@@ -306,7 +330,7 @@
       <button class="tile" onclick={() => (mode = "join")} disabled={!inDesktopApp} title={inDesktopApp ? "" : "Needs the desktop app"}>
         <span class="ic" aria-hidden="true"><FolderSync size={22} /></span>
         <strong>Open a shared folder</strong>
-        <span class="small muted">Shared through Dropbox, Drive, Syncthing, or similar.</span>
+        <span class="small muted">Your production on another of your computers, through Dropbox, Drive, or Syncthing.</span>
       </button>
     </div>
     <button class="btn ghost sample" onclick={openSample} disabled={busy}>
@@ -315,7 +339,7 @@
   {:else if mode === "invite"}
     <form class="card new" onsubmit={joinLink}>
       <h2>Join a Production</h2>
-      <p class="muted small">You get your own copy that stays in step with everyone, even offline.</p>
+      <p class="muted small">You get your own copy that stays in step with everyone, even offline. Joined before? Pick the same folder and your copy picks up where it left off.</p>
       <div class="where">
         <span>Keep this computer's copy in</span>
         <button type="button" class="btn" onclick={chooseParent}>{parent || "Choose a folder…"}</button>
@@ -346,6 +370,18 @@
               <span>Your name</span>
               <input class="field" bind:value={myName} placeholder="How the crew knows you" />
             </label>
+            {#if nameMatches.length && !claimed}
+              <div class="claim">
+                <span class="small muted">Already on the team? Pick your name:</span>
+                <div class="names">
+                  {#each nameMatches.slice(0, 12) as n (n)}
+                    <button type="button" class="btn ghost small" onclick={() => (myName = n)}>{n}</button>
+                  {/each}
+                </div>
+              </div>
+            {:else if claimed}
+              <p class="small muted">You'll join as {myName.trim()}, already on the team.</p>
+            {/if}
             <button type="button" class="btn primary" disabled={busy || !myName.trim() || !parent} onclick={askToJoin}
               title={parent ? "" : "Choose where to keep your copy first"}>Ask to join</button>
           {/if}
@@ -361,14 +397,16 @@
       {/if}
       <div class="actions">
         <button type="button" class="btn ghost" onclick={() => (mode = "choose")}>Back</button>
-        <button class="btn primary" disabled={busy || !invite || !parent}>{busy ? "Joining…" : "Join with link"}</button>
+        <button class="btn primary" disabled={busy || !invite || !parent}>
+          {busy ? "Joining…" : !invite ? "Paste their invite link first" : !parent ? "Choose a folder first" : "Join with link"}
+        </button>
       </div>
     </form>
   {:else if mode === "join"}
     <form class="card new" onsubmit={join}>
       <h2>Open a Shared Project</h2>
       <p class="muted small">
-        Pick the folder your crew shares through Dropbox, Google Drive, Syncthing, or similar.
+        Pick the folder your sync app (Dropbox, Google Drive, Syncthing, or similar) keeps on your computers. This is for one person on several computers; to work with a crew, join with their invite link instead.
       </p>
       <div class="where">
         <span>Shared folder</span>
@@ -424,6 +462,8 @@
 </main>
 
 <style>
+  .claim { display: grid; gap: 0.3rem; }
+  .names { display: flex; flex-wrap: wrap; gap: 0.3rem; }
   .update { position: absolute; top: 1rem; right: 1rem; }
   .welcome {
     min-height: 100vh; position: relative; display: flex; flex-direction: column; align-items: center;

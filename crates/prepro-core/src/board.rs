@@ -271,6 +271,8 @@ impl Workspace {
             self.outbox.watch(meta.id, board.doc());
             self.project.save_doc(meta.id, board.doc())?;
             self.stripboard = Some((meta.id, board));
+            // Watched from its first change, so making a day can be undone.
+            self.undo_sync();
         }
         Ok(&self.stripboard.as_ref().expect("just created").1)
     }

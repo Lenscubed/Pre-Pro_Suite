@@ -26,7 +26,7 @@
 </section>
 
 <style>
-  .next { padding: 1.2rem; display: grid; gap: 0.7rem; }
+  .next { padding: var(--pad-card); display: grid; gap: 0.7rem; }
   .head { display: flex; justify-content: space-between; align-items: baseline; }
   .meter { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
   .meter span {

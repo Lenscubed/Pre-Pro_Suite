@@ -16,6 +16,7 @@ on:
         options:
           - All systems (a real release)
           - Linux only (quick test, don't publish)
+          - Linux and Mac (test, don't publish)
 
 permissions:
   contents: write
@@ -34,7 +35,11 @@ jobs:
           # more distributions, including Fedora and the Debian behind
           # Chromebook Linux.
           linux='{"os":"ubuntu-22.04","args":""}'
-          if [[ "${{ inputs.systems }}" == Linux* ]]; then
+          mac='{"os":"macos-latest","args":"--target universal-apple-darwin"}'
+          if [[ "${{ inputs.systems }}" == "Linux and Mac"* ]]; then
+            echo "matrix={\"include\":[$linux,$mac]}" >> "$GITHUB_OUTPUT"
+            echo "test=true" >> "$GITHUB_OUTPUT"
+          elif [[ "${{ inputs.systems }}" == Linux* ]]; then
             echo "matrix={\"include\":[$linux]}" >> "$GITHUB_OUTPUT"
             echo "test=true" >> "$GITHUB_OUTPUT"
           else
@@ -122,7 +127,7 @@ jobs:
           # A test build gets its own draft, marked as a pre-release, so it
           # never mixes with a real release or reaches anyone's app.
           tagName: ${{ needs.plan.outputs.test == 'true' && 'v__VERSION__-test' || (startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v__VERSION__') }}
-          releaseName: ${{ needs.plan.outputs.test == 'true' && 'TEST BUILD, do not publish (Linux) __VERSION__' || 'Pre-Pro Suite __VERSION__' }}
+          releaseName: ${{ needs.plan.outputs.test == 'true' && 'TEST BUILD, do not publish __VERSION__' || 'Pre-Pro Suite __VERSION__' }}
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
           prerelease: ${{ needs.plan.outputs.test == 'true' }}

@@ -102,11 +102,19 @@
       .map((c, position) => ({ c, position, items: elements.filter((e) => e.category === c.id) }))
       .filter((g) => g.items.length > 0),
   );
+  // Searching shortens the list; keep the card's height while a search is
+  // typed, so the page doesn't jump up under the search box.
+  let box = $state<HTMLElement>();
+  let held = $state(0);
+  function hold() {
+    if (query.trim() && !held && box) held = box.offsetHeight;
+    else if (!query.trim()) held = 0;
+  }
   // "Done in post" is part of the visual effects advanced tool.
   const vfxOn = $derived(proOn(proState.pro, "visual_effects"));
 </script>
 
-<section class="card catalog">
+<section class="card catalog" bind:this={box} style:min-height={held && open ? `${held}px` : undefined}>
   <div class="head">
     <button class="fold" aria-expanded={open} onclick={() => (open = !open)}>
       <ChevronRight size={18} class={open ? "turned" : ""} aria-hidden="true" />
@@ -115,7 +123,7 @@
         {#if open}<span class="muted small">Every prop, costume, vehicle, and more, listed once and shared by every sheet.</span>{/if}
       </span>
     </button>
-    {#if open}<input class="field search" type="search" placeholder="Search elements" bind:value={query} aria-label="Search elements" />{/if}
+    {#if open}<input class="field search" type="search" placeholder="Search elements" bind:value={query} onbeforeinput={() => { if (!held && box) held = box.offsetHeight; }} oninput={hold} aria-label="Search elements" />{/if}
   </div>
   {#if open}
 
@@ -184,7 +192,7 @@
   .post { color: #00829f; font-weight: 600; white-space: nowrap; }
   .post-btn { color: var(--ink-3); }
   .post-btn.on { color: #00829f; }
-  .catalog { padding: 1.2rem; display: grid; gap: 0.9rem; }
+  .catalog { padding: var(--pad-card); display: grid; gap: 0.9rem; }
   .fold { display: flex; gap: 0.5rem; align-items: start; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: var(--cur-pointer, pointer); }
   .fold > span { display: grid; gap: 0.15rem; }
   .fold :global(svg) { margin-top: 0.2rem; transition: transform 0.15s; flex: none; }

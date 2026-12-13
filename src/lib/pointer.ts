@@ -38,7 +38,7 @@ const PALM = "M6.4 11 h12.2 v5 a4.6 4.6 0 0 1 -4.6 4.6 h-3 a4.6 4.6 0 0 1 -4.6 -
 const grooves = (xs: number[], top: number, bottom: number): Mark[] => xs.map((x) => ({ d: `M${x} ${top} V${bottom}`, w: 0.9 }));
 
 /** An open hand: four fingers of the same length. */
-const finger = (x: number, top: number, bottom = 12.4): Part => ({ shape: `M${x - 1.45} ${top} h2.9 V${bottom} h-2.9 Z` });
+const finger = (x: number, top: number, bottom = 12.4, w = 2.9): Part => ({ shape: `M${x - w / 2} ${top} h${w} V${bottom} h-${w} Z` });
 const HAND: Part[] = [
   { shape: PALM },
   finger(8.05, 6.8),
@@ -62,11 +62,11 @@ const ROUNDED: Record<CursorKind, Drawing> = {
       finger(11.85, 9.2, 13.4),
       finger(14.7, 9.5, 13.4),
       finger(17.15, 10.1, 13.4),
-      // As wide as the other fingers, so it doesn't look skinny.
-      finger(8.85, 4.6, 13.4),
+      // A slimmer index finger, so the tip reads as a point.
+      finger(8.5, 4.6, 13.4, 1.5),
       { line: "M5.6 15.4 L4.4 13.4", w: 3.6 },
     ],
-    x: 8.85, y: 2.8,
+    x: 8.5, y: 2.8,
     marks: grooves([10.45, 13.3, 16.0], 9.2, 11.6),
   },
   text: {
@@ -129,10 +129,10 @@ const ROUND = 2;
 const RIM = 1;
 
 /** The rim: one color on every page, whatever the pointer's color. The
- *  app's off-white text color in dark mode, its dark grey in light mode
- *  (Fog's --ink), passed in as `outline`. */
+ *  app's background color (Fog's --bg: dark grey in dark mode, off-white in
+ *  light mode), passed in as `outline`. */
 function rimFor(dark: boolean, _fill: string, outline?: string): string {
-  return outline && /^#[0-9a-f]{3,8}$/i.test(outline) ? outline : dark ? "#e6eaf0" : "#1e2733";
+  return outline && /^#[0-9a-f]{3,8}$/i.test(outline) ? outline : dark ? "#171b21" : "#f4f6f8";
 }
 const safe = (color: string) => (/^#[0-9a-f]{3,8}$/i.test(color) ? color : "#3a4656");
 

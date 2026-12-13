@@ -562,13 +562,6 @@ impl crate::workspace::Workspace {
     }
 
     pub fn remove_crew(&mut self, id: Uuid) -> Result<Vec<CrewMember>> {
-        let name = self
-            .crew()
-            .into_iter()
-            .find(|c| c.id == id)
-            .map(|c| c.name)
-            .unwrap_or_default();
-        self.remember_removed(CREW, id, name);
         remove_crew(self.catalog.doc(), id);
         self.persist_catalog()?;
         Ok(self.crew())

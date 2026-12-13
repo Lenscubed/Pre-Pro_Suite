@@ -95,6 +95,7 @@ import type {
   ProjectSummary,
   Scene,
   TextHit,
+  UndoState,
 } from "./types";
 
 export const DEFAULT_PALETTE = palette as CategoryStyle[];
@@ -154,13 +155,13 @@ interface MockProject {
   blobs: Record<string, string>;
   /** Profile pictures: lowercased name → blob. */
   avatars: Record<string, string>;
+  /** Each person's color: lowercased name → "#rrggbb". */
+  colors?: Record<string, string>;
   /** This computer's crew line ("You"), like `.device/` in the core. */
   me?: string;
 }
 
 let project: MockProject | null = null;
-/** The last record deleted from a list page, for "Undo" (like Workspace::last_removed). */
-let lastRemoved: { label: string; restore: () => void } | null = null;
 
 function cleanVersionName(name: string): string {
   const n = name.trim();
@@ -462,7 +463,7 @@ function locationList(): Location[] {
   });
 }
 
-const COMMENT_TARGET = /^(scene|day|shot|element|location|general|pin):.{1,160}$/;
+const COMMENT_TARGET = /^(scene|day|shot|element|location|general|pin):.{1,300}$/;
 
 /** Mirrors the core: `@Name` for a known crew member or actor, longest name first. */
 /** One entry per person, every job joined: mirrors core people::one_per_person. */
@@ -484,9 +485,13 @@ export function onePerPerson(crew: CrewMember[]): CrewMember[] {
   return out;
 }
 
+function mentionable(): string[] {
+  const authors = Object.values(need().comments).map((r) => r.author ?? "");
+  return [...new Set([...crewList().map((c) => c.name), ...castList().map((c) => c.actor), ...authors].map((n) => n.trim()).filter(Boolean))].sort();
+}
+
 function commentMentions(text: string): string[] {
-  const names = [...new Set([...crewList().map((c) => c.name), ...castList().map((c) => c.actor)].filter((n) => n.trim()))]
-    .sort((a, b) => b.length - a.length);
+  const names = mentionable().sort((a, b) => b.length - a.length);
   const lower = text.toLowerCase();
   const out: string[] = [];
   for (const n of names) {
@@ -775,6 +780,9 @@ const SAMPLE_TAGS: Array<[string, string]> = [
 
 export const mock = {
   default_palette: () => DEFAULT_PALETTE,
+  undo: (): UndoState => mockUndo.undo(),
+  redo: (): UndoState => mockUndo.redo(),
+  set_undo_paused: (a: { paused: boolean }): UndoState => mockUndo.set_undo_paused(a),
   create_project({ path, title }: { path: string; title: string }): ProjectSummary {
     const t = title.trim();
     if (!t) throw new Error("the project needs a title");
@@ -1326,7 +1334,13 @@ export const mock = {
       p.me = main.id;
     }
     const old = main.name;
-    if (name && name !== old) for (const c of crewList().filter(same(old))) writeRecord(p.crew, c.id, { name });
+    if (name && name !== old) {
+      for (const c of crewList().filter(same(old))) writeRecord(p.crew, c.id, { name });
+      // Your messages, picture, and color follow the new name (core rename_person).
+      for (const r of Object.values(p.comments)) if ((r.author ?? "").trim().toLowerCase() === old.trim().toLowerCase()) r.author = name;
+      const [ok, nk] = [old.trim().toLowerCase(), name.toLowerCase()];
+      for (const m of [p.avatars, p.colors ?? {}]) if (ok !== nk && m[ok] && !m[nk]) { m[nk] = m[ok]; delete m[ok]; }
+    }
     const now = name ?? old;
     if (patch.director !== undefined) {
       const dirs = crewList().filter((c) => same(now)(c) && c.id !== main!.id && c.role.toLowerCase() === "director");
@@ -1362,7 +1376,6 @@ export const mock = {
   remove_crew({ id }: { id: string }): CrewMember[] {
     const p = need();
     const kept = p.crew[id];
-    if (kept) lastRemoved = { label: kept.name ?? "", restore: () => (p.crew[id] = kept) };
     delete p.crew[id];
     return crewList();
   },
@@ -1410,27 +1423,11 @@ export const mock = {
     writeShot(id, patch);
     return shotList();
   },
-  undo_remove(): string {
-    const r = lastRemoved;
-    if (!r) throw new Error("there's nothing to undo");
-    lastRemoved = null;
-    r.restore();
-    return r.label;
-  },
   remove_shot({ id }: { id: string }): SceneShots[] {
     const p = need();
     const s = p.shots[id];
     if (!s) throw new Error(`no shot with id ${id}`);
     const at = (p.shotOrder[s.sid] ?? []).indexOf(id);
-    const number = shotList().flatMap((x) => x.shots).find((x) => x.id === id)?.number;
-    lastRemoved = {
-      label: number ? `Shot ${number}` : "",
-      restore: () => {
-        p.shots[id] = s;
-        const order = (p.shotOrder[s.sid] ??= []);
-        order.splice(at < 0 ? order.length : Math.min(at, order.length), 0, id);
-      },
-    };
     delete p.shots[id];
     p.shotOrder[s.sid] = (p.shotOrder[s.sid] ?? []).filter((x) => x !== id);
     return shotList();
@@ -1470,14 +1467,6 @@ export const mock = {
   remove_equipment({ id }: { id: string }): EquipmentItem[] {
     const p = need();
     const el = p.equipment[id]?.element;
-    const kept = p.equipment[id];
-    if (kept) lastRemoved = {
-      label: kept.name ?? "",
-      restore: () => {
-        p.equipment[id] = kept;
-        p.equipmentDismissed = (p.equipmentDismissed ?? []).filter((x) => x !== el);
-      },
-    };
     if (el) need().equipmentDismissed = [...(need().equipmentDismissed ?? []), el];
     delete need().equipment[id];
     return equipmentList();
@@ -1517,12 +1506,12 @@ export const mock = {
         url: "http://192.168.1.20:7878", connected: true, server_name: "This computer", my_name: demoServer.me, access: producer,
         access_text: "Producer", people: demoServer.members.slice(0, 1).map((m) => ({ member: m.id, name: m.name, place: "stripboard" })),
         members: demoServer.members, problem: null, mail: null, mail_result: null,
-        hosting: { address: "http://192.168.1.20:7878", setup_code: "4821-7730" }, knocks: demoServer.knocks,
+        hosting: { address: "http://192.168.1.20:7878", setup_code: "4821-7730" }, knocks: demoServer.knocks, paused: false, rejected: false,
       };
     }
     return {
       url: null, connected: false, server_name: "", my_name: "", access: null, access_text: "",
-      people: [], members: [], problem: null, mail: null, mail_result: null, hosting: null, knocks: [],
+      people: [], members: [], problem: null, mail: null, mail_result: null, hosting: null, knocks: [], paused: false, rejected: false,
     };
   },
   /** Screenshots and tests only: pretend this browser is hosting, so the crew screens can be seen. */
@@ -1542,15 +1531,22 @@ export const mock = {
     demoKnocks.set(id, { state: "waiting", link: null });
     return id;
   },
+  lan_names(): string[] {
+    return ["Bo Diaz", "Sam Lee"];
+  },
   lan_knock_status({ id }: { url: string; id: string }): KnockAnswer {
     return demoKnocks.get(id) ?? { state: "out", link: null };
   },
-  answer_knock({ knock, role }: { knock: string; role: string | null }): void {
+  answer_knock({ knock, role, person }: { knock: string; role: string | null; person?: string | null }): void {
     if (!demoServer) throw new Error("needs the desktop app");
     const k = demoServer.knocks.find((x) => x.id === knock);
     if (!k) throw new Error("they stopped waiting");
     demoServer.knocks = demoServer.knocks.filter((x) => x.id !== knock);
-    if (role !== null) mock.invite({ name: k.name, email: "", role, access: null });
+    const norm = (n: string) => n.trim().split(/\s+/).join(" ").toLowerCase();
+    const name = person?.trim() || k.name;
+    if (role !== null && !demoServer.members.some((m) => norm(m.name) === norm(name))) {
+      mock.invite({ name, email: "", role, access: null });
+    }
   },
   host_here(): ServerStatus {
     throw new Error("hosting needs the desktop app");
@@ -1559,6 +1555,12 @@ export const mock = {
     throw new Error("connecting to a sync server needs the desktop app");
   },
   stop_server_sync(): ServerStatus {
+    return mock.server_status();
+  },
+  reconnect_server(): ServerStatus {
+    return mock.server_status();
+  },
+  leave_production(): ServerStatus {
     return mock.server_status();
   },
   check_invite(): InviteInfo {
@@ -1575,6 +1577,10 @@ export const mock = {
   invite({ name, email, role, access }: { name: string; email: string; role: string; access: Access | null }): Member[] {
     if (!demoServer) throw new Error("inviting needs the desktop app");
     if (!name.trim()) throw new Error("the person needs a name");
+    const norm = (n: string) => n.trim().split(/\s+/).join(" ").toLowerCase();
+    if (demoServer.members.some((m) => norm(m.name) === norm(name))) {
+      throw new Error(`${name.trim()} is already invited; copy their link from the list instead`);
+    }
     demoServer.members.push({
       id: uuid(), name: name.trim(), email: email.trim(), role, access: access ?? accessForRole(role),
       link: `http://192.168.1.20:7878/join/${uuid().slice(0, 12)}`, alerts: !!email.trim(),
@@ -1631,6 +1637,22 @@ export const mock = {
   avatars(): Record<string, string> {
     return { ...need().avatars };
   },
+  mention_names(): string[] {
+    return mentionable();
+  },
+  person_colors(): Record<string, string> {
+    return { ...(need().colors ?? {}) };
+  },
+  set_person_color({ name, color }: { name: string; color: string | null }): Record<string, string> {
+    const key = name.trim().toLowerCase();
+    if (!key) throw new Error("type your name first");
+    const p = need();
+    p.colors ??= {};
+    if (color === null) delete p.colors[key];
+    else if (/^#[0-9a-f]{6}$/i.test(color.trim())) p.colors[key] = color.trim().toLowerCase();
+    else throw new Error("pick a color from the list");
+    return { ...p.colors };
+  },
   set_avatar({ name, data }: { name: string; data: string | null }): Record<string, string> {
     const key = name.trim().toLowerCase();
     if (!key) throw new Error("type your name first");
@@ -1666,6 +1688,9 @@ export const mock = {
   },
   test_mail(): string {
     throw new Error("email alerts need the desktop app");
+  },
+  send_invite(): string {
+    throw new Error("email needs the desktop app");
   },
   publish_call_sheet({ day, by }: { day: string; by: string }): Publishing {
     const sheet = callSheet(day);
@@ -1908,3 +1933,81 @@ export const mock = {
     return summary();
   },
 };
+
+// Ctrl+Z, like the core's app_undo: every change to lists, tables, and the
+// stripboard is a step. The mock keeps a copy of those parts before each
+// change; scripts, comments, pictures, and saved versions are left out.
+const UNDO_SKIP = new Set(["docs", "documents", "comments", "images", "blobs", "avatars", "opened", "published", "versions", "savedVersions", "pagesLocked", "me"]);
+const UNDO_WRITES = /^(set|update|remove|add|move|reorder|resolve|rename|delete|cancel|replace|accept|reject|apply|fill|keep|toggle|mark|duplicate|restore|save)_/;
+const UNDO_NOT = /^(set_undo_paused|save_.*pdf|save_.*version|set_pdf_watermark|set_profile|set_mail|add_comment|update_comment|remove_comment|resolve_comment|add_picture|remove_picture|set_avatar|set_person_color)/;
+type UndoPart = Record<string, unknown>;
+/** Each step keeps what it changed, before and after, so undoing it leaves
+ *  later changes made while paused (or by others) alone, like Yjs does. */
+const undoMock = { past: [] as Array<[UndoPart, UndoPart]>, future: [] as Array<[UndoPart, UndoPart]>, paused: false };
+function undoSnap(): UndoPart {
+  const p = need() as unknown as UndoPart;
+  return JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(p).filter(([k]) => !UNDO_SKIP.has(k)))));
+}
+const isRecord = (v: unknown): v is UndoPart => !!v && typeof v === "object" && !Array.isArray(v);
+/** Puts back `from` wherever the step changed it (from → to), key by key in record maps. */
+function undoPut(from: UndoPart, to: UndoPart) {
+  const p = need() as unknown as UndoPart;
+  for (const k of new Set([...Object.keys(from), ...Object.keys(to)])) {
+    const a = from[k], b = to[k];
+    if (JSON.stringify(a) === JSON.stringify(b)) continue;
+    if (isRecord(a) && isRecord(b) && isRecord(p[k])) {
+      const cur = p[k] as UndoPart;
+      for (const sub of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        if (JSON.stringify(a[sub]) === JSON.stringify(b[sub])) continue;
+        if (a[sub] === undefined) delete cur[sub];
+        else cur[sub] = structuredClone(a[sub]);
+      }
+    } else p[k] = structuredClone(a);
+  }
+}
+function undoAnswer(done: boolean): UndoState {
+  return { done, can_undo: undoMock.past.length > 0, can_redo: undoMock.future.length > 0 };
+}
+const mockUndo = {
+  undo(): UndoState {
+    const step = undoMock.past.pop();
+    if (!step || !project) return undoAnswer(false);
+    undoMock.future.push(step);
+    undoPut(step[0], step[1]);
+    return undoAnswer(true);
+  },
+  redo(): UndoState {
+    const step = undoMock.future.pop();
+    if (!step || !project) return undoAnswer(false);
+    undoMock.past.push(step);
+    undoPut(step[1], step[0]);
+    return undoAnswer(true);
+  },
+  set_undo_paused({ paused }: { paused: boolean }): UndoState {
+    undoMock.paused = paused;
+    return undoAnswer(false);
+  },
+};
+for (const name of Object.keys(mock) as Array<keyof typeof mock>) {
+  const run = mock[name] as unknown as (a: unknown) => unknown;
+  if (/^(open|create)_/.test(name)) {
+    (mock as Record<string, unknown>)[name] = (a: unknown) => {
+      undoMock.past = [];
+      undoMock.future = [];
+      return run(a);
+    };
+    continue;
+  }
+  if (!UNDO_WRITES.test(name) || UNDO_NOT.test(name)) continue;
+  (mock as Record<string, unknown>)[name] = (a: unknown) => {
+    if (!project || undoMock.paused) return run(a);
+    const before = undoSnap();
+    const out = run(a);
+    const after = project ? undoSnap() : null;
+    if (after && JSON.stringify(after) !== JSON.stringify(before)) {
+      undoMock.past.push([before, after]);
+      undoMock.future = [];
+    }
+    return out;
+  };
+}

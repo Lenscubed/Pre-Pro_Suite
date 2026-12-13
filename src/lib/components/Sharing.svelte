@@ -5,6 +5,8 @@
   import { Copy, Folder, Info, Laptop, Server, Users } from "@lucide/svelte";
   import CrewAccess from "./CrewAccess.svelte";
   import Modal from "./Modal.svelte";
+  import { prefs } from "$lib/prefs.svelte";
+  import { personColor } from "$lib/personColor";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -13,7 +15,15 @@
   let choice = $state<"host" | "server" | "folder" | null>(null);
   let error = $state("");
   let busy = $state(false);
-  let form = $state({ name: "", email: "", url: "", code: "" });
+  // Filled in from last time, so hosting again doesn't ask twice.
+  let form = $state({ name: prefs.myName, email: prefs.myEmail, url: "", code: "" });
+  if (!form.name) api.me().then((m) => { if (m && !form.name) form.name = m.name; }).catch(() => {});
+
+  function remember() {
+    prefs.myName = form.name.trim();
+    prefs.myEmail = form.email.trim();
+    prefs.apply();
+  }
   let timer: ReturnType<typeof setInterval> | undefined;
   let unlisten: (() => void) | undefined;
 
@@ -63,6 +73,7 @@
   }
 
   let confirmStop = $state(false);
+  let confirmLeave = $state(false);
   let elsewhere = $state(false);
   let copiedCode = $state(false);
 
@@ -77,9 +88,9 @@
   }
 
   const OPTIONS = [
-    { key: "host", icon: Laptop, title: "Host here", line: "This computer is the server. Best on the same Wi-Fi." },
-    { key: "server", icon: Server, title: "Your own server", line: "For crews in different places." },
-    { key: "folder", icon: Folder, title: "Shared folder", line: "Dropbox, Drive, Syncthing, and so on. No server." },
+    { key: "host", icon: Laptop, title: "Host here", line: "This computer is the server. For a crew on the same Wi-Fi, or elsewhere with Tailscale." },
+    { key: "server", icon: Server, title: "Your own server", line: "Always on, for crews in different places. Phones work anywhere." },
+    { key: "folder", icon: Folder, title: "Your own computers", line: "Through Dropbox, Drive, or Syncthing. For one person on several computers." },
   ] as const;
 
   const onServer = $derived(!!server?.url);
@@ -95,7 +106,11 @@
     <div class="status">
       <p class="state" class:bad={!server.connected}>
         <span class="dot" aria-hidden="true"></span>
-        {#if !server.connected}
+        {#if server.rejected}
+          Not connected
+        {:else if server.paused}
+          Disconnected. Your changes stay on this computer until you reconnect.
+        {:else if !server.connected}
           Offline. Your changes go up when the connection is back.
         {:else if server.hosting}
           Hosting from this computer
@@ -115,6 +130,12 @@
           <button class="btn ghost small icon-btn" title="Crew in other places?" aria-label="Crew in other places?" onclick={() => (elsewhere = true)}><Info size={14} /></button>
           {#if copiedCode}<span class="small good">Copied</span>{/if}
         </div>
+        {#if server.hosting.tailscale}
+          <div class="code small">
+            <span class="muted">Tailscale</span> <b>{server.hosting.tailscale}</b>
+            <button class="btn ghost small icon-btn" title="Copy the Tailscale address" aria-label="Copy the Tailscale address" onclick={() => copyText(server!.hosting!.tailscale!)}><Copy size={14} /></button>
+          </div>
+        {/if}
         <p class="small muted">Crew on this Wi-Fi can pick Join a production in their app and ask to join; you let them in here. Keep the app open while your crew works.</p>
       {/if}
     </div>
@@ -126,16 +147,21 @@
         <h3>Here now</h3>
         <ul class="people">
           {#each server.people as p, i (i)}
-            <li><span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>{p.name} <span class="muted small">in {PLACES[p.place] ?? p.place}</span></li>
+            <li><span class="avatar" aria-hidden="true" style:background={personColor(p.name)}>{p.name.slice(0, 1).toUpperCase()}</span>{p.name} <span class="muted small">in {PLACES[p.place] ?? p.place}</span></li>
           {/each}
         </ul>
       </div>
     {/if}
 
     <div class="foot">
-      <button class="btn ghost small" disabled={busy} onclick={() => (confirmStop = true)}>
-        {server.hosting ? "Stop hosting" : "Disconnect"}
-      </button>
+      {#if server.paused || server.rejected}
+        <button class="btn ghost small" disabled={busy} onclick={() => (confirmLeave = true)}>Make it my own copy</button>
+        <button class="btn primary small" disabled={busy} onclick={() => act(() => api.reconnectServer())}>Reconnect</button>
+      {:else}
+        <button class="btn ghost small" disabled={busy} onclick={() => (confirmStop = true)}>
+          {server.hosting ? "Stop hosting" : "Disconnect"}
+        </button>
+      {/if}
     </div>
   {:else if folderStatus.folder}
     {@const f = folderStatus.folder}
@@ -148,7 +174,7 @@
       <p class="small muted">
         {f.others === 0 ? "No one else yet." : `${f.others} other ${f.others === 1 ? "computer" : "computers"}.`} Last checked {when(f.last_sync)}.
       </p>
-      {#if f.others === 0}<p class="small">To add someone: on their computer, choose <b>Open a shared project</b> and pick this folder.</p>{/if}
+      {#if f.others === 0}<p class="small">To add another of your computers: on it, choose <b>Open a shared folder</b> and pick this folder. For a crew, stop sharing here and use Host here instead.</p>{/if}
     </div>
     <div class="foot"><button class="btn ghost small" onclick={() => act(() => api.stopFolderSync())}>Stop sharing</button></div>
   {:else}
@@ -169,7 +195,7 @@
 
 {#if choice === "host"}
   <Modal title="Host From This Computer" icon={Laptop} onclose={() => (choice = null)}>
-    <form class="form" onsubmit={(e) => { e.preventDefault(); act(() => api.hostHere(form.name, form.email)); }}>
+    <form class="form" onsubmit={(e) => { e.preventDefault(); remember(); act(() => api.hostHere(form.name, form.email)); }}>
       <input class="field" bind:value={form.name} placeholder="Your name" aria-label="Your name" />
       <input class="field" bind:value={form.email} type="email" placeholder="Your email (optional)" aria-label="Your email" />
       <p class="small muted">You'll be the producer and invite your crew by role. Your computer may ask to allow connections.</p>
@@ -179,7 +205,7 @@
   </Modal>
 {:else if choice === "server"}
   <Modal title="Use Your Own Server" icon={Server} onclose={() => (choice = null)}>
-    <form class="form" onsubmit={(e) => { e.preventDefault(); act(() => api.connectServer(form.url, form.code, form.name, form.email)); }}>
+    <form class="form" onsubmit={(e) => { e.preventDefault(); remember(); act(() => api.connectServer(form.url, form.code, form.name, form.email)); }}>
       <input class="field" bind:value={form.url} placeholder="Server address, like https://sync.myfilm.com" aria-label="Server address" />
       <input class="field" bind:value={form.code} placeholder="Setup code" aria-label="Setup code" />
       <input class="field" bind:value={form.name} placeholder="Your name" aria-label="Your name" />
@@ -191,8 +217,11 @@
   </Modal>
 {:else if choice === "folder"}
   <Modal title="Share Through a Folder" icon={Folder} onclose={() => (choice = null)}>
-    <p class="small">Pick a folder that your sync app (Dropbox, Google Drive, OneDrive, Nextcloud, or Syncthing) keeps on every computer. Changes arrive as fast as that app copies them, usually within a minute.</p>
-    <p class="small muted">Everyone with the folder can change everything. On Linux, Google Drive needs a tool such as rclone.</p>
+    <p class="small">Keeps your own computers in step, say a laptop and a desktop, through a folder your sync app (Dropbox, Google Drive, OneDrive, Nextcloud, or Syncthing) copies everywhere. Changes arrive as fast as that app copies them, usually within a minute.</p>
+    <div class="note small">
+      <strong>Made for one person, not a team.</strong> A shared folder has no invites, roles, or limits (everyone with the folder can change everything), no phone view or call sheet sending, no email alerts, and no live cursors or faces. Chat arrives as slowly as the folder syncs. For a crew, use <b>Host here</b>, or your own server.
+    </div>
+    <p class="small muted">On Linux, Google Drive needs a tool such as rclone.</p>
     <div><button class="btn primary" onclick={share} disabled={busy || !inDesktopApp} title={inDesktopApp ? "" : "Needs the desktop app"}>{busy ? "Connecting…" : "Choose a folder…"}</button></div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </Modal>
@@ -200,7 +229,19 @@
 
 {#if elsewhere}
   <Modal title="Crew in Other Places" icon={Info} onclose={() => (elsewhere = false)}>
-    <p class="small">The address above works on the same Wi-Fi. For crew elsewhere, install Tailscale (a free private network) on each computer, then invite links work from anywhere. The hosting guide walks through it.</p>
+    <p class="small">The address above works on this Wi-Fi only. For crew in other places, use <b>Tailscale</b>, a free private network that links your computers as if they shared a Wi-Fi.</p>
+    <ol class="small steps">
+      <li>Install Tailscale on this computer and sign in. Invite each crew member to your Tailscale network from the Tailscale app (it calls it a "tailnet").</li>
+      <li>They install Tailscale on their computer, sign in, and accept your invite.</li>
+      <li>Open Work Together again: a Tailscale address shows under this one. Open a person on the crew list and copy their <b>Tailscale link</b>.</li>
+    </ol>
+    <p class="small"><b>What to expect:</b> everything works as on the Wi-Fi, except:</p>
+    <ul class="small steps">
+      <li>Ask to join and the "On the same Wi-Fi" list don't reach them. They join with their link.</li>
+      <li>Their phone needs the Tailscale app, signed in, to open the call sheet link.</li>
+      <li>Phones keep a copy for no signal only on https addresses, which Tailscale links aren't. Keep the call sheet tab open on set.</li>
+      <li>This computer must be on with the app open for anyone to sync.</li>
+    </ul>
   </Modal>
 {/if}
 
@@ -209,11 +250,23 @@
     <p class="small">
       {server.hosting
         ? "The production goes offline for everyone until you host again. Nothing is deleted."
-        : "Your copy stays on this computer. Everyone else carries on."}
+        : server.access && !server.access.producer
+          ? "Your copy stays on this computer. Reconnect any time to catch up."
+          : "Your copy stays on this computer. Everyone else carries on."}
     </p>
     <div class="row">
       <button class="btn primary" disabled={busy} onclick={() => { confirmStop = false; act(() => api.stopServerSync()); }}>{server.hosting ? "Stop hosting" : "Disconnect"}</button>
       <button class="btn ghost" onclick={() => (confirmStop = false)}>Cancel</button>
+    </div>
+  </Modal>
+{/if}
+
+{#if confirmLeave}
+  <Modal title="Make It Your Own Copy?" onclose={() => (confirmLeave = false)}>
+    <p class="small">Your copy stops syncing with the production for good, and you can change everything in it. To join again later, ask your producer for a new link.</p>
+    <div class="row">
+      <button class="btn primary" disabled={busy} onclick={() => { confirmLeave = false; act(() => api.leaveProduction()); }}>Make it my own</button>
+      <button class="btn ghost" onclick={() => (confirmLeave = false)}>Cancel</button>
     </div>
   </Modal>
 {/if}
@@ -241,8 +294,10 @@
   .icon-btn { padding: 0.25rem; display: grid; place-items: center; }
   .people { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
   .people li { display: flex; gap: 0.4rem; align-items: center; }
-  .avatar { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: var(--accent-ink, #fff); display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; }
-  .foot { display: flex; justify-content: flex-end; border-top: 1px solid var(--border); padding-top: 0.7rem; }
+  .avatar { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; }
+  .foot { display: flex; justify-content: flex-end; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.7rem; }
   .row { display: flex; gap: 0.5rem; }
   .error { color: var(--danger); font-weight: 600; }
+  .note { padding: 0.6rem 0.75rem; border-radius: var(--radius-sm); background: var(--surface-2); border-left: 3px solid var(--accent); }
+  .steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; }
 </style>

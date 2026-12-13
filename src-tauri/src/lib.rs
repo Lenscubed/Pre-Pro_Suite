@@ -48,7 +48,11 @@ fn with_ws<T>(
 ) -> CmdResult<T> {
     let mut guard = state.ws.lock().map_err(|_| UNAVAILABLE.to_string())?;
     let ws = guard.as_mut().ok_or("no project is open")?;
-    f(ws).map_err(|e| e.to_string())
+    // Whatever the command changes becomes one Ctrl+Z step.
+    ws.undo_begin();
+    let out = f(ws);
+    ws.undo_end();
+    out.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -666,9 +670,44 @@ fn list_clashes(state: State<AppState>) -> CmdResult<Vec<prepro_core::clashes::C
     with_ws(&state, |ws| ws.clashes())
 }
 
+/// What Ctrl+Z did, and whether more can be undone or redone.
+#[derive(serde::Serialize)]
+struct UndoState {
+    done: bool,
+    can_undo: bool,
+    can_redo: bool,
+}
+
+fn undo_state(
+    state: &State<AppState>,
+    step: impl FnOnce(&mut Workspace) -> prepro_core::Result<bool>,
+) -> CmdResult<UndoState> {
+    let mut guard = state.ws.lock().map_err(|_| UNAVAILABLE.to_string())?;
+    let ws = guard.as_mut().ok_or("no project is open")?;
+    let done = step(ws).map_err(|e| e.to_string())?;
+    Ok(UndoState {
+        done,
+        can_undo: ws.can_undo(),
+        can_redo: ws.can_redo(),
+    })
+}
+
 #[tauri::command]
-fn undo_remove(state: State<AppState>) -> CmdResult<String> {
-    with_ws(&state, |ws| ws.undo_remove())
+fn undo(state: State<AppState>) -> CmdResult<UndoState> {
+    undo_state(&state, |ws| ws.undo())
+}
+
+#[tauri::command]
+fn redo(state: State<AppState>) -> CmdResult<UndoState> {
+    undo_state(&state, |ws| ws.redo())
+}
+
+#[tauri::command]
+fn set_undo_paused(state: State<AppState>, paused: bool) -> CmdResult<UndoState> {
+    undo_state(&state, |ws| {
+        ws.set_undo_paused(paused);
+        Ok(false)
+    })
 }
 
 #[tauri::command]
@@ -772,7 +811,13 @@ fn set_me(
     state: State<AppState>,
     patch: prepro_core::ProfilePatch,
 ) -> CmdResult<prepro_core::Profile> {
-    with_ws(&state, |ws| ws.set_me(&patch))
+    let me = with_ws(&state, |ws| ws.set_me(&patch))?;
+    // Working together: the sync server learns the new name too, so you stay
+    // the same person (not a new one) for everyone.
+    if patch.name.is_some() {
+        state.remote.rename_me(&me.name);
+    }
+    Ok(me)
 }
 
 #[tauri::command]
@@ -1633,6 +1678,26 @@ fn set_avatar(
 }
 
 #[tauri::command]
+fn mention_names(state: State<AppState>) -> CmdResult<Vec<String>> {
+    with_ws(&state, |ws| Ok(ws.mentionable()))
+}
+
+#[tauri::command]
+fn person_colors(state: State<AppState>) -> CmdResult<std::collections::BTreeMap<String, String>> {
+    with_ws(&state, |ws| Ok(ws.person_colors()))
+}
+
+/// Sets someone's color ("#rrggbb"), or back to the automatic one.
+#[tauri::command]
+fn set_person_color(
+    state: State<AppState>,
+    name: String,
+    color: Option<String>,
+) -> CmdResult<std::collections::BTreeMap<String, String>> {
+    with_ws(&state, |ws| ws.set_person_color(&name, color.as_deref()))
+}
+
+#[tauri::command]
 fn resolve_comment(state: State<AppState>, id: String, resolved: bool) -> CmdResult<Vec<Comment>> {
     let id = parse_id(&id)?;
     with_ws(&state, |ws| ws.resolve_comment(id, resolved))
@@ -1688,7 +1753,9 @@ pub fn run() {
             schedule_warnings,
             list_clashes,
             set_clash_ok,
-            undo_remove,
+            undo,
+            redo,
+            set_undo_paused,
             schedule_versions,
             save_schedule_version,
             switch_schedule_version,
@@ -1839,8 +1906,12 @@ pub fn run() {
             lan::lan_knock,
             lan::lan_knock_status,
             lan::answer_knock,
+            lan::lan_names,
             remote::connect_server,
             remote::stop_server_sync,
+            remote::reconnect_server,
+            remote::send_invite,
+            remote::leave_production,
             remote::check_invite,
             remote::join_with_link,
             remote::set_place,
@@ -1858,6 +1929,9 @@ pub fn run() {
             add_comment,
             avatars,
             set_avatar,
+            person_colors,
+            mention_names,
+            set_person_color,
             resolve_comment,
             remove_comment,
         ])

@@ -56,6 +56,9 @@
   .paper { position: relative; }
   .clickable { cursor: var(--cur-pointer, pointer); }
   .clickable .open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  /* The whole card is the button, so the Open button stays put (it bounced
+     with every move of the pointer over the card). */
+  .clickable .open, .clickable .open:hover, .clickable .open:active { transform: none; box-shadow: none; }
   .paper :global(.term) { position: relative; z-index: 1; }
   .open { justify-self: start; margin-top: 0.2rem; padding: 0.3rem 0.9rem; border-color: var(--accent); color: var(--accent); }
 </style>

@@ -28,7 +28,7 @@
     </button>
   {:else}
     <button class="btn icon-only" onclick={() => (open = true)} title="Updates" aria-label="Updates">
-      <RefreshCw size={17} />
+      <ArrowDownToLine size={17} aria-hidden="true" />
     </button>
   {/if}
 {/if}

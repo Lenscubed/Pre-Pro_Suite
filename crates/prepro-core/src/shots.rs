@@ -319,23 +319,6 @@ impl Workspace {
 
     pub fn remove_shot(&mut self, id: Uuid) -> Result<Vec<SceneShots>> {
         let sid = self.shot_sid(id)?;
-        let number = self
-            .shot_list()
-            .into_iter()
-            .flat_map(|s| s.shots)
-            .find(|s| s.id == id)
-            .map(|s| format!("Shot {}", s.number))
-            .unwrap_or_default();
-        let at = {
-            let doc = self.catalog.doc();
-            let order = doc.get_or_insert_map(ORDER);
-            let txn = doc.transact();
-            order_of(&txn, &order, &sid)
-                .iter()
-                .position(|k| *k == id.to_string())
-                .unwrap_or(usize::MAX) as u32
-        };
-        self.remember_removed(SHOTS, id, number).order = Some((ORDER, sid.clone(), at));
         let doc = self.catalog.doc();
         let shots = doc.get_or_insert_map(SHOTS);
         let order = doc.get_or_insert_map(ORDER);

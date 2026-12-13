@@ -5,7 +5,10 @@
 //!
 //! A comment points at its subject with a target key such as `scene:<sid>`,
 //! `day:<id>`, `shot:<id>` or `element:<id>`, or `pin:<spot>` for a pin
-//! dropped on any spot of a page. `@Name` in the text mentions someone; the
+//! dropped on any spot of a page. A spot is `<surface>@<x>,<y>`: what it's
+//! on (`page:stripboard`, `frame:<id>`) and where, as shares of its width
+//! and height (the app's `src/lib/pins.ts`). Older pins name a thing on the
+//! page instead (`pin:strip:<id>`). `@Name` in the text mentions someone; the
 //! app highlights it. Replies hang under the first comment of a thread.
 //!
 //! Small profile pictures live here too (map `avatars`, name → picture), so
@@ -25,6 +28,8 @@ use crate::workspace::Workspace;
 
 const COMMENTS: &str = "comments";
 const AVATARS: &str = "avatars";
+/// Each person's color (name, lowercased → "#rrggbb"), the same everywhere.
+const COLORS: &str = "colors";
 /// Profile pictures are small; the app shrinks them before saving.
 const MAX_AVATAR_BYTES: usize = 256 * 1024;
 
@@ -88,7 +93,7 @@ pub(crate) fn valid_target(t: &str) -> bool {
         kind,
         "scene" | "day" | "shot" | "element" | "location" | "general" | "pin"
     ) && !id.is_empty()
-        && id.len() <= 160
+        && id.len() <= 300
 }
 
 /// `@Ana` or `@Ana Ruiz` when that's a known name; the longest known name wins.
@@ -155,12 +160,20 @@ impl Workspace {
         Ok(&self.comments.as_ref().expect("just made").1)
     }
 
-    /// Names people might @mention: crew, actors and the cast's characters.
-    fn mentionable(&self) -> Vec<String> {
+    /// Names people might @mention: crew, actors, and anyone who has written
+    /// in the chat (people invited but not on the crew list yet).
+    pub fn mentionable(&self) -> Vec<String> {
         let mut names: Vec<String> = self.crew().into_iter().map(|c| c.name).collect();
         if let Ok(cast) = self.cast_list() {
             names.extend(cast.into_iter().map(|c| c.actor));
         }
+        if let Some((_, doc)) = &self.comments {
+            let map = doc.get_or_insert_map(COMMENTS);
+            let txn = doc.transact();
+            let keys: Vec<String> = map.keys(&txn).map(str::to_owned).collect();
+            names.extend(keys.iter().map(|k| get(&read(&txn, &map, k), "author")));
+        }
+        names = names.into_iter().map(|n| n.trim().to_owned()).collect();
         names.retain(|n| !n.trim().is_empty());
         names.sort();
         names.dedup();
@@ -323,6 +336,101 @@ impl Workspace {
         Ok(self.avatars())
     }
 
+    /// Colors people picked for themselves, by name (lowercased).
+    pub fn person_colors(&self) -> BTreeMap<String, String> {
+        let Some((_, doc)) = &self.comments else {
+            return BTreeMap::new();
+        };
+        let map = doc.get_or_insert_map(COLORS);
+        let txn = doc.transact();
+        map.iter(&txn)
+            .filter_map(|(k, v)| match v.to_json(&txn) {
+                yrs::Any::String(s) if is_hex_color(&s) => Some((k.to_owned(), s.to_string())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Sets (or with `None`, goes back to the automatic one) `name`'s color.
+    pub fn set_person_color(
+        &mut self,
+        name: &str,
+        color: Option<&str>,
+    ) -> Result<BTreeMap<String, String>> {
+        let key = name.trim().to_lowercase();
+        if key.is_empty() {
+            return Err(Error::Invalid("type your name first".into()));
+        }
+        let color = color.map(|c| c.trim().to_lowercase());
+        if color.as_deref().is_some_and(|c| !is_hex_color(c)) {
+            return Err(Error::Invalid("pick a color from the list".into()));
+        }
+        let doc = self.comments_doc()?.clone();
+        let map = doc.get_or_insert_map(COLORS);
+        {
+            let mut txn = doc.transact_mut();
+            match color {
+                Some(c) => {
+                    map.insert(&mut txn, key, c);
+                }
+                None => {
+                    map.remove(&mut txn, &key);
+                }
+            }
+        }
+        self.save_comments()?;
+        Ok(self.person_colors())
+    }
+
+    /// Someone changed their name (added a last name, say): their messages,
+    /// picture, and color follow them, so they stay one person.
+    pub fn rename_person(&mut self, old: &str, new: &str) -> Result<()> {
+        let (old_key, new_key) = (old.trim().to_lowercase(), new.trim().to_lowercase());
+        if self.comments.is_none()
+            || old_key.is_empty()
+            || new_key.is_empty()
+            || old.trim() == new.trim()
+        {
+            return Ok(());
+        }
+        let doc = self.comments_doc()?.clone();
+        let comments = doc.get_or_insert_map(COMMENTS);
+        let mine: Vec<String> = {
+            let txn = doc.transact();
+            comments
+                .keys(&txn)
+                .filter(|k| {
+                    get(&read(&txn, &comments, k), "author")
+                        .trim()
+                        .eq_ignore_ascii_case(old.trim())
+                })
+                .map(str::to_owned)
+                .collect()
+        };
+        let name = Some(new.trim().to_owned());
+        for k in &mine {
+            write(&doc, &comments, k, &[("author", &name)]);
+        }
+        if old_key != new_key {
+            // (Maps first: getting one opens its own transaction.)
+            let maps = [
+                doc.get_or_insert_map(AVATARS),
+                doc.get_or_insert_map(COLORS),
+            ];
+            let mut txn = doc.transact_mut();
+            for map in maps {
+                let had = map.get(&txn, &old_key).map(|v| v.to_json(&txn));
+                if let Some(yrs::Any::String(v)) = had
+                    && map.get(&txn, &new_key).is_none()
+                {
+                    map.insert(&mut txn, new_key.clone(), v.to_string());
+                    map.remove(&mut txn, &old_key);
+                }
+            }
+        }
+        self.save_comments()
+    }
+
     fn comment_target(&self, id: Uuid) -> Result<String> {
         self.comments(None)
             .into_iter()
@@ -341,10 +449,30 @@ impl Workspace {
     }
 }
 
+fn is_hex_color(c: &str) -> bool {
+    c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|ch| ch.is_ascii_hexdigit())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::people::CrewPatch;
+
+    #[test]
+    fn renaming_keeps_your_messages_picture_and_color() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = Workspace::create(dir.path().join("p"), "P").unwrap();
+        ws.add_comment(&NewComment::on("general:production", "Jo", "Hi"))
+            .unwrap();
+        ws.set_person_color("Jo", Some("#3366cc")).unwrap();
+        ws.rename_person("Jo", "Jo Park").unwrap();
+        assert_eq!(ws.comments(None)[0].author, "Jo Park");
+        assert_eq!(
+            ws.person_colors().get("jo park").map(String::as_str),
+            Some("#3366cc")
+        );
+        assert!(!ws.person_colors().contains_key("jo"));
+    }
 
     #[test]
     fn comment_resolve_and_remove() {
@@ -403,6 +531,13 @@ mod tests {
     }
 
     #[test]
+    fn position_pins_are_valid_targets() {
+        let spot = format!("pin:page:script:{}@0.6200,0.4000", Uuid::new_v4());
+        assert!(valid_target(&spot));
+        assert!(valid_target("pin:frame:abc:3d@1.0000,0.0000"));
+    }
+
+    #[test]
     fn replies_and_profile_pictures() {
         let dir = tempfile::tempdir().unwrap();
         let mut ws = Workspace::create(dir.path().join("p"), "X").unwrap();
@@ -452,5 +587,9 @@ mod tests {
         assert!(ws.referenced_blobs().contains(&blob));
         assert!(ws.set_avatar("Ana Ruiz", None).unwrap().is_empty());
         assert!(ws.set_avatar(" ", None).is_err());
+        let colors = ws.set_person_color("Ana Ruiz", Some("#E5484D")).unwrap();
+        assert_eq!(colors.get("ana ruiz").map(String::as_str), Some("#e5484d"));
+        assert!(ws.set_person_color("Ana Ruiz", Some("red")).is_err());
+        assert!(ws.set_person_color("ana ruiz", None).unwrap().is_empty());
     }
 }

@@ -2,7 +2,10 @@
 // it. A trackpad keeps sending scroll after the pop-up reaches its end (or
 // when it has nothing to scroll), and the browser hands that to the page.
 
-const OVERLAY = ".modal, .side-panel, [role=dialog], [role=menu], [role=listbox], .tagbar";
+const OVERLAY =
+  ".modal, .side-panel, [role=dialog], [role=menu], [role=listbox], .tagbar, .chat-panel, .comment-dock, .ctx, .calendar, .linked, .select-menu, .tour";
+/** The dimmed layer behind a pop-up: scrolling over it moves nothing. */
+const BACKDROP = ".backdrop:not(.clear)";
 
 function canScroll(el: Element, dx: number, dy: number): boolean {
   const s = getComputedStyle(el);
@@ -20,6 +23,7 @@ export function lockOverlayScroll(): () => void {
   const onWheel = (e: WheelEvent) => {
     if (e.ctrlKey) return; // pinch zoom
     const start = e.target instanceof Element ? e.target : null;
+    if (start?.closest(BACKDROP)) return e.preventDefault();
     const overlay = start?.closest(OVERLAY);
     if (!start || !overlay) return;
     for (let el: Element | null = start; el; el = el.parentElement) {

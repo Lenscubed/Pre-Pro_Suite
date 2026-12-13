@@ -82,6 +82,7 @@ import type {
   NewComment,
   Profile,
   ProfilePatch,
+  UndoState,
 } from "./types";
 
 export const inDesktopApp = isTauri();
@@ -123,8 +124,12 @@ export const api = {
   setRestRules: (rules: RestRules) => call<RestRules>("set_rest_rules", { rules }),
   scheduleWarnings: () => call<ScheduleWarning[]>("schedule_warnings"),
   clashes: () => call<Clash[]>("list_clashes"),
-  /** Puts back the last crew member, equipment row, or shot deleted; returns its name. */
-  undoRemove: () => call<string>("undo_remove"),
+  /** Steps back the last change to lists, tables, or the stripboard. */
+  undo: () => call<UndoState>("undo"),
+  /** Puts back the last change undone. */
+  redo: () => call<UndoState>("redo"),
+  /** While the script editor is open, its changes stay out of Ctrl+Z on other pages. */
+  setUndoPaused: (paused: boolean) => call<UndoState>("set_undo_paused", { paused }),
   setClashOk: (key: string, ok: boolean) => call<Clash[]>("set_clash_ok", { key, ok }),
   scheduleVersions: () => call<ScheduleVersions>("schedule_versions"),
   saveScheduleVersion: (name: string) => call<ScheduleVersions>("save_schedule_version", { name }),
@@ -286,6 +291,8 @@ export const api = {
   connectServer: (url: string, setupCode: string, name: string, email: string) =>
     call<ServerStatus>("connect_server", { url, setupCode, name, email }),
   stopServerSync: () => call<ServerStatus>("stop_server_sync"),
+  reconnectServer: () => call<ServerStatus>("reconnect_server"),
+  leaveProduction: () => call<ServerStatus>("leave_production"),
   checkInvite: (link: string) => call<InviteInfo>("check_invite", { link }),
   joinWithLink: (link: string, path: string) => call<ProjectSummary>("join_with_link", { link, path }),
   /** Productions hosted on this Wi-Fi (listens for a couple of seconds). */
@@ -293,8 +300,10 @@ export const api = {
   /** Asks to join one; returns the request id. */
   lanKnock: (url: string, project: string, name: string) => call<string>("lan_knock", { url, project, name }),
   lanKnockStatus: (url: string, id: string) => call<KnockAnswer>("lan_knock_status", { url, id }),
+  /** Names on the team that haven't joined yet, to claim when asking to join. */
+  lanNames: (url: string, project: string) => call<string[]>("lan_names", { url, project }),
   /** Producer: let someone in with a job, or turn them away (null). */
-  answerKnock: (knock: string, role: string | null) => call<void>("answer_knock", { knock, role }),
+  answerKnock: (knock: string, role: string | null, person: string | null = null) => call<void>("answer_knock", { knock, role, person }),
   setPlace: (place: string) => call<void>("set_place", { place }),
   sendCursor: (doc: string, data: string) => call<void>("send_cursor", { doc, data }),
   members: () => call<Member[]>("members"),
@@ -311,12 +320,18 @@ export const api = {
   getMail: () => call<MailView | null>("get_mail"),
   setMail: (settings: MailSettings | null) => call<MailView | null>("set_mail", { settings }),
   testMail: (to: string) => call<string>("test_mail", { to }),
+  sendInvite: (member: string) => call<string>("send_invite", { member }),
   comments: (target?: string) => call<Comment[]>("comments", { target: target ?? null }),
   commentCounts: () => call<Record<string, number>>("comment_counts"),
   addComment: (comment: NewComment) => call<Comment[]>("add_comment", { comment }),
   /** Profile pictures: lowercased name → picture blob. */
   avatars: () => call<Record<string, string>>("avatars"),
   setAvatar: (name: string, data: string | null) => call<Record<string, string>>("set_avatar", { name, data }),
+  /** Each person's color: lowercased name → "#rrggbb". */
+  personColors: () => call<Record<string, string>>("person_colors"),
+  /** Names an @mention can pick from. */
+  mentionNames: () => call<string[]>("mention_names"),
+  setPersonColor: (name: string, color: string | null) => call<Record<string, string>>("set_person_color", { name, color }),
   resolveComment: (id: string, resolved: boolean) => call<Comment[]>("resolve_comment", { id, resolved }),
   removeComment: (id: string) => call<Comment[]>("remove_comment", { id }),
 };

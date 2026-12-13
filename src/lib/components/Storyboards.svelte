@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recall, remember } from "$lib/lastSeen";
   import SaveStatus from "./SaveStatus.svelte";
   import LinkedButton from "./LinkedButton.svelte";
   import BackButton from "./BackButton.svelte";
@@ -27,8 +28,12 @@
     onoverhead?: (frame: Frame) => void;
   } = $props();
 
-  let list = $state<SceneShots[]>([]);
-  let frames = $state<Frame[]>([]);
+  let list = $state<SceneShots[]>(recall("storyboards.list", []));
+  let frames = $state<Frame[]>(recall("storyboards.frames", []));
+  $effect(() => {
+    remember("storyboards.list", $state.snapshot(list));
+    remember("storyboards.frames", $state.snapshot(frames));
+  });
   let urls = $state<Record<string, string>>({});
   let error = $state("");
   let input = $state<HTMLInputElement>();
@@ -292,12 +297,13 @@
 </div>
 
 {#if drawing}
-  <SketchPad title="Shot {drawing.shot.number}" start={drawing.start ?? null} onsave={saveDrawing} onclose={() => (drawing = null)} />
+  <SketchPad title="Shot {drawing.shot.number}" start={drawing.start ?? null} pin={drawing.frame ? { key: `frame:${drawing.frame.id}`, label: `Shot ${drawing.shot.number} frame` } : null} onsave={saveDrawing} onclose={() => (drawing = null)} />
 {/if}
 
 {#if blocking && Blocking}
   {#await Blocking then B}
     <B title="Shot {blocking.shot.number}: 3D Blocking" shotNumber={blocking.shot.number} start={blocking.frame?.stage ?? blocking.start ?? ""} cast={blocking.cast}
+      pin={blocking.frame ? { key: `frame:${blocking.frame.id}:3d`, label: `Shot ${blocking.shot.number} 3D blocking` } : null}
       time={blocking.time} weather={() => weatherFor(blocking!.sid)}
       onsave={saveBlocking} onclose={() => (blocking = null)} />
   {/await}
@@ -326,7 +332,7 @@
   .add-shot { display: inline-flex; align-items: center; gap: 0.3rem; }
   .more-scenes { max-width: var(--page); margin: 1rem auto 2rem; padding: 0 1.2rem; }
   .link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: var(--cur-pointer, pointer); }
-  .choose { max-width: var(--page); margin: 1.2rem auto; padding: 1.2rem; }
+  .choose { max-width: var(--page); margin: 1.2rem auto; padding: var(--pad-card); }
   .choose h3 { margin: 0 0 0.2rem; }
   .styles { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.7rem; margin-top: 0.8rem; }
   .style {
@@ -338,7 +344,7 @@
   .frame { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
   .pic { aspect-ratio: 16 / 9; background: #fff; display: grid; place-items: center; border-bottom: 1px solid var(--border); }
   .pic img { width: 100%; height: 100%; object-fit: contain; }
-  figcaption { padding: 0.3rem; display: grid; gap: 0.2rem; }
+  figcaption { padding: 0.45rem 0.5rem; display: grid; gap: 0.2rem; }
   .actions { display: flex; gap: 0.2rem; justify-content: flex-end; }
   .add { aspect-ratio: 16 / 9; border: 2px dashed var(--border); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 0.4rem; align-items: center; justify-content: center; }
   .add { padding: 0.6rem; min-height: fit-content; }

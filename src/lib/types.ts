@@ -605,6 +605,8 @@ export interface Member {
   /** Their personal invite link: whoever has it can sign in as them. */
   link: string;
   alerts: boolean;
+  /** When they first signed in with their link (RFC 3339); missing while invited but not joined yet. */
+  joined?: string | null;
 }
 
 /** Mirrors prepro_sync::Present: someone connected right now. */
@@ -627,9 +629,14 @@ export interface ServerStatus {
   problem: string | null;
   mail: MailView | null;
   mail_result: [boolean, string] | null;
-  hosting: { address: string; setup_code: string } | null;
+  /** `tailscale`: the same server through Tailscale, for crew in other places. */
+  hosting: { address: string; setup_code: string; tailscale?: string | null } | null;
   /** People on the same Wi-Fi asking to join (producers only). */
   knocks: KnockView[];
+  /** Disconnected on purpose; the link is kept for Reconnect. */
+  paused: boolean;
+  /** The server stopped this link (removed, or given a new one). */
+  rejected: boolean;
 }
 
 /** Mirrors prepro_sync::protocol::KnockView: someone asking to join. */
@@ -955,3 +962,10 @@ export interface ExhibitG {
 }
 
 export type ActorTimesPatch = Partial<Pick<ActorTimes, "makeup_in" | "on_set" | "meal1_out" | "meal1_in" | "meal2_out" | "meal2_in" | "dismissed" | "makeup_out" | "stunt" | "outfits">>;
+
+/** What Ctrl+Z (or Ctrl+Shift+Z) did; mirrors the desktop app's UndoState. */
+export interface UndoState {
+  done: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+}

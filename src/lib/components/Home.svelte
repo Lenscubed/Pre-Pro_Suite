@@ -18,6 +18,7 @@
 </script>
 
 <script lang="ts">
+  import { keep } from "$lib/keep";
   import AccessibilityButton from "./AccessibilityButton.svelte";
   import PackageButton from "./PackageButton.svelte";
   import ProductionDetails from "./ProductionDetails.svelte";
@@ -98,19 +99,32 @@
   // A new production first says what kind it is, then adds its details.
   let typing = $state(untrack(() => askDetails));
   let syncing = $state(false);
+  /** Connected right now (the live dot), not just set up to share. */
+  let live = $state(false);
   let myAccess = $state<Access | null>(null);
 
   async function checkSync() {
     try {
       const [f, srv] = await Promise.all([api.syncStatus(), api.serverStatus()]);
       syncing = !!f.folder || !!srv.url;
+      live = !!f.folder || srv.connected;
       thread.shared = syncing;
-      myAccess = srv.url ? srv.access : null;
+      const next = srv.url ? srv.access : null;
+      // Same access: keep the same object, so nothing redraws for it.
+      if (JSON.stringify(next) !== JSON.stringify(myAccess)) myAccess = next;
     } catch {
       syncing = false;
     }
   }
-  onMount(checkSync);
+  // Hosting starts a moment after the production opens: follow the status
+  // as it changes instead of only looking once.
+  onMount(() => {
+    checkSync();
+    let unlisten: (() => void) | undefined;
+    if (inDesktopApp) import("@tauri-apps/api/event").then(({ listen }) => listen("sync-status", checkSync)).then((u) => (unlisten = u), () => {});
+    const t = setInterval(checkSync, 5000);
+    return () => { clearInterval(t); unlisten?.(); };
+  });
   let fileInput = $state<HTMLInputElement>();
 
   // A script file waiting for "New draft of an episode, or a new episode?"
@@ -274,10 +288,11 @@
 
   async function refresh() {
     try {
-      current = await api.summary();
+      const fresh = await api.summary();
+      current = keep<ProjectSummary | null>(current, fresh);
       // Keep the app's copy current too (quick jump, palette, titles).
-      onsummary?.(current);
-      info = await api.productionInfo().catch(() => info);
+      onsummary?.(current ?? fresh);
+      info = keep(info, await api.productionInfo().catch(() => info));
       const days = (await api.board()).days;
       shootDays = days.length;
       const today = new Date().toISOString().slice(0, 10);
@@ -392,10 +407,10 @@
   {#if bannerUrl}<div class="banner pic" style:--pic="url({bannerUrl})"><img src={bannerUrl} alt="" /></div>{:else if info && !info.banner}<div class="banner plain" style:--c={look.color} aria-hidden="true"></div>{/if}
   <header>
     <div class="who">
-      <button class="look" style:--c={look.color} style:--on={textOn(look.color)} onclick={() => (lookOpen = true)}
-        aria-label="Change this production's icon, color, and banner" title="Icon, color, and banner">
+      <!-- Just the production's icon: it's changed in Settings now. -->
+      <span class="look" style:--c={look.color} style:--on={textOn(look.color)} aria-hidden="true">
         {#if photoUrl}<img src={photoUrl} alt="" />{:else}<LookIcon size={24} aria-hidden="true" />{/if}
-      </button>
+      </span>
       <div>
       <p class="eyebrow">Production</p>
       <h1 title={s.path}>{s.title}</h1>
@@ -418,7 +433,7 @@
       </div>
       <div class="group">
         <button class="btn" onclick={() => (sharing = true)} title="Share this production with your crew">
-          <Users size={16} aria-hidden="true" /> {syncing ? "Shared" : "Work together"}{#if syncing}<span class="live" aria-hidden="true"></span>{/if}
+          <Users size={16} aria-hidden="true" /> {syncing ? "Shared" : "Work together"}{#if syncing}<span class="live" class:off={!live} aria-hidden="true" title={live ? "Connected" : "Not connected right now"}></span>{/if}
         </button>
         <PackageButton label />
       </div>
@@ -551,6 +566,7 @@
   .tools .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
   .icon-only { padding: 0.45rem; }
   .live { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }
+  .live.off { background: var(--ink-3); }
   .home { container: home / inline-size; max-width: var(--page); margin: 0 auto; padding: 2rem 2rem 3rem; display: grid; gap: 1.5rem; }
   .access-note { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.8rem; margin: 0 0 1rem; }
   .warn { margin: 0.6rem 0 0.4rem; padding: 0.5rem 0.7rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warn, #e8a33d) 14%, var(--surface)); }
@@ -562,13 +578,11 @@
   .banner.plain { height: 5rem; background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, white)); }
   .who { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }
   .look {
-    width: 3.2rem; height: 3.2rem; border-radius: 14px; flex: none; display: grid; place-items: center; border: 0; cursor: var(--cur-pointer, pointer);
+    width: 3.2rem; height: 3.2rem; border-radius: 14px; flex: none; display: grid; place-items: center; border: 0;
     background: var(--c); color: var(--on); box-shadow: var(--shadow); transition: transform 0.12s ease;
   }
   .look { overflow: hidden; padding: 0; }
   .look img { width: 100%; height: 100%; object-fit: cover; }
-  .look:hover { transform: translateY(-1px) rotate(-3deg); }
-  .look:focus-visible { outline: none; box-shadow: var(--focus); }
   /* Title on the left, you on the right; the tools get their own full-width row underneath, so they never cover the title. */
   header { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who you" "tools tools"; gap: 0.9rem 1rem; align-items: start; }
   .who { grid-area: who; align-self: center; }

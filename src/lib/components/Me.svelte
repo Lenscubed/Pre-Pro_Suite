@@ -13,6 +13,17 @@
   import Avatar from "./Avatar.svelte";
   import Modal from "./Modal.svelte";
   import { AREAS, canEdit } from "$lib/access";
+  import { PERSON_COLORS, autoColor, personColor } from "$lib/personColor";
+
+  /** Picks your color (or back to the automatic one), for everyone. */
+  async function pickColor(c: string | null) {
+    if (!me) return;
+    try {
+      thread.colors = await api.setPersonColor(me.name, c);
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
 
   let { access = null, onteam }: {
     /** What a sync server lets you change; null when the production is only on this computer. */
@@ -119,6 +130,21 @@
         </div>
       </form>
     </div>
+    {#if me}
+      {@const mine = personColor(me.name)}
+      <div class="colors" role="radiogroup" aria-label="Your color">
+        <span class="small muted">Your color</span>
+        <div class="swatches">
+          {#each PERSON_COLORS as c (c)}
+            <button class="swatch" class:on={mine === c} style:--c={c} role="radio" aria-checked={mine === c} aria-label="Color {c}"
+              title={c === autoColor(me.name) ? "Automatic" : ""} onclick={() => pickColor(c === autoColor(me!.name) ? null : c)}>
+              {#if mine === c}<Check size={13} aria-hidden="true" />{/if}
+            </button>
+          {/each}
+        </div>
+        <span class="small muted">Shows on your cursor, pins, and picture, for everyone.</span>
+      </div>
+    {/if}
     {#if me && !me.roles.length && !local}
       <p class="small muted">The producer hasn't put you on the crew list yet, so you have no job here yet.</p>
     {/if}
@@ -141,8 +167,8 @@
       </ul>
       <p class="small muted">Anyone can comment. Ask the producer if you need to change more.</p>
     {/if}
-    {#if can.producer && onteam}
-      <button class="btn small" onclick={() => { open = false; onteam?.(); }}><Users size={15} aria-hidden="true" /> Team and access</button>
+    {#if onteam}
+      <button class="btn small" onclick={() => { open = false; onteam?.(); }}><Users size={15} aria-hidden="true" /> {can.producer ? "Team and access" : "Team"}</button>
     {/if}
     {#if error}<p class="small error" role="alert">{error}</p>{/if}
   </Modal>
@@ -151,10 +177,13 @@
 <style>
   .pending { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; display: block; }
   .me {
-    display: inline-flex; align-items: center; gap: 0.6rem; background: none; border: 0; padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+    display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.3rem 0.9rem 0.3rem 0.3rem;
+    /* A button like the others: its own background and a floating shadow. */
+    background: var(--surface); border: 1px solid var(--btn-edge); box-shadow: var(--shadow);
     border-radius: 999px; cursor: var(--cur-pointer, pointer); color: inherit; font: inherit; text-align: left;
+    transition: box-shadow 0.15s ease;
   }
-  .me:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .me:hover { box-shadow: var(--shadow-lift); }
   .me:focus-visible { outline: none; box-shadow: var(--focus); }
   .who { display: grid; line-height: 1.2; }
   .role { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
@@ -177,4 +206,12 @@
   .areas li { display: flex; gap: 0.4rem; align-items: center; }
   .areas li.off { color: var(--muted); }
   .error { color: var(--danger); }
+  .colors { display: grid; gap: 0.35rem; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .swatch {
+    width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--surface); background: var(--c); color: #fff; padding: 0;
+    display: grid; place-items: center; cursor: var(--cur-pointer, pointer); box-shadow: 0 0 0 1px var(--border);
+  }
+  .swatch.on { box-shadow: 0 0 0 2px var(--c); }
+  .swatch:focus-visible { outline: none; box-shadow: var(--focus); }
 </style>

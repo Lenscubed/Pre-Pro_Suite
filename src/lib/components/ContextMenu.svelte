@@ -98,7 +98,7 @@
 </script>
 
 {#if at}
-  <div class="ctx card" role="menu" tabindex="-1" bind:this={menu} style:left="{at.x}px" style:top="{at.y}px" onmousedown={(e) => e.preventDefault()}>
+  <div class="ctx card" role="menu" tabindex="-1" bind:this={menu} style:left="{Math.round(at.x)}px" style:top="{Math.round(at.y)}px" onmousedown={(e) => e.preventDefault()}>
     {#if editable}
       <button role="menuitem" disabled={!selected} onclick={() => run("cut")}><Scissors size={15} aria-hidden="true" /> Cut <kbd>Ctrl+X</kbd></button>
     {/if}

@@ -8,8 +8,10 @@
   import DiscardChanges from "./DiscardChanges.svelte";
   import Thirds from "./Thirds.svelte";
 
-  let { title, start = null, onsave, onclose }: {
+  let { title, start = null, pin = null, onsave, onclose }: {
     title: string;
+    /** Lets chat pins sit on the picture: the pin surface's key and name. */
+    pin?: { key: string; label: string } | null;
     /** A picture to keep drawing on (a data URL). */
     start?: string | null;
     /** Base64 PNG, without the data: prefix. */
@@ -203,7 +205,7 @@
     {#if changed}<button class="btn ghost" onclick={() => (asking = true)}>Discard changes</button>{/if}
     <button class="btn primary" onclick={tryClose} disabled={busy}><Check size={16} aria-hidden="true" /> Done</button>
   </div>
-  <div class="frame">
+  <div class="frame" data-pin-surface={pin?.key} data-pin-label={pin?.label}>
   <canvas
     bind:this={canvas}
     width={W}

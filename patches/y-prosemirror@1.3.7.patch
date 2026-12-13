@@ -1,0 +1,44 @@
+diff --git a/src/plugins/sync-plugin.js b/src/plugins/sync-plugin.js
+index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..22d74afcf0e7f75fb89fe7a4db9bea63012b97f8 100644
+--- a/src/plugins/sync-plugin.js
++++ b/src/plugins/sync-plugin.js
+@@ -1039,6 +1039,23 @@ const computeChildEqualityFactor = (ytype, pnode, meta) => {
+   }
+ }
+ 
++/**
++ * Whether `pLeft` and `pRight` are `ytype` cut in two, with something in the
++ * second half (Pre-Pro Suite).
++ *
++ * @param {Y.XmlElement} ytype
++ * @param {PModel.Node} pLeft
++ * @param {PModel.Node} pRight
++ */
++const isSplitOf = (ytype, pLeft, pRight) => {
++  if (!(ytype instanceof Y.XmlElement) || !pLeft.isTextblock || !pRight.isTextblock) return false
++  const tail = pRight.textContent
++  if (!tail) return false
++  const text = ytype.toArray().map((c) => c instanceof Y.XmlText ? c.toDelta().map((d) => typeof d.insert === 'string' ? d.insert : '').join('') : null)
++  if (text.includes(null)) return false
++  return text.join('') === pLeft.textContent + tail
++}
++
+ /**
+  * @param {Y.Text} ytext
+  */
+@@ -1245,6 +1262,15 @@ export const updateYFragment = (y, yDomFragment, pNode, meta) => {
+             equalityLeft.equalityFactor < equalityRight.equalityFactor
+           ) {
+             updateLeft = false
++          } else if (
++            equalityLeft.equalityFactor === equalityRight.equalityFactor &&
++            leftY === rightY && isSplitOf(leftY, leftP, rightP)
++          ) {
++            // Pre-Pro Suite: a block split in two (Enter in the middle of a
++            // line) keeps the original element for the second half, so
++            // someone else typing at the end of the line keeps their words
++            // and their place, instead of having them land on the first half.
++            updateLeft = false
+           } else {
+             updateRight = false
+           }

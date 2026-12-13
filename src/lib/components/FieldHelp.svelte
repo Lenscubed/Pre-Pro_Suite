@@ -61,7 +61,7 @@
 <svelte:window onmouseover={enter} onfocusin={enter} onscroll={scrolled} onkeydown={(e) => e.key === "Escape" && leave()} onmousedown={leave} />
 
 {#if tip}
-  <div class="tip" class:up={tip.up} role="tooltip" style:left="{tip.x}px" style:top="{tip.y}px">{tip.text}</div>
+  <div class="tip" class:up={tip.up} role="tooltip" style:left="{Math.round(tip.x)}px" style:top={tip.up ? undefined : `${Math.round(tip.y)}px`} style:bottom={tip.up ? `${Math.round(innerHeight - tip.y)}px` : undefined}>{tip.text}</div>
 {/if}
 
 <style>
@@ -72,7 +72,7 @@
   }
   /* Dark mode: a dark tip with a light edge, not a bright white box. */
   :global(:root[data-theme="dark"]) .tip { background: #0c0f13; color: var(--ink); box-shadow: 0 0 0 1px var(--border), var(--shadow-lift); }
-  .tip.up { transform: translateY(-100%); }
+  /* (Placed by its bottom edge, not moved up by its own height: whole pixels stay sharp.) */
   @keyframes in { from { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .tip { animation: none; } }
 </style>
