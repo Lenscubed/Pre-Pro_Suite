@@ -1,20 +1,8 @@
-- Chat is one panel: the round button opens it on any page and slides over the page. "This page" shows the conversations here (on Home, "Production" is the whole team's chat), and "Everything" shows them all, with labels and filters in each page's color. Replies, Resolve, @mentions, pictures, and Go there all live in it.
-- Pins go anywhere: click the pin in the message box, then click any spot on a page or inside a pop-up (a storyboard drawing, 3D blocking, or an overhead). Pins stay on their spot and carry the same number as their message.
-- Ctrl+Z works on every list page, table, and the stripboard, as many steps back as you like until you close the production. Ctrl+Shift+Z (or Ctrl+Y) steps forward again. Changes other people make are never undone by yours. The script editor, drawings, and 3D blocking keep their own undo.
-- Send to the crew lives in Save everything (shown when working together). Each send is a numbered version, like "Call sheet, Day 3, version 2"; change a call sheet and send it again for the next version. The Send button on a call sheet opens it ready to go.
-- Team chart: people you invited who haven't opened their link yet show as "Invited · not joined yet", with a button to copy their link again. People not invited yet stay faded.
-- Script: the tag box stays centered over the page; only its little pointer slides to point at the words.
-- A slimmer pointing finger.
-- A new look, Paper: dotted notebook pages, punched cards with folded corners, highlighter titles, and pencil lines. It's now the app's only look.
-- Working together is steadier: removing someone or making them a new link cuts them off right away, the same person never shows up twice, and stopping and coming back remembers your name, email, folder, and access.
-- Asking to join on the same Wi-Fi: the producer picks who it is from the team chart, and someone new can pick their own name from the list of people not joined yet.
-- Everyone has their own color (change it under your profile), used for their cursor, picture, and pins. Pins show the writer's picture.
-- Who's here: faces of the people on the same page show in its top bar.
-- Two people typing in the same script line no longer lose words when one presses Enter.
-- Chat: @ suggests names as you type, clicking outside closes it, pins stay with the content when the window changes size, and it works over pop-ups.
-- Crew in other places: when Tailscale is running, the invite offers its address. Shared folders are clearly marked as one person on several computers.
-- Script: a bigger tag name and one color-coded category menu, "Same as" remembers your last pick, and clicking an accepted suggestion jumps to it.
-- Call Sheets: This Day sits on the left. Pages reopen instantly, and Home rests its cards on a soft shadow.
-- Changing your name (adding a last name, say) keeps you the same person everywhere, and removing someone from the team works every time.
-- Dark mode is the default, and the Equipment page no longer stalls while working together.
-- Suggestion handles can be dragged across other suggestions to replace them, like a phrase the model tagged one word at a time.
+Pre-Pro Suite 1.0: the first full release.
+
+- Call sheets and spreadsheets list what each department needs by its catalog name ("Revolver"), not the script's capitals ("REVOLVER").
+- Add a character by hand on the Cast tab, for parts the script doesn't name yet.
+- Settings → About Pre-Pro Suite shows the version, the license, and the open source licenses of everything the app is built on.
+- Online lookups stay within OpenStreetMap's usage rules, and can be paused for everyone if a lookup service asks.
+- Sync servers stop checking setup codes for ten minutes after ten wrong tries.
+- Clearer wording in a few places.

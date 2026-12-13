@@ -3,14 +3,14 @@
   // paperwork, advanced tools, and versions, then this computer's display.
   // Each row opens its own pop-up beside the list; closing that comes back here.
   import {
-    Accessibility, Building2, ChevronRight, Clapperboard, Compass, EyeOff, History, Moon, Palette, Printer, Settings as Gear, SlidersHorizontal, Sun,
+    Accessibility, Building2, Info, ChevronRight, Clapperboard, Compass, EyeOff, History, Moon, Palette, Printer, Settings as Gear, SlidersHorizontal, Sun,
   } from "@lucide/svelte";
   import type { ProjectSummary } from "$lib/types";
   import { PRODUCTION_TYPES } from "$lib/productionTypes";
   import { prefs } from "$lib/prefs.svelte";
   import Modal from "./Modal.svelte";
 
-  export type SettingsRow = "type" | "look" | "details" | "paperwork" | "advanced" | "versions" | "accessibility" | "tour";
+  export type SettingsRow = "type" | "look" | "details" | "paperwork" | "advanced" | "versions" | "accessibility" | "tour" | "about";
 
   let { summary, producer, onpick, onclose }: {
     summary: ProjectSummary;
@@ -62,6 +62,13 @@
       <button class="row" onclick={() => onpick("accessibility")}>
         <Accessibility size={18} aria-hidden="true" />
         <span class="title">Text size and colors</span>
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>
+    </li>
+    <li>
+      <button class="row" onclick={() => onpick("about")}>
+        <Info size={18} aria-hidden="true" />
+        <span class="title">About Pre-Pro Suite</span>
         <ChevronRight size={16} aria-hidden="true" />
       </button>
     </li>

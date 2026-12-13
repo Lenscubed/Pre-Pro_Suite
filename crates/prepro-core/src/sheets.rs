@@ -111,6 +111,12 @@ impl Workspace {
             .map(String::from)
             .collect::<Vec<_>>();
         headers.extend(palette.iter().map(|c| c.label.clone()));
+        // Items go by their catalog name ("Revolver"), not the script's words ("REVOLVER").
+        let element_names: std::collections::HashMap<String, String> = self
+            .elements()
+            .into_iter()
+            .map(|e| (e.id.to_string(), e.name))
+            .collect();
         let mut rows = Vec::new();
         let episodes: BTreeMap<_, _> = board
             .unscheduled
@@ -137,9 +143,16 @@ impl Workspace {
                         .tags
                         .iter()
                         .filter(|t| t.status == TagStatus::Accepted && t.category == c.id)
-                        .map(|t| t.name.clone())
+                        .map(|t| {
+                            t.element
+                                .as_ref()
+                                .and_then(|e| element_names.get(e))
+                                .cloned()
+                                .unwrap_or_else(|| crate::catalog::tidy_name(&c.id, &t.name))
+                        })
                         .collect();
-                    names.dedup();
+                    let mut seen = std::collections::HashSet::new();
+                    names.retain(|n| seen.insert(n.to_lowercase()));
                     row.push(names.join(", "));
                 }
                 rows.push(row);

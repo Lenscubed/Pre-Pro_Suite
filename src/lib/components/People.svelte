@@ -16,6 +16,7 @@
   import { proOn } from "$lib/pro";
   import { proState } from "$lib/proState.svelte";
   import { api, errorText } from "$lib/api";
+  import { tidyName } from "$lib/tidyName";
   import LocationLookup from "./LocationLookup.svelte";
   import DragHandle from "./DragHandle.svelte";
   import { RowDrag, moved } from "$lib/rowDrag.svelte";
@@ -149,6 +150,19 @@
     void load(api.updateLocation(l.set, patch), (x) => (locations = x));
   }
 
+  let newCast = $state("");
+  async function addCast(e: SubmitEvent) {
+    e.preventDefault();
+    const name = tidyName("cast", newCast);
+    if (!name) return;
+    if (cast.some((c) => c.element.name.toLowerCase() === name.toLowerCase())) {
+      error = `${name} is already on the cast list.`;
+      return;
+    }
+    await load(api.addElement("cast", name).then(() => api.castList()), (v) => (cast = v));
+    if (!error) newCast = "";
+  }
+
   async function addCrew(e: SubmitEvent) {
     e.preventDefault();
     await load(api.addCrew(draft), (v) => (crew = v));
@@ -192,8 +206,12 @@
 
   <article class="card sheet" class:wide={packets && current === "locations"}>
     {#if current === "cast"}
+      <form class="add cast-add" onsubmit={addCast}>
+        <input class="field" bind:value={newCast} placeholder="Character" aria-label="New character's name" />
+        <button class="btn primary" type="submit" disabled={!newCast.trim()}>Add</button>
+      </form>
       {#if cast.length === 0}
-        <p class="muted">No cast yet. Accept cast tags in your script (character names), and they appear here.</p>
+        <p class="muted">No cast yet. Accept character names in your script, or add them above.</p>
       {:else}
         <table>
           <thead><tr><th class="g"></th><th class="n">#</th><th>Character</th><th>Actor</th><th>Phone</th><th>Email</th>{#if minors}<th title="Under 18, for the rest and hours warnings">Minor</th>{/if}<th>Scenes</th></tr></thead>
@@ -299,6 +317,7 @@
   .also { padding-left: 1.2rem; }
   .n { width: 3.5rem; }
   .add { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 0.5rem; margin-bottom: 1rem; }
+  .add.cast-add { grid-template-columns: minmax(0, 20rem) max-content; }
   .btn.small { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
   .with-tool { display: flex; align-items: center; gap: 0.2rem; }
   .with-tool > :global(:first-child) { flex: 1; min-width: 0; }

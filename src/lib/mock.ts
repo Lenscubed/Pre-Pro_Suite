@@ -724,7 +724,8 @@ function callSheet(dayId: string): CallSheet {
       const items = dayScenes
         .flatMap((s) => s.tags)
         .filter((t) => t.category === c.id && t.status === "accepted" && !(t.element && post.has(t.element)))
-        .map((t) => t.name)
+        // Items go by their catalog name ("Revolver"), not the script's words ("REVOLVER").
+        .map((t) => need().elements.find((e) => e.id === t.element)?.name ?? tidyName(c.id, t.name))
         .filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
       return { category: c.id, label: c.label, color: c.color, items };
     })

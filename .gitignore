@@ -9,3 +9,4 @@ node_modules/
 .env.*
 *.whl
 /src-tauri/llama-libs/
+/static/third-party-licenses.txt
